@@ -52,6 +52,10 @@ v0.20：不能白嫖的部分结构化（cost_breakdown.py）：报告新增
 官方核对保持 unknown 不编造金额，加多少钱由 AI/用户拿清单
 去嘉立创官网计价器核。项目两部分：纯白嫖判定（费用）+
 电路通（ERC/电源/官方 DRC 聚合），互不洗白。
+v0.21：zipapp 离线打包（tools/build_zipapp.py 生成
+dist/couponguard.pyz，内嵌模块+rules.toml+demo 样本，
+--demo 四色灯冒烟）；load_rules 默认路径在归档内时读
+内嵌规则，显式坏 --rules 不偷换。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -193,6 +197,28 @@ def _validate_rule_types(rule):
     return None
 
 
+def _embedded_rules_bytes():
+    """zipapp（.pyz）内嵌 rules.toml 读取（v0.21）。
+
+    打包成单文件后 __file__ 在压缩包内，DEFAULT_RULES_PATH 不是
+    真实文件；此时从所在归档只读取出同名条目。非归档环境或
+    条目缺失返回 None，调用方照旧报规则缺失灰灯，不假绿。
+    """
+    here = Path(__file__)
+    for parent in here.parents:
+        if parent.suffix.lower() in (".pyz", ".zip") and parent.is_file():
+            try:
+                import zipfile
+                with zipfile.ZipFile(parent) as zf:
+                    info = zf.getinfo("rules.toml")
+                    if info.file_size > MAX_TOML_BYTES:
+                        return None
+                    return zf.read(info)
+            except Exception:
+                return None
+    return None
+
+
 def load_rules(path=None) -> dict:
     """加载并校验 rules.toml，返回规则集 dict：
     {"rules": {rule_id: rule}, "conflicts": {rule_id: 说明},
@@ -221,9 +247,20 @@ def load_rules(path=None) -> dict:
                                f"上限，已拒绝：{rules_path}")
             return result
         data = tomllib.load(io.BytesIO(raw))
-    except FileNotFoundError:
-        result["error"] = f"规则文件不存在：{rules_path}"
-        return result
+    except (FileNotFoundError, NotADirectoryError):
+        # v0.21：默认路径在 zipapp 归档内时读内嵌 rules.toml
+        # （归档内路径 open 抛 NotADirectoryError）；
+        # 显式 --rules 指向不存在文件仍如实报错，不偷换内嵌版。
+        raw = _embedded_rules_bytes() if path is None else None
+        if raw is None:
+            result["error"] = f"规则文件不存在：{rules_path}"
+            return result
+        result["path"] = f"{rules_path}（zipapp 内嵌）"
+        try:
+            data = tomllib.load(io.BytesIO(raw))
+        except Exception as exc:
+            result["error"] = f"内嵌规则文件损坏：{exc}"
+            return result
     except Exception as exc:  # TOMLDecodeError / OSError 等一律降级不崩
         result["error"] = f"规则文件损坏或无法读取：{rules_path}（{exc}）"
         return result

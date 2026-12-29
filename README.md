@@ -230,6 +230,14 @@ cd CouponGuard
 python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退出码 0
 ```
 
+单文件离线包（v0.21 zipapp，评审现场断网保底）：
+
+```bash
+python3 tools/build_zipapp.py          # 生成 dist/couponguard.pyz（构建后自动冒烟）
+python3 dist/couponguard.pyz --demo    # 内嵌绿/黄/红/灰四合成样本
+python3 dist/couponguard.pyz project.epro --checks erc,power
+```
+
 ## 测试案例
 
 | 案例 | 运行命令 | 预期结果 |
@@ -243,10 +251,10 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（217 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包与不能白嫖清单）：
+全套自动化测试（220 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单与 zipapp 离线打包）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 217 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 220 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -348,12 +356,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   确认话术/红线自查，审核通过前不发社区帖
 - [与副屏联动叙事](docs/CROSS_PROMO.md)：ESP32-P4 副屏
   底板为真实案例来源，双活动分工与表述边界
-- [更新日志](CHANGELOG.md)：v0.2–v0.20 逐版条目
+- [评审现场演示预案](docs/DEMO_FALLBACK.md)：断网/翻车
+  三级保底、出发前检查、常见翻车应对，合成样本如实标注
+- [更新日志](CHANGELOG.md)：v0.2–v0.21 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.21（zipapp 离线打包 + 评审现场预案）
+
+- 新增 `tools/build_zipapp.py`：生成 `dist/couponguard.pyz`
+  单文件（内嵌全部顶层模块 + `rules.toml` + demo 四色灯
+  样本/manifest，`__main__` 入口 `--demo` 断言退出码
+  0/0/1/3 与最严重灯色，其余参数透传 CLI）；构建后自动
+  冒烟（四色灯 + 异目录绿样本验内嵌规则），失败不产出
+  假绿包；时间戳固定，同源码重复构建字节一致
+- `load_rules` 默认路径在归档内时读内嵌 `rules.toml`；
+  显式 `--rules` 指向不存在文件仍退出码 2，不偷换内嵌版
+- 新增 `docs/DEMO_FALLBACK.md` 评审现场预案（出发前检查、
+  3 分钟主线、断网/无 Python/设备全挂三级保底、翻车应对）；
+  FAQ 补单文件包、演示包合成标注与隐私条目
+- 新增 `tests/test_zipapp.py`（3 个）；全套 220 个测试通过
+  （原 217 中 1 条 zipfile 白名单断言随内嵌规则更新）
 
 ## v0.20（不能白嫖的部分结构化）
 

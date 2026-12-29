@@ -6,6 +6,17 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.21（2026-12-29）
+
+- 新增 `tools/build_zipapp.py` 离线打包：`dist/couponguard.pyz`
+  内嵌模块 + `rules.toml` + demo 四色灯样本，`--demo` 冒烟
+  断言退出码/灯色，构建可复现；`load_rules` 支持归档内嵌
+  规则，显式坏 `--rules` 不偷换
+- 新增 `docs/DEMO_FALLBACK.md` 评审现场预案；FAQ 补演示包/
+  隐私条目
+- 全套 220 个测试通过（原 217 中 1 条 zipfile
+  白名单断言随内嵌规则更新）
+
 ## v0.20（2026-12-29）
 
 - 新增 `cost_breakdown.py`「不能白嫖的部分」：纯白嫖判定
