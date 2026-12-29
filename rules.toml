@@ -1,0 +1,129 @@
+# CouponGuard 规则库（v0.4 规则引擎化）
+#
+# 阈值与文案外置于此，改规则不用改代码。解析用 Python 标准库 tomllib，
+# 零第三方依赖。规则以嘉立创官网当期下单页为准；下单页规则变化时，
+# 更新对应规则的 threshold 并把 effective_from 改为新规则生效日期，
+# 旧规则可保留同 rule_id 的新条目并提高 priority / 更新 effective_from，
+# 引擎按 priority 高优先、effective_from 新优先、
+# voucher_void > surcharge > unknown > none 的顺序消解冲突；
+# 三者都分不出高下时该规则降为灰灯待确认，绝不假绿。
+#
+# source 说明：以下限制来自 2026-12 实际下单踩坑与嘉立创免费打样 /
+# 经济型 SMT 公开规则的整理，尚未逐条与官网当期页面核对，
+# 因此不附具体出处链接，避免编造；核对后在此补官方链接与核对日期。
+
+[meta]
+version = "2026-12-29"
+description = "嘉立创免费打样券 + 经济型 SMT 工艺风险规则"
+
+[[rules]]
+rule_id = "BRD-SIZE-100"
+title = "板框尺寸"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.max_dimension_mm", operator = ">", threshold = 100.0, unit = "mm" }
+message_zh = "{w:g}x{h:g}mm 超过免费券 {threshold:.0f}x{threshold:.0f}mm 上限，券失效"
+message_zh_ok = "{w:g}x{h:g}mm 在免费券范围内"
+fix_hint = "缩小板框，或改用不限尺寸的大板渠道"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "PCB-BLK-2L"
+title = "阻焊颜色"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "yellow"
+voucher_impact = "surcharge"
+condition = { field = "board.layers_when_black", operator = ">", threshold = 2, unit = "layers" }
+message_zh = "黑色阻焊免费只限 {threshold} 层，{layers} 层黑板要付费"
+message_zh_ok = "{color} / {layers} 层在免费范围内"
+fix_hint = "改绿色免费，或接受付费差价"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "PCB-ENIG-FEE"
+title = "表面处理"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "yellow"
+voucher_impact = "surcharge"
+condition = { field = "board.surface_finish", operator = "==", threshold = "ENIG", unit = "" }
+message_zh = "沉金券不覆盖沉金工艺费，需自付（随面积/层数浮动，以当期下单页为准）"
+message_zh_ok = "{finish} 无额外工艺费风险"
+fix_hint = "预算敏感可改 OSP（免费券下 ¥0）"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "PCB-VIA-IN-PAD"
+title = "盘中孔"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.via_in_pad", operator = "==", threshold = true, unit = "" }
+message_zh = "需要盘中孔/特殊工艺，免费券失效【废券级】"
+message_zh_ok = "无需盘中孔"
+fix_hint = "改布局避开，或接受特殊工艺付费"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "SMT-BGA-04"
+title = "BGA 球距"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创经济型 SMT 公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "component.bga_pitch_mm", operator = "<=", threshold = 0.4, unit = "mm" }
+message_zh = "球距 {pitch:g}mm，经济型 SMT 不支持，普通板布不出内圈线、被迫盘中孔/HDI，免费券失效【废券级】"
+message_zh_ok = "球距 {pitch:g}mm 在经济型 SMT 支持范围内"
+fix_hint = "优先换 QFN 等大间距封装；非用不可则预算标准型 SMT + 特殊工艺费"
+priority = 100
+applies_to = ["smt_econ"]
+
+[[rules]]
+rule_id = "SMT-PIN-04"
+title = "引脚间距"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创经济型 SMT 公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "component.pin_pitch_mm", operator = "<", threshold = 0.4, unit = "mm" }
+message_zh = "引脚间距 {pin:g}mm < {threshold}mm，经济型 SMT 不支持"
+message_zh_ok = "引脚间距 {pin:g}mm 在经济型 SMT 支持范围内"
+fix_hint = "换大间距封装，或升标准型 SMT"
+priority = 100
+applies_to = ["smt_econ"]
+
+[[rules]]
+rule_id = "SMT-PKG-MICRO"
+title = "元件封装"
+version = "1"
+effective_from = "2026-12-29"
+effective_to = ""
+source = "嘉立创经济型 SMT 公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "component.package", operator = "in", threshold = ["0201", "01005"], unit = "" }
+message_zh = "{pkg} 小于 0402，经济型 SMT 不支持"
+message_zh_ok = "{pkg} 在经济型 SMT 支持范围内"
+fix_hint = "换 0402 及以上封装"
+priority = 100
+applies_to = ["smt_econ"]

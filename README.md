@@ -44,6 +44,26 @@ python3 couponguard.py <工程目录> --dump-ir  # 附带输出 BoardIR JSON
 python3 couponguard.py <工程目录> --mode pcb_only
 ```
 
+规则文件（v0.4 规则引擎 TOML 化）：阈值、文案、券影响分级外置在
+`rules.toml`，改规则不用改代码；解析用 Python 标准库 `tomllib`，
+零第三方依赖（需 Python 3.11+）。
+
+```bash
+python3 couponguard.py examples/bga-trap.json                 # 默认读同目录 rules.toml
+python3 couponguard.py examples/bga-trap.json --rules my.toml # 指定规则文件
+```
+
+每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
+`source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
+`unknown`/`none`）、`condition`（字段路径+运算符+阈值+单位）、
+`message_zh`、`fix_hint`、`priority`、`applies_to`。同 `rule_id` 多条
+冲突时按 priority 高优先、effective_from 新优先、
+voucher_void > surcharge > unknown 消解；未决冲突该规则降 ⚪ 灰灯。
+规则文件缺失/损坏/缺必需规则时整体降 ⚪ 灰灯并报错（退出码 2），
+绝不假绿。当前规则数值来自 2026-12 实际下单踩坑与嘉立创免费打样/
+经济型 SMT 公开规则整理，`source` 字段如实标注待与官网当期下单页
+逐条核对，不编造出处链接。
+
 解析器按官方格式规范读工程：`.eprj3` 是文件夹化工程（`sch/` 原理图、
 `pcb/` PCB、`panel/` 面板），源码每行一条
 `{"type":...,"ticket":N,"id":...}||{字段}|` 记录，追加日志式存储，
@@ -91,9 +111,23 @@ python3 -m pytest tests -q
 - [x] 3 个 JSON 测试工程输出正确分级报告（正常 / 0.4mm BGA / 超尺寸黑板）
 - [x] CLI 一条命令完成检查，报告可复现
 - [x] .eprj3 离线解析器原型 + BoardIR（合成 fixture 验证）
+- [x] 规则引擎化：阈值/文案外置 rules.toml（tomllib 零依赖），冲突消解与损坏降级灰灯
 - [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态）
 - [ ] 接入嘉立创 EDA CLI（官方 DRC 聚合等）
 - [ ] 演示视频
+
+## v0.4（第 2 周：规则引擎 TOML 化）
+
+- 新增 `rules.toml`：7 条规则（板框、黑板层数、沉金费、盘中孔、
+  BGA 球距、引脚间距、微型封装）的阈值/文案/券影响全部外置，
+  每条带 `source` 与 `effective_from`；`--rules` 可指定规则文件
+- 冲突消解：priority 高优先 → effective_from 新优先 →
+  voucher_void > surcharge > unknown；未决冲突降 ⚪ 灰灯
+- 规则文件缺失/损坏/缺字段时整体降 ⚪ 灰灯、stderr 明确报错、
+  退出码 2，不崩溃、不假绿
+- 0.4mm 浮点边界用 1e-9mm 容差：BGA 球距恰 0.4 判红、
+  引脚间距恰 0.4 不判红、板框恰 100mm 判绿
+- 新增 `tests/test_rules_engine.py`（11 个用例）；全套 23 个测试通过
 
 ## v0.3（第 1 周：.eprj3 离线解析器原型）
 
