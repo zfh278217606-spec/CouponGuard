@@ -1,0 +1,45 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # 零第三方依赖：不 pip install 任何包，标准库 unittest 跑全套。
+      # 先断言收集到的测试数 > 0，防止 discover 跑 0 个假绿。
+      - name: Assert tests are collected
+        run: |
+          python3 - <<'EOF'
+          import unittest
+          suite = unittest.defaultTestLoader.discover("tests")
+          count = suite.countTestCases()
+          print(f"collected {count} tests")
+          assert count >= 195, f"only {count} tests collected"
+          EOF
+      - name: Run full test suite
+        run: python3 -m unittest discover -s tests
+      - name: Smoke three acceptance cases (exit codes)
+        run: |
+          set +e
+          python3 couponguard.py examples/normal.json > /dev/null;         [ $? -eq 0 ] || { echo "normal.json exit != 0"; exit 1; }
+          python3 couponguard.py examples/bga-trap.json > /dev/null;       [ $? -eq 1 ] || { echo "bga-trap.json exit != 1"; exit 1; }
+          python3 couponguard.py examples/oversize-black.json > /dev/null; [ $? -eq 1 ] || { echo "oversize-black.json exit != 1"; exit 1; }
+          echo "smoke exit codes OK (0/1/1)"
