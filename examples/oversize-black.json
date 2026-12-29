@@ -1,3 +1,4 @@
 {"name": "超尺寸黑板", "width_mm": 165, "height_mm": 100,
  "layers": 4, "solder_mask": "black", "surface_finish": "OSP",
+ "board_thickness_mm": 1.6,
  "components": [{"name": "主控", "package": "QFN", "pin_pitch_mm": 0.5}]}

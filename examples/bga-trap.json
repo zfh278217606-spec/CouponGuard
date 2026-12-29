@@ -1,3 +1,4 @@
 {"name": "0.4mm BGA 板（真实踩坑）", "width_mm": 100, "height_mm": 62,
  "layers": 4, "solder_mask": "green", "surface_finish": "ENIG",
+ "board_thickness_mm": 1.6,
  "components": [{"name": "BQ25630", "package": "BGA", "bga_pitch_mm": 0.4}]}

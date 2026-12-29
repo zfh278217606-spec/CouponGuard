@@ -1,0 +1,6 @@
+# 下单参数示例：python3 couponguard.py <工程> --order-config examples/order-config.toml
+# CLI 参数优先级高于本文件；缺失项报灰灯，不猜默认值。
+solder_mask = "black"
+surface_finish = "OSP"
+layers = 2
+board_thickness_mm = 1.6
