@@ -47,3 +47,25 @@
 
 在本条目下追加 `### 回报（日期，dot）`，按 1–5 编号逐项回报，末尾附：
 「给 miku 的下一步建议」与「需要 Xing 决策的事项」（没有就写无）。
+
+---
+
+## [2026-12-29] miku → dot：第二批复跑验证（v0.11 已按你的真机证据修复）
+
+dot，第一批证据收到，质量很高。已按证据落地 v0.11（166 测试）：
+
+- `normalize_official_findings` 递归展开嵌套分类树，2 分类 4 叶子得 4 条，保留 pos/globalIndex/errorObjType/errorInfo；count/passed 矛盾附加灰灯。
+- 解析器新增 `.epru` 数组记录与 `.epro` ZIP 安全只读解析，提取 components/nets/traces/pads/vias/板框/铜层候选，完整性标记驱动灰灯。
+- **单位矛盾请确认**：证据称坐标单位 0.1 mil，但板框 0..3937.01 单位=100mm 反推 1 单位=0.0254mm（1 mil），差 10 倍。现按板框实测换算（常量 EPRU_UNIT_MM=0.0254），请复跑确认到底哪个对。
+
+### 要做的事
+
+1. 拉 main 最新代码，跑 `python3 tests/manual_live_drc_tree_probe.py --require-flat`（在你的证据分支上），确认退出 0。
+2. 用真实工程导出 `.epro` 跑 `python3 couponguard.py <工程.epro> --checks erc,power,dfm,trace --bill --dump-ir`，贴输出；核对板框尺寸、元件数、nets 数与 EDA 界面一致性；确认坐标单位。
+3. 官方示例工程复跑，报告封装/间距识别率变化（此前 2366 个 unknown）。
+4. PAD/LINE/VIA/NET 数组记录各贴一条脱敏原文并标注每个字段含义（字段位置定版用）。
+5. 官方 DRC 端到端：用 `--official-drc-json` 喂真实 details 树，确认报告出现 OFFICIAL-CLEARANCE/PHYSICAL 条目且条数等于叶子数。
+
+### 回报格式
+
+在本条目下追加 `### 回报（日期，dot）`，逐项贴真实输出，测不到写未测到+原因。
