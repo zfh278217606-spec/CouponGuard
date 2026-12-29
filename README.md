@@ -251,10 +251,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（241 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边与丝印/阻焊开窗/极性检查）：
+全套自动化测试（252 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 241 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 252 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -369,12 +369,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [版本发布流程](docs/RELEASE_PROCESS.md)：发布前测试/
   验收/离线包冒烟/文档同步清单，网页分批上传与 CI
   核对，热修复与回滚
-- [更新日志](CHANGELOG.md)：v0.2–v0.25 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.26 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.26（差分对/晶振/热管理/ESD/测试点检查）
+
+- 新增 `advanced.py`，CLI `--checks advanced` 五条规则：
+  ADV-001 差分对（P/N 长度偏差 skew——可直接给或由
+  两线长度推算——与对内间距实测）、ADV-002 晶振
+  （距主控距离/负载电容/保护环有无实测）、ADV-003
+  热管理（单器件功耗/散热过孔数/铜皮面积/温升实测）、
+  ADV-004 ESD（外接接口 TVS 有无与距连接器距离实测）、
+  ADV-005 测试点（数量/直径/间距实测，列表或汇总对象
+  均可）；显式 `[]` 表示无差分对/无晶振/无发热器件/
+  无外接接口/无测试点不适用
+- JSON 输入字段 `diff_pairs` / `crystal` / `thermal` /
+  `esd` / `test_points`；字段缺失/非法一律 ⚪ 灰灯，
+  阈值未与官网/数据手册核对 strict 只报实测
+  （`advanced_thresholds` 带 `verified: true` 才判定
+  红黄绿：最大值类超限红、最小值类不足红、临界黄、
+  缺保护环/TVS 红），对免费券影响未核对不下结论——
+  这组主要查电路能不能稳定点亮
+- 新增 `tests/test_advanced.py`（11 个）；全套 252 个
+  测试通过（原 241 无一改动）
 
 ## v0.25（丝印/阻焊开窗/极性朝向检查）
 

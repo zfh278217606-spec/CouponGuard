@@ -60,6 +60,10 @@ v0.25：可选丝印/阻焊开窗/极性朝向检查（silkscreen.py，
 --checks silkscreen）：JSON 字段 silkscreen/
 solder_mask_openings/polarity，缺失灰灯，阈值未核对
 strict 灰灯只报实测，verified 阈值才判定。
+v0.26：可选高速/可靠性检查（advanced.py，
+--checks advanced）：差分对/晶振/热管理/ESD/测试点，
+JSON 字段 diff_pairs/crystal/thermal/esd/test_points，
+缺失灰灯，阈值未核对 strict 灰灯只报实测。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -760,8 +764,9 @@ def main(argv=None):
                          "dfm（盘中孔/环宽/阻焊桥/MARK，阈值未核对灰灯）、"
                          "trace（锐角/stub/缩颈）、"
                          "panel（拼板/邮票孔/板边/定位孔，阈值未核对灰灯）、"
-                         "silkscreen（丝印/阻焊开窗/极性朝向，阈值未核对灰灯）；"
-                         "默认不启用")
+                         "silkscreen（丝印/阻焊开窗/极性朝向，阈值未核对灰灯）、"
+                         "advanced（差分对/晶振/热管理/ESD/测试点，"
+                         "阈值未核对灰灯）；默认不启用")
     ap.add_argument("--official-drc", action="store_true",
                     help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
                          "命令接口未实机确认前报灰灯，不假绿")
@@ -789,10 +794,10 @@ def main(argv=None):
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
     invalid = [c for c in extra_checks
                if c not in ("erc", "power", "dfm", "trace", "panel",
-                            "silkscreen")]
+                            "silkscreen", "advanced")]
     if invalid:
         print(f"--checks 不认识的检查：{', '.join(invalid)}"
-              "（可选 erc,power,dfm,trace,panel,silkscreen）",
+              "（可选 erc,power,dfm,trace,panel,silkscreen,advanced）",
               file=sys.stderr)
         return 2
 

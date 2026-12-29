@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.26（2026-12-29）
+
+- 新增 advanced.py 差分对/晶振/热管理/ESD/测试点检查
+  （ADV-001~005），CLI --checks advanced；JSON 字段
+  diff_pairs/crystal/thermal/esd/test_points，缺失灰灯、
+  阈值未核对 strict 灰灯只报实测，verified 阈值才判定
+- 全套 252 个测试通过（原 241 无一改动）
+
 ## v0.25（2026-12-29）
 
 - 新增 silkscreen.py 丝印/阻焊开窗/极性朝向检查
