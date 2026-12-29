@@ -1,0 +1,90 @@
+{
+  "empty": {
+    "traces_complete": true,
+    "traces": 0,
+    "unextracted_records": {},
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-001",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      },
+      {
+        "rule_id": "DFM-TRC-002",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      },
+      {
+        "rule_id": "DFM-TRC-003",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      }
+    ]
+  },
+  "arc_only": {
+    "traces_complete": true,
+    "traces": 0,
+    "unextracted_records": {
+      "ARC": 1
+    },
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-001",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      },
+      {
+        "rule_id": "DFM-TRC-002",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      },
+      {
+        "rule_id": "DFM-TRC-003",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      }
+    ]
+  },
+  "arc_line": {
+    "traces_complete": true,
+    "traces": 1,
+    "unextracted_records": {
+      "ARC": 1
+    },
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-001",
+        "level": "green",
+        "detail": "无 <90° 锐角拐弯"
+      },
+      {
+        "rule_id": "DFM-TRC-002",
+        "level": "unknown",
+        "detail": "发现 2 个悬空端点，最长端段 2.540mm（GND）；stub 长度阈值未经官方核对（strict 模式），只报实测值，阻断绿灯"
+      },
+      {
+        "rule_id": "DFM-TRC-003",
+        "level": "unknown",
+        "detail": "1 条走线只有整线宽度、无 segments 逐段宽度（GND），线宽突变待确认"
+      }
+    ]
+  },
+  "official_x86_arc": {
+    "raw_arc_by_doc_type": {
+      "SYMBOL": 28,
+      "PCB": 8
+    },
+    "pcb_named_record": {
+      "netName": "GND",
+      "layerId": 2,
+      "startX": 3844.243,
+      "startY": -8247.511,
+      "endX": 3823.9278,
+      "endY": -8243,
+      "angle": 25.0389,
+      "width": 6,
+      "arcType": "DOT"
+    },
+    "semantics": "named fields only; no array field indices, no independent sweep orientation or multilayer VIA span verification"
+  }
+}

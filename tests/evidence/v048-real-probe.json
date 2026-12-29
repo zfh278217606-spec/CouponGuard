@@ -1,0 +1,240 @@
+{
+  "old_public_epro": {
+    "exit": 1,
+    "stats": {
+      "nets": 46,
+      "traces": 432,
+      "pads": 6,
+      "vias": 18,
+      "pins": 201,
+      "mounting_holes": 6,
+      "unextracted_records": {},
+      "extraction_rate": 0.996051,
+      "extraction_extracted_records": 1009,
+      "extraction_total_records": 1013,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 112,
+          "total": 112,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 176,
+          "total": 180,
+          "rate": 0.977778
+        },
+        "LAYER_PHYS": {
+          "extracted": 17,
+          "total": 17,
+          "rate": 1.0
+        },
+        "LINE": {
+          "extracted": 432,
+          "total": 432,
+          "rate": 1.0
+        },
+        "NET": {
+          "extracted": 46,
+          "total": 46,
+          "rate": 1.0
+        },
+        "PAD": {
+          "extracted": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "PAD_NET": {
+          "extracted": 201,
+          "total": 201,
+          "rate": 1.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 18,
+          "total": 18,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+    },
+    "ir_keys": {
+      "nets": true,
+      "traces": true,
+      "pads": true,
+      "vias": true,
+      "pins": true
+    },
+    "pins_complete": false,
+    "pins_missing_designator": 201,
+    "npth": [
+      [
+        6.0,
+        6.0,
+        3.2
+      ],
+      [
+        160.0,
+        6.0,
+        3.2
+      ],
+      [
+        394.0,
+        6.0,
+        3.2
+      ],
+      [
+        6.0,
+        94.0,
+        3.2
+      ],
+      [
+        200.0,
+        94.0,
+        3.2
+      ],
+      [
+        394.0,
+        94.0,
+        3.2
+      ]
+    ],
+    "digit_nets": [
+      "3V3",
+      "5V",
+      "5V_CORE"
+    ]
+  },
+  "official_x86": {
+    "exit": 1,
+    "stats": {
+      "nets": 0,
+      "traces": 0,
+      "pads": 0,
+      "vias": 0,
+      "pins": 0,
+      "mounting_holes": 0,
+      "unextracted_records": {},
+      "extraction_rate": 0.056709,
+      "extraction_extracted_records": 3430,
+      "extraction_total_records": 60484,
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 0,
+          "total": 8,
+          "rate": 0.0
+        },
+        "COMPONENT": {
+          "extracted": 3165,
+          "total": 3165,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 264,
+          "total": 264,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 0,
+          "total": 17,
+          "rate": 0.0
+        },
+        "LINE": {
+          "extracted": 0,
+          "total": 37614,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 0,
+          "total": 1393,
+          "rate": 0.0
+        },
+        "PAD": {
+          "extracted": 0,
+          "total": 335,
+          "rate": 0.0
+        },
+        "PAD_NET": {
+          "extracted": 0,
+          "total": 13145,
+          "rate": 0.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 0,
+          "total": 4542,
+          "rate": 0.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+    },
+    "ir_keys": {
+      "nets": false,
+      "traces": false,
+      "pads": false,
+      "vias": false,
+      "pins": false
+    },
+    "pins_complete": null,
+    "pins_missing_designator": 0
+  },
+  "legacy_control": {
+    "exit": 3,
+    "stats": {
+      "nets": 0,
+      "traces": 0,
+      "pads": 0,
+      "vias": 0,
+      "pins": 0,
+      "mounting_holes": 0,
+      "unextracted_records": {},
+      "extraction_rate": 0.2,
+      "extraction_extracted_records": 1,
+      "extraction_total_records": 5,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "LINE": {
+          "extracted": 0,
+          "total": 1,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 0,
+          "total": 1,
+          "rate": 0.0
+        },
+        "PAD": {
+          "extracted": 0,
+          "total": 1,
+          "rate": 0.0
+        },
+        "VIA": {
+          "extracted": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+    },
+    "ir_keys": {
+      "nets": false,
+      "traces": false,
+      "pads": false,
+      "vias": false,
+      "pins": false
+    },
+    "pins_complete": null,
+    "pins_missing_designator": 0
+  }
+}
