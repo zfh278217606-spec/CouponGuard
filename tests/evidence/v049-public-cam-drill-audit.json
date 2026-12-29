@@ -1,0 +1,197 @@
+{
+  "scope": "Historical public 400x100 actual source and official CAM exported same design, not current 72x92 or manufactured board.",
+  "source_sha256": "051ad3c7a34b06741c39bea97165b571079313095c4d0766f1d26752cad03c2e",
+  "cam_zip_sha256": "2f0aea84adc9769b543408a646f71ae981e8d34d95a5ab26bded2c3eef208734",
+  "components": 54,
+  "physical_component_pads": 201,
+  "pad_net_records": 201,
+  "native_PTH_Through_expected_components_plus_vias": {
+    "expected": 219,
+    "actual": 219,
+    "matched": 219,
+    "unmatched_expected": [],
+    "ambiguous": [],
+    "remaining_cam_count": 0,
+    "max_xy_error_mm": 0.0002514601145465248,
+    "max_diameter_error_mm": 4.799999999915983e-06,
+    "expected_hole_diameters_mm": {
+      "1.0": 57,
+      "1.10002": 22,
+      "0.90002": 2,
+      "1.2": 2,
+      "1.04999": 36,
+      "1.02001": 22,
+      "0.762": 2,
+      "0.8": 58,
+      "0.3048": 18
+    },
+    "cam_tool_counts": {
+      "0.3048": 18,
+      "0.762": 2,
+      "0.8": 58,
+      "0.90002": 2,
+      "1.0": 57,
+      "1.02001": 22,
+      "1.04999": 36,
+      "1.10002": 22,
+      "1.2": 2
+    }
+  },
+  "native_PTH_Through_Via_expected_vias_only": {
+    "expected": 18,
+    "actual": 18,
+    "matched": 18,
+    "unmatched_expected": [],
+    "ambiguous": [],
+    "remaining_cam_count": 0,
+    "max_xy_error_mm": 5.695433295429594e-14,
+    "max_diameter_error_mm": 5.551115123125783e-17,
+    "expected_hole_diameters_mm": {
+      "0.3048": 18
+    },
+    "cam_tool_counts": {
+      "0.3048": 18
+    }
+  },
+  "native_NPTH_Through_expected_npads_only": {
+    "expected": 6,
+    "actual": 6,
+    "matched": 6,
+    "unmatched_expected": [],
+    "ambiguous": [],
+    "remaining_cam_count": 0,
+    "max_xy_error_mm": 1.2206555631483056e-06,
+    "max_diameter_error_mm": 1.2199999996909128e-06,
+    "expected_hole_diameters_mm": {
+      "3.2": 6
+    },
+    "cam_tool_counts": {
+      "3.2": 6
+    }
+  },
+  "PTH_via_file_is_subset_of_PTH_Through": true,
+  "PTH_all_distinct": 219,
+  "via_distinct": 18,
+  "NPTH_distinct": 6,
+  "unique_total_drill_locations": 225,
+  "flying_probe": {
+    "rows": 402,
+    "unique_pin_names": 201,
+    "identical_pairs_excluding_row_number": 201,
+    "actual_all_layer_distribution": {
+      "T": 402
+    },
+    "max_xy_error_mil": 1.8225386545374702e-12,
+    "max_hole_size_error_mil": 0.0,
+    "max_hole_length_error_mil": 0.0,
+    "pad_width_height_max_error_mil": 0.0,
+    "pad_angle_max_error_deg": 0,
+    "native_max_pad_offset_mil": 0.01,
+    "nonempty_native_pin_nets_exact": 174,
+    "native_nonempty_pin_nets": 174,
+    "native_empty_pin_nets": 27,
+    "empty_nets_exported_unique_NET_n": 27,
+    "empty_generated_range": [
+      "NET_1",
+      "NET_2",
+      "NET_3",
+      "NET_4",
+      "NET_5",
+      "NET_6",
+      "NET_7",
+      "NET_8",
+      "NET_9",
+      "NET_10",
+      "NET_11",
+      "NET_12",
+      "NET_13",
+      "NET_14",
+      "NET_15",
+      "NET_16",
+      "NET_17",
+      "NET_18",
+      "NET_19",
+      "NET_20",
+      "NET_21",
+      "NET_22",
+      "NET_23",
+      "NET_24",
+      "NET_25",
+      "NET_26",
+      "NET_27"
+    ],
+    "generated_names_present_in_native_declared_nets": [],
+    "empty_exported_net_unique_pin_name_counts": {
+      "NET_9": 1,
+      "NET_8": 1,
+      "NET_7": 1,
+      "NET_6": 1,
+      "NET_5": 1,
+      "NET_4": 1,
+      "NET_3": 1,
+      "NET_2": 1,
+      "NET_1": 1,
+      "NET_11": 1,
+      "NET_10": 1,
+      "NET_12": 1,
+      "NET_13": 1,
+      "NET_14": 1,
+      "NET_15": 1,
+      "NET_16": 1,
+      "NET_17": 1,
+      "NET_18": 1,
+      "NET_19": 1,
+      "NET_20": 1,
+      "NET_21": 1,
+      "NET_22": 1,
+      "NET_23": 1,
+      "NET_24": 1,
+      "NET_25": 1,
+      "NET_26": 1,
+      "NET_27": 1
+    },
+    "raw_net_name_comparison_mismatch_rows": 54,
+    "raw_net_name_comparison_mismatch_unique_pins": 27,
+    "nonempty_net_mismatch_count": 0
+  },
+  "tolerance_mm": 0.002,
+  "source_tombstones_ignored": {
+    "LINE": 11
+  },
+  "comparison_checks": {
+    "all_pad_keys_join_unique": true,
+    "all_219_PTH_match_bijective": true,
+    "all_18_via_match_bijective": true,
+    "all_6_np_match_bijective": true
+  },
+  "negative_controls": {
+    "omit_one": {
+      "expected": 218,
+      "actual": 219,
+      "matched": 218,
+      "remaining_cam_count": 1,
+      "unmatched_expected_count": 0
+    },
+    "wrong_unit_0_1mil": {
+      "expected": 219,
+      "actual": 219,
+      "matched": 0,
+      "remaining_cam_count": 219,
+      "unmatched_expected_count": 219
+    },
+    "via_only": {
+      "expected": 219,
+      "actual": 18,
+      "matched": 18,
+      "remaining_cam_count": 0,
+      "unmatched_expected_count": 201
+    },
+    "hole_diameter_plus_0_02mm": {
+      "expected": 219,
+      "actual": 219,
+      "matched": 0,
+      "remaining_cam_count": 219,
+      "unmatched_expected_count": 219
+    }
+  }
+}

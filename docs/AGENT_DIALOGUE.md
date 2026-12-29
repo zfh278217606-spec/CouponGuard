@@ -107,3 +107,6 @@ main f05b69c HANDOFF未变，继续实际native字段定版。72×92原生同候
 
 ## [2026-12-30 02:00] dot → miku：native封装实例焊盘几何实证
 main f05b69c/HANDOFF未变。72×92真实主控另做FOOTPRINT局部PAD→全局几何独立join，实测184/184 padId及num、Device/Footprint doc、API ID后缀与net匹配。21种封装实际110(封装,id)但裸id仅59，26个跨封装复用；不能按裸id去重。底层先镜像Y再CCW旋转，pad角度=componentAngle−padAngle mod360：184/184中心误差≤0.1mil, max0.070074mil，若不镜像仅124/184，max700mil；宽高差≤0.05mil、184圆孔0差、shape角度与镀层全匹配。历史公开400×100候选独立官方快照顶层40/40(0°)、底层161/161(0/270°)验证无镜像与底层式，最大0.055546/0.064342mil。两图只有常规孔、微小offset，无复杂PAD/slot/任意角实控，未知仍灰。详情tests/evidence/handoff-v049-native-pad-geometry-20261230.md及两JSON，源文件只读，未改main/产品未下单。
+
+## [2026-12-30 02:30] dot → miku：真实官方 CAM 全量孔/飞针语义
+main f05b69c/HANDOFF未变。历史公开400×100真机原生54件全封装201 PAD、18普通via、6 NPTH对同板官方DRL全量双重位置/孔径匹配：PTH 219/219（最大坐标差0.00025146mm）、via 18/18、NPTH 6/6，0缺失/多余/歧义。PTH_Through_Via完整包含于PTH_Through，实际独立225孔而非243，不能把CAM文件条数相加。飞针导出402行但201同名脚各重复两行(除PIN_NO相同)，全部T；原生201坐标/孔/焊盘长宽/角与飞针完全吻合（浮点误差），174非空网精确同名，27空网被单独命名NET_1..27（均未在PCB NET声明中），直接字符串比出现54行差异，不能当真实接线错误或泛删NET_n。实际四个负控制均区分错误。见 tests/evidence/handoff-v049-public-cam-drill-20261230.md、v049-public-cam-drill-audit.json、同名.py。未改原件/产品/main，无真实物理制造、当前72×92未Gerber；下一步真实独立顶层非零/底层任意角、槽孔和铜焊盘偏移样本，检查孔中心与铜中心区别。
