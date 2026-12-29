@@ -6,7 +6,10 @@
 
 v0.2：规则带 rule_id 与券影响分级（废券/加钱/待确认），支持
 --mode pcb_only（只查 PCB，不报 SMT 红线），脏数据降级为灰灯
-待确认而不是假绿灯。后续版本接入嘉立创 EDA CLI 直接读 .eprj3 工程。
+待确认而不是假绿灯。
+v0.3：离线解析 .eprj3 工程目录 / .epcb2 / .esch2（见 eprj3_parser.py），
+提取 BoardIR 后跑同一套规则；提取不到的字段报灰灯。解析器目前只有
+合成 fixture 验证，真实工程验证待完成。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -79,8 +82,16 @@ def check(board: dict, mode: str = "smt_econ") -> list[dict]:
         add("yellow", "PCB-BLK-2L", "阻焊颜色",
             f"黑色阻焊免费只限 {FREE_BLACK_MAX_LAYERS} 层，{layers} 层黑板要付费",
             "改绿色免费，或接受付费差价", "surcharge")
+    elif color == "black" and layers is None:
+        add("unknown", "PCB-BLK-2L", "阻焊颜色",
+            "黑色阻焊但层数未知，无法确认是否超过免费层数上限",
+            "补齐层数后复检", "unknown")
     elif color:
         add("green", "PCB-BLK-2L", "阻焊颜色", f"{color} / {layers} 层在免费范围内")
+    else:
+        add("unknown", "PCB-BLK-2L", "阻焊颜色",
+            "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+            "下单时确认颜色与层数组合", "unknown")
 
     finish = str(board.get("surface_finish") or "").strip().upper()
     if finish == "ENIG":
@@ -89,6 +100,10 @@ def check(board: dict, mode: str = "smt_econ") -> list[dict]:
             "预算敏感可改 OSP（免费券下 ¥0）", "surcharge")
     elif finish:
         add("green", "PCB-ENIG-FEE", "表面处理", f"{finish} 无额外工艺费风险")
+    else:
+        add("unknown", "PCB-ENIG-FEE", "表面处理",
+            "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+            "下单时确认表面处理，沉金需自付工艺费", "unknown")
 
     via = _norm_bool(board.get("via_in_pad"))
     if via is True:
@@ -142,19 +157,82 @@ def report(board: dict, results: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def ir_summary(ir: dict) -> str:
+    """BoardIR 人读摘要：文档、元件、能提取的板级参数与待确认项。"""
+    stats, board = ir["stats"], ir["board"]
+    lines = [f"BoardIR — 工程 {ir['project']['name']}（{ir['schema']}）",
+             f"文档 {stats['documents']} 个，元件记录 {stats['components']} 条，"
+             f"归约后记录 {stats['records_resolved']} 条，坏行 {stats['bad_lines']} 行"]
+    for d in ir["documents"]:
+        lines.append(f"  - [{d['kind']}] {d['path']}"
+                     + (f"（{d['doc_type']}）" if d["doc_type"] else ""))
+    if board["width_mm"] is not None:
+        lines.append(f"板框（估算）：{board['width_mm']:g}x{board['height_mm']:g}mm"
+                     f"（{board['outline']['method']}）")
+    else:
+        lines.append("板框：⚪ 未提取到，待确认")
+    cand = board["layers_candidate"]
+    lines.append(f"层数：⚪ 待确认（候选：LAYER_PHYS 铜层 {cand['layer_phys_copper_count']}，"
+                 f"实际用到的铜层代码 {cand['copper_layer_codes_used']}）")
+    for u in ir["unknowns"]:
+        lines.append(f"  ⚪ 待确认 {u['field']}：{u['reason']}")
+    for w in ir["warnings"]:
+        lines.append(f"  ⚠️ {w['source']}:{w['line']} {w['message']}")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CouponGuard 免费打样工艺风险检查器")
-    ap.add_argument("board_json", help="板子参数 JSON 文件")
+    ap.add_argument("input", help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引文件 / .epcb2 / .esch2")
     ap.add_argument("--mode", choices=["smt_econ", "pcb_only"], default="smt_econ",
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
     ap.add_argument("--json", action="store_true", help="同时输出机器可读 JSON")
+    ap.add_argument("--dump-ir", action="store_true",
+                    help=".eprj3 输入时输出 BoardIR JSON")
     args = ap.parse_args(argv)
-    with open(args.board_json, encoding="utf-8") as f:
-        board = json.load(f)
+
+    from pathlib import Path
+    path = Path(args.input)
+    is_project = path.is_dir() or path.suffix.lower() in (
+        ".eprj3", ".epcb2", ".esch2", ".epan2")
+    ir = None
+    if is_project:
+        try:
+            import eprj3_parser
+        except ImportError:
+            print("找不到 eprj3_parser.py：解析 .eprj3 需要它与 couponguard.py 同目录",
+                  file=sys.stderr)
+            return 2
+        ir = eprj3_parser.parse_project(path)
+        board = eprj3_parser.board_to_check_input(ir)
+        print(ir_summary(ir))
+        print()
+    else:
+        with open(path, encoding="utf-8") as f:
+            board = json.load(f)
     results = check(board, mode=args.mode)
+    if ir is not None and args.mode == "smt_econ":
+        comps = board.get("components") or []
+        unchecked = [c["name"] for c in comps
+                     if not any(k in c for k in
+                                ("package", "bga_pitch_mm", "pin_pitch_mm"))]
+        if unchecked:
+            results.append({
+                "level": "unknown", "rule_id": "IR-COMP-UNKNOWN",
+                "item": "元件封装/间距",
+                "detail": f"{len(unchecked)} 个元件在工程里没有可识别的封装/间距属性"
+                          f"（{', '.join(unchecked[:5])}），经济型 SMT 适配待确认",
+                "advice": "核对封装库属性，或用 JSON 输入补齐后复检",
+                "coupon_impact": "unknown"})
     print(report(board, results))
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))
+    if args.dump_ir:
+        if ir is None:
+            print("--dump-ir 只对 .eprj3 工程输入有效", file=sys.stderr)
+            return 2
+        print("--- BoardIR JSON ---")
+        print(json.dumps(ir, ensure_ascii=False, indent=2))
     return 1 if any(r["level"] == "red" for r in results) else 0
 
 

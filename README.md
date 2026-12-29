@@ -6,16 +6,53 @@
 普通板布不出内圈线，被迫盘中孔/HDI，券失效、SMT 还要升标准型；沉金券不覆盖
 沉金工艺费；黑色阻焊免费只限 2 层；经济型 SMT 不支持 ≤0.4mm BGA、
 <0.4mm 引脚间距、<0402 元件。CouponGuard 把这些限制做成下单前自动检查，
-输出红/黄/绿分级的中文报告和替代建议（如换 QFN 封装）。
+输出红/黄/绿/灰分级的中文报告和替代建议（如换 QFN 封装）。
+提取不到的数据报 ⚪ 待确认，绝不给假绿灯。
 
 ## 用法
+
+板子参数 JSON（手动填参数）：
 
 ```bash
 python3 couponguard.py examples/bga-trap.json
 ```
 
-输入为板子参数 JSON（板框尺寸、层数、阻焊色、表面处理、元件封装/间距）；
-后续版本接入嘉立创 EDA CLI，直接读取 .eprj3 工程自动提取参数。
+嘉立创 EDA 专业版 `.eprj3` 工程（v0.3 离线解析器原型，纯标准库零依赖）：
+
+```bash
+python3 couponguard.py <工程目录>            # 或 .eprj3 索引文件 / 单个 .epcb2 / .esch2
+python3 couponguard.py <工程目录> --dump-ir  # 附带输出 BoardIR JSON
+python3 couponguard.py <工程目录> --mode pcb_only
+```
+
+解析器按官方格式规范读工程：`.eprj3` 是文件夹化工程（`sch/` 原理图、
+`pcb/` PCB、`panel/` 面板），源码每行一条
+`{"type":...,"ticket":N,"id":...}||{字段}|` 记录，追加日志式存储，
+同 id 按 ticket 大者归约、空内层为删除。坏行计数告警不崩溃。
+格式规范：<https://prodocs.lceda.cn/en/format/index/>；
+官方 CLI 文档：<https://prodocs.lceda.cn/cn/api/guide/cli.html>
+
+### BoardIR
+
+解析结果先归一成 BoardIR（`couponguard.board_ir/0.3-prototype`），
+再喂给同一套检查规则：
+
+- `project`：工程名、根目录、`.eprj3` 索引文件
+- `documents`：sch/pcb/panel 文档清单，含记录类型计数、坏行/删除/被覆盖行数
+- `components`：元件清单（位号、封装、器件名、全部 ATTR 属性、来源文档）
+- `board`：板框尺寸（BOARD_OUTLINE POLY 中心线包围盒，mil→mm 估算）、
+  层数候选值（LAYER_PHYS 铜层数 / 实际用到的铜层代码）
+- `unknowns`：提取不到的字段及原因——层数确定值、阻焊色、表面处理
+  （后两者是下单选项，不在工程文件里）、盘中孔（需几何分析，未判定）
+- `warnings` / `stats`：解析告警与统计
+
+元件的球距/引脚间距只认工程属性里显式写明的 pitch 值，不从封装名猜；
+封装从 Footprint 属性认已知封装 token（如 `R0402`、`BGA-36`）。
+
+> ⚠️ 当前解析器只有**合成 fixture**（`tests/fixtures/synthetic-demo/`，
+> 明确标注非真实导出）验证，**真实 `.eprj3` 工程验证待完成**：
+> 需要一份嘉立创 EDA 专业版真实导出的工程，核对板框 path 形状、
+> 层数计数、ATTR 键名等字段在真实文件中的实际形态。
 
 ## 测试案例
 
@@ -24,6 +61,7 @@ python3 couponguard.py examples/bga-trap.json
 | 正常板 | `examples/normal.json` | 🟢 全绿，免费范围内 |
 | 0.4mm BGA 板 | `examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费自付 |
 | 超尺寸黑板 | `examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费 |
+| 合成 .eprj3 工程 | `tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认 |
 
 ```bash
 python3 -m pytest tests -q
@@ -31,10 +69,23 @@ python3 -m pytest tests -q
 
 ## 验收表
 
-- [x] 3 个测试工程输出正确分级报告（正常 / 0.4mm BGA / 超尺寸黑板）
+- [x] 3 个 JSON 测试工程输出正确分级报告（正常 / 0.4mm BGA / 超尺寸黑板）
 - [x] CLI 一条命令完成检查，报告可复现
-- [ ] 接入嘉立创 EDA CLI 读取 .eprj3 工程
+- [x] .eprj3 离线解析器原型 + BoardIR（合成 fixture 验证）
+- [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态）
+- [ ] 接入嘉立创 EDA CLI（官方 DRC 聚合等）
 - [ ] 演示视频
+
+## v0.3（第 1 周：.eprj3 离线解析器原型）
+
+- 新增 `eprj3_parser.py`：读工程目录 / `.eprj3` 索引 / 单个 `.epcb2`/`.esch2`，
+  容错解析记录行（标准 `head||body|`、空内层删除、纯 JSON 行、坏行计数）
+- 最终一致性归约：同 id 按 ticket 大者胜，删除行移除图元
+- BoardIR 提取：文档清单、元件与 ATTR 属性、板框估算、层数候选、
+  unknowns/warnings 如实标注，`--dump-ir` 输出机器可读 JSON
+- CLI 自动识别输入类型；工程里无封装/间距属性的元件汇总报 ⚪ 待确认
+- `check()` 对缺失的阻焊色/表面处理也报 ⚪ 待确认（此前不报），
+  黑板层数未知同样降级灰灯
 
 ## v0.2（Gemini 审查后修改）
 
