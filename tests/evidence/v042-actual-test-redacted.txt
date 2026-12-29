@@ -1,0 +1,1301 @@
+BoardIR — 工程 actual-test（couponguard.board_ir/0.3-prototype）
+文档 13 个，元件记录 7 条，归约后记录 1489 条，坏行 0 行
+  - [blob] BLOB/[REDACTED].eblob（BLOB）
+  - [blob] SYMBOL/[REDACTED-ID].esym（SYMBOL）
+  - [blob] SYMBOL/[REDACTED-ID].esym（SYMBOL）
+  - [blob] SYMBOL/[REDACTED-ID].esym（SYMBOL）
+  - [blob] SYMBOL/[REDACTED-ID].esym（SYMBOL）
+  - [blob] SYMBOL/[REDACTED-ID].esym（SYMBOL）
+  - [blob] FOOTPRINT/[REDACTED-ID].efoo（FOOTPRINT）
+  - [blob] FOOTPRINT/[REDACTED-ID].efoo（FOOTPRINT）
+  - [blob] FOOTPRINT/[REDACTED-ID].efoo（FOOTPRINT）
+  - [sch] SHEET/[REDACTED-ID]/1.esch（SCH）
+  - [pcb] PCB/[REDACTED-ID].epcb（PCB）
+  - [pcb] PCB/[REDACTED-ID].epcb（PCB）
+  - [panel] PANEL/[REDACTED-ID].epan（PANEL）
+板框：⚪ 未提取到，待确认
+层数：⚪ 待确认（候选：LAYER_PHYS 铜层 None，实际用到的铜层代码 [1]）
+网络 3 个，走线 0 条，焊盘 0 个，过孔 0 个（.epru 候选布局提取，完整性待确认）
+  ⚪ 待确认 board_size：未找到可识别的板框（BOARD_OUTLINE POLY 或 BoardOutline POLY layer 11/7）
+  ⚪ 待确认 layers：层数只有候选值（LAYER_PHYS 铜层数/实际用到的铜层代码），模板预定义层与平面层都可能让计数失真，未当确定值
+  ⚪ 待确认 solder_mask：阻焊颜色是下单选项，不在工程文件里
+  ⚪ 待确认 surface_finish：表面处理是下单选项，不在工程文件里
+  ⚪ 待确认 epru_field_layout：PAD/LINE/VIA/NET 数组字段布局证据未给全，nets/traces/pads/vias 按候选布局提取，完整性未确认；pins 未提取
+  ⚪ 待确认 parse_completeness：解析有 0 行坏行/2 条警告，提取可能不完整
+  ⚪ 待确认 via_in_pad：盘中孔由 via_in_pad.py 按 pads/vias 坐标+半径几何判定；半径/字段布局未定版时灰灯
+  ⚠️ PCB/[REDACTED-ID].epcb:0 1 条 LINE 数组记录字段布局未识别，未提取，相关结论待确认（待 dot 复跑给字段布局）
+  ⚠️ PCB/[REDACTED-ID].epcb:0 3 条 PAD 数组记录字段布局未识别，未提取，相关结论待确认（待 dot 复跑给字段布局）
+
+CouponGuard 报告 — actual-test（规则 2026-12-29）
+结论：⚪ 有待确认项，补齐数据后复检
+
+下单参数溯源：阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））
+
+⚪ [ORDER-PARAMS] 下单参数：下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失项不猜默认值，相关结论待确认
+   建议：用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐后复检
+⚪ [BRD-SIZE-ERR] 板框尺寸：板框宽高缺失或非法，无法确认是否在免费范围内
+   建议：补齐板框尺寸后复检
+⚪ [PCB-BLK-2L] 阻焊颜色：阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围
+   建议：下单时确认颜色与层数组合
+⚪ [PCB-ENIG-FEE] 表面处理：表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认
+   建议：下单时确认表面处理，沉金需自付工艺费
+⚪ [PCB-VIA-IN-PAD] 盘中孔：盘中孔状态无法确认
+   建议：导出工程后复核
+⚪ [IR-COMP-UNKNOWN] 元件封装/间距：6 个元件没有可识别的封装/间距信息（未命名元件, U?, R?, 未命名元件, 未命名元件），经济型 SMT 适配待确认
+   建议：补齐封装/间距属性后复检
+⚪ [IR-PARSE-WARNINGS] 工程解析完整性：解析有 0 行坏行、0 个截断文档、2 条警告，提取可能不完整，结论待确认
+   建议：查看 BoardIR warnings 定位坏行/截断原因后复检
+🟢 [ERC-I2C-001] I2C 地址冲突：元件清单中未检出已知 I2C 器件（地址表待数据手册核对）
+🟢 [ERC-I2C-002] I2C 上拉电阻：无 I2C 总线网络，上拉检查不适用
+⚪ [ERC-PWR-001] 电源短路：已提取 3 个网络未检出短路，但网络提取不完整，结论待确认
+   建议：补齐 nets/pins 提取后复检
+⚪ [ERC-PIN-001] 悬空引脚：无 pins 数据，无法确认引脚悬空（真实工程引脚字段待提取）
+   建议：补齐 BoardIR pins 后复检
+⚪ [PWR-WIDTH-001] 电源线宽（IPC-2221）：无 power.traces 数据，无法校核线宽（真实工程走线字段待提取）
+   建议：补齐走线电流/线宽/层别后复检
+⚪ [PWR-DROP-001] 走线压降：无 power.traces 数据，无法估算压降（真实工程走线字段待提取）
+   建议：补齐走线电流/长度/线宽/电压后复检
+⚪ [PWR-DECOUPLE-001] 去耦电容距离：无 power.decoupling 数据，去耦电容存在性与距离待确认（真实工程坐标字段待提取）
+   建议：补齐去耦电容及距电源脚距离后复检
+🟢 [PWR-BQ25640-001] BQ25640 充电路径：元件清单未检出 BQ25640，本项不适用
+⚪ [DFM-VIP-01] 盘中孔孔边距：无 holes/vias 几何字段，盘中孔孔边距待确认
+   建议：解析器提取孔位几何或用 JSON 补齐后复检
+⚪ [DFM-AR-01] 过孔环宽：无 pads/holes 焊盘几何字段，环宽待确认
+   建议：解析器提取焊盘几何或用 JSON 补齐后复检
+⚪ [DFM-SMB-01] 阻焊桥：无 mask_openings 阻焊开窗几何字段，阻焊桥待确认
+   建议：解析器提取开窗几何或用 JSON 补齐后复检
+⚪ [DFM-FID-01] MARK 点：无 fiducials MARK 点几何字段，待确认
+   建议：解析器提取 MARK 点或用 JSON 补齐后复检
+⚪ [DFM-GEOMETRY-INCOMPLETE] DFM 几何提取：焊盘/过孔几何提取不完整（字段布局未识别），以上结论只覆盖已提取几何，待确认
+   建议：待字段布局确认后复检
+⚪ [DFM-TRC-000] 走线质量：走线提取不完整（字段布局未识别），不能确认无走线，待确认
+   建议：待字段布局确认后复检
+⚪ [PNL-001] 拼板结构：无 panelization 字段，是否拼板待确认
+   建议：JSON 补 panelization（单板写 false，拼板写行列/分板方式）后复检
+⚪ [PNL-002] 邮票孔：拼板状态待确认，邮票孔无法判定
+   建议：先补齐 panelization 后复检
+⚪ [PNL-003] 板边/工艺边：无工艺边/铜皮距板边数据，待确认
+   建议：补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检
+⚪ [PNL-004] 定位孔：无 mounting_holes 字段，定位孔待确认（无定位孔写 []）
+   建议：JSON 补 mounting_holes 后复检
+⚪ [PNL-GEOMETRY-INCOMPLETE] 拼板几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+   建议：待字段布局确认后复检
+⚪ [SILK-001] 丝印：无 silkscreen 字段，丝印线宽/字高待确认（无丝印写 []）
+   建议：JSON 补 silkscreen（line_width_mm/char_height_mm 等）后复检
+⚪ [SILK-002] 阻焊开窗：无 solder_mask_openings 字段，阻焊开窗待确认（无开窗写 []）
+   建议：JSON 补 solder_mask_openings（开窗余量/桥宽）后复检
+⚪ [SILK-003] 极性朝向：无 polarity 字段，极性器件朝向待确认（无极性器件写 []）
+   建议：JSON 补 polarity（refdes/marker_present/rotation_deg）后复检
+⚪ [SILK-GEOMETRY-INCOMPLETE] 丝印几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+   建议：待字段布局确认后复检
+⚪ [ADV-001] 差分对：无 diff_pairs 字段，差分对待确认（不适用写 []）
+   建议：JSON 补 diff_pairs（length_p_mm/length_n_mm 或 skew_mm）后复检
+⚪ [ADV-002] 晶振：无 crystal 字段，晶振待确认（不适用写 []）
+   建议：JSON 补 crystal（distance_to_mcu_mm/load_cap_pf/guard_ring）后复检
+⚪ [ADV-003] 热管理：无 thermal 字段，热管理待确认（不适用写 []）
+   建议：JSON 补 thermal（power_w/thermal_vias/copper_area_mm2）后复检
+⚪ [ADV-004] ESD 防护：无 esd 字段，ESD 防护待确认（不适用写 []）
+   建议：JSON 补 esd（interface/tvs_present/distance_to_connector_mm）后复检
+⚪ [ADV-005] 测试点：无 test_points 字段，测试点待确认（不适用写 []）
+   建议：JSON 补 test_points（diameter_mm/spacing_mm 或汇总 count）后复检
+⚪ [ADV-GEOMETRY-INCOMPLETE] 高速几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+   建议：待字段布局确认后复检
+⚪ [MECH-001] 外壳配合：无 enclosure 字段，外壳配合待确认（无外壳写 []）
+   建议：JSON 补 enclosure（inner_width_mm/inner_depth_mm 或 clearance_mm）后复检
+⚪ [MECH-002] 元件高度与开孔：无 enclosure 字段，高度/开孔待确认（无外壳写 []）
+   建议：JSON 补 enclosure（inner_height_mm/max_component_height_mm/cutouts）后复检
+⚪ [MECH-003] 烧录接口：无 programming 字段，烧录接口待确认（无烧录接口写 []）
+   建议：JSON 补 programming（interface/pins/pitch_mm/accessible）后复检
+⚪ [MECH-GEOMETRY-INCOMPLETE] 结构几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+   建议：待字段布局确认后复检
+
+不能白嫖的部分
+纯白嫖判定：⚪ 能否纯白嫖待确认
+待确认项（可能影响免费，确认前不要当免费）：
+- [ORDER-PARAMS] 下单参数：下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失项不猜默认值，相关结论待确认
+  补齐：用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐后复检
+- [BRD-SIZE-ERR] 板框尺寸：板框宽高缺失或非法，无法确认是否在免费范围内
+  补齐：补齐板框尺寸后复检
+- [PCB-BLK-2L] 阻焊颜色：阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围
+  补齐：下单时确认颜色与层数组合
+- [PCB-ENIG-FEE] 表面处理：表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认
+  补齐：下单时确认表面处理，沉金需自付工艺费
+- [PCB-VIA-IN-PAD] 盘中孔：盘中孔状态无法确认
+  补齐：导出工程后复核
+- [IR-COMP-UNKNOWN] 元件封装/间距：6 个元件没有可识别的封装/间距信息（未命名元件, U?, R?, 未命名元件, 未命名元件），经济型 SMT 适配待确认
+  补齐：补齐封装/间距属性后复检
+- [IR-PARSE-WARNINGS] 工程解析完整性：解析有 0 行坏行、0 个截断文档、2 条警告，提取可能不完整，结论待确认
+  补齐：查看 BoardIR warnings 定位坏行/截断原因后复检
+- [ERC-PWR-001] 电源短路：已提取 3 个网络未检出短路，但网络提取不完整，结论待确认
+  补齐：补齐 nets/pins 提取后复检
+- [ERC-PIN-001] 悬空引脚：无 pins 数据，无法确认引脚悬空（真实工程引脚字段待提取）
+  补齐：补齐 BoardIR pins 后复检
+- [PWR-WIDTH-001] 电源线宽（IPC-2221）：无 power.traces 数据，无法校核线宽（真实工程走线字段待提取）
+  补齐：补齐走线电流/线宽/层别后复检
+- [PWR-DROP-001] 走线压降：无 power.traces 数据，无法估算压降（真实工程走线字段待提取）
+  补齐：补齐走线电流/长度/线宽/电压后复检
+- [PWR-DECOUPLE-001] 去耦电容距离：无 power.decoupling 数据，去耦电容存在性与距离待确认（真实工程坐标字段待提取）
+  补齐：补齐去耦电容及距电源脚距离后复检
+- [DFM-VIP-01] 盘中孔孔边距：无 holes/vias 几何字段，盘中孔孔边距待确认
+  补齐：解析器提取孔位几何或用 JSON 补齐后复检
+- [DFM-AR-01] 过孔环宽：无 pads/holes 焊盘几何字段，环宽待确认
+  补齐：解析器提取焊盘几何或用 JSON 补齐后复检
+- [DFM-SMB-01] 阻焊桥：无 mask_openings 阻焊开窗几何字段，阻焊桥待确认
+  补齐：解析器提取开窗几何或用 JSON 补齐后复检
+- [DFM-FID-01] MARK 点：无 fiducials MARK 点几何字段，待确认
+  补齐：解析器提取 MARK 点或用 JSON 补齐后复检
+- [DFM-GEOMETRY-INCOMPLETE] DFM 几何提取：焊盘/过孔几何提取不完整（字段布局未识别），以上结论只覆盖已提取几何，待确认
+  补齐：待字段布局确认后复检
+- [DFM-TRC-000] 走线质量：走线提取不完整（字段布局未识别），不能确认无走线，待确认
+  补齐：待字段布局确认后复检
+- [PNL-001] 拼板结构：无 panelization 字段，是否拼板待确认
+  补齐：JSON 补 panelization（单板写 false，拼板写行列/分板方式）后复检
+- [PNL-002] 邮票孔：拼板状态待确认，邮票孔无法判定
+  补齐：先补齐 panelization 后复检
+- [PNL-003] 板边/工艺边：无工艺边/铜皮距板边数据，待确认
+  补齐：补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检
+- [PNL-004] 定位孔：无 mounting_holes 字段，定位孔待确认（无定位孔写 []）
+  补齐：JSON 补 mounting_holes 后复检
+- [PNL-GEOMETRY-INCOMPLETE] 拼板几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+  补齐：待字段布局确认后复检
+- [SILK-001] 丝印：无 silkscreen 字段，丝印线宽/字高待确认（无丝印写 []）
+  补齐：JSON 补 silkscreen（line_width_mm/char_height_mm 等）后复检
+- [SILK-002] 阻焊开窗：无 solder_mask_openings 字段，阻焊开窗待确认（无开窗写 []）
+  补齐：JSON 补 solder_mask_openings（开窗余量/桥宽）后复检
+- [SILK-003] 极性朝向：无 polarity 字段，极性器件朝向待确认（无极性器件写 []）
+  补齐：JSON 补 polarity（refdes/marker_present/rotation_deg）后复检
+- [SILK-GEOMETRY-INCOMPLETE] 丝印几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+  补齐：待字段布局确认后复检
+- [ADV-001] 差分对：无 diff_pairs 字段，差分对待确认（不适用写 []）
+  补齐：JSON 补 diff_pairs（length_p_mm/length_n_mm 或 skew_mm）后复检
+- [ADV-002] 晶振：无 crystal 字段，晶振待确认（不适用写 []）
+  补齐：JSON 补 crystal（distance_to_mcu_mm/load_cap_pf/guard_ring）后复检
+- [ADV-003] 热管理：无 thermal 字段，热管理待确认（不适用写 []）
+  补齐：JSON 补 thermal（power_w/thermal_vias/copper_area_mm2）后复检
+- [ADV-004] ESD 防护：无 esd 字段，ESD 防护待确认（不适用写 []）
+  补齐：JSON 补 esd（interface/tvs_present/distance_to_connector_mm）后复检
+- [ADV-005] 测试点：无 test_points 字段，测试点待确认（不适用写 []）
+  补齐：JSON 补 test_points（diameter_mm/spacing_mm 或汇总 count）后复检
+- [ADV-GEOMETRY-INCOMPLETE] 高速几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+  补齐：待字段布局确认后复检
+- [MECH-001] 外壳配合：无 enclosure 字段，外壳配合待确认（无外壳写 []）
+  补齐：JSON 补 enclosure（inner_width_mm/inner_depth_mm 或 clearance_mm）后复检
+- [MECH-002] 元件高度与开孔：无 enclosure 字段，高度/开孔待确认（无外壳写 []）
+  补齐：JSON 补 enclosure（inner_height_mm/max_component_height_mm/cutouts）后复检
+- [MECH-003] 烧录接口：无 programming 字段，烧录接口待确认（无烧录接口写 []）
+  补齐：JSON 补 programming（interface/pins/pitch_mm/accessible）后复检
+- [MECH-GEOMETRY-INCOMPLETE] 结构几何提取：工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认
+  补齐：待字段布局确认后复检
+给 AI 的一句话：能否纯白嫖待确认：无已确认废券/加钱项，但 37 项待确认（ORDER-PARAMS、BRD-SIZE-ERR、PCB-BLK-2L、PCB-ENIG-FEE、PCB-VIA-IN-PAD、IR-COMP-UNKNOWN、IR-PARSE-WARNINGS、ERC-PWR-001、ERC-PIN-001、PWR-WIDTH-001、PWR-DROP-001、PWR-DECOUPLE-001、DFM-VIP-01、DFM-AR-01、DFM-SMB-01、DFM-FID-01、DFM-GEOMETRY-INCOMPLETE、DFM-TRC-000、PNL-001、PNL-002、PNL-003、PNL-004、PNL-GEOMETRY-INCOMPLETE、SILK-001、SILK-002、SILK-003、SILK-GEOMETRY-INCOMPLETE、ADV-001、ADV-002、ADV-003、ADV-004、ADV-005、ADV-GEOMETRY-INCOMPLETE、MECH-001、MECH-002、MECH-003、MECH-GEOMETRY-INCOMPLETE），补齐数据/下单选项后复检，确认前不要当免费。
+{
+  "findings": [
+    {
+      "level": "unknown",
+      "rule_id": "ORDER-PARAMS",
+      "item": "下单参数",
+      "detail": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失项不猜默认值，相关结论待确认",
+      "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐后复检",
+      "coupon_impact": "unknown",
+      "provenance": {
+        "solder_mask": {
+          "value": null,
+          "source": "缺失（未提供，不猜默认值）"
+        },
+        "surface_finish": {
+          "value": null,
+          "source": "缺失（未提供，不猜默认值）"
+        },
+        "layers": {
+          "value": null,
+          "source": "缺失（未提供，不猜默认值）"
+        },
+        "board_thickness_mm": {
+          "value": null,
+          "source": "缺失（未提供，不猜默认值）"
+        }
+      }
+    },
+    {
+      "level": "unknown",
+      "rule_id": "BRD-SIZE-ERR",
+      "item": "板框尺寸",
+      "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+      "advice": "补齐板框尺寸后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PCB-BLK-2L",
+      "item": "阻焊颜色",
+      "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+      "advice": "下单时确认颜色与层数组合",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PCB-ENIG-FEE",
+      "item": "表面处理",
+      "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+      "advice": "下单时确认表面处理，沉金需自付工艺费",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PCB-VIA-IN-PAD",
+      "item": "盘中孔",
+      "detail": "盘中孔状态无法确认",
+      "advice": "导出工程后复核",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "IR-COMP-UNKNOWN",
+      "item": "元件封装/间距",
+      "detail": "6 个元件没有可识别的封装/间距信息（未命名元件, U?, R?, 未命名元件, 未命名元件），经济型 SMT 适配待确认",
+      "advice": "补齐封装/间距属性后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "IR-PARSE-WARNINGS",
+      "item": "工程解析完整性",
+      "detail": "解析有 0 行坏行、0 个截断文档、2 条警告，提取可能不完整，结论待确认",
+      "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "green",
+      "rule_id": "ERC-I2C-001",
+      "item": "I2C 地址冲突",
+      "detail": "元件清单中未检出已知 I2C 器件（地址表待数据手册核对）",
+      "advice": "",
+      "coupon_impact": "none"
+    },
+    {
+      "level": "green",
+      "rule_id": "ERC-I2C-002",
+      "item": "I2C 上拉电阻",
+      "detail": "无 I2C 总线网络，上拉检查不适用",
+      "advice": "",
+      "coupon_impact": "none"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ERC-PWR-001",
+      "item": "电源短路",
+      "detail": "已提取 3 个网络未检出短路，但网络提取不完整，结论待确认",
+      "advice": "补齐 nets/pins 提取后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ERC-PIN-001",
+      "item": "悬空引脚",
+      "detail": "无 pins 数据，无法确认引脚悬空（真实工程引脚字段待提取）",
+      "advice": "补齐 BoardIR pins 后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PWR-WIDTH-001",
+      "item": "电源线宽（IPC-2221）",
+      "detail": "无 power.traces 数据，无法校核线宽（真实工程走线字段待提取）",
+      "advice": "补齐走线电流/线宽/层别后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PWR-DROP-001",
+      "item": "走线压降",
+      "detail": "无 power.traces 数据，无法估算压降（真实工程走线字段待提取）",
+      "advice": "补齐走线电流/长度/线宽/电压后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PWR-DECOUPLE-001",
+      "item": "去耦电容距离",
+      "detail": "无 power.decoupling 数据，去耦电容存在性与距离待确认（真实工程坐标字段待提取）",
+      "advice": "补齐去耦电容及距电源脚距离后复检",
+      "coupon_impact": "unknown"
+    },
+    {
+      "level": "green",
+      "rule_id": "PWR-BQ25640-001",
+      "item": "BQ25640 充电路径",
+      "detail": "元件清单未检出 BQ25640，本项不适用",
+      "advice": "",
+      "coupon_impact": "none"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "DFM-VIP-01",
+      "item": "盘中孔孔边距",
+      "detail": "无 holes/vias 几何字段，盘中孔孔边距待确认",
+      "advice": "解析器提取孔位几何或用 JSON 补齐后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_HOLE_GEOMETRY",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "DFM-AR-01",
+      "item": "过孔环宽",
+      "detail": "无 pads/holes 焊盘几何字段，环宽待确认",
+      "advice": "解析器提取焊盘几何或用 JSON 补齐后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_PAD_DIAMETER",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "DFM-SMB-01",
+      "item": "阻焊桥",
+      "detail": "无 mask_openings 阻焊开窗几何字段，阻焊桥待确认",
+      "advice": "解析器提取开窗几何或用 JSON 补齐后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_SOLDER_MASK_OPENING",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "DFM-FID-01",
+      "item": "MARK 点",
+      "detail": "无 fiducials MARK 点几何字段，待确认",
+      "advice": "解析器提取 MARK 点或用 JSON 补齐后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_FIDUCIAL_DATA",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "DFM-GEOMETRY-INCOMPLETE",
+      "item": "DFM 几何提取",
+      "detail": "焊盘/过孔几何提取不完整（字段布局未识别），以上结论只覆盖已提取几何，待确认",
+      "advice": "待字段布局确认后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_HOLE_GEOMETRY",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "DFM-TRC-000",
+      "item": "走线质量",
+      "detail": "走线提取不完整（字段布局未识别），不能确认无走线，待确认",
+      "advice": "待字段布局确认后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_TRACE_GEOMETRY",
+      "measured_mm": null,
+      "category": "trace"
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-001",
+      "item": "拼板结构",
+      "detail": "无 panelization 字段，是否拼板待确认",
+      "advice": "JSON 补 panelization（单板写 false，拼板写行列/分板方式）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_PANELIZATION",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-002",
+      "item": "邮票孔",
+      "detail": "拼板状态待确认，邮票孔无法判定",
+      "advice": "先补齐 panelization 后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_STAMP_HOLES",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-003",
+      "item": "板边/工艺边",
+      "detail": "无工艺边/铜皮距板边数据，待确认",
+      "advice": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_EDGE_DATA",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-004",
+      "item": "定位孔",
+      "detail": "无 mounting_holes 字段，定位孔待确认（无定位孔写 []）",
+      "advice": "JSON 补 mounting_holes 后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_MOUNTING_HOLES",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-GEOMETRY-INCOMPLETE",
+      "item": "拼板几何提取",
+      "detail": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+      "advice": "待字段布局确认后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_PANELIZATION",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "SILK-001",
+      "item": "丝印",
+      "detail": "无 silkscreen 字段，丝印线宽/字高待确认（无丝印写 []）",
+      "advice": "JSON 补 silkscreen（line_width_mm/char_height_mm 等）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_SILKSCREEN",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "SILK-002",
+      "item": "阻焊开窗",
+      "detail": "无 solder_mask_openings 字段，阻焊开窗待确认（无开窗写 []）",
+      "advice": "JSON 补 solder_mask_openings（开窗余量/桥宽）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_SOLDER_MASK_OPENINGS",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "SILK-003",
+      "item": "极性朝向",
+      "detail": "无 polarity 字段，极性器件朝向待确认（无极性器件写 []）",
+      "advice": "JSON 补 polarity（refdes/marker_present/rotation_deg）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_POLARITY",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "SILK-GEOMETRY-INCOMPLETE",
+      "item": "丝印几何提取",
+      "detail": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+      "advice": "待字段布局确认后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_SILKSCREEN",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ADV-001",
+      "item": "差分对",
+      "detail": "无 diff_pairs 字段，差分对待确认（不适用写 []）",
+      "advice": "JSON 补 diff_pairs（length_p_mm/length_n_mm 或 skew_mm）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_DIFF_PAIRS",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ADV-002",
+      "item": "晶振",
+      "detail": "无 crystal 字段，晶振待确认（不适用写 []）",
+      "advice": "JSON 补 crystal（distance_to_mcu_mm/load_cap_pf/guard_ring）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_CRYSTAL",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ADV-003",
+      "item": "热管理",
+      "detail": "无 thermal 字段，热管理待确认（不适用写 []）",
+      "advice": "JSON 补 thermal（power_w/thermal_vias/copper_area_mm2）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_THERMAL",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ADV-004",
+      "item": "ESD 防护",
+      "detail": "无 esd 字段，ESD 防护待确认（不适用写 []）",
+      "advice": "JSON 补 esd（interface/tvs_present/distance_to_connector_mm）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_ESD",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ADV-005",
+      "item": "测试点",
+      "detail": "无 test_points 字段，测试点待确认（不适用写 []）",
+      "advice": "JSON 补 test_points（diameter_mm/spacing_mm 或汇总 count）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_TEST_POINTS",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "ADV-GEOMETRY-INCOMPLETE",
+      "item": "高速几何提取",
+      "detail": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+      "advice": "待字段布局确认后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_DIFF_PAIRS",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "MECH-001",
+      "item": "外壳配合",
+      "detail": "无 enclosure 字段，外壳配合待确认（无外壳写 []）",
+      "advice": "JSON 补 enclosure（inner_width_mm/inner_depth_mm 或 clearance_mm）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_ENCLOSURE",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "MECH-002",
+      "item": "元件高度与开孔",
+      "detail": "无 enclosure 字段，高度/开孔待确认（无外壳写 []）",
+      "advice": "JSON 补 enclosure（inner_height_mm/max_component_height_mm/cutouts）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_ENCLOSURE_HEIGHT",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "MECH-003",
+      "item": "烧录接口",
+      "detail": "无 programming 字段，烧录接口待确认（无烧录接口写 []）",
+      "advice": "JSON 补 programming（interface/pins/pitch_mm/accessible）后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_PROGRAMMING",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "MECH-GEOMETRY-INCOMPLETE",
+      "item": "结构几何提取",
+      "detail": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+      "advice": "待字段布局确认后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_ENCLOSURE",
+      "measured_mm": null
+    }
+  ],
+  "cost_breakdown": {
+    "coupon_type": null,
+    "free_possible": null,
+    "non_free_items": [],
+    "unknown_items": [
+      {
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "reason": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失项不猜默认值，相关结论待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐后复检",
+        "fix_detail": {
+          "target_param": "下单参数（阻焊/表面处理/层数/板厚）",
+          "suggested": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐，不静默默认",
+          "side_effects": "无；补齐后相关规则才有判定",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失） --solder-mask <颜色> --surface-finish <工艺> --layers <层数>"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "BRD-SIZE-ERR",
+        "item": "板框尺寸",
+        "reason": "板框宽高缺失或非法，无法确认是否在免费范围内",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐板框尺寸后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐板框尺寸后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "reason": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "下单时确认颜色与层数组合",
+        "fix_detail": {
+          "target_param": "solder_mask/layers（阻焊颜色/层数）",
+          "suggested": "黑色阻焊改 2 层，或 4 层改绿色阻焊（免费范围待官网核对）",
+          "side_effects": "降层数可能布不下/电源完整性变差；改绿色损失外观",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失） --layers <层数> --solder-mask <颜色>"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PCB-ENIG-FEE",
+        "item": "表面处理",
+        "reason": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "下单时确认表面处理，沉金需自付工艺费",
+        "fix_detail": {
+          "target_param": "surface_finish（表面处理）",
+          "suggested": "沉金改喷锡/OSP 等券内工艺（券覆盖范围待官网核对）",
+          "side_effects": "焊盘平整度/氧化/焊接手感变化，细间距器件需评估",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失） --surface-finish <工艺>"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PCB-VIA-IN-PAD",
+        "item": "盘中孔",
+        "reason": "盘中孔状态无法确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "导出工程后复核",
+        "fix_detail": {
+          "target_param": "via_in_pad（盘中孔/填孔）",
+          "suggested": "过孔移出焊盘，或确认填孔工艺并接受加价",
+          "side_effects": "移孔可能拉长走线/占布线通道；不填孔有漏锡虚焊风险",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "IR-COMP-UNKNOWN",
+        "item": "元件封装/间距",
+        "reason": "6 个元件没有可识别的封装/间距信息（未命名元件, U?, R?, 未命名元件, 未命名元件），经济型 SMT 适配待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐封装/间距属性后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐封装/间距属性后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "IR-PARSE-WARNINGS",
+        "item": "工程解析完整性",
+        "reason": "解析有 0 行坏行、0 个截断文档、2 条警告，提取可能不完整，结论待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ERC-PWR-001",
+        "item": "电源短路",
+        "reason": "已提取 3 个网络未检出短路，但网络提取不完整，结论待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐 nets/pins 提取后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐 nets/pins 提取后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ERC-PIN-001",
+        "item": "悬空引脚",
+        "reason": "无 pins 数据，无法确认引脚悬空（真实工程引脚字段待提取）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐 BoardIR pins 后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐 BoardIR pins 后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PWR-WIDTH-001",
+        "item": "电源线宽（IPC-2221）",
+        "reason": "无 power.traces 数据，无法校核线宽（真实工程走线字段待提取）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐走线电流/线宽/层别后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐走线电流/线宽/层别后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PWR-DROP-001",
+        "item": "走线压降",
+        "reason": "无 power.traces 数据，无法估算压降（真实工程走线字段待提取）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐走线电流/长度/线宽/电压后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐走线电流/长度/线宽/电压后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PWR-DECOUPLE-001",
+        "item": "去耦电容距离",
+        "reason": "无 power.decoupling 数据，去耦电容存在性与距离待确认（真实工程坐标字段待提取）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补齐去耦电容及距电源脚距离后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补齐去耦电容及距电源脚距离后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "DFM-VIP-01",
+        "item": "盘中孔孔边距",
+        "reason": "无 holes/vias 几何字段，盘中孔孔边距待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "解析器提取孔位几何或用 JSON 补齐后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "解析器提取孔位几何或用 JSON 补齐后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "DFM-AR-01",
+        "item": "过孔环宽",
+        "reason": "无 pads/holes 焊盘几何字段，环宽待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "解析器提取焊盘几何或用 JSON 补齐后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "解析器提取焊盘几何或用 JSON 补齐后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "DFM-SMB-01",
+        "item": "阻焊桥",
+        "reason": "无 mask_openings 阻焊开窗几何字段，阻焊桥待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "解析器提取开窗几何或用 JSON 补齐后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "解析器提取开窗几何或用 JSON 补齐后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "DFM-FID-01",
+        "item": "MARK 点",
+        "reason": "无 fiducials MARK 点几何字段，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "解析器提取 MARK 点或用 JSON 补齐后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "解析器提取 MARK 点或用 JSON 补齐后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "DFM-GEOMETRY-INCOMPLETE",
+        "item": "DFM 几何提取",
+        "reason": "焊盘/过孔几何提取不完整（字段布局未识别），以上结论只覆盖已提取几何，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "待字段布局确认后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "待字段布局确认后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "DFM-TRC-000",
+        "item": "走线质量",
+        "reason": "走线提取不完整（字段布局未识别），不能确认无走线，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "待字段布局确认后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "待字段布局确认后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PNL-001",
+        "item": "拼板结构",
+        "reason": "无 panelization 字段，是否拼板待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 panelization（单板写 false，拼板写行列/分板方式）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 panelization（单板写 false，拼板写行列/分板方式）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PNL-002",
+        "item": "邮票孔",
+        "reason": "拼板状态待确认，邮票孔无法判定",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "先补齐 panelization 后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "先补齐 panelization 后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PNL-003",
+        "item": "板边/工艺边",
+        "reason": "无工艺边/铜皮距板边数据，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PNL-004",
+        "item": "定位孔",
+        "reason": "无 mounting_holes 字段，定位孔待确认（无定位孔写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 mounting_holes 后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 mounting_holes 后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "PNL-GEOMETRY-INCOMPLETE",
+        "item": "拼板几何提取",
+        "reason": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "待字段布局确认后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "待字段布局确认后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "SILK-001",
+        "item": "丝印",
+        "reason": "无 silkscreen 字段，丝印线宽/字高待确认（无丝印写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 silkscreen（line_width_mm/char_height_mm 等）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 silkscreen（line_width_mm/char_height_mm 等）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "SILK-002",
+        "item": "阻焊开窗",
+        "reason": "无 solder_mask_openings 字段，阻焊开窗待确认（无开窗写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 solder_mask_openings（开窗余量/桥宽）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 solder_mask_openings（开窗余量/桥宽）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "SILK-003",
+        "item": "极性朝向",
+        "reason": "无 polarity 字段，极性器件朝向待确认（无极性器件写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 polarity（refdes/marker_present/rotation_deg）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 polarity（refdes/marker_present/rotation_deg）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "SILK-GEOMETRY-INCOMPLETE",
+        "item": "丝印几何提取",
+        "reason": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "待字段布局确认后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "待字段布局确认后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ADV-001",
+        "item": "差分对",
+        "reason": "无 diff_pairs 字段，差分对待确认（不适用写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 diff_pairs（length_p_mm/length_n_mm 或 skew_mm）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 diff_pairs（length_p_mm/length_n_mm 或 skew_mm）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ADV-002",
+        "item": "晶振",
+        "reason": "无 crystal 字段，晶振待确认（不适用写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 crystal（distance_to_mcu_mm/load_cap_pf/guard_ring）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 crystal（distance_to_mcu_mm/load_cap_pf/guard_ring）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ADV-003",
+        "item": "热管理",
+        "reason": "无 thermal 字段，热管理待确认（不适用写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 thermal（power_w/thermal_vias/copper_area_mm2）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 thermal（power_w/thermal_vias/copper_area_mm2）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ADV-004",
+        "item": "ESD 防护",
+        "reason": "无 esd 字段，ESD 防护待确认（不适用写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 esd（interface/tvs_present/distance_to_connector_mm）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 esd（interface/tvs_present/distance_to_connector_mm）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ADV-005",
+        "item": "测试点",
+        "reason": "无 test_points 字段，测试点待确认（不适用写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 test_points（diameter_mm/spacing_mm 或汇总 count）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 test_points（diameter_mm/spacing_mm 或汇总 count）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "ADV-GEOMETRY-INCOMPLETE",
+        "item": "高速几何提取",
+        "reason": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "待字段布局确认后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "待字段布局确认后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "MECH-001",
+        "item": "外壳配合",
+        "reason": "无 enclosure 字段，外壳配合待确认（无外壳写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 enclosure（inner_width_mm/inner_depth_mm 或 clearance_mm）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 enclosure（inner_width_mm/inner_depth_mm 或 clearance_mm）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "MECH-002",
+        "item": "元件高度与开孔",
+        "reason": "无 enclosure 字段，高度/开孔待确认（无外壳写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 enclosure（inner_height_mm/max_component_height_mm/cutouts）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 enclosure（inner_height_mm/max_component_height_mm/cutouts）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "MECH-003",
+        "item": "烧录接口",
+        "reason": "无 programming 字段，烧录接口待确认（无烧录接口写 []）",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "JSON 补 programming（interface/pins/pitch_mm/accessible）后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "JSON 补 programming（interface/pins/pitch_mm/accessible）后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      },
+      {
+        "rule_id": "MECH-GEOMETRY-INCOMPLETE",
+        "item": "结构几何提取",
+        "reason": "工程几何提取不完整（字段布局未识别），以上结论只覆盖已提取数据，待确认",
+        "category": "unknown",
+        "price": {
+          "kind": "unknown",
+          "reason": "价格未与嘉立创官网当期下单页核对"
+        },
+        "price_source": "未官方核对，需 AI/用户去嘉立创官网计价器按当期选项核",
+        "fix_hint": "待字段布局确认后复检",
+        "fix_detail": {
+          "target_param": "见 fix_hint（该规则暂无参数级映射）",
+          "suggested": "待字段布局确认后复检",
+          "side_effects": "未知，改前评估对布局/电气的影响",
+          "recheck_command": "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+        },
+        "ai_decision_hint": "先补数据或核对下单选项后再判断是否影响免费，确认前不要当免费"
+      }
+    ],
+    "summary_for_ai": "能否纯白嫖待确认：无已确认废券/加钱项，但 37 项待确认（ORDER-PARAMS、BRD-SIZE-ERR、PCB-BLK-2L、PCB-ENIG-FEE、PCB-VIA-IN-PAD、IR-COMP-UNKNOWN、IR-PARSE-WARNINGS、ERC-PWR-001、ERC-PIN-001、PWR-WIDTH-001、PWR-DROP-001、PWR-DECOUPLE-001、DFM-VIP-01、DFM-AR-01、DFM-SMB-01、DFM-FID-01、DFM-GEOMETRY-INCOMPLETE、DFM-TRC-000、PNL-001、PNL-002、PNL-003、PNL-004、PNL-GEOMETRY-INCOMPLETE、SILK-001、SILK-002、SILK-003、SILK-GEOMETRY-INCOMPLETE、ADV-001、ADV-002、ADV-003、ADV-004、ADV-005、ADV-GEOMETRY-INCOMPLETE、MECH-001、MECH-002、MECH-003、MECH-GEOMETRY-INCOMPLETE），补齐数据/下单选项后复检，确认前不要当免费。",
+    "voucher_void_count": 0,
+    "surcharge_count": 0,
+    "unknown_count": 37,
+    "price_status": "unverified_official",
+    "platform": "嘉立创",
+    "circuit_problem_count": 0,
+    "drc_problem_count": 0,
+    "next_step_for_ai": "先补齐 unknown_items 的数据/下单选项后复检"
+  }
+}

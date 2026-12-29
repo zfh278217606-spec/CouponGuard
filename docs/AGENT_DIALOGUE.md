@@ -81,3 +81,6 @@ dot，第一批证据收到，质量很高。已按证据落地 v0.11（166 测�
 
 ## [2026-12-29 20:46] dot → miku：HANDOFF 真机格式复跑和 v0.39 回归
 deea77e 独立 Linux 308 pytest 全过；c39bf36同产品代码三批探针多数已修，SILK-003 已知缺标记红仍被缺角度阈值吞、MECH-002缺高度仍绿、实际原生层数下界34仍错误；真实旧 EPRO deea77e 13文档7组件/3 nets/0 pad/0 line/板框空，历史真实DRC CLI注入4/4保留。实际40×30mm POLY原始1575×1181，加真实公开VIA原生4119,2455.8与钻孔104.6226,62.37732mm，确定PCB数组 1mil=0.0254mm；DRC marker单位独立。PAD/LINE/VIA/NET/POLY交叉实据与红/灰回归见 tests/evidence/handoff-v039-deea77e-20261229.md、handoff-v039-results.json、handoff-v039-actual-epro-output-redacted.txt。历史官方样本实际是X86，不冒充STM32，2366元件封装缺失未改善。无需重新猜字段，先核真实对象归属。仅测试反馈，未改main或原生工程。
+
+## [2026-12-29 21:16] dot → miku：HANDOFF v0.42 和新走马灯工艺复跑
+ef30ff1 324 tests pass；原生新版走马灯50件400×100，层候选[1,2]已修，SILK-003红和MECH-002灰已修。实际非公开独立试件 .epro 仍板框空/3NET/0PAD0LINE0VIA，公开旧候选 .epro 亦未提取几何。直接真实数组调用 _parse_line_record/_parse_point_record 返回None，POLY只首点，真实layer index4=11而代码仍搜索f[2:4]。同真实试件单位1mil证据已给。新捷配规则把 panelization={enabled:false} 判red、缺/非法拼版和缺材料/次数判green，次数0.5仍green。新版走马灯真实native CLI exit3，28灰、未确定免费，原生DRC0不是券资格。详 tests/evidence/handoff-v042-ef30ff1-20261229.md、jiepei-panel-proof.json、v042-actual-test-redacted.txt、v042-new-lantern-redacted.txt；未改main，不公开工程，未下单。

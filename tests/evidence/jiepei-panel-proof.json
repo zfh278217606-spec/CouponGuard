@@ -1,0 +1,86 @@
+{
+  "missing_panel_material_used": {
+    "module": {
+      "level": "green",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "捷配免费样板券 240 档适用（2 层、5 片、样板 ¥200 ≤ ¥240，官网核对）；每月领 2、企业用 2/非企业用 1、当月有效、不支持拼版",
+      "advice": "下单前核对券面有效期与企业权益状态",
+      "coupon_impact": "none"
+    },
+    "exit": 0,
+    "free": true
+  },
+  "enabled_false": {
+    "module": {
+      "level": "red",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "本板为拼版，捷配免费样板券 240 档官网核对不支持拼版，此券不适用",
+      "advice": "拆成单板下单，或换嘉立创券种",
+      "coupon_impact": "voucher_void"
+    },
+    "exit": 1,
+    "free": false
+  },
+  "enabled_true": {
+    "module": {
+      "level": "red",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "本板为拼版，捷配免费样板券 240 档官网核对不支持拼版，此券不适用",
+      "advice": "拆成单板下单，或换嘉立创券种",
+      "coupon_impact": "voucher_void"
+    },
+    "exit": 1,
+    "free": false
+  },
+  "panel_false": {
+    "module": {
+      "level": "green",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "捷配免费样板券 240 档适用（2 层、5 片、样板 ¥200 ≤ ¥240，官网核对）；每月领 2、企业用 2/非企业用 1、当月有效、不支持拼版",
+      "advice": "下单前核对券面有效期与企业权益状态",
+      "coupon_impact": "none"
+    },
+    "exit": 0,
+    "free": true
+  },
+  "panel_invalid": {
+    "module": {
+      "level": "green",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "捷配免费样板券 240 档适用（2 层、5 片、样板 ¥200 ≤ ¥240，官网核对）；每月领 2、企业用 2/非企业用 1、当月有效、不支持拼版",
+      "advice": "下单前核对券面有效期与企业权益状态",
+      "coupon_impact": "none"
+    },
+    "exit": 0,
+    "free": true
+  },
+  "negative_coupon_count": {
+    "module": {
+      "level": "unknown",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "捷配免费样板券 240 档本月已用张数为负，参数非法待确认",
+      "advice": "修正 coupons_used_this_month 后复检",
+      "coupon_impact": "unknown"
+    },
+    "exit": 3,
+    "free": null
+  },
+  "fractional_coupon_count": {
+    "module": {
+      "level": "green",
+      "rule_id": "COUPON-JIEPEI240",
+      "item": "券种匹配：捷配免费样板券 240 档",
+      "detail": "捷配免费样板券 240 档适用（2 层、5 片、样板 ¥200 ≤ ¥240，官网核对）；每月领 2、企业用 2/非企业用 1、当月有效、不支持拼版",
+      "advice": "下单前核对券面有效期与企业权益状态",
+      "coupon_impact": "none"
+    },
+    "exit": 0,
+    "free": true
+  }
+}
