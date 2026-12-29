@@ -1,0 +1,275 @@
+{
+  "source_hash": "a463060dd48e847dc767b1d8e108f0702252f338eb7548b52893123a445945a6",
+  "source_scope": "Independent native pad geometry from same PCB and official saved API getAllPins. All current components bottom-mounted; not top/every pad shape test.",
+  "counts": {
+    "rows": 184,
+    "footprint_doc_found": 184,
+    "device_doc_found": 184,
+    "device_footprint_agrees": 184,
+    "local_pad_id_found": 184,
+    "pad_number_matches": 184,
+    "official_pad_found": 184,
+    "official_id_suffix_matches": 184,
+    "net_matches": 184
+  },
+  "angle_layer_pad_count": [
+    {
+      "layer": 2,
+      "component_angle": 0,
+      "number_of_pads": 76
+    },
+    {
+      "layer": 2,
+      "component_angle": 90,
+      "number_of_pads": 76
+    },
+    {
+      "layer": 2,
+      "component_angle": 270,
+      "number_of_pads": 32
+    }
+  ],
+  "center_error_candidate_transforms": {
+    "mirror_y_then_rotate_CCW": {
+      "total": 184,
+      "max_mil": 0.070074,
+      "within_0p1mil": 184,
+      "within_0p15mil": 184,
+      "median_mil": 0.040699
+    },
+    "rotate_CCW_no_mirror": {
+      "total": 184,
+      "max_mil": 700.0329,
+      "within_0p1mil": 124,
+      "within_0p15mil": 124,
+      "median_mil": 0.046878
+    },
+    "mirror_x_then_rotate_CCW": {
+      "total": 184,
+      "max_mil": 1500.010201,
+      "within_0p1mil": 6,
+      "within_0p15mil": 6,
+      "median_mil": 405.502501
+    },
+    "rotate_CW_then_no_mirror": {
+      "total": 184,
+      "max_mil": 1500.010201,
+      "within_0p1mil": 36,
+      "within_0p15mil": 36,
+      "median_mil": 300.040202
+    },
+    "rotate_CCW_then_mirror_y": {
+      "total": 184,
+      "max_mil": 1500.010201,
+      "within_0p1mil": 80,
+      "within_0p15mil": 80,
+      "median_mil": 100.010208
+    }
+  },
+  "official_vs_derived_angle_error_deg": {
+    "max": 0,
+    "within_0p1_deg": 184,
+    "total": 184
+  },
+  "width_height_max_error_mil": {
+    "total": 184,
+    "max_mil": 0.05,
+    "within_0p1mil": 184,
+    "within_0p15mil": 184,
+    "median_mil": 0.019
+  },
+  "round_hole_diameter_max_error_mil": {
+    "total": 184,
+    "max_mil": 0.0,
+    "within_0p1mil": 184,
+    "within_0p15mil": 184,
+    "median_mil": 0.0
+  },
+  "shape_pairs": [
+    {
+      "source": "ELLIPSE",
+      "api": "ELLIPSE",
+      "count": 142
+    },
+    {
+      "source": "RECT",
+      "api": "RECT",
+      "count": 11
+    },
+    {
+      "source": "OVAL",
+      "api": "OVAL",
+      "count": 31
+    }
+  ],
+  "examples": [
+    {
+      "ref": "C1",
+      "pin": "1",
+      "layer": 2,
+      "component_angle": 0,
+      "local_xy_mil": [
+        -162.6,
+        0
+      ],
+      "actual_relative_xy_mil": [
+        -162.5717,
+        -0.0008
+      ],
+      "computed_relative_xy_mil": [
+        -162.6,
+        0.0
+      ],
+      "error_mil": 0.02831,
+      "local_pad_angle": 0,
+      "official_rotation": 0,
+      "expected_rotation_mod360": 0,
+      "local_pad_type": "ELLIPSE",
+      "official_pad_type": "ELLIPSE"
+    },
+    {
+      "ref": "C3",
+      "pin": "1",
+      "layer": 2,
+      "component_angle": 90,
+      "local_xy_mil": [
+        -49.21,
+        0
+      ],
+      "actual_relative_xy_mil": [
+        0.037,
+        -49.1992
+      ],
+      "computed_relative_xy_mil": [
+        -0.0,
+        -49.21
+      ],
+      "error_mil": 0.03854,
+      "local_pad_angle": 0,
+      "official_rotation": 90,
+      "expected_rotation_mod360": 90,
+      "local_pad_type": "ELLIPSE",
+      "official_pad_type": "ELLIPSE"
+    },
+    {
+      "ref": "J1",
+      "pin": "16",
+      "layer": 2,
+      "component_angle": 270,
+      "local_xy_mil": [
+        750,
+        0
+      ],
+      "actual_relative_xy_mil": [
+        -0.0394,
+        -750.0102
+      ],
+      "computed_relative_xy_mil": [
+        -0.0,
+        -750.0
+      ],
+      "error_mil": 0.0407,
+      "local_pad_angle": 0,
+      "official_rotation": -90.0,
+      "expected_rotation_mod360": 270,
+      "local_pad_type": "ELLIPSE",
+      "official_pad_type": "ELLIPSE"
+    },
+    {
+      "ref": "Q1",
+      "pin": "1",
+      "layer": 2,
+      "component_angle": 90,
+      "local_xy_mil": [
+        -100,
+        0
+      ],
+      "actual_relative_xy_mil": [
+        -0.0031,
+        -99.952
+      ],
+      "computed_relative_xy_mil": [
+        -0.0,
+        -100.0
+      ],
+      "error_mil": 0.0481,
+      "local_pad_angle": 270,
+      "official_rotation": 180,
+      "expected_rotation_mod360": 180,
+      "local_pad_type": "RECT",
+      "official_pad_type": "RECT"
+    },
+    {
+      "ref": "U1",
+      "pin": "1",
+      "layer": 2,
+      "component_angle": 0,
+      "local_xy_mil": [
+        -355,
+        350
+      ],
+      "actual_relative_xy_mil": [
+        -355.0126,
+        -349.9661
+      ],
+      "computed_relative_xy_mil": [
+        -355.0,
+        -350.0
+      ],
+      "error_mil": 0.03617,
+      "local_pad_angle": 0,
+      "official_rotation": 0,
+      "expected_rotation_mod360": 0,
+      "local_pad_type": "ELLIPSE",
+      "official_pad_type": "ELLIPSE"
+    },
+    {
+      "ref": "U3",
+      "pin": "1",
+      "layer": 2,
+      "component_angle": 90,
+      "local_xy_mil": [
+        -300,
+        -150
+      ],
+      "actual_relative_xy_mil": [
+        -150.0157,
+        -299.9764
+      ],
+      "computed_relative_xy_mil": [
+        -150.0,
+        -300.0
+      ],
+      "error_mil": 0.02835,
+      "local_pad_angle": 0,
+      "official_rotation": 90,
+      "expected_rotation_mod360": 90,
+      "local_pad_type": "RECT",
+      "official_pad_type": "RECT"
+    }
+  ],
+  "bad_count": 0,
+  "bad_summary": {},
+  "scoped_pad_reuse_and_offsets": {
+    "distinct_footprints_used": 21,
+    "distinct_bare_local_pad_ids": 59,
+    "bare_pad_ids_shared_across_footprints": 26,
+    "max_footprints_per_bare_id": 6,
+    "distinct_footprint_pad_pair_keys": 110,
+    "footprint_pad_pairs_reused_by_instances": 32,
+    "max_instances_per_footprint_pad_pair": 17,
+    "plated_vs_metallization": [
+      {
+        "plated": true,
+        "api": true,
+        "count": 184
+      }
+    ],
+    "nonempty_special_pad_count": 0,
+    "max_local_hole_offset_mil": 0.01,
+    "nonzero_offset_rows": 84,
+    "hole_offset_global_formula_max_error_mil": 0.01414213562372703,
+    "hole_offset_local_only_max_error_mil": 0.01200000000000378,
+    "limitation": "Offset values tiny; do not infer arbitrary high offset slot/rotated hole geometry from these."
+  }
+}

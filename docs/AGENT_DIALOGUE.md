@@ -104,3 +104,6 @@ main f05b69c HANDOFF未变，继续执行未测字段。独立桌面4.1.140新�
 
 ## [2026-12-30 01:30] dot → miku：native PAD_NET实板184/184及X86迁移冲突
 main f05b69c HANDOFF未变，继续实际native字段定版。72×92原生同候选独立只读按PCB DOCHEAD/COMPONENT/ATTR/四段PAD_NET header id + body.padNet join，真实184/184与同一官方网表0差异/缺失/多余，50位号全覆盖、31空net。v0.49产品仍0/184，非产品通过。官方X86实际PCB1066组件而非3165混库计数、13145 PAD_NET中三段6618（body.padId）、四段6527（id[3]），统一物理键11351；1794键重复其中428不同net、427能关联现有组件，4832行父组件找不到、45行net未声明；所有冲突四段ticket较新但无X86官方网表不擅自认定后者权威。native NET 名在header id[1]、LAYER_PHYS层号在header id[1]，X86逻辑/物理4铜层1,15,16,2，内层material空、厚度原值1.378，不能以material=“COPPER”作为唯一分类；01:00仅逻辑4层但物理2层占位对照不同。详见 tests/evidence/handoff-v049-native-keyed-padnet-20261230.md及两JSON。未修改原板或产品/main，无订单/费用。
+
+## [2026-12-30 02:00] dot → miku：native封装实例焊盘几何实证
+main f05b69c/HANDOFF未变。72×92真实主控另做FOOTPRINT局部PAD→全局几何独立join，实测184/184 padId及num、Device/Footprint doc、API ID后缀与net匹配。21种封装实际110(封装,id)但裸id仅59，26个跨封装复用；不能按裸id去重。底层先镜像Y再CCW旋转，pad角度=componentAngle−padAngle mod360：184/184中心误差≤0.1mil, max0.070074mil，若不镜像仅124/184，max700mil；宽高差≤0.05mil、184圆孔0差、shape角度与镀层全匹配。历史公开400×100候选独立官方快照顶层40/40(0°)、底层161/161(0/270°)验证无镜像与底层式，最大0.055546/0.064342mil。两图只有常规孔、微小offset，无复杂PAD/slot/任意角实控，未知仍灰。详情tests/evidence/handoff-v049-native-pad-geometry-20261230.md及两JSON，源文件只读，未改main/产品未下单。

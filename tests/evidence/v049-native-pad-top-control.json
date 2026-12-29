@@ -1,0 +1,77 @@
+{
+  "source_sha256": "051ad3c7a34b06741c39bea97165b571079313095c4d0766f1d26752cad03c2e",
+  "source_scope": "Earlier public 400x100 prototype, not current formal new-year PCB. Compared only unchanged component placements to stored official API snapshot.",
+  "pads_by_layer_angle": [
+    {
+      "layer": 2,
+      "angle": 0,
+      "count": 129
+    },
+    {
+      "layer": 2,
+      "angle": 270,
+      "count": 32
+    },
+    {
+      "layer": 1,
+      "angle": 0,
+      "count": 40
+    }
+  ],
+  "center_comparison": [
+    {
+      "layer": 2,
+      "total": 161,
+      "within_0p1_mil": 161,
+      "max_error_mil": 0.064342,
+      "angle_max_deg": 0
+    },
+    {
+      "layer": 1,
+      "total": 40,
+      "within_0p1_mil": 40,
+      "max_error_mil": 0.055546,
+      "angle_max_deg": 0
+    }
+  ],
+  "bad": {},
+  "pad_id_suffix_mismatch": 0,
+  "top_examples": [
+    {
+      "ref": "LDR1",
+      "pin": "2",
+      "angle": 0,
+      "local": [
+        0,
+        -66.93
+      ],
+      "actual_rel": [
+        0.0386,
+        -66.9512
+      ],
+      "predicted_rel": [
+        0.0,
+        -66.93
+      ],
+      "error_mil": 0.04404
+    },
+    {
+      "ref": "LDR1",
+      "pin": "1",
+      "angle": 0,
+      "local": [
+        0,
+        66.93
+      ],
+      "actual_rel": [
+        0.0386,
+        66.9488
+      ],
+      "predicted_rel": [
+        0.0,
+        66.93
+      ],
+      "error_mil": 0.04293
+    }
+  ]
+}
