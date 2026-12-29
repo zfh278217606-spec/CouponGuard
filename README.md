@@ -53,6 +53,23 @@ python3 couponguard.py examples/bga-trap.json                 # 默认读同目�
 python3 couponguard.py examples/bga-trap.json --rules my.toml # 指定规则文件
 ```
 
+ERC 与电源静态校核（v0.5，默认不启用，`--checks` 显式开启）：
+
+```bash
+python3 couponguard.py <工程目录> --checks erc,power
+python3 couponguard.py board.json --checks erc   # JSON 可含 components/nets/pins/power 字段
+```
+
+- ERC（`erc.py`）：I2C 地址冲突（SHT40/BMP280/BH1750/MAX17048/DS3231
+  地址表，同总线冲突 🔴、可选地址未确认 ⚪、跨总线不冲突）、
+  SDA/SCL 上拉缺失、电源-GND/跨电压域短路、悬空引脚分级
+- 电源（`power.py`）：IPC-2221 线宽反解、走线压降（>5% 🔴、>3% 🟡）、
+  去耦电容距离（>5mm 🟡）、BQ25640 的 VBUS/PMID/SW/BAT 路径与
+  电感/电容/TS 存在性
+- 当前 `.eprj3` 解析器尚未提取 nets/pins/走线字段，工程输入启用
+  `--checks` 时相关规则报 ⚪ 灰灯并说明缺什么，绝不假绿；
+  I2C 地址与 BQ25640 外围要求待逐器件数据手册核对后定版
+
 每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
 `source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
 `unknown`/`none`）、`condition`（字段路径+运算符+阈值+单位）、
@@ -112,9 +129,29 @@ python3 -m pytest tests -q
 - [x] CLI 一条命令完成检查，报告可复现
 - [x] .eprj3 离线解析器原型 + BoardIR（合成 fixture 验证）
 - [x] 规则引擎化：阈值/文案外置 rules.toml（tomllib 零依赖），冲突消解与损坏降级灰灯
-- [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态）
+- [x] ERC + 电源静态校核原型（--checks erc,power，合成 BoardIR 验证，缺字段灰灯）
+- [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins 提取）
 - [ ] 接入嘉立创 EDA CLI（官方 DRC 聚合等）
 - [ ] 演示视频
+
+## v0.5（ERC + 电源静态校核原型）
+
+- 新增 `erc.py`：ERC-I2C-001 地址冲突（器件库含 SHT40 0x44、
+  BMP280 0x76/0x77、BH1750 0x23/0x5C、MAX17048 0x36、DS3231 0x68
+  +EEPROM 0x57，待数据手册核对）、ERC-I2C-002 上拉缺失（无上拉 🔴、
+  阻值不在 1k-10k 🟡）、ERC-PWR-001 电源短路、ERC-PIN-001 悬空引脚
+  （power_in/input 🔴、NC/被动 🟡）
+- 新增 `power.py`：PWR-WIDTH-001 IPC-2221 线宽反解
+  （I=k·ΔT^0.44·A^0.725，外层 k=0.048/内层 0.024）、
+  PWR-DROP-001 压降 R=ρL/(W·t)（ρ=1.68e-8，>5% 🔴、>3% 🟡）、
+  PWR-DECOUPLE-001 去耦距离（>5mm 🟡、缺失 🔴、缺坐标 ⚪）、
+  PWR-BQ25640-001 充电路径与外围存在性（待数据手册核对）
+- CLI 新增 `--checks erc,power`，默认不启用，v0.4 行为不变；
+  启用后结果并入报告与退出码（🔴 退出码 1）
+- BoardIR 暂无 nets/pins/走线字段：工程输入启用检查时报 ⚪ 灰灯
+  说明待真实工程字段，不假绿；零/负/非法输入同样灰灯
+- 新增 `tests/test_erc.py`（14 个）与 `tests/test_power.py`（11 个）；
+  全套 48 个测试通过
 
 ## v0.4（第 2 周：规则引擎 TOML 化）
 

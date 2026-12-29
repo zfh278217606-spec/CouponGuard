@@ -16,6 +16,9 @@ tomllib 解析，零第三方依赖），--rules 可指定规则文件。规则�
 同 rule_id 多条规则冲突时按 priority 高优先、effective_from 新优先、
 voucher_void > surcharge > unknown > none 消解；未决冲突该规则
 降灰灯待确认。
+v0.5：可选 ERC（erc.py）与电源静态校核（power.py），--checks erc,power
+启用，默认不启用以保持 v0.4 行为；BoardIR 暂无 nets/pins 时 ERC
+报灰灯说明待真实工程字段，不假绿。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -393,7 +396,16 @@ def main(argv=None):
                     help=".eprj3 输入时输出 BoardIR JSON")
     ap.add_argument("--rules", default=None,
                     help="规则文件路径（默认 couponguard.py 同目录 rules.toml）")
+    ap.add_argument("--checks", default="",
+                    help="额外检查，逗号分隔：erc（I2C/上拉/电源短路/悬空）、"
+                         "power（线宽/压降/去耦/BQ25640）；默认不启用")
     args = ap.parse_args(argv)
+    extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
+    invalid = [c for c in extra_checks if c not in ("erc", "power")]
+    if invalid:
+        print(f"--checks 不认识的检查：{', '.join(invalid)}（可选 erc,power）",
+              file=sys.stderr)
+        return 2
 
     path = Path(args.input)
     is_project = path.is_dir() or path.suffix.lower() in (
@@ -430,6 +442,18 @@ def main(argv=None):
                           f"（{', '.join(unchecked[:5])}），经济型 SMT 适配待确认",
                 "advice": "核对封装库属性，或用 JSON 输入补齐后复检",
                 "coupon_impact": "unknown"})
+    if extra_checks and not ruleset["error"]:
+        # ERC/电源输入：工程输入用 BoardIR，JSON 输入用板子 dict 本身
+        # （可含 components/nets/pins/power 字段）；缺字段时各规则灰灯。
+        check_input = ir if ir is not None else board
+        for name in extra_checks:
+            try:
+                module = __import__(name)
+                results.extend(getattr(module, f"check_{name}")(check_input))
+            except ImportError:
+                print(f"找不到 {name}.py：--checks {name} 需要它与 "
+                      "couponguard.py 同目录", file=sys.stderr)
+                return 2
     print(report(board, results, rules_version=ruleset["version"]))
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))

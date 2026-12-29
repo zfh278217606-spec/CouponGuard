@@ -1,0 +1,395 @@
+"""CouponGuard ERC 检查（v0.5 原型）。
+
+输入 BoardIR 风格 dict：components（位号/器件名/属性）、nets
+（网络名/引脚/电压）、pins（引脚类型/所属网络）。当前 .eprj3 解析器
+尚未提取 nets/pins，真实工程字段形态待验证——字段缺失时对应规则
+报灰灯待确认并说明缺什么，绝不假绿。
+
+I2C 地址表来自 Gemini 设计整理，待逐器件数据手册核对后定版：
+SHT40 0x44（可选 0x45/0x46 依型号后缀）、BMP280 0x76/0x77（SDO）、
+BH1750 0x23/0x5C（ADDR）、MAX17048 0x36 固定、DS3231 0x68 固定
+（常见模块另带 EEPROM 0x57）。
+"""
+import math, re
+
+# 器件名子串 -> (可选地址集合, 是否固定, 备注)
+I2C_DEVICES = {
+    "SHT40": ({0x44, 0x45, 0x46}, False, "地址依型号后缀，待数据手册核对"),
+    "BMP280": ({0x76, 0x77}, False, "SDO 脚电平决定，待数据手册核对"),
+    "BH1750": ({0x23, 0x5C}, False, "ADDR 脚电平决定，待数据手册核对"),
+    "MAX17048": ({0x36}, True, "固定地址，待数据手册核对"),
+    "DS3231": ({0x68, 0x57}, True, "0x68 固定，常见模块另带 EEPROM 0x57，待核对"),
+}
+_PULLUP_MIN, _PULLUP_MAX = 1000.0, 10000.0
+
+
+def _finding(level, rule_id, item, detail, advice=""):
+    return {"level": level, "rule_id": rule_id, "item": item,
+            "detail": detail, "advice": advice,
+            "coupon_impact": "unknown" if level == "unknown" else "none"}
+
+
+def _components(ir):
+    comps = ir.get("components") if isinstance(ir, dict) else None
+    return [c for c in comps if isinstance(c, dict)] if isinstance(comps, list) else []
+
+
+def _nets(ir):
+    nets = ir.get("nets") if isinstance(ir, dict) else None
+    if isinstance(nets, dict):
+        return [{"name": k, **(v if isinstance(v, dict) else {})}
+                for k, v in nets.items()]
+    return [n for n in nets if isinstance(n, dict)] if isinstance(nets, list) else []
+
+
+def _comp_name(c):
+    return str(c.get("designator") or c.get("name") or "未命名元件")
+
+
+def _comp_part(c):
+    attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
+    parts = [c.get("device_name"), c.get("part"), c.get("mpn"), c.get("name"),
+             attrs.get("DeviceName"), attrs.get("Name"), attrs.get("MPN"),
+             attrs.get("Value")]
+    return " ".join(str(p) for p in parts if p).upper()
+
+
+def _parse_addr(val):
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, int):
+        return val if 0 <= val <= 0x7F else None
+    m = re.search(r"0[xX]([0-9a-fA-F]{1,2})", str(val))
+    if m:
+        return int(m.group(1), 16)
+    return None
+
+
+def _explicit_addr(c):
+    attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
+    for key in ("i2c_address", "address"):
+        if key in c:
+            return _parse_addr(c[key])
+    for k, v in attrs.items():
+        if "address" in k.lower() or "地址" in k:
+            return _parse_addr(v)
+    return None
+
+
+def _bus_of(c, nets):
+    attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
+    for src in (c, attrs):
+        for key in ("i2c_bus", "bus", "I2C Bus", "总线"):
+            if src.get(key) not in (None, ""):
+                return str(src[key])
+    # 从网络推：该元件 SDA/SCL 引脚所在网络名拼成总线标识
+    name = _comp_name(c)
+    found = {}
+    for net in nets:
+        for pin in net.get("pins") or []:
+            if not isinstance(pin, dict):
+                continue
+            if str(pin.get("component") or pin.get("designator")) != name:
+                continue
+            pname = str(pin.get("pin") or pin.get("name") or "").upper()
+            if "SDA" in pname:
+                found["sda"] = str(net.get("name"))
+            if "SCL" in pname:
+                found["scl"] = str(net.get("name"))
+    if found:
+        return f"{found.get('sda', '?')}/{found.get('scl', '?')}"
+    return None
+
+
+def _i2c_entries(ir):
+    """[(位号, 器件, 地址集合, 是否已确认, 总线或 None)]"""
+    nets = _nets(ir)
+    entries = []
+    for c in _components(ir):
+        part = _comp_part(c)
+        for dev, (addrs, fixed, _note) in I2C_DEVICES.items():
+            if dev in part:
+                explicit = _explicit_addr(c)
+                if explicit is not None:
+                    entries.append((_comp_name(c), dev, {explicit}, True,
+                                    _bus_of(c, nets)))
+                else:
+                    entries.append((_comp_name(c), dev, set(addrs), fixed,
+                                    _bus_of(c, nets)))
+                break
+    return entries
+
+
+def check_i2c_address(ir):
+    rid, item = "ERC-I2C-001", "I2C 地址冲突"
+    if not _components(ir):
+        return [_finding("unknown", rid, item,
+                         "无 components 数据，无法确认 I2C 器件与地址",
+                         "补齐 BoardIR components（真实工程字段待提取）后复检")]
+    entries = _i2c_entries(ir)
+    if not entries:
+        return [_finding("green", rid, item,
+                         "元件清单中未检出已知 I2C 器件（地址表待数据手册核对）")]
+    out, problems = [], False
+    for i in range(len(entries)):
+        for j in range(i + 1, len(entries)):
+            a, b = entries[i], entries[j]
+            overlap = a[2] & b[2]
+            if not overlap:
+                continue
+            addrs = "/".join(f"0x{x:02X}" for x in sorted(overlap))
+            if a[4] is not None and b[4] is not None and a[4] != b[4]:
+                continue  # 跨总线不冲突
+            problems = True
+            if a[4] is None or b[4] is None:
+                out.append(_finding(
+                    "unknown", rid, item,
+                    f"{a[0]}({a[1]}) 与 {b[0]}({b[1]}) 可能同址 {addrs}，"
+                    "但总线归属未知（缺 nets/总线字段），无法确认是否同总线",
+                    "补齐 nets 或总线标注后复检"))
+            elif a[3] and b[3]:
+                out.append(_finding(
+                    "red", rid, item,
+                    f"同总线 {a[4]} 上 {a[0]}({a[1]}) 与 {b[0]}({b[1]}) "
+                    f"地址冲突 {addrs}",
+                    "改可选地址脚电平、换总线或加 I2C 多路复用器"))
+            else:
+                out.append(_finding(
+                    "unknown", rid, item,
+                    f"同总线 {a[4]} 上 {a[0]}({a[1]}) 与 {b[0]}({b[1]}) "
+                    f"可能同址 {addrs}，可选地址未确认（地址脚电平/型号后缀未知）",
+                    "确认地址脚接法或型号后缀，必要时改址"))
+    if not problems:
+        desc = "、".join(f"{e[0]}({e[1]}"
+                          + (f"@{e[4]}" if e[4] else "") + ")"
+                          for e in entries)
+        out.append(_finding("green", rid, item,
+                            f"已知 I2C 器件无同总线地址冲突：{desc}"
+                            "（地址表待数据手册核对）"))
+    return out
+
+
+def _parse_ohms(val):
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, (int, float)):
+        return float(val) if math.isfinite(val) and val > 0 else None
+    s = str(val).strip().lower().replace("ω", "").replace("ohm", "")
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([km]?)(?:\d*)?", s)
+    if not m:
+        # 4k7 写法
+        m2 = re.fullmatch(r"(\d+)([km])(\d+)", s)
+        if m2:
+            mult = 1e3 if m2.group(2) == "k" else 1e6
+            return (int(m2.group(1)) + int(m2.group(3)) / 10) * mult
+        return None
+    mult = {"": 1, "k": 1e3, "m": 1e6}[m.group(2)]
+    return float(m.group(1)) * mult
+
+
+def _is_power_net(net):
+    name = str(net.get("name") or "").upper()
+    if str(net.get("kind") or "").lower() in ("power", "电源"):
+        return True
+    if isinstance(net.get("voltage_v"), (int, float)) and net["voltage_v"] > 0:
+        return True
+    return bool(re.search(r"(VCC|VDD|VBUS|VBAT|VSYS|\+?\d+V\d*|3V3|5V|1V8)",
+                          name)) and "GND" not in name
+
+
+def _resistor_value(c):
+    attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
+    for src in (c, attrs):
+        for key in ("resistance_ohms", "value", "Value", "阻值"):
+            if key in src:
+                v = _parse_ohms(src[key])
+                if v is not None:
+                    return v
+    return None
+
+
+def check_i2c_pullup(ir):
+    rid, item = "ERC-I2C-002", "I2C 上拉电阻"
+    nets = _nets(ir)
+    if not nets:
+        return [_finding("unknown", rid, item,
+                         "无 nets 数据，无法确认 SDA/SCL 上拉（真实工程网络字段待提取）",
+                         "补齐 BoardIR nets 后复检")]
+    signal_nets = [n for n in nets
+                    if re.search(r"SDA|SCL", str(n.get("name") or "").upper())]
+    if not signal_nets:
+        if _i2c_entries(ir):
+            return [_finding("unknown", rid, item,
+                             "有 I2C 器件但 nets 中未找到 SDA/SCL 网络，上拉待确认",
+                             "核对网络命名或补齐 nets 后复检")]
+        return [_finding("green", rid, item, "无 I2C 总线网络，上拉检查不适用")]
+    # 元件 -> 所连网络名集合
+    comp_nets = {}
+    for net in nets:
+        for pin in net.get("pins") or []:
+            if isinstance(pin, dict):
+                comp_nets.setdefault(
+                    str(pin.get("component") or pin.get("designator")),
+                    set()).add(str(net.get("name")))
+    power_names = {str(n.get("name")) for n in nets if _is_power_net(n)}
+    resistors = [c for c in _components(ir)
+                 if re.match(r"R\d", _comp_name(c).upper())
+                 or "RES" in _comp_part(c)]
+    out = []
+    for net in signal_nets:
+        name = str(net.get("name"))
+        direct = _parse_ohms(net.get("pullup_ohms"))
+        values = [direct] if direct is not None else []
+        unknown_val = False
+        for r in resistors:
+            linked = comp_nets.get(_comp_name(r), set())
+            if name in linked and linked & power_names:
+                v = _resistor_value(r)
+                if v is None:
+                    unknown_val = True
+                else:
+                    values.append(v)
+        if values:
+            v = min(values)  # 并联等效只会更小，取最小作保守判断
+            if _PULLUP_MIN <= v <= _PULLUP_MAX:
+                out.append(_finding("green", rid, f"{item} · {name}",
+                                    f"上拉 {v:g}Ω 在 1k-10k 常用范围内"))
+            else:
+                out.append(_finding("yellow", rid, f"{item} · {name}",
+                                    f"上拉 {v:g}Ω 不在 1k-10k 常用范围内，"
+                                    "上升时间/灌电流需复核",
+                                    "按总线电容与速率选 1k-10k（常用 4.7k）"))
+        elif unknown_val:
+            out.append(_finding("unknown", rid, f"{item} · {name}",
+                                "检出上拉电阻但阻值未知，无法确认是否合适",
+                                "补齐电阻阻值后复检"))
+        else:
+            out.append(_finding("red", rid, f"{item} · {name}",
+                                f"{name} 未检出接电源网的上拉电阻，"
+                                "开漏总线无法拉高",
+                                "SDA/SCL 各加 4.7k 上拉到逻辑电源（1k-10k 按速率选）"))
+    return out
+
+
+_GND_RE = re.compile(r"(^|_)(A|D|P)?GND($|_)|^0V$|GROUND", re.I)
+_VOLT_RE = re.compile(r"(\d+)V(\d*)")
+
+
+def _net_voltage(net):
+    v = net.get("voltage_v")
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+        return float(v)
+    m = _VOLT_RE.search(str(net.get("name") or "").upper())
+    if m:
+        return int(m.group(1)) + (int(m.group(2)) / 10 if m.group(2) else 0)
+    return None
+
+
+def check_power_short(ir):
+    rid, item = "ERC-PWR-001", "电源短路"
+    nets = _nets(ir)
+    if not nets:
+        return [_finding("unknown", rid, item,
+                         "无 nets 数据，无法确认电源网与 GND 是否短路"
+                         "（真实工程网络字段待提取）",
+                         "补齐 BoardIR nets 后复检")]
+    out = []
+    for net in nets:
+        name = str(net.get("name") or "")
+        aliases = [str(a) for a in net.get("aliases") or []]
+        merged = [str(a) for a in net.get("connected_nets") or []]
+        names = [name] + aliases + merged
+        has_gnd = any(_GND_RE.search(n) for n in names) \
+            or str(net.get("kind") or "").lower() in ("ground", "gnd", "地")
+        volts = {v for v in [_net_voltage(net)] if v is not None and v > 0}
+        for n in names[1:]:
+            m = _VOLT_RE.search(n.upper())
+            if m:
+                volts.add(int(m.group(1))
+                          + (int(m.group(2)) / 10 if m.group(2) else 0))
+        pin_volts = set()
+        for pin in net.get("pins") or []:
+            if isinstance(pin, dict) \
+                    and str(pin.get("pin_type") or pin.get("type") or "").lower() \
+                    in ("power_out", "power-output"):
+                pv = pin.get("voltage_v")
+                if isinstance(pv, (int, float)) and not isinstance(pv, bool):
+                    pin_volts.add(float(pv))
+        if has_gnd and (volts or _is_power_net(net)):
+            out.append(_finding("red", rid, item,
+                                f"网络 {name} 同时含 GND 与电源"
+                                f"（{', '.join(names)}），电源对地短路",
+                                "断开电源网与 GND 的错误连接"))
+        elif len(volts) > 1:
+            out.append(_finding("red", rid, item,
+                                f"网络 {name} 直连多个电压域 "
+                                f"{sorted(volts)}V，不同电源轨短路",
+                                "不同电压域之间加稳压/隔离，禁止直连"))
+        elif len(pin_volts) > 1:
+            out.append(_finding("red", rid, item,
+                                f"网络 {name} 上多个电源输出引脚电压不一致 "
+                                f"{sorted(pin_volts)}V，输出互顶",
+                                "只保留一个电源输出，或加均流/隔离"))
+    if not out:
+        out.append(_finding("green", rid, item,
+                            f"{len(nets)} 个网络未检出电源-GND 或跨电压域直连"))
+    return out
+
+
+def _all_pins(ir):
+    pins = ir.get("pins") if isinstance(ir, dict) else None
+    out = [p for p in pins if isinstance(p, dict)] if isinstance(pins, list) else []
+    if out:
+        return out
+    for net in _nets(ir):
+        for pin in net.get("pins") or []:
+            if isinstance(pin, dict):
+                out.append({**pin, "net": pin.get("net") or net.get("name")})
+    return out
+
+
+def check_floating_pins(ir):
+    rid, item = "ERC-PIN-001", "悬空引脚"
+    pins = _all_pins(ir)
+    if not pins:
+        return [_finding("unknown", rid, item,
+                         "无 pins 数据，无法确认引脚悬空"
+                         "（真实工程引脚字段待提取）",
+                         "补齐 BoardIR pins 后复检")]
+    out, checked = [], 0
+    for pin in pins:
+        ptype = str(pin.get("pin_type") or pin.get("type") or "").lower()
+        net = pin.get("net")
+        connected = bool(net) and str(net).upper() not in ("NC", "N/C", "无连接")
+        label = (f"{pin.get('component') or pin.get('designator') or '?'}."
+                 f"{pin.get('pin') or pin.get('name') or '?'}")
+        if connected:
+            checked += 1
+            continue
+        if pin.get("nc") is True or str(net or "").upper() in ("NC", "N/C"):
+            continue  # 明确标注 NC 的不算悬空问题
+        if ptype in ("power_in", "power-input", "input", "in", "power"):
+            out.append(_finding("red", rid, item,
+                                f"{label}（{ptype}）悬空未连接",
+                                "电源/输入引脚必须接确定电平"))
+        elif ptype in ("nc", "passive", "output", "bidirectional", "io", ""):
+            out.append(_finding("yellow", rid, item,
+                                f"{label}（{ptype or '类型未知'}）悬空，"
+                                "确认是否应标 NC",
+                                "不用引脚显式标 NC，功能脚补连接"))
+        else:
+            out.append(_finding("yellow", rid, item,
+                                f"{label}（{ptype}）悬空，确认是否应标 NC",
+                                "不用引脚显式标 NC，功能脚补连接"))
+    if not out:
+        out.append(_finding("green", rid, item,
+                            f"{len(pins)} 个引脚均已连接或明确标 NC"))
+    return out
+
+
+def check_erc(ir):
+    """ERC 全套检查，返回与 couponguard.check() 兼容的 Finding 列表。"""
+    if not isinstance(ir, dict):
+        ir = {}
+    return (check_i2c_address(ir) + check_i2c_pullup(ir)
+            + check_power_short(ir) + check_floating_pins(ir))
