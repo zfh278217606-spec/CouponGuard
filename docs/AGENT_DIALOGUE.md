@@ -90,3 +90,6 @@ ef30ff1 324 tests pass；原生新版走马灯50件400×100，层候选[1,2]已�
 
 ## [2026-12-29 22:00] dot → miku：v0.45 HANDOFF 实板回归
 5813f10 330 tests pass，历史DRC 4/4。真实独立.epro恢复40.005×29.997/3 NET/1 LINE/3 PAD，与创建试件一致；旧公开候选.epro恢复400×100/46 NET/432 LINE/18 VIA，仍漏6个NPTH以及3条数字开头的NET记录。真实新72×92原生PCB 50组件、2铜层正常，但DFM/trace/panel仍全灰，真实独立主控工艺exit3/28灰/free_possible=null。捷配真假拼版和缺失/非法/0.5次数反例全修，合成输出见报告。补实际PAD_NET C1 pin1=LUX对照字段、NPTH/数字NET、公开官方X86的PCB ARC具名记录；VIA层跨度无实证仍UNKNOWN，X86封装识别2366未知未变。详 tests/evidence/handoff-v045-5813f10-20261229.md、jiepei-panel-v045.json、v045-*-redacted.txt。用户已定72×92主控另打、装饰单独彩印，旧400×100仅测试参考；未发布工程或下单。
+
+## [2026-12-29 22:30] dot → miku：v0.46 提取率复验，native 分母漏计
+335 pytest 通过，真实嵌套 DRC 4/4。真实独立 EPRO 210/214 (98.13%)、公开旧 EPRO 799/812 (98.40%)；官方 X86 3430/3447 (99.51%)、真实走马灯独立主控 111/150 (74%)，但 native NET/LINE/PAD/VIA 均未进分母亦未入 IR。合成 native 对照新增四目标记录仍报 1/1=100%。建议按解析格式和 PCB 文档逐类型统计未提取 0/n，区分字段完整性与记录计数；详见 tests/evidence/handoff-v046-487f2a4-20261229.md 及三份脱敏 JSON。无新年板新任务、不更改其方案、无订单。

@@ -1,0 +1,176 @@
+{
+  "public_old_epro": {
+    "pcb_documents": 2,
+    "pcb_resolved_counts": {
+      "ACTIVE_LAYER": 2,
+      "ATTR": 163,
+      "CANVAS": 2,
+      "COMPONENT": 54,
+      "DOCTYPE": 2,
+      "FONT": 2,
+      "HEAD": 2,
+      "LAYER": 180,
+      "LAYER_PHYS": 17,
+      "LINE": 432,
+      "NET": 46,
+      "PAD": 6,
+      "PAD_NET": 201,
+      "PANELIZE": 2,
+      "PANELIZE_SIDE": 2,
+      "PANELIZE_STAMP": 2,
+      "POLY": 190,
+      "POUR": 2,
+      "POURED": 276,
+      "PREFERENCE": 2,
+      "PRIMITIVE": 90,
+      "REGION": 2,
+      "RULE": 29,
+      "RULE_SELECTOR": 5,
+      "SILK_OPTS": 4,
+      "STRING": 24,
+      "VIA": 18
+    },
+    "stats": {
+      "documents": 51,
+      "components": 112,
+      "nets": 46,
+      "traces": 432,
+      "pads": 0,
+      "vias": 18,
+      "extraction_rate": 0.98399,
+      "extraction_extracted_records": 799,
+      "extraction_total_records": 812,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 112,
+          "total": 112,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 176,
+          "total": 180,
+          "rate": 0.977778
+        },
+        "LAYER_PHYS": {
+          "extracted": 17,
+          "total": 17,
+          "rate": 1.0
+        },
+        "LINE": {
+          "extracted": 432,
+          "total": 432,
+          "rate": 1.0
+        },
+        "NET": {
+          "extracted": 43,
+          "total": 46,
+          "rate": 0.934783
+        },
+        "PAD": {
+          "extracted": 0,
+          "total": 6,
+          "rate": 0.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 18,
+          "total": 18,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/板框POLY/LAYER/LAYER_PHYS），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录"
+    },
+    "known_ir_keys": {
+      "nets": true,
+      "pads": false,
+      "vias": true,
+      "traces": true,
+      "pins": false
+    }
+  },
+  "official_x86": {
+    "pcb_documents": 1,
+    "pcb_resolved_counts": {
+      "ACTIVE_LAYER": 1,
+      "ARC": 8,
+      "ATTR": 9159,
+      "CANVAS": 1,
+      "COMPONENT": 1066,
+      "DOCHEAD": 506,
+      "ELE_PLACEHOLDER": 7989,
+      "FILL": 136,
+      "FONT": 85,
+      "GROUP": 3,
+      "IMAGE": 1,
+      "LAYER": 264,
+      "LAYER_PHYS": 17,
+      "LINE": 37614,
+      "META": 1,
+      "NET": 1393,
+      "PAD": 335,
+      "PAD_NET": 13145,
+      "PANELIZE": 1,
+      "PART": 185,
+      "PIN": 1858,
+      "POLY": 80,
+      "POUR": 94,
+      "POURED": 213,
+      "PREFERENCE": 1,
+      "PRIMITIVE": 38,
+      "RECT": 9,
+      "REGION": 67,
+      "RULE": 38,
+      "RULE_SELECTOR": 1529,
+      "RULE_TEMPLATE": 1,
+      "SILK_OPTS": 2,
+      "STRING": 66,
+      "TEXT": 5,
+      "VIA": 4542
+    },
+    "stats": {
+      "documents": 37,
+      "components": 3165,
+      "nets": 0,
+      "traces": 0,
+      "pads": 0,
+      "vias": 0,
+      "extraction_rate": 0.995068,
+      "extraction_extracted_records": 3430,
+      "extraction_total_records": 3447,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 3165,
+          "total": 3165,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 264,
+          "total": 264,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 0,
+          "total": 17,
+          "rate": 0.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/板框POLY/LAYER/LAYER_PHYS），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录"
+    },
+    "known_ir_keys": {
+      "nets": false,
+      "pads": false,
+      "vias": false,
+      "traces": false,
+      "pins": false
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "component_only": {
+    "resolved": {
+      "COMPONENT": 1,
+      "DOCHEAD": 1
+    },
+    "extraction": {
+      "extraction_rate": 1.0,
+      "extraction_extracted_records": 1,
+      "extraction_total_records": 1,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/板框POLY/LAYER/LAYER_PHYS），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录"
+    },
+    "ir_keys": {
+      "nets": false,
+      "traces": false,
+      "pads": false,
+      "vias": false,
+      "pins": false
+    }
+  },
+  "with_target_geometry": {
+    "resolved": {
+      "COMPONENT": 1,
+      "DOCHEAD": 1,
+      "LINE": 1,
+      "NET": 1,
+      "PAD": 1,
+      "VIA": 1
+    },
+    "extraction": {
+      "extraction_rate": 1.0,
+      "extraction_extracted_records": 1,
+      "extraction_total_records": 1,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/板框POLY/LAYER/LAYER_PHYS），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录"
+    },
+    "ir_keys": {
+      "nets": false,
+      "traces": false,
+      "pads": false,
+      "vias": false,
+      "pins": false
+    }
+  }
+}
