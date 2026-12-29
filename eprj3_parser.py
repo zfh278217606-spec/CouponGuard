@@ -26,11 +26,12 @@
   pos 单位独立，不套用此换算（见 drc_bridge.py）。
 
 诚实边界：只提取能确定的字段。COMPONENT/ATTR 位置由证据确认；
-PAD/LINE/VIA/NET 的数组字段布局证据未给全，本版按候选布局
-尽量提取并标注 completeness=False，布局不识别的记录计数告警
-进灰灯，不编造。层数只给候选（实际用到的铜层代码），不冒充
-确定值；阻焊色/表面处理是下单选项、不在工程文件里；盘中孔
-需几何分析未判定。完整真实工程仍待 dot 复跑验证。
+PAD/LINE/VIA/POLY 真实数组布局已按 dot 证据定版（v0.45，
+index 见各 _parse_* 的 real-epro 分支），旧候选布局保留兼容；
+ARC/pins/VIA 层跨度等未定版部分不编造，布局不识别的记录
+计数告警进灰灯。层数只给候选（实际用到的铜层代码），不冒充
+确定值；阻焊色/表面处理是下单选项、不在工程文件里。
+完整真实工程提取率仍待 dot 复跑验证。
 """
 import io, json, math, re, stat, zipfile
 from pathlib import Path, PurePosixPath
@@ -397,8 +398,9 @@ def _layer_candidates(docs):
 # ------------------------------------------------------- .epru 数组记录
 # dot 真机证据（V4.1.140）：.epru 为 JSON Lines，首行 DOCHEAD、
 # 次行 CANVAS，其后数组记录首字段为类型字符串。COMPONENT 与
-# ATTR 的字段位置已确认；PAD/LINE/VIA/NET 布局未给全，按候选
-# 布局尽量提取，识别不了计数告警（灰灯），不编造字段含义。
+# ATTR 的字段位置已确认；PAD/LINE/VIA/POLY 真实布局 v0.45
+# 按 dot 证据定版，旧候选布局保留兼容；识别不了计数告警
+# （灰灯），不编造字段含义。
 
 def _is_num(val):
     return isinstance(val, (int, float)) and not isinstance(val, bool) \
@@ -839,6 +841,24 @@ def _parse_line_record(fields, known_nets=()):
     f = fields
     def nums(idxs):
         return all(len(f) > i and _is_num(f[i]) for i in idxs)
+    # R（dot 真实 .epro 定版，v0.45）：
+    # ["LINE", id, 0, net, layer, x1, y1, x2, y2, width, ...]
+    if len(f) >= 10 and _is_num(f[2]) \
+            and (isinstance(f[3], str) or f[3] is None) \
+            and _known_layer_code(f[4]) is not None \
+            and nums((5, 6, 7, 8, 9)):
+        layer, width = _known_layer_code(f[4]), f[9]
+        # 位置定版：index3 即网络名（含括号等字符也照实保留）
+        net = f[3].strip() if isinstance(f[3], str) \
+            and f[3].strip() else None
+        return {"net": net,
+                "layer_code": layer, "layer": _layer_name(layer),
+                "width_mm": _epru_mm(width) if width > 0 else None,
+                "width_units": width,
+                "points": [[_epru_mm(f[5]), _epru_mm(f[6])],
+                           [_epru_mm(f[7]), _epru_mm(f[8])]],
+                "points_units": [[f[5], f[6]], [f[7], f[8]]],
+                "layout": "real-epro"}
     # A / C：net 与 layer 在前两槽（顺序互换）
     if len(f) >= 9 and nums((4, 5, 6, 7, 8)):
         if (isinstance(f[2], str) or f[2] is None) \
@@ -920,6 +940,51 @@ def _parse_point_record(fields, known_nets=()):
     def nums(idxs):
         return all(len(f) > i and _is_num(f[i]) for i in idxs)
     diameter = None
+    rtype = str(f[0]).upper() if f else ""
+    # R（dot 真实 .epro 定版，v0.45）：
+    # PAD ["PAD", id, 0, net, layer, number, x, y, angle,
+    #      shape, ["ELLIPSE", w, h], ...]
+    # VIA ["VIA", id, 0, net, "", x, y, hole_d, via_d, ...]
+    # （VIA 层跨度未定版，layer_code 如实 None，不冒充多层）
+    if rtype == "PAD" and len(f) >= 8 and _is_num(f[2]) \
+            and (isinstance(f[3], str) or f[3] is None) \
+            and _known_layer_code(f[4]) is not None \
+            and (isinstance(f[5], (str, int, float))
+                 and not isinstance(f[5], bool)) \
+            and nums((6, 7)):
+        layer = _known_layer_code(f[4])
+        out = {"net": f[3].strip() if isinstance(f[3], str)
+               and f[3].strip() else None,
+               "x_mm": _epru_mm(f[6]), "y_mm": _epru_mm(f[7]),
+               "x_units": f[6], "y_units": f[7],
+               "layer_code": layer, "layer": _layer_name(layer),
+               "number": str(f[5]), "layout": "real-epro"}
+        if len(f) > 8 and _is_num(f[8]):
+            out["angle"] = f[8]
+        ell = f[10] if len(f) > 10 else None
+        if isinstance(ell, list) and len(ell) >= 3 \
+                and str(ell[0]).upper() == "ELLIPSE" \
+                and _is_num(ell[1]) and _is_num(ell[2]) \
+                and ell[1] > 0 and ell[2] > 0:
+            out["pad_width_mm"] = _epru_mm(ell[1])
+            out["pad_height_mm"] = _epru_mm(ell[2])
+            if ell[1] == ell[2]:
+                out["pad_diameter_mm"] = _epru_mm(ell[1])
+        return out
+    if rtype == "VIA" and len(f) >= 9 and _is_num(f[2]) \
+            and (isinstance(f[3], str) or f[3] is None) \
+            and (isinstance(f[4], str) or f[4] is None) \
+            and nums((5, 6, 7, 8)) and f[7] > 0 and f[8] > 0:
+        return {"net": f[3].strip() if isinstance(f[3], str)
+                and f[3].strip() else None,
+                "x_mm": _epru_mm(f[5]), "y_mm": _epru_mm(f[6]),
+                "x_units": f[5], "y_units": f[6],
+                "layer_code": None, "layer": None,
+                "hole_diameter_mm": _epru_mm(f[7]),
+                "diameter_mm": _epru_mm(f[7]),
+                "diameter_units": f[7],
+                "pad_diameter_mm": _epru_mm(f[8]),
+                "layout": "real-epro"}
     # E：父对象 + 网络 + 坐标 + 层
     # [type, id, parentId, net, x, y, layer, ...]
     if len(f) >= 7 and (isinstance(f[2], str) or f[2] is None) \
@@ -967,7 +1032,25 @@ def _parse_point_record(fields, known_nets=()):
 
 
 def _poly_points_units(fields):
-    """POLY 坐标点（工程单位）：嵌套点列或扁平数字序列尽量提取。"""
+    """POLY 坐标点（工程单位）：嵌套点列或扁平数字序列尽量提取。
+
+    真实 .epro（dot 定版，v0.45）：["POLY", id, 0, "", layer,
+    line_width, path, ...]，path 为命令式序列，如
+    [0, 0, "L", 0, 1181, 1575, 1181, 1575, 0, 0, 0]。
+    只解析 M/L 直线命令；含弧线等未定版命令时返回空
+    （上层计数告警灰灯，不拿控制点冒充板框包围盒）。
+    """
+    f = fields
+    if len(f) > 6 and _is_num(f[2]) \
+            and (isinstance(f[3], str) or f[3] is None) \
+            and _known_layer_code(f[4]) is not None \
+            and isinstance(f[6], list):
+        cmds = [t for t in f[6] if isinstance(t, str)]
+        if all(c.strip().upper() in ("M", "L") for c in cmds):
+            nums = [float(t) for t in f[6] if _is_num(t)]
+            if len(nums) >= 4 and len(nums) % 2 == 0:
+                return list(zip(nums[0::2], nums[1::2]))
+        return []
     pts = []
     for f in fields[2:]:
         if isinstance(f, list):
@@ -1110,10 +1193,17 @@ def _extract_epru_bundle(docs, warnings):
                     net_map[parsed["net"]]["trace_count"] += 1
             elif r["type"] == "POLY":
                 layer = None
-                for cand in f[2:4]:
-                    layer = _layer_code(cand)
-                    if layer is not None:
-                        break
+                # 真实 .epro：layer 在 index4（dot 定版，v0.45），
+                # 旧候选布局在 index2/3；真实形态优先。
+                if len(f) > 6 and _is_num(f[2]) \
+                        and (isinstance(f[3], str) or f[3] is None) \
+                        and isinstance(f[6], list):
+                    layer = _known_layer_code(f[4])
+                if layer is None:
+                    for cand in f[2:4]:
+                        layer = _layer_code(cand)
+                        if layer is not None:
+                            break
                 tail = _dict_tail(f)
                 if layer is None:
                     layer = _layer_code(tail.get("layer",
@@ -1462,9 +1552,9 @@ def parse_project(path):
         # 字段布局完整性仍如实灰灯。
         unknowns.append({
             "field": "epru_field_layout",
-            "reason": "PAD/LINE/VIA/NET 数组字段布局证据未给全，"
-                      "nets/traces/pads/vias 按候选布局提取，"
-                      "完整性未确认；pins 未提取"})
+            "reason": "PAD/LINE/VIA/POLY 真实数组布局已按 dot "
+                      "证据定版提取（v0.45），但 ARC/pins/VIA "
+                      "层跨度等未定版，完整性未确认；pins 未提取"})
     bad_total = sum(d["bad_lines"] for d in docs)
     if bad_total or any(d.get("truncated") for d in docs) or warnings:
         unknowns.append({"field": "parse_completeness",

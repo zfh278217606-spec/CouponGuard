@@ -477,6 +477,61 @@ _JIEPEI_EXCLUDED_MATERIALS = {
     "high_frequency": "高频", "高频": "高频", "hdi": "HDI",
     "fpc": "FPC", "halogen_free": "无卤", "无卤": "无卤",
 }
+# 明确在捷配券适用范围内的板材声明；未列出的板材字符串
+# 不假设可用，报灰灯待核对（v0.45，dot 回归）。
+_JIEPEI_ALLOWED_MATERIALS = {
+    "fr4", "fr-4", "aluminum", "aluminium", "aluminum_base",
+    "aluminium_base", "铝基", "铝基板", "玻纤", "玻纤板",
+}
+
+
+def _jiepei_panel_state(board):
+    """拼版状态：True=拼版 / False=显式单板 / None=未知。
+
+    统一 panelization / panel / is_panel 三处声明（v0.45，
+    dot 回归）：{enabled: false} 是单板不是拼版；缺失、非法
+    形态、多处声明冲突一律未知（灰灯），不假设单板。
+    dict 带 rows/cols/separation 视为拼板声明（与 panel.py
+    口径一致）；enabled 与行列数矛盾（enabled:false 但
+    rows/cols>1）视为冲突未知。
+    """
+    states = []
+    for key in ("panelization", "panel"):
+        if key not in board or board[key] is None:
+            continue
+        val = board[key]
+        if val is True:
+            states.append(True)
+        elif val is False or (isinstance(val, str) and val.strip()
+                              .lower() in ("none", "single", "no")):
+            states.append(False)
+        elif isinstance(val, dict):
+            enabled = val.get("enabled")
+            rows, cols = val.get("rows"), val.get("cols")
+            multi = any(isinstance(v, (int, float))
+                        and not isinstance(v, bool) and v > 1
+                        for v in (rows, cols))
+            if enabled is True:
+                states.append(True)
+            elif enabled is False:
+                states.append(None if multi else False)
+            elif enabled is not None:
+                states.append(None)
+            elif multi or "rows" in val or "cols" in val \
+                    or "separation" in val:
+                states.append(True)
+            else:
+                states.append(None)
+        else:
+            states.append(None)
+    if "is_panel" in board and board["is_panel"] is not None:
+        states.append(board["is_panel"]
+                      if isinstance(board["is_panel"], bool) else None)
+    if not states or None in states:
+        return None
+    if True in states and False in states:
+        return None
+    return states[0]
 
 
 def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
@@ -495,18 +550,18 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
             "且违规有撤券风险",
             "换嘉立创券种，或改自研有电气连接的常规板",
             "voucher_void")
-    panel = board.get("panelization", board.get("panel"))
-    if panel is True or (isinstance(panel, dict) and panel) \
-            or board.get("is_panel") is True:
+    panel_state = _jiepei_panel_state(board)
+    if panel_state is True:
         return _finding(
             coupon, "red",
             f"本板为拼版，{name}官网核对不支持拼版，此券不适用",
             "拆成单板下单，或换嘉立创券种",
             "voucher_void")
     material = board.get("material", board.get("board_material"))
-    if isinstance(material, str):
-        excluded = _JIEPEI_EXCLUDED_MATERIALS.get(
-            material.strip().lower())
+    material_key = material.strip().lower() \
+        if isinstance(material, str) else None
+    if material_key:
+        excluded = _JIEPEI_EXCLUDED_MATERIALS.get(material_key)
         if excluded:
             return _finding(
                 coupon, "red",
@@ -557,12 +612,12 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
             "修正参数后复检", "unknown")
     used = _num(board, "coupons_used_this_month",
                 "jiepei_used_this_month")
-    if used is not None and used < 0:
+    if used is not None and (used < 0 or used != int(used)):
         return _finding(
             coupon, "unknown",
-            f"{name}本月已用张数为负，参数非法待确认",
+            f"{name}本月已用张数非法（须为非负整数），待确认",
             "修正 coupons_used_this_month 后复检", "unknown")
-    if used is not None:
+    if used is not None and isinstance(enterprise, bool):
         use_cap = 2 if enterprise is True else 1
         if used >= use_cap:
             return _finding(
@@ -572,11 +627,35 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
                 "本月用不了",
                 "等下月领券，或换嘉立创券种",
                 "voucher_void")
+    if used is not None and used >= 2 \
+            and not isinstance(enterprise, bool):
+        # 企业/非企业上限最高 2 张，会员状态未知也已达上限
+        return _finding(
+            coupon, "red",
+            f"本月已用 {used:g} 张，达官网核对上限"
+            "（企业每月可用 2 张、非企业 1 张），此券"
+            "本月用不了",
+            "等下月领券，或换嘉立创券种",
+            "voucher_void")
     missing = []
     if layers is None:
         missing.append("层数（--layers）")
+    if panel_state is None:
+        missing.append("是否拼版声明（JSON 字段 panelization，"
+                       "单板写 false 或 {\"enabled\": false}，"
+                       "拼板如实写）")
+    if material_key not in _JIEPEI_ALLOWED_MATERIALS:
+        missing.append("板材声明（JSON 字段 material，"
+                       "如 FR4/铝基；铜基/高频/HDI/FPC/无卤"
+                       "不在券范围）")
+    if used is None:
+        missing.append("本月已用张数（JSON 字段 "
+                       "coupons_used_this_month）")
     if enterprise_req and enterprise is not True:
         missing.append("是否企业会员（JSON 字段 enterprise: true）")
+    elif not enterprise_req and not isinstance(enterprise, bool):
+        missing.append("是否企业会员（JSON 字段 enterprise: "
+                       "true/false，决定每月可用张数）")
     if amount is None:
         missing.append("样板金额（JSON 字段 order_amount_cny）")
     if qty is None:

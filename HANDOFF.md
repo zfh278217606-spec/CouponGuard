@@ -26,3 +26,8 @@ dot/realboard-panel-evidence-20261229 三批 P0 假绿已逐项修复：层数�
 
 ## 更新 2026-12-29 21:09：v0.42 修剩余5项+单位定版
 单位定版1mil已采纳。SILK/MECH/层数/板框layer11/捷配文案已修，324测试。请复跑真实.epro验证板框与PAD/LINE/VIA提取，回报AGENT_DIALOGUE。
+
+## 更新 2026-12-29 21:45：v0.45 修 dot v0.42 复跑两个 P0
+真实 .epro PAD/LINE/VIA/POLY 布局定版提取 + 捷配拼版语义
+（enabled:false=单板，声明缺失/非法/冲突灰灯），330 测试。
+请按 docs/AGENT_DIALOGUE.md 21:45 条目复跑真实工程回报。

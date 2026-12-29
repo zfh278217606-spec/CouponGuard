@@ -467,12 +467,39 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.44 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.45 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.45（dot v0.42 复跑 P0 修复：真实 .epro 布局定版 + 捷配拼版语义）
+
+dot 21:16 复跑（分支 dot/realboard-panel-evidence-20261229
+fbe694a）确认 v0.42 层候选/SILK-003/MECH-002 已修，并报
+两个 P0，本版逐项修复：
+
+- 真实 .epro 数组布局定版提取：PAD（net index3/layer4/
+  坐标6-7/ELLIPSE 尺寸10）、LINE（net3/layer4/坐标5-8/
+  线宽9）、VIA（net3/坐标5-6/孔径7/外径8，层跨度未定版
+  如实 None）、POLY（layer index4、path index6 命令式
+  直线序列全点提取；含弧线等未定版命令不猜、灰灯）。
+  此前真实记录 _parse_* 返回 None、POLY 只剩首点、板框
+  提取不到；现 40×30mm 真实板框与 VIA 坐标/孔径与
+  Gerber 严格吻合（1 mil=0.0254mm）。ARC/pins 仍未定版，
+  完整性灰灯保留，不假绿。
+- 捷配拼版语义统一：panelization/panel/is_panel 三处
+  声明统一判定，`{"enabled": false}` 是显式单板（此前
+  误判拼版红）；拼版声明缺失/非法/冲突、板材/已用张数/
+  会员状态缺失、已用张数非整数，一律灰灯（此前缺失
+  仍判绿、free_possible=true）。捷配判定绿/黄现须声明
+  齐全：panelization、material（如 FR4/铝基）、
+  coupons_used_this_month、enterprise。
+- 新增 tests/test_dot_regression_v045.py（6 个，含 dot
+  真实数组原文与拼版探针对照）；MCP SERVER_INFO 同步
+  0.45.0。全套 330 个测试通过。真实 .epro 完整提取率
+  待 dot 复跑确认，不宣称已全通。
 
 ## v0.44（MCP 客户端配置示例 examples/mcp.json）
 

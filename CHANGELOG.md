@@ -6,6 +6,19 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.45（2026-12-29）
+
+- dot v0.42 复跑 P0 修复：真实 .epro PAD/LINE/VIA/POLY
+  数组布局定版提取（此前真实记录返回 None、POLY 只剩
+  首点、板框提取不到），弧线命令不猜灰灯，VIA 层跨度
+  未定版如实 None
+- 捷配拼版语义：{enabled: false} 为显式单板；拼版/板材/
+  已用张数/会员状态声明缺失、非法、冲突或已用张数
+  非整数一律灰灯，不再缺失判绿
+- 新增 tests/test_dot_regression_v045.py（6 个），旧捷配
+  用例补齐声明字段；MCP 版本同步 0.45.0；全套 330 个
+  测试通过，真实工程提取率待 dot 复跑
+
 ## v0.44（2026-12-29）
 
 - 新增 examples/mcp.json：Cursor / Claude Code
