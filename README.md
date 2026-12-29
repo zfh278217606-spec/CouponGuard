@@ -407,12 +407,37 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   命令均为仓库真实命令，样本标注合成
 - [错误恢复](docs/ERROR_RECOVERY.md)：退出码 2/3/1
   与 MCP 报错的症状—原因—恢复对照，灰灯不假绿
-- [更新日志](CHANGELOG.md)：v0.2–v0.35 逐版条目
+- [贡献指南](CONTRIBUTING.md)：欢迎的贡献类型、
+  灰灯纪律、阈值/价格核对、提交前自查与
+  Issue/PR 约定，AI 参与如实披露
+- [术语表](docs/GLOSSARY.md)：灯色/退出码、券与
+  费用、工艺、ERC/DRC/DFM、工程格式与接入
+  术语一处说清，未核对项如实标注
+- [更新日志](CHANGELOG.md)：v0.2–v0.36 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.36（贡献指南 + 术语表，纯文档）
+
+- 新增 `CONTRIBUTING.md` 贡献指南：欢迎的贡献
+  类型（误报漏报须附 rule_id 与对照证据、规则
+  官网核对、真实工程验证、代码、文档）、开发
+  环境（Python 3.11+ 零依赖）、提交前自查
+  （全套测试/三验收案例退出码/灰灯纪律/阈值
+  价格不编造/文档同步/隐私脱敏）、Issue 与 PR
+  约定、AI 参与如实披露；许可证以根目录实际
+  文件为准，无文件先开 Issue 确认
+- 新增 `docs/GLOSSARY.md` 术语表：灯色与退出码、
+  券与费用（废券级/加钱项/不能白嫖清单/
+  free_possible）、板子与工艺、ERC/DRC/DFM 与
+  strict/verified 纪律、工程格式（.epru/.epro/
+  BoardIR/完整性标记/单位矛盾）、MCP/zipapp/
+  规则引擎；未核对条件如实标注，不替代官方定义
+- README 文档索引同步两条；无代码变更，
+  全套 291 个测试通过
 
 ## v0.35（新手教程 + 错误恢复，纯文档）
 
