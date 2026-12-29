@@ -1,0 +1,491 @@
+{
+  "meta": {
+    "seed": 20270212,
+    "sample_kind": "synthetic",
+    "disclaimer": "合成样本实测：正样本为 examples/normal.json 合成富集，缺陷按已知规则形态注入（SEED=20270212 确定性）。本结果只验证检查逻辑对已知缺陷形态的自洽性，不宣称真实工程检出率；真实工程未测，待 dot 实机验证后补。",
+    "checks": [
+      "couponguard.check",
+      "erc",
+      "power",
+      "trace"
+    ],
+    "excluded": "dfm（阈值未官方核对，strict 全灰灯，核对后纳入）",
+    "strict_gray_counts_as_tp": false,
+    "real_project_tested": false
+  },
+  "positives": [
+    {
+      "name": "normal-2layer-black（合成富集）",
+      "findings": 15,
+      "levels": {
+        "red": 0,
+        "yellow": 0,
+        "green": 15,
+        "unknown": 0
+      }
+    },
+    {
+      "name": "variant-4layer-green（合成）",
+      "findings": 15,
+      "levels": {
+        "red": 0,
+        "yellow": 0,
+        "green": 15,
+        "unknown": 0
+      }
+    }
+  ],
+  "cases": [
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "oversize_board",
+      "description": "板宽放大到 110mm 超免费券上限",
+      "expected_rule_id": "BRD-SIZE-100",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "black_board_4layer",
+      "description": "黑色阻焊改 4 层（免费只限 2 层）",
+      "expected_rule_id": "PCB-BLK-2L",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "solder_mask_to_black",
+      "description": "4 层板阻焊色改黑（免费只限 2 层）",
+      "expected_rule_id": "PCB-BLK-2L",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "enig_finish",
+      "description": "表面处理改沉金（券不覆盖沉金工艺费）",
+      "expected_rule_id": "PCB-ENIG-FEE",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "via_in_pad",
+      "description": "需要盘中孔/特殊工艺（废券级）",
+      "expected_rule_id": "PCB-VIA-IN-PAD",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "bga_pitch_04",
+      "description": "注入 0.4mm 球距 BGA（经济型 SMT 不支持）",
+      "expected_rule_id": "SMT-BGA-04",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "pin_pitch_small",
+      "description": "注入引脚间距 0.3mm < 0.4mm",
+      "expected_rule_id": "SMT-PIN-04",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "micro_package",
+      "description": "注入 0201 微型封装（<0402）",
+      "expected_rule_id": "SMT-PKG-MICRO",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "remove_i2c_pullup",
+      "description": "删除 I2C 上拉电阻（开漏总线无法拉高）",
+      "expected_rule_id": "ERC-I2C-002",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "i2c_address_conflict",
+      "description": "同总线注入第二颗 0x36 固定地址器件",
+      "expected_rule_id": "ERC-I2C-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "power_short",
+      "description": "电源网与 GND 别名合并（对地短路）",
+      "expected_rule_id": "ERC-PWR-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "floating_power_pin",
+      "description": "电源输入引脚悬空未连接",
+      "expected_rule_id": "ERC-PIN-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "power_trace_narrow",
+      "description": "2A 电源线宽改窄到 0.25mm（IPC-2221 不足）",
+      "expected_rule_id": "PWR-WIDTH-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "voltage_drop",
+      "description": "电源走线拉长到 200mm 且线宽 0.3mm（压降超 5%）",
+      "expected_rule_id": "PWR-DROP-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "decoupling_far",
+      "description": "去耦电容挪到距电源脚 8mm > 5mm",
+      "expected_rule_id": "PWR-DECOUPLE-001",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "acute_trace",
+      "description": "注入内夹角约 26.6° 锐角走线（酸液陷阱）",
+      "expected_rule_id": "DFM-TRC-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "stub_trace",
+      "description": "注入 5mm 悬空 stub（阈值未核对，strict 灰灯只报实测）",
+      "expected_rule_id": "DFM-TRC-002",
+      "expected_level": "unknown",
+      "actual_levels": [
+        "unknown"
+      ],
+      "detected": false
+    },
+    {
+      "positive": "normal-2layer-black（合成富集）",
+      "operator": "neck_trace",
+      "description": "注入相邻段线宽 0.5→0.15mm 缩颈（比值 0.3 < 0.5）",
+      "expected_rule_id": "DFM-TRC-003",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "oversize_board",
+      "description": "板宽放大到 110mm 超免费券上限",
+      "expected_rule_id": "BRD-SIZE-100",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "black_board_4layer",
+      "description": "黑色阻焊改 4 层（免费只限 2 层）",
+      "expected_rule_id": "PCB-BLK-2L",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "solder_mask_to_black",
+      "description": "4 层板阻焊色改黑（免费只限 2 层）",
+      "expected_rule_id": "PCB-BLK-2L",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "enig_finish",
+      "description": "表面处理改沉金（券不覆盖沉金工艺费）",
+      "expected_rule_id": "PCB-ENIG-FEE",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "via_in_pad",
+      "description": "需要盘中孔/特殊工艺（废券级）",
+      "expected_rule_id": "PCB-VIA-IN-PAD",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "bga_pitch_04",
+      "description": "注入 0.4mm 球距 BGA（经济型 SMT 不支持）",
+      "expected_rule_id": "SMT-BGA-04",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "pin_pitch_small",
+      "description": "注入引脚间距 0.3mm < 0.4mm",
+      "expected_rule_id": "SMT-PIN-04",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "micro_package",
+      "description": "注入 0201 微型封装（<0402）",
+      "expected_rule_id": "SMT-PKG-MICRO",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "remove_i2c_pullup",
+      "description": "删除 I2C 上拉电阻（开漏总线无法拉高）",
+      "expected_rule_id": "ERC-I2C-002",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "i2c_address_conflict",
+      "description": "同总线注入第二颗 0x36 固定地址器件",
+      "expected_rule_id": "ERC-I2C-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "power_short",
+      "description": "电源网与 GND 别名合并（对地短路）",
+      "expected_rule_id": "ERC-PWR-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "floating_power_pin",
+      "description": "电源输入引脚悬空未连接",
+      "expected_rule_id": "ERC-PIN-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "power_trace_narrow",
+      "description": "2A 电源线宽改窄到 0.25mm（IPC-2221 不足）",
+      "expected_rule_id": "PWR-WIDTH-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "voltage_drop",
+      "description": "电源走线拉长到 200mm 且线宽 0.3mm（压降超 5%）",
+      "expected_rule_id": "PWR-DROP-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "decoupling_far",
+      "description": "去耦电容挪到距电源脚 8mm > 5mm",
+      "expected_rule_id": "PWR-DECOUPLE-001",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "acute_trace",
+      "description": "注入内夹角约 26.6° 锐角走线（酸液陷阱）",
+      "expected_rule_id": "DFM-TRC-001",
+      "expected_level": "red",
+      "actual_levels": [
+        "red"
+      ],
+      "detected": true
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "stub_trace",
+      "description": "注入 5mm 悬空 stub（阈值未核对，strict 灰灯只报实测）",
+      "expected_rule_id": "DFM-TRC-002",
+      "expected_level": "unknown",
+      "actual_levels": [
+        "unknown"
+      ],
+      "detected": false
+    },
+    {
+      "positive": "variant-4layer-green（合成）",
+      "operator": "neck_trace",
+      "description": "注入相邻段线宽 0.5→0.15mm 缩颈（比值 0.3 < 0.5）",
+      "expected_rule_id": "DFM-TRC-003",
+      "expected_level": "yellow",
+      "actual_levels": [
+        "yellow"
+      ],
+      "detected": true
+    }
+  ],
+  "metrics": {
+    "tp": 34,
+    "fp": 0,
+    "fn": 2,
+    "tn": 30,
+    "mutant_cases": 36,
+    "gray_findings": 2,
+    "total_findings": 578,
+    "precision": {
+      "value": 1.0,
+      "k": 34,
+      "n": 34,
+      "wilson95": [
+        0.8984820937803899,
+        1.0
+      ]
+    },
+    "recall": {
+      "value": 0.9444444444444444,
+      "k": 34,
+      "n": 36,
+      "wilson95": [
+        0.8185502589238878,
+        0.9846303362329332
+      ]
+    },
+    "f1": 0.9714285714285714,
+    "miss_rate": {
+      "value": 0.05555555555555555,
+      "k": 2,
+      "n": 36,
+      "wilson95": [
+        0.015369663767066846,
+        0.18144974107611211
+      ]
+    },
+    "fpr": {
+      "value": 0.0,
+      "k": 0,
+      "n": 30,
+      "wilson95": [
+        0.0,
+        0.113517091390478
+      ]
+    },
+    "gray_share": {
+      "value": 0.0034602076124567475,
+      "k": 2,
+      "n": 578,
+      "wilson95": [
+        0.0009494072941143407,
+        0.012527800248282078
+      ]
+    }
+  }
+}
