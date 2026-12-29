@@ -386,12 +386,39 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [月度领券日历](docs/COUPON_CALENDAR.md)：嘉立创
   与捷配各券种每月领券/用券/清点节奏、临期处理
   与记录模板，日期以券包实际显示为准不猜
-- [更新日志](CHANGELOG.md)：v0.2–v0.32 逐版条目
+- [量产与小批量](docs/PRODUCTION.md)：打样口径到
+  小批量口径的过渡、BOM 锁定与替代料、一致性
+  清单、成本构成核价模板，价格去计价器实测不估算
+- [认证与合规提示](docs/COMPLIANCE.md)：无线/市电/
+  销售/电池等触发清单与设计预留，只提示不下
+  认证结论，不写未核对的限值
+- [2026 年度复盘](docs/RETROSPECTIVE_2026.md)：
+  v0.2–v0.32 版本演进、89 commit/291 测试真实
+  数据、dot 真机证据、合成 Benchmark 口径、
+  未完成项与 2027 里程碑
+- [更新日志](CHANGELOG.md)：v0.2–v0.33 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.33（量产/合规/年度复盘，纯文档）
+
+- 新增 `docs/PRODUCTION.md` 量产与小批量：打样
+  口径到小批量口径过渡（废券级红灯读作加钱项）、
+  BOM 锁定与替代料、一致性清单、成本构成核价
+  模板；价格一律去官网计价器实测，不估算
+- 新增 `docs/COMPLIANCE.md` 认证与合规提示：
+  无线/市电/销售/电池/特殊场景触发清单、设计
+  预留（EMC/安规/标签）、自查记录模板；只提示
+  不下认证结论，不写未核对的限值与标准编号
+- 新增 `docs/RETROSPECTIVE_2026.md` 年度复盘：
+  v0.2–v0.32 演进、89 commit/291 测试、dot
+  真机证据修正三假设、合成 Benchmark 如实标注、
+  X 宣传与审核状态、未完成项与 2027 里程碑
+- README 文档索引同步三条；无代码变更，
+  全套 291 个测试通过
 
 ## v0.32（外壳配合 + 烧录接口检查）
 
