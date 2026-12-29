@@ -6,6 +6,18 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.44（2026-12-29）
+
+- 新增 examples/mcp.json：Cursor / Claude Code
+  mcpServers 配置示例（command python3 + mcp_server.py
+  绝对路径占位 + --allow-root 工程目录占位，可重复
+  追加），README MCP 段加引用与白名单说明，新增
+  v0.44 节、更新日志索引改 v0.2–v0.44
+- 示例 JSON 已校验可解析，启动参数形状本地冒烟
+  initialize 跑通；如实标注尚未在 Cursor / Claude
+  Code 真机联调，真实客户端证据待补
+- 纯示例+文档无代码变更，全套 324 个测试通过
+
 ## v0.43（2026-12-29）
 
 - MCP stdio 真客户端冒烟实测跑通（initialize →

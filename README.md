@@ -200,7 +200,17 @@ python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
   `check_board` 的 `path` 只允许白名单根目录内（默认当前目录 +
   仓库目录，`--allow-root <dir>` 或环境变量
   `COUPONGUARD_MCP_ROOTS` 追加），符号链接解析后判定，
-  穿越一律拒绝；结果含 `verdict`/`has_unknown`，灰灯不丢
+  穿越一律拒绝；结果含 `verdict`/`has_unknown`，灰灯不丢。
+  Cursor / Claude Code 接入示例见
+  [`examples/mcp.json`](examples/mcp.json)（`mcpServers`
+  格式，`command: python3` + `mcp_server.py` 绝对路径 +
+  `--allow-root` 工程目录）：把两个 `/path/to/...` 占位
+  换成本机实际路径后，复制到 Cursor 的 `.cursor/mcp.json`
+  或 Claude Code 的 `.mcp.json` 即可；工程不在
+  `--allow-root` 目录内时 `path` 会被白名单拒绝，
+  可重复追加多个 `--allow-root`。该示例的启动参数形状
+  已本地冒烟验证（见 v0.44 节），但尚未在 Cursor /
+  Claude Code 真机联调，不宣称开箱即用
 
 每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
 `source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
@@ -457,12 +467,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.43 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.44 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.44（MCP 客户端配置示例 examples/mcp.json）
+
+新增 [`examples/mcp.json`](examples/mcp.json)：Cursor /
+Claude Code 通用的 `mcpServers` 配置示例，
+`command: python3`，`args` 为 `mcp_server.py` 绝对路径
+（占位 `/path/to/CouponGuard/mcp_server.py`）+
+`--allow-root` 工程根目录（占位
+`/path/to/your-eda-projects`，可重复追加多个）。
+把占位换成本机实际路径后复制到 Cursor 的
+`.cursor/mcp.json` 或 Claude Code 的 `.mcp.json`；
+README MCP 段已加引用与白名单说明。示例 JSON 已校验
+可解析，启动参数形状（`python3 mcp_server.py
+--allow-root <dir>`）已本地冒烟跑通 `initialize`
+（serverInfo couponguard 0.43.0）；**如实标注：
+尚未在 Cursor / Claude Code 真机联调**，真实客户端
+调用证据待补（见 `docs/MCP_EVIDENCE.md` 待补清单）。
+纯示例+文档无代码变更，全套 324 个测试通过。
 
 ## v0.43（MCP stdio 真客户端冒烟证据）
 
