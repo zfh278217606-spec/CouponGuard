@@ -161,6 +161,9 @@ python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
   `check_board`（board dict 或工程路径）/`explain_rule`/`list_rules`；
   协议级错误走 JSON-RPC error，工具错误走 isError；协议版本列表
   待与 MCP 官方规范核对，握手版本不一致时回退共同版本。
+  `check_board` 下单参数（v0.15）：顶层四字段或
+  `order_params` 对象传入，缺失灰灯不猜默认值、溯源进
+  结果、枚举非法 isError；pads/vias 几何自动判定盘中孔。
   `check_board` 的 `path` 只允许白名单根目录内（默认当前目录 +
   仓库目录，`--allow-root <dir>` 或环境变量
   `COUPONGUARD_MCP_ROOTS` 追加），符号链接解析后判定，
@@ -240,7 +243,7 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（183 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定）：
+全套自动化测试（195 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -319,6 +322,34 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
   不冒充，真实表为空表待填
 - [演示视频素材清单](docs/VIDEO_ASSETS.md)：现在能录/
   等 dot 复跑/截图逐张清单/3 分钟分镜
+- [v1.0 路线图](docs/ROADMAP.md)：v1.0 定义（7 条验收
+  门禁）、M1 真实化/M2 稳定化/M3 v1.0 里程碑、不做清单
+- [立创开源项目页文案](docs/PROJECT_PAGE.md)：项目页
+  标题/简介/正文定稿，含话题与已知局限，不暗示官方背书
+
+## v0.15（MCP 接下单参数与盘中孔几何 + 路线图/项目页文案）
+
+- MCP `check_board` 接下单参数：`solder_mask`/
+  `surface_finish`/`layers`/`board_thickness_mm` 顶层传
+  或放 `order_params` 对象（schema 带枚举）；与 CLI v0.13
+  同口径——MCP 参数 > 输入文件字段/工程推断（仅层数），
+  缺失 ⚪ `ORDER-PARAMS` 灰灯不猜默认值，溯源进结果
+  `order_params`、finding 与报告「下单参数溯源」
+- 显式参数非法走 isError：枚举外阻焊色/表面处理、层数/
+  板厚越界、顶层与 `order_params` 同字段冲突、
+  `order_params` 未知键/非对象；board dict 内未知值仍
+  灰灯待确认（向后兼容）；大小写规范化（Black→black、
+  osp→OSP）
+- MCP 盘中孔几何判定：IR/board 带 `pads`/`vias` 时自动
+  圆心距判定（完全落入 🔴/部分重叠 🟡/填孔未知 ⚪），
+  几何异常降灰灯；无几何输入保持原语义
+- 新增 `docs/ROADMAP.md`（v1.0 定义 7 条门禁、里程碑、
+  不做清单）与 `docs/PROJECT_PAGE.md`（立创开源项目页
+  文案定稿，含 `#嘉立创EDA AI生态热身赛` 与已知局限，
+  不暗示官方背书）；FAQ 补 v0.13 下单参数/盘中孔条目
+  与 MCP 下单参数说明
+- 新增 `tests/test_mcp_order_via.py`（12 个）；全套 195 个
+  测试通过（原 183 无一改动）
 
 ## v0.14（文档：规则核对手册 + 真实 Benchmark 规范 + 视频素材）
 

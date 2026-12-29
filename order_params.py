@@ -131,7 +131,7 @@ def _project_layer_inference(ir):
 
 
 def resolve_order_params(board, cli=None, config=None, config_path=None,
-                         ir=None):
+                         ir=None, cli_source=None):
     """合并下单参数，返回 (effective_board, provenance, findings)。
 
     board：check() 输入 dict（JSON 原样或 board_to_check_input 结果）。
@@ -152,7 +152,8 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
     provenance, missing, inferred = {}, [], []
     for field, (label, cli_name) in FIELDS.items():
         if cli.get(field) is not None:
-            value, source = cli[field], f"CLI {cli_name}"
+            value = cli[field]
+            source = cli_source or f"CLI {cli_name}"
         elif config.get(field) is not None:
             value = config[field]
             source = f"下单配置 {config_path}" if config_path else "下单配置"

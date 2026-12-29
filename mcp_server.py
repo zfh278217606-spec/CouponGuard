@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""CouponGuard MCP Server（v0.6 原型）。
+"""CouponGuard MCP Server（v0.6 原型，v0.15 接下单参数与盘中孔几何）。
 
 纯 Python 标准库实现的 JSON-RPC over stdio（逐行 JSON），
 供 AI Agent 调用 CouponGuard 检查。工具：
 - check_board：入参 board（板子参数 dict）或 path（JSON 文件 /
-  .eprj3 工程路径），可选 mode / checks / bill
+  .eprj3 工程路径），可选 mode / checks / bill；下单参数
+  solder_mask/surface_finish/layers/board_thickness_mm 可顶层传
+  或放 order_params 对象（v0.15，与 CLI 同口径：缺失灰灯不猜
+  默认值、溯源进结果、枚举非法 isError）；pads/vias 几何
+  （board dict 或工程 IR）自动做盘中孔判定
 - explain_rule：按 rule_id 返回 rules.toml 中的规则条目
 - list_rules：列出全部规则摘要
 
@@ -29,7 +33,19 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.9.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.15.0"}
+
+# 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
+# 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
+# board dict/输入文件内的未知值仍按原语义灰灯待确认（向后兼容）。
+_MASK_ENUM = ["green", "black", "red", "blue", "yellow", "white",
+              "purple", "matte black", "matte green",
+              "绿", "绿色", "黑", "黑色", "哑光黑", "红", "红色",
+              "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"]
+_FINISH_ENUM = ["OSP", "ENIG", "HASL", "ENEPIG",
+                "沉金", "化金", "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"]
+_ORDER_FIELDS = ("solder_mask", "surface_finish", "layers",
+                 "board_thickness_mm")
 
 _TOOLS = [
     {
@@ -37,7 +53,11 @@ _TOOLS = [
         "description": "检查一块板子的免费打样工艺风险（红黄绿灰中文报告）。"
                        "传 board（板子参数 dict）或 path（JSON 文件或 "
                        ".eprj3 工程路径）二选一；可选 mode=pcb_only、"
-                       "checks=[erc,power,dfm,trace]、bill=true 附 SMT 账单。",
+                       "checks=[erc,power,dfm,trace]、bill=true 附 SMT 账单。"
+                       "下单参数 solder_mask/surface_finish/layers/"
+                       "board_thickness_mm 顶层或 order_params 对象传入"
+                       "（缺失报灰灯不猜默认值，溯源进 order_params 结果）；"
+                       "board/IR 带 pads/vias 几何时自动判定盘中孔。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -51,6 +71,33 @@ _TOOLS = [
                            "enum": ["erc", "power", "dfm", "trace"]}},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
+                "solder_mask": {"type": "string",
+                                "enum": _MASK_ENUM,
+                                "description": "下单阻焊颜色（下单选项，不在工程文件里）"},
+                "surface_finish": {"type": "string",
+                                   "enum": _FINISH_ENUM,
+                                   "description": "下单表面处理（下单选项，不在工程文件里）"},
+                "layers": {"type": "integer", "minimum": 1, "maximum": 32,
+                           "description": "下单层数"},
+                "board_thickness_mm": {"type": "number",
+                                       "exclusiveMinimum": 0, "maximum": 20,
+                                       "description": "下单板厚（mm）"},
+                "order_params": {
+                    "type": "object",
+                    "description": "下单参数对象（与顶层四字段等价，"
+                                   "同字段两处取值冲突报错）",
+                    "properties": {
+                        "solder_mask": {"type": "string", "enum": _MASK_ENUM},
+                        "surface_finish": {"type": "string",
+                                           "enum": _FINISH_ENUM},
+                        "layers": {"type": "integer",
+                                   "minimum": 1, "maximum": 32},
+                        "board_thickness_mm": {"type": "number",
+                                               "exclusiveMinimum": 0,
+                                               "maximum": 20},
+                    },
+                    "additionalProperties": False,
+                },
             },
         },
     },
@@ -140,6 +187,55 @@ def _load_board_from_path(path_str, allowed_roots=None):
     return board, None
 
 
+def _extract_order_params(args):
+    """提取 MCP 下单参数，返回 {field: value}；非法抛 ValueError。
+
+    顶层四字段与 order_params 对象等价；同字段两处都有且取值不同
+    报错不猜；order_params 未知键报错（拼错键名静默忽略=假绿灯）；
+    solder_mask/surface_finish 枚举外值报错；layers/板厚范围校验
+    复用 order_params。未提供的字段不出现在结果里（缺失灰灯）。
+    """
+    import order_params
+    nested = args.get("order_params")
+    if nested is not None and not isinstance(nested, dict):
+        raise ValueError("order_params 必须是对象")
+    nested = nested or {}
+    unknown = [k for k in nested if k not in _ORDER_FIELDS]
+    if unknown:
+        raise ValueError(
+            f"order_params 有未知键 {unknown}（可用："
+            f"{', '.join(_ORDER_FIELDS)}），拒绝静默忽略")
+    out = {}
+    for field in _ORDER_FIELDS:
+        top, inner = args.get(field), nested.get(field)
+        if top is not None and inner is not None and top != inner:
+            raise ValueError(
+                f"下单参数 {field} 顶层与 order_params 取值冲突"
+                f"（{top!r} vs {inner!r}），请只保留一处")
+        val = top if top is not None else inner
+        if val is None:
+            continue
+        if field == "solder_mask":
+            norm = val.strip().lower() if isinstance(val, str) else None
+            if norm not in _MASK_ENUM:
+                raise ValueError(
+                    f"solder_mask 枚举非法：{val!r}（可选："
+                    f"{'/'.join(_MASK_ENUM)}）")
+            val = norm
+        elif field == "surface_finish":
+            norm = val.strip() if isinstance(val, str) else None
+            if norm is not None and norm.upper() in _FINISH_ENUM:
+                norm = norm.upper()
+            if norm not in _FINISH_ENUM:
+                raise ValueError(
+                    f"surface_finish 枚举非法：{val!r}（可选："
+                    f"{'/'.join(_FINISH_ENUM)}）")
+            val = norm
+        out[field] = order_params._validate(
+            field, val, "MCP check_board 参数")
+    return out
+
+
 def _call_check_board(args, rules_path, allowed_roots=None):
     import couponguard
     if not isinstance(args, dict):
@@ -165,8 +261,39 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         return _tool_text(
             f"checks 不认识的检查：{checks}（可选 erc,power,dfm,trace）",
             is_error=True)
+    # 下单参数（v0.15）：MCP 参数 > 输入文件字段/工程推断（仅层数），
+    # 缺失灰灯不猜默认值，溯源进结果；枚举/取值非法 isError。
+    try:
+        mcp_order = _extract_order_params(args)
+    except Exception as exc:
+        return _tool_text(f"下单参数错误：{exc}", is_error=True)
+    import order_params
+    try:
+        board, provenance, order_findings = \
+            order_params.resolve_order_params(
+                board, cli=mcp_order, ir=ir,
+                cli_source="MCP check_board 参数")
+    except order_params.OrderConfigError as exc:
+        return _tool_text(f"下单参数错误：{exc}", is_error=True)
+    board["_order_provenance"] = provenance
     ruleset = couponguard.load_rules(rules_path)
     findings = couponguard.check(board, mode=mode, rules=ruleset)
+    if not ruleset["error"]:
+        findings = order_findings + findings
+        # 盘中孔几何判定（v0.15，与 CLI v0.13 同口径）：IR/board 带
+        # pads/vias 时圆心距判定；无几何输入保持原语义。
+        try:
+            import via_in_pad
+            geometry = via_in_pad.check_via_in_pad(
+                ir if ir is not None else board)
+            findings = via_in_pad.merge_via_findings(findings, geometry)
+        except Exception as exc:  # 几何异常降灰灯，不崩不假绿
+            findings.append({
+                "level": "unknown", "rule_id": "PCB-VIA-IN-PAD",
+                "item": "盘中孔（几何判定）",
+                "detail": f"盘中孔几何判定异常（{exc}），结论待确认",
+                "advice": "修复 pads/vias 数据后复检",
+                "coupon_impact": "unknown"})
     if ir is not None and not ruleset["error"]:
         import eprj3_parser
         parse_finding = eprj3_parser.parse_warning_finding(ir)
@@ -190,6 +317,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                                      rules_version=ruleset["version"]),
         "findings": findings,
         "rules_version": ruleset["version"],
+        # 下单参数溯源：每项值+来源（MCP 参数/输入文件/工程推断/缺失）
+        "order_params": provenance,
         "has_red": any(f["level"] == "red" for f in findings),
         # 灰灯状态不丢：调用方不得只看 has_red 把待确认当通过
         "has_unknown": any(f["level"] == "unknown" for f in findings),
