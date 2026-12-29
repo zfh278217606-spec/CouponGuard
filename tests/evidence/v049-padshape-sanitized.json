@@ -1,0 +1,731 @@
+{
+  "scope": "Actual EDA 4.1.140 independent disposable fixture; no source production change or manufacture",
+  "sha256": {
+    "native": "09e136ea05b66d90dd7a23e2e7238afd3541f8d17ad68734efe7ea963c39961f",
+    "epro": "2fefc4c083e7ff81b1469501f4bf6b459a869050c7c72dd4c3cabfabfbda4f1a",
+    "cam": "6332ad452c97158591460519fbd7b7f2783768a68403d986ecb888a15d0d0c9d"
+  },
+  "components": [
+    {
+      "ref": "XTOP",
+      "layer": 1,
+      "component_angle": 37,
+      "pins": 14,
+      "max_api_center_error_mil": 0.06160068376338273,
+      "max_flyingprobe_center_error_mil": 5.766585346912053e-05,
+      "max_no_mirror_error_mil": 0.06160068376338273,
+      "max_api_pad_angle_error_deg": 0,
+      "max_cam_coordinate_error_mm": 4.934290657731236e-06,
+      "max_cam_diameter_error_mm": 2.0000000000575113e-06
+    },
+    {
+      "ref": "XBOT",
+      "layer": 2,
+      "component_angle": 123,
+      "pins": 14,
+      "max_api_center_error_mil": 0.052163806196362204,
+      "max_flyingprobe_center_error_mil": 4.713430975547129e-05,
+      "max_no_mirror_error_mil": 300.01410067615177,
+      "max_api_pad_angle_error_deg": 2.842170943040401e-14,
+      "max_cam_coordinate_error_mm": 6.779957783826119e-06,
+      "max_cam_diameter_error_mm": 2.0000000000575113e-06
+    }
+  ],
+  "standalone": [
+    {
+      "name": "R0",
+      "array_redacted": [
+        "PAD",
+        "<pad-id>",
+        0,
+        "",
+        12,
+        "R0",
+        250,
+        250,
+        0,
+        [
+          "ROUND",
+          40,
+          40
+        ],
+        [
+          "ELLIPSE",
+          160,
+          180
+        ],
+        [],
+        12,
+        -7,
+        0,
+        1,
+        0,
+        null,
+        null,
+        null,
+        null,
+        0
+      ],
+      "native": {
+        "layerId": 12,
+        "num": "R0",
+        "centerX": 250,
+        "centerY": 250,
+        "padAngle": 0,
+        "hole": {
+          "holeType": "ROUND",
+          "width": 40,
+          "height": 40,
+          "cornerRadius": 11.811
+        },
+        "defaultPad": {
+          "padType": "ELLIPSE",
+          "width": 160,
+          "height": 180
+        },
+        "padOffsetX": 12,
+        "padOffsetY": -7,
+        "relativeAngle": 0,
+        "plated": true
+      },
+      "v049": {
+        "x_mm": 6.35,
+        "y_mm": 6.35,
+        "layer_code": 12,
+        "layer": "NPTHLayer(dot\u5b9e\u6d4b)",
+        "number": "R0",
+        "angle": 0,
+        "npth": true,
+        "plated": false,
+        "hole_type": "ROUND",
+        "mounting_hole": false,
+        "hole_purpose": "unknown",
+        "hole_diameter_mm": 1.016
+      },
+      "expected_hole_center_mm": [
+        6.6548,
+        6.1722
+      ],
+      "expected_cam_endpoint_a_mm": [
+        6.6548,
+        6.1722
+      ],
+      "expected_cam_endpoint_b_mm": null,
+      "expected_cam_tool_diameter_mm": 1.016,
+      "actual_cam": {
+        "type": "PTH",
+        "endpoint_a_mm": [
+          6.6548,
+          6.1722
+        ],
+        "endpoint_b_mm": null,
+        "tool_diameter_mm": 1.016
+      },
+      "max_endpoint_error_mm": 0.0,
+      "tool_diameter_error_mm": 0.0,
+      "v049_misclassified_plating": true,
+      "ignoring_offset_center_error_mm": 0.35286807733202497
+    },
+    {
+      "name": "R37",
+      "array_redacted": [
+        "PAD",
+        "<pad-id>",
+        0,
+        "",
+        12,
+        "R37",
+        650,
+        250,
+        37,
+        [
+          "ROUND",
+          40,
+          40
+        ],
+        [
+          "ELLIPSE",
+          160,
+          180
+        ],
+        [],
+        12,
+        -7,
+        0,
+        1,
+        0,
+        null,
+        null,
+        null,
+        null,
+        0
+      ],
+      "native": {
+        "layerId": 12,
+        "num": "R37",
+        "centerX": 650,
+        "centerY": 250,
+        "padAngle": 37,
+        "hole": {
+          "holeType": "ROUND",
+          "width": 40,
+          "height": 40,
+          "cornerRadius": 11.811
+        },
+        "defaultPad": {
+          "padType": "ELLIPSE",
+          "width": 160,
+          "height": 180
+        },
+        "padOffsetX": 12,
+        "padOffsetY": -7,
+        "relativeAngle": 0,
+        "plated": true
+      },
+      "v049": {
+        "x_mm": 16.51,
+        "y_mm": 6.35,
+        "layer_code": 12,
+        "layer": "NPTHLayer(dot\u5b9e\u6d4b)",
+        "number": "R37",
+        "angle": 37,
+        "npth": true,
+        "plated": false,
+        "hole_type": "ROUND",
+        "mounting_hole": false,
+        "hole_purpose": "unknown",
+        "hole_diameter_mm": 1.016
+      },
+      "expected_hole_center_mm": [
+        16.860426814578847,
+        6.391435825370335
+      ],
+      "expected_cam_endpoint_a_mm": [
+        16.860426814578847,
+        6.391435825370335
+      ],
+      "expected_cam_endpoint_b_mm": null,
+      "expected_cam_tool_diameter_mm": 1.016,
+      "actual_cam": {
+        "type": "PTH",
+        "endpoint_a_mm": [
+          16.86043,
+          6.39144
+        ],
+        "endpoint_b_mm": null,
+        "tool_diameter_mm": 1.016
+      },
+      "max_endpoint_error_mm": 5.25113709264237e-06,
+      "tool_diameter_error_mm": 0.0,
+      "v049_misclassified_plating": true,
+      "ignoring_offset_center_error_mm": 0.35286807733202535
+    },
+    {
+      "name": "S37",
+      "array_redacted": [
+        "PAD",
+        "<pad-id>",
+        0,
+        "",
+        12,
+        "S37",
+        1050,
+        250,
+        37,
+        [
+          "SLOT",
+          80,
+          25
+        ],
+        [
+          "ELLIPSE",
+          160,
+          180
+        ],
+        [],
+        12,
+        -7,
+        0,
+        1,
+        0,
+        null,
+        null,
+        null,
+        null,
+        0
+      ],
+      "native": {
+        "layerId": 12,
+        "num": "S37",
+        "centerX": 1050,
+        "centerY": 250,
+        "padAngle": 37,
+        "hole": {
+          "holeType": "SLOT",
+          "width": 80,
+          "height": 25,
+          "cornerRadius": 11.811
+        },
+        "defaultPad": {
+          "padType": "ELLIPSE",
+          "width": 160,
+          "height": 180
+        },
+        "padOffsetX": 12,
+        "padOffsetY": -7,
+        "relativeAngle": 0,
+        "plated": true
+      },
+      "v049": {
+        "x_mm": 26.67,
+        "y_mm": 6.35,
+        "layer_code": 12,
+        "layer": "NPTHLayer(dot\u5b9e\u6d4b)",
+        "number": "S37",
+        "angle": 37,
+        "npth": true,
+        "plated": false,
+        "hole_type": "SLOT",
+        "mounting_hole": false,
+        "hole_purpose": "unknown"
+      },
+      "expected_hole_center_mm": [
+        27.020426814578848,
+        6.391435825370335
+      ],
+      "expected_cam_endpoint_a_mm": [
+        27.578273718346885,
+        6.811803619042041
+      ],
+      "expected_cam_endpoint_b_mm": [
+        26.462579910810813,
+        5.97106803169863
+      ],
+      "expected_cam_tool_diameter_mm": 0.635,
+      "actual_cam": {
+        "type": "PTH",
+        "endpoint_a_mm": [
+          27.57827,
+          6.8118
+        ],
+        "endpoint_b_mm": [
+          26.46258,
+          5.97107
+        ],
+        "tool_diameter_mm": 0.635
+      },
+      "max_endpoint_error_mm": 5.188792620314197e-06,
+      "tool_diameter_error_mm": 0.0,
+      "v049_misclassified_plating": true,
+      "ignoring_offset_center_error_mm": 0.35286807733202535
+    },
+    {
+      "name": "S123",
+      "array_redacted": [
+        "PAD",
+        "<pad-id>",
+        0,
+        "",
+        12,
+        "S123",
+        1450,
+        250,
+        123,
+        [
+          "SLOT",
+          90,
+          30
+        ],
+        [
+          "ELLIPSE",
+          160,
+          180
+        ],
+        [],
+        -9,
+        14,
+        25,
+        1,
+        0,
+        null,
+        null,
+        null,
+        null,
+        0
+      ],
+      "native": {
+        "layerId": 12,
+        "num": "S123",
+        "centerX": 1450,
+        "centerY": 250,
+        "padAngle": 123,
+        "hole": {
+          "holeType": "SLOT",
+          "width": 90,
+          "height": 30,
+          "cornerRadius": 11.811
+        },
+        "defaultPad": {
+          "padType": "ELLIPSE",
+          "width": 160,
+          "height": 180
+        },
+        "padOffsetX": -9,
+        "padOffsetY": 14,
+        "relativeAngle": 25,
+        "plated": true
+      },
+      "v049": {
+        "x_mm": 36.83,
+        "y_mm": 6.35,
+        "layer_code": 12,
+        "layer": "NPTHLayer(dot\u5b9e\u6d4b)",
+        "number": "S123",
+        "angle": 123,
+        "npth": true,
+        "plated": false,
+        "hole_type": "SLOT",
+        "mounting_hole": false,
+        "hole_purpose": "unknown"
+      },
+      "expected_hole_center_mm": [
+        36.65627322944304,
+        5.9646062673163325
+      ],
+      "expected_cam_endpoint_a_mm": [
+        36.01006058017184,
+        6.368404746662034
+      ],
+      "expected_cam_endpoint_b_mm": [
+        37.302485878714236,
+        5.560807787970631
+      ],
+      "expected_cam_tool_diameter_mm": 0.762,
+      "actual_cam": {
+        "type": "PTH",
+        "endpoint_a_mm": [
+          36.01006,
+          6.3684
+        ],
+        "endpoint_b_mm": [
+          37.30249,
+          5.56081
+        ],
+        "tool_diameter_mm": 0.762
+      },
+      "max_endpoint_error_mm": 4.7819870164074995e-06,
+      "tool_diameter_error_mm": 0.0,
+      "v049_misclassified_plating": true,
+      "ignoring_offset_center_error_mm": 0.42274025121816916
+    },
+    {
+      "name": "NP",
+      "array_redacted": [
+        "PAD",
+        "<pad-id>",
+        0,
+        "",
+        12,
+        "NP",
+        1850,
+        250,
+        20,
+        [
+          "SLOT",
+          100,
+          35
+        ],
+        [
+          "ELLIPSE",
+          160,
+          180
+        ],
+        [],
+        0,
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        0
+      ],
+      "native": {
+        "layerId": 12,
+        "num": "NP",
+        "centerX": 1850,
+        "centerY": 250,
+        "padAngle": 20,
+        "hole": {
+          "holeType": "SLOT",
+          "width": 100,
+          "height": 35,
+          "cornerRadius": 11.811
+        },
+        "defaultPad": {
+          "padType": "ELLIPSE",
+          "width": 160,
+          "height": 180
+        },
+        "padOffsetX": 0,
+        "padOffsetY": 0,
+        "relativeAngle": 0,
+        "plated": false
+      },
+      "v049": {
+        "x_mm": 46.99,
+        "y_mm": 6.35,
+        "layer_code": 12,
+        "layer": "NPTHLayer(dot\u5b9e\u6d4b)",
+        "number": "NP",
+        "angle": 20,
+        "npth": true,
+        "plated": false,
+        "hole_type": "SLOT",
+        "mounting_hole": false,
+        "hole_purpose": "unknown"
+      },
+      "expected_hole_center_mm": [
+        46.989999999999995,
+        6.35
+      ],
+      "expected_cam_endpoint_a_mm": [
+        47.76571625845877,
+        6.632337628315339
+      ],
+      "expected_cam_endpoint_b_mm": [
+        46.21428374154123,
+        6.06766237168466
+      ],
+      "expected_cam_tool_diameter_mm": 0.889,
+      "actual_cam": {
+        "type": "NPTH",
+        "endpoint_a_mm": [
+          47.76572,
+          6.63234
+        ],
+        "endpoint_b_mm": [
+          46.21428,
+          6.06766
+        ],
+        "tool_diameter_mm": 0.889
+      },
+      "max_endpoint_error_mm": 4.429900557052051e-06,
+      "tool_diameter_error_mm": 0.0,
+      "v049_misclassified_plating": false,
+      "ignoring_offset_center_error_mm": 0.0
+    },
+    {
+      "name": "SMD",
+      "array_redacted": [
+        "PAD",
+        "<pad-id>",
+        0,
+        "",
+        1,
+        "SMD",
+        1850,
+        600,
+        31,
+        [
+          "ROUND",
+          0.03937,
+          0.03937
+        ],
+        [
+          "ELLIPSE",
+          160,
+          180
+        ],
+        [],
+        0,
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        0
+      ],
+      "native": {
+        "layerId": 1,
+        "num": "SMD",
+        "centerX": 1850,
+        "centerY": 600,
+        "padAngle": 31,
+        "hole": null,
+        "defaultPad": {
+          "padType": "ELLIPSE",
+          "width": 160,
+          "height": 180
+        },
+        "padOffsetX": 0,
+        "padOffsetY": 0,
+        "relativeAngle": null,
+        "plated": false
+      },
+      "v049": {
+        "x_mm": 46.99,
+        "y_mm": 15.24,
+        "layer_code": 1,
+        "layer": "TopLayer",
+        "number": "SMD",
+        "angle": 31
+      },
+      "native_CAM_no_hole": true
+    }
+  ],
+  "cam_counts": {
+    "PTH_round": 30,
+    "PTH_slot": 2,
+    "NPTH_round": 0,
+    "NPTH_slot": 1
+  },
+  "probe_rows": 56,
+  "probe_pin_keys": 28,
+  "matched_cam_counts": {
+    "PTH": 32,
+    "NPTH": 1
+  },
+  "v049_stats": {
+    "epro": {
+      "documents": 12,
+      "components": 4,
+      "bad_lines": 0,
+      "truncated_documents": 0,
+      "records_resolved": 1273,
+      "epru_documents": 12,
+      "nets": 0,
+      "traces": 0,
+      "pads": 6,
+      "vias": 0,
+      "pins": 28,
+      "mounting_holes": 0,
+      "npth_holes": 5,
+      "unextracted_records": {
+        "LAYER": 4
+      },
+      "unextracted_by_document": {},
+      "extraction_rate": 0.983051,
+      "extraction_extracted_records": 232,
+      "extraction_total_records": 236,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 176,
+          "total": 180,
+          "rate": 0.977778
+        },
+        "LAYER_PHYS": {
+          "extracted": 17,
+          "total": 17,
+          "rate": 1.0
+        },
+        "PAD": {
+          "extracted": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "PAD_NET": {
+          "extracted": 28,
+          "total": 28,
+          "rate": 1.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "\u76ee\u6807\u8bb0\u5f55\uff08COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/\u677f\u6846POLY/LAYER/LAYER_PHYS\uff1bPAD_NET \u53ea\u8ba1 PCB \u6587\u6863\uff0c\u672a\u63d0\u53d6\u7c7b\u578b\u6309 0/n \u8ba1\uff09\uff0c\u4e0d\u542b DOCHEAD/CANVAS/ATTR/TEXT \u7b49\u8f85\u52a9\u8bb0\u5f55\uff1b\u8bb0\u5f55\u8ba1\u6570\u53e3\u5f84\uff0c\u4e0d\u7b49\u4e8e\u5b57\u6bb5\u5b8c\u6574\u6027/DRC/ERC/\u514d\u8d39\u8d44\u683c",
+      "unextracted_records_scope": "\u5168\u90e8\u683c\u5f0f\u76ee\u6807\u8bb0\u5f55 total-extracted\uff08\u4e0e extraction_by_type \u540c\u53e3\u5f84\uff09"
+    },
+    "native": {
+      "documents": 1,
+      "components": 2,
+      "bad_lines": 0,
+      "truncated_documents": 0,
+      "records_resolved": 278,
+      "epru_documents": 0,
+      "nets": 0,
+      "traces": 0,
+      "pads": 0,
+      "vias": 0,
+      "pins": 0,
+      "mounting_holes": 0,
+      "npth_holes": 0,
+      "unextracted_records": {
+        "LAYER_PHYS": 9,
+        "NET": 1,
+        "PAD": 20,
+        "PAD_NET": 28
+      },
+      "unextracted_by_document": {},
+      "extraction_rate": 0.520661,
+      "extraction_extracted_records": 63,
+      "extraction_total_records": 121,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 60,
+          "total": 60,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 0,
+          "total": 9,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 0,
+          "total": 1,
+          "rate": 0.0
+        },
+        "PAD": {
+          "extracted": 0,
+          "total": 20,
+          "rate": 0.0
+        },
+        "PAD_NET": {
+          "extracted": 0,
+          "total": 28,
+          "rate": 0.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "\u76ee\u6807\u8bb0\u5f55\uff08COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/\u677f\u6846POLY/LAYER/LAYER_PHYS\uff1bPAD_NET \u53ea\u8ba1 PCB \u6587\u6863\uff0c\u672a\u63d0\u53d6\u7c7b\u578b\u6309 0/n \u8ba1\uff09\uff0c\u4e0d\u542b DOCHEAD/CANVAS/ATTR/TEXT \u7b49\u8f85\u52a9\u8bb0\u5f55\uff1b\u8bb0\u5f55\u8ba1\u6570\u53e3\u5f84\uff0c\u4e0d\u7b49\u4e8e\u5b57\u6bb5\u5b8c\u6574\u6027/DRC/ERC/\u514d\u8d39\u8d44\u683c",
+      "unextracted_records_scope": "\u5168\u90e8\u683c\u5f0f\u76ee\u6807\u8bb0\u5f55 total-extracted\uff08\u4e0e extraction_by_type \u540c\u53e3\u5f84\uff09"
+    }
+  },
+  "v049_misclassified_PTH_as_NPTH": 4,
+  "board_record_scope": {
+    "pcb_pads": 6,
+    "pcb_components": 2,
+    "pcb_pad_net": 28,
+    "library_pads": 14
+  },
+  "v049_flags": {
+    "geometry_complete": true,
+    "traces_complete": true,
+    "pins_complete": false,
+    "nets_complete": false
+  },
+  "v049_cli_exit": 3,
+  "v049_cli_summary": null
+}
