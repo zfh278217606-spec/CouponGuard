@@ -1,0 +1,647 @@
+{
+  "description": "Actual desktop-generated disposable geometry control. No manufacturing or physical connectivity validation. Primitive IDs redacted.",
+  "epro_sha256": "60b7ba510f15f6d2ed6330062a2da79e36602e57f796de6a13c2a86b0bfdddb5",
+  "pcbs": [
+    {
+      "counts": {
+        "DOCTYPE": 1,
+        "HEAD": 1,
+        "CANVAS": 1,
+        "LAYER": 90,
+        "ACTIVE_LAYER": 1,
+        "LAYER_PHYS": 8,
+        "PREFERENCE": 1,
+        "RULE": 12,
+        "PRIMITIVE": 45,
+        "SILK_OPTS": 2,
+        "PANELIZE": 1
+      },
+      "rows": [
+        [
+          "LAYER",
+          1,
+          "TOP",
+          "Top Layer",
+          3,
+          "#ff0000",
+          1,
+          "#7f0000",
+          0.5
+        ],
+        [
+          "LAYER",
+          2,
+          "BOTTOM",
+          "Bottom Layer",
+          3,
+          "#0000ff",
+          1,
+          "#00007f",
+          0.5
+        ],
+        [
+          "LAYER",
+          15,
+          "SIGNAL",
+          "Inner1",
+          0,
+          "#999966",
+          1,
+          "#4c4c33",
+          0.5
+        ],
+        [
+          "LAYER",
+          16,
+          "SIGNAL",
+          "Inner2",
+          0,
+          "#008000",
+          1,
+          "#004000",
+          0.5
+        ],
+        [
+          "LAYER",
+          17,
+          "SIGNAL",
+          "Inner3",
+          0,
+          "#00ff00",
+          1,
+          "#007f00",
+          0.5
+        ],
+        [
+          "LAYER_PHYS",
+          1,
+          "",
+          1.379,
+          0,
+          0,
+          1
+        ],
+        [
+          "LAYER_PHYS",
+          2,
+          "",
+          1.378,
+          0,
+          0,
+          1
+        ],
+        [
+          "RULE",
+          "4",
+          "blindVia",
+          1,
+          {
+            "blinds": {
+              "content": []
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "counts": {
+        "DOCTYPE": 1,
+        "HEAD": 1,
+        "CANVAS": 1,
+        "LAYER": 90,
+        "ACTIVE_LAYER": 1,
+        "LAYER_PHYS": 11,
+        "PREFERENCE": 1,
+        "NET": 5,
+        "RULE": 14,
+        "PRIMITIVE": 45,
+        "SILK_OPTS": 2,
+        "PANELIZE": 1,
+        "PANELIZE_STAMP": 2,
+        "PANELIZE_SIDE": 2,
+        "ARC": 3,
+        "VIA": 4
+      },
+      "rows": [
+        [
+          "LAYER",
+          1,
+          "TOP",
+          "Top Layer",
+          3,
+          "#ff0000",
+          1,
+          "#7f0000",
+          0.5019607843137255
+        ],
+        [
+          "LAYER",
+          2,
+          "BOTTOM",
+          "Bottom Layer",
+          3,
+          "#0000ff",
+          1,
+          "#00007f",
+          0.5019607843137255
+        ],
+        [
+          "LAYER",
+          15,
+          "SIGNAL",
+          "Inner1",
+          3,
+          "#999966",
+          1,
+          "#4c4c33",
+          0.5019607843137255
+        ],
+        [
+          "LAYER",
+          16,
+          "SIGNAL",
+          "Inner2",
+          3,
+          "#008000",
+          1,
+          "#004000",
+          0.5019607843137255
+        ],
+        [
+          "LAYER",
+          17,
+          "SIGNAL",
+          "Inner3",
+          0,
+          "#00ff00",
+          1,
+          "#007f00",
+          0.5019607843137255
+        ],
+        [
+          "LAYER_PHYS",
+          1,
+          "",
+          1.379,
+          0,
+          0,
+          1
+        ],
+        [
+          "LAYER_PHYS",
+          361,
+          "FR4",
+          59.449,
+          4.5,
+          0,
+          1
+        ],
+        [
+          "LAYER_PHYS",
+          15,
+          "",
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "LAYER_PHYS",
+          16,
+          "",
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "LAYER_PHYS",
+          2,
+          "",
+          1.378,
+          0,
+          0,
+          1
+        ],
+        [
+          "RULE",
+          "4",
+          "blindVia",
+          1,
+          {
+            "blinds": {
+              "content": [
+                {
+                  "name": "CG_TOP_INNER1",
+                  "staLayerId": 1,
+                  "endLayerId": 15
+                },
+                {
+                  "name": "CG_INNER1_INNER2",
+                  "staLayerId": 15,
+                  "endLayerId": 16
+                }
+              ]
+            }
+          }
+        ],
+        [
+          "ARC",
+          "<id>",
+          0,
+          "CG_ARC_POS",
+          1,
+          100,
+          100,
+          300,
+          220,
+          90.00000000000006,
+          10,
+          0
+        ],
+        [
+          "ARC",
+          "<id>",
+          0,
+          "CG_ARC_NEG",
+          2,
+          500,
+          100,
+          700,
+          220,
+          -89.99999999999999,
+          12,
+          0
+        ],
+        [
+          "ARC",
+          "<id>",
+          0,
+          "",
+          15,
+          100,
+          400,
+          300,
+          520,
+          45,
+          8,
+          0
+        ],
+        [
+          "VIA",
+          "<id>",
+          0,
+          "CG_VIA_TH",
+          "",
+          400,
+          400,
+          12,
+          24,
+          0,
+          null,
+          null,
+          0,
+          []
+        ],
+        [
+          "VIA",
+          "<id>",
+          0,
+          "",
+          "",
+          600,
+          400,
+          16,
+          32,
+          0,
+          null,
+          null,
+          0,
+          []
+        ],
+        [
+          "VIA",
+          "<id>",
+          0,
+          "CG_BLIND",
+          "CG_TOP_INNER1",
+          800,
+          400,
+          12,
+          24,
+          0,
+          null,
+          null,
+          0,
+          []
+        ],
+        [
+          "VIA",
+          "<id>",
+          0,
+          "CG_BURIED",
+          "CG_INNER1_INNER2",
+          900,
+          400,
+          12,
+          24,
+          0,
+          null,
+          null,
+          0,
+          []
+        ]
+      ]
+    }
+  ],
+  "native": [
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": null,
+        "thickness": 0,
+        "permittivity": null,
+        "lossTangent": null,
+        "isKeepIsland": true,
+        "zIndex": 1
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": null,
+        "thickness": 0,
+        "permittivity": null,
+        "lossTangent": null,
+        "isKeepIsland": true,
+        "zIndex": 2
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": "",
+        "thickness": 0.394,
+        "permittivity": 3.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 3
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": null,
+        "thickness": 1.379,
+        "permittivity": null,
+        "lossTangent": null,
+        "isKeepIsland": true,
+        "zIndex": 1000
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": "FR4",
+        "thickness": 59.449,
+        "permittivity": 4.5,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 1001
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": null,
+        "thickness": 1.378,
+        "permittivity": null,
+        "lossTangent": null,
+        "isKeepIsland": true,
+        "zIndex": 9000
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": "",
+        "thickness": 0.394,
+        "permittivity": 3.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 10000
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": null,
+        "thickness": 0,
+        "permittivity": null,
+        "lossTangent": null,
+        "isKeepIsland": true,
+        "zIndex": 10001
+      }
+    },
+    {
+      "type": "LAYER_PHYS",
+      "layer_key": "<id>",
+      "data": {
+        "material": null,
+        "thickness": 0,
+        "permittivity": null,
+        "lossTangent": null,
+        "isKeepIsland": true,
+        "zIndex": 10002
+      }
+    },
+    {
+      "type": "RULE",
+      "data": {
+        "ruleState": "DEFAULT",
+        "ruleContext": {
+          "blinds": {
+            "content": [
+              {
+                "name": "CG_TOP_INNER1",
+                "staLayerId": 1,
+                "endLayerId": 15,
+                "viaSizeRule": "viaSize"
+              },
+              {
+                "name": "CG_INNER1_INNER2",
+                "staLayerId": 15,
+                "endLayerId": 16,
+                "viaSizeRule": "viaSize"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "ARC",
+      "data": {
+        "netName": "CG_ARC_POS",
+        "layerId": 1,
+        "startX": 100,
+        "startY": 100,
+        "endX": 300,
+        "endY": 220,
+        "angle": 90,
+        "width": 10,
+        "arcType": "DOT"
+      }
+    },
+    {
+      "type": "ARC",
+      "data": {
+        "netName": "CG_ARC_NEG",
+        "layerId": 2,
+        "startX": 500,
+        "startY": 100,
+        "endX": 700,
+        "endY": 220,
+        "angle": -90,
+        "width": 12,
+        "arcType": "DOT"
+      }
+    },
+    {
+      "type": "ARC",
+      "data": {
+        "netName": "",
+        "layerId": 15,
+        "startX": 100,
+        "startY": 400,
+        "endX": 300,
+        "endY": 520,
+        "angle": 45,
+        "width": 8,
+        "arcType": "DOT"
+      }
+    },
+    {
+      "type": "VIA",
+      "data": {
+        "netName": "CG_VIA_TH",
+        "centerX": 400,
+        "centerY": 400,
+        "holeDiameter": 12,
+        "viaDiameter": 24,
+        "viaType": "NORMAL",
+        "ruleName": "",
+        "unusedInnerLayers": []
+      }
+    },
+    {
+      "type": "VIA",
+      "data": {
+        "netName": "",
+        "centerX": 600,
+        "centerY": 400,
+        "holeDiameter": 16,
+        "viaDiameter": 32,
+        "viaType": "NORMAL",
+        "ruleName": "",
+        "unusedInnerLayers": []
+      }
+    },
+    {
+      "type": "VIA",
+      "data": {
+        "netName": "CG_BLIND",
+        "centerX": 800,
+        "centerY": 400,
+        "holeDiameter": 12,
+        "viaDiameter": 24,
+        "viaType": "BLIND",
+        "ruleName": "CG_TOP_INNER1",
+        "unusedInnerLayers": []
+      }
+    },
+    {
+      "type": "VIA",
+      "data": {
+        "netName": "CG_BURIED",
+        "centerX": 900,
+        "centerY": 400,
+        "holeDiameter": 12,
+        "viaDiameter": 24,
+        "viaType": "BLIND",
+        "ruleName": "CG_INNER1_INNER2",
+        "unusedInnerLayers": []
+      }
+    }
+  ],
+  "lock_control": {
+    "epro_sha256": "2bc5419d41c488fde620ec3474cffbee101b95d6bb04e666079b495682229857",
+    "api_locked": true,
+    "rows": [
+      [
+        "ARC",
+        "<id>",
+        0,
+        "CG_ARC_POS",
+        1,
+        100,
+        100,
+        300,
+        220,
+        90.00000000000006,
+        10,
+        0
+      ],
+      [
+        "ARC",
+        "<id>",
+        0,
+        "CG_ARC_NEG",
+        2,
+        500,
+        100,
+        700,
+        220,
+        -89.99999999999999,
+        12,
+        0
+      ],
+      [
+        "ARC",
+        "<id>",
+        0,
+        "",
+        15,
+        100,
+        400,
+        300,
+        520,
+        45,
+        8,
+        0
+      ],
+      [
+        "ARC",
+        "<id>",
+        0,
+        "CG_ARC_LOCK",
+        16,
+        300,
+        800,
+        500,
+        920,
+        119.99999999999994,
+        14,
+        1
+      ]
+    ]
+  }
+}

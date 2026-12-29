@@ -1,0 +1,246 @@
+{
+  "epro": {
+    "stats": {
+      "unextracted_records": {
+        "ARC": 3,
+        "LAYER": 4,
+        "LAYER_PHYS": 2
+      },
+      "extraction_rate": 0.957746,
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 0,
+          "total": 3,
+          "rate": 0.0
+        },
+        "COMPONENT": {
+          "extracted": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 176,
+          "total": 180,
+          "rate": 0.977778
+        },
+        "LAYER_PHYS": {
+          "extracted": 17,
+          "total": 19,
+          "rate": 0.894737
+        },
+        "NET": {
+          "extracted": 5,
+          "total": 5,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      }
+    },
+    "board": {
+      "width_mm": null,
+      "height_mm": null,
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": null,
+        "copper_layer_codes_used": null,
+        "epru_layer_codes_used": [
+          1
+        ],
+        "epru_copper_layer_codes_used": [
+          1
+        ],
+        "copper_layer_count_lower_bound": 1
+      }
+    },
+    "traces_complete": false,
+    "geometry_complete": true,
+    "traces_count": 0,
+    "vias": [
+      {
+        "net": "CG_VIA_TH",
+        "x_mm": 10.16,
+        "y_mm": 10.16,
+        "x_units": 400,
+        "y_units": 400,
+        "layer_code": null,
+        "layer": null,
+        "hole_diameter_mm": 0.3048,
+        "diameter_mm": 0.3048,
+        "diameter_units": 12,
+        "pad_diameter_mm": 0.6096,
+        "layout": "real-epro"
+      },
+      {
+        "net": null,
+        "x_mm": 15.24,
+        "y_mm": 10.16,
+        "x_units": 600,
+        "y_units": 400,
+        "layer_code": null,
+        "layer": null,
+        "hole_diameter_mm": 0.4064,
+        "diameter_mm": 0.4064,
+        "diameter_units": 16,
+        "pad_diameter_mm": 0.8128,
+        "layout": "real-epro"
+      },
+      {
+        "net": "CG_BLIND",
+        "x_mm": 20.32,
+        "y_mm": 10.16,
+        "x_units": 800,
+        "y_units": 400,
+        "layer_code": null,
+        "layer": null,
+        "hole_diameter_mm": 0.3048,
+        "diameter_mm": 0.3048,
+        "diameter_units": 12,
+        "pad_diameter_mm": 0.6096,
+        "layout": "real-epro"
+      },
+      {
+        "net": "CG_BURIED",
+        "x_mm": 22.86,
+        "y_mm": 10.16,
+        "x_units": 900,
+        "y_units": 400,
+        "layer_code": null,
+        "layer": null,
+        "hole_diameter_mm": 0.3048,
+        "diameter_mm": 0.3048,
+        "diameter_units": 12,
+        "pad_diameter_mm": 0.6096,
+        "layout": "real-epro"
+      }
+    ],
+    "nets": [
+      {
+        "name": "CG_ARC_NEG",
+        "trace_count": 0,
+        "pad_count": 0
+      },
+      {
+        "name": "CG_ARC_POS",
+        "trace_count": 0,
+        "pad_count": 0
+      },
+      {
+        "name": "CG_BLIND",
+        "trace_count": 0,
+        "pad_count": 0
+      },
+      {
+        "name": "CG_BURIED",
+        "trace_count": 0,
+        "pad_count": 0
+      },
+      {
+        "name": "CG_VIA_TH",
+        "trace_count": 0,
+        "pad_count": 0
+      }
+    ],
+    "exit_code": 3,
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-000",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "ADV-001",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "ADV-002",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "ADV-003",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "ADV-004",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "ADV-005",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "MECH-001",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "MECH-002",
+        "level": "unknown"
+      },
+      {
+        "rule_id": "MECH-003",
+        "level": "unknown"
+      }
+    ]
+  },
+  "native": {
+    "stats": {
+      "unextracted_records": {
+        "ARC": 3,
+        "LAYER_PHYS": 9,
+        "NET": 6,
+        "VIA": 4
+      },
+      "extraction_rate": 0.731707,
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 0,
+          "total": 3,
+          "rate": 0.0
+        },
+        "LAYER": {
+          "extracted": 60,
+          "total": 60,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 0,
+          "total": 9,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 0,
+          "total": 6,
+          "rate": 0.0
+        },
+        "VIA": {
+          "extracted": 0,
+          "total": 4,
+          "rate": 0.0
+        }
+      }
+    },
+    "board": {
+      "width_mm": null,
+      "height_mm": null,
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": null,
+        "copper_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ]
+      }
+    },
+    "traces_complete": null,
+    "geometry_complete": null,
+    "traces_count": 0,
+    "vias": [],
+    "nets": [],
+    "exit_code": 3,
+    "findings_note": "native initial save before adding ARC lock control; CLI exit3; finding statuses not saved before native changed; avoid mixing source snapshots."
+  }
+}
