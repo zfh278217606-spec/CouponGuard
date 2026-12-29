@@ -6,6 +6,13 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.24（2026-12-29）
+
+- 新增 docs/COMMENT_REPLIES.md 评论回复话术、
+  docs/RELEASE_PROCESS.md 版本发布流程
+- FAQ 新增「X 反馈预答」节；README 索引与版本节同步
+- 无代码变更；全套 232 个测试通过
+
 ## v0.23（2026-12-29）
 
 - 新增 panel.py 拼板/邮票孔/板边/定位孔检查

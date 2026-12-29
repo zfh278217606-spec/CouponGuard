@@ -363,12 +363,32 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   截图存档、异常处置与提示词模板，价格不估算
 - [里程碑 M1 检查表](docs/M1_CHECKLIST.md)：2027-01-11
   验收清单（功能/CI/官网核对/展示），证据留空待填
-- [更新日志](CHANGELOG.md)：v0.2–v0.23 逐版条目
+- [评论回复话术](docs/COMMENT_REPLIES.md)：X/GitHub/
+  社区评论高频问题回复口径，不保证免费、不暗示背书，
+  真实反馈经同意脱敏引用
+- [版本发布流程](docs/RELEASE_PROCESS.md)：发布前测试/
+  验收/离线包冒烟/文档同步清单，网页分批上传与 CI
+  核对，热修复与回滚
+- [更新日志](CHANGELOG.md)：v0.2–v0.24 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.24（评论回复话术 + 发布流程，纯文档）
+
+- 新增 `docs/COMMENT_REPLIES.md`：X/GitHub/社区评论
+  高频问题（保证免费/省多少钱/官方关系/隐私/MCP
+  接入/灰灯/误报漏报/检出率/AI 参与）回复话术，
+  与 WORDING.md 口径一致，不刷量不互赞
+- 新增 `docs/RELEASE_PROCESS.md`：版本发布流程
+  （发布前全套测试/三验收/demo/zipapp 冒烟/文档同步，
+  网页分批上传注意事项，发布后 CI 核对，热修复/回滚）
+- FAQ 新增「X 反馈预答」节：免费板成品示例、纯白嫖
+  不保证、发给 AI 智能体的方式、与官方 DRC 关系、
+  反馈入口
+- 无代码变更；全套 232 个测试通过
 
 ## v0.23（拼板/邮票孔/板边/定位孔检查）
 
