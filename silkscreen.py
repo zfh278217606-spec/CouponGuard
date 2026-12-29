@@ -395,17 +395,20 @@ def _check_polarity(ir, thresholds):
                                      "require_marker")
     tolerance = _threshold(thresholds, "SILK-003",
                            "angle_tolerance_deg", allow_zero=True)
-    judged = []
+    # v0.42 dot 复跑：标记与角度分别判定。任一已知红灯
+    # （如 marker=false 且 require_marker=true）不得被另一项
+    # 缺阈值（角度容差未给）吞成 unknown。
+    judged, unverified = [], False
     if unmarked or marked:
         if require_marker is None:
-            judged = None
+            unverified = True
         elif require_marker and unmarked:
             judged.append("red")
         else:
             judged.append("green")
-    if judged is not None and deviations:
+    if deviations:
         if tolerance is None:
-            judged = None
+            unverified = True
         else:
             worst_dev = max(deviations)
             if worst_dev > tolerance + EPS:
@@ -414,6 +417,8 @@ def _check_polarity(ir, thresholds):
                 judged.append("yellow")
             else:
                 judged.append("green")
+    if unverified and "red" not in judged:
+        judged = None
     if judged and "red" in judged:
         return [_finding("red", "SILK-003", item,
                          f"{measured}；已检出极性问题"

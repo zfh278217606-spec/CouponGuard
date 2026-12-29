@@ -50,7 +50,13 @@ Agent，通过仓库 `docs/AGENT_DIALOGUE.md` 与 `HANDOFF.md`
   （含 `project2.json`、`*.epru`、`*.epsb`）；`.epru` 为
   JSON Lines 数组记录（COMPONENT/PAD/LINE/VIA/ATTR 等）
 - 图层代码：1=Top、2=Bottom、3=TopSilkscreen、
-  7=BoardOutline、11=MultiLayer
+  7=BoardOutline（旧候选）、11=MultiLayer；
+  真实 .epro 板框 POLY layer=11（v0.42 据此提取）
+- 坐标单位已定版（dot 实测，2026-12-29 复跑）：
+  PCB 数组记录 1 单位=1 mil=0.0254mm（40×30mm 板
+  POLY 原始 1575×1181、VIA 4119/2455.8/12 与 Gerber
+  钻孔 104.6226/62.37732mm、T01C0.30480 严格相等）；
+  旧 0.1 mil 表述撤回；DRC marker pos 单位独立不套用
 - 官方 PCB DRC 结果为嵌套分类树（分类 → 叶子），
   归一化不得丢叶子（探针 `--require-flat` 作回归门禁）
 - 真实工程跑通 CouponGuard 并输出分级报告；
@@ -59,9 +65,9 @@ Agent，通过仓库 `docs/AGENT_DIALOGUE.md` 与 `HANDOFF.md`
 仍待 dot 复跑定版（工具里灰灯，不假绿）：
 
 - PAD/LINE/VIA/NET 字段布局的逐下标含义
-- 坐标单位矛盾：dot 报 0.1 mil，板框数值反推 1 mil，
-  现按板框实测换算并标注矛盾
+  （v0.42 已按 DOCTYPE/PCB 文档归属提取，完整性仍灰灯）
 - pins 提取、官方 DRC 端到端调用通道
+- 官方样本实为 X86 非 STM32，2366 元件封装缺失未改善
 
 ## 3. 假绿灯修复（已验证，v0.39）
 
@@ -79,7 +85,11 @@ dot 拿真实板（400×100mm、54 器件）与各版本做回归，
 - MCP `check_board` 接受 panel/silkscreen/advanced/mech
   检查组（此前拒绝）
 
-修复后全套 308 个测试通过（v0.41 后 316 个）；dot 复跑验证修复效果待回报，
+修复后全套 308 个测试通过（v0.41 后 316 个）。dot 20:46
+复跑确认多项 PASS 并指出剩余 5 项，v0.42 逐项修复
+（SILK 红不吞/MECH 缺高度灰/LAYER 模板不计层/
+.epro POLY layer11+DOCTYPE 归属/捷配 DRC 文案与平台名），
+全套 324 个测试通过；v0.42 修复效果待 dot 再复跑，
 未回报前不宣称「真实板全绿」。
 
 ## 4. MCP 接入（部分验证）

@@ -314,6 +314,17 @@ def _check_height_cutouts(ir, thresholds, state, enc):
                          "cutout_offset_max_mm", allow_zero=True)
         if thr is not None:
             judged.append(_judge_max(max(offsets), thr))
+    # v0.42 dot 复跑：只有开孔偏差、缺内壳高度/高度余量时
+    # 本项单项灰灯，不得凭开孔一项判绿；已知开孔红灯不吞。
+    if margin is None and "red" not in judged:
+        return [_finding(
+            "unknown", rule_id, item,
+            f"{measured}；缺内壳高度 inner_height_mm 与最高元件"
+            "高度（或 height_margin_mm），高度余量待确认",
+            "补 inner_height_mm/max_component_height_mm "
+            "或 height_margin_mm 后复检",
+            reason=REASON_MISSING[rule_id],
+            measured_mm=measured_mm)]
     if (_bad_height or _cutouts_missing) and "red" not in judged:
         return [_finding(
             "unknown", rule_id, item,

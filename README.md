@@ -236,7 +236,8 @@ ZIP 工程包（含 `project2.json`/`*.epru`/`*.epsb`，只读成员、
 - `nets`/`traces`/`pads`/`vias`：仅 `.epru`/`.epro` 输入提取
   （候选布局，带 `*_complete` 完整性标记；pins 未提取）
 - `board`：板框尺寸（旧格式 BOARD_OUTLINE POLY 包围盒 mil→mm；
-  `.epru` BoardOutline layer 7 线段包围盒）、层数候选值
+  `.epru` BoardOutline POLY layer 11（兼容 7）包围盒，
+  坐标 1 单位=1 mil 已定版）、层数候选值
   （LAYER_PHYS 铜层数 / 实际用到的铜层代码）
 - `unknowns`：提取不到的字段及原因——层数确定值、阻焊色、表面处理
   （后两者是下单选项，不在工程文件里）、盘中孔（v0.13 起按 pads/vias 几何判定，数据不全灰灯）
@@ -247,10 +248,12 @@ ZIP 工程包（含 `project2.json`/`*.epru`/`*.epsb`，只读成员、
 
 > ⚠️ 真实工程验证**部分完成**（dot 真机证据，V4.1.140）：
 > `.epru` 数组记录/COMPONENT/ATTR 位置/图层代码/板框范围与
-> 官方 DRC 嵌套树形态已确认并据此修复；但 PAD/LINE/VIA/NET
-> 字段布局、坐标单位（0.1 mil 表述与板框 3937.01 单位=100mm
-> 反推差 10 倍，本版按板框范围换算）与完整工程复跑仍待 dot
-> 确认。仓库内样本均为合成构造，明确标注非真实导出。
+> 官方 DRC 嵌套树形态已确认并据此修复；坐标单位已定版
+> 1 单位=1 mil=0.0254mm（dot 实测：40×30mm 板 POLY 原始
+> 1575×1181、VIA 坐标/孔径与 Gerber 严格吻合，旧 0.1 mil
+> 表述已撤回；DRC marker pos 单位独立不套用）。PAD/LINE/
+> VIA/NET 字段布局完整性与完整工程复跑仍待 dot 确认。
+> 仓库内样本均为合成构造，明确标注非真实导出。
 
 ## 安装与复现
 
@@ -284,10 +287,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（316 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
+全套自动化测试（324 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 316 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 324 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -450,12 +453,39 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.41 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.42 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.42（dot 复跑剩余 5 项修复 + 单位定版）
+
+按 dot 20:46 真机复跑回报修复 v0.39 后剩余五项：
+
+- SILK-003：`marker_present=false` 且 `require_marker=true`
+  时即使缺角度容差也报红，已知红灯不被缺阈值吞成灰
+  （角度红灯同理不被缺标记要求吞）
+- MECH-002：只有开孔偏差、缺内壳高度/高度余量时单项
+  灰灯，不再凭开孔一项判绿；已知开孔红灯不吞
+- 层数下界：禁用 `LAYER` 模板 `use:false` 不计入
+  `used_codes`（v0.39 只过滤 `LAYER_PHYS`）；隐藏但启用
+  的内层（`visible:false`）仍算
+- `.epro` 板框与对象归属：板框 POLY `layer=11` 提取
+  （兼容旧候选 7）；文档按 DOCHEAD/DOCTYPE 拆分分类，
+  PAD/LINE/VIA 只归实际 PCB 文档，BLOB 同名对象不冒充，
+  未提取警告按所属文档报；板框逐 PCB 文档计算不跨板合并
+- 捷配文案：官方 DRC 红灯明确为可制造性问题、不等于
+  废券或必须付费（CLI/HTML 总结论与费用摘要一致）；
+  摘要/下一步/价格来源的平台名随所选券（捷配券说捷配）
+- 坐标单位定版：PCB 数组记录 1 单位=1 mil=0.0254mm
+  （dot 实测），BoardIR 不再报单位待确认；DRC marker
+  pos 单位独立不套用
+
+新增 `tests/test_dot_regression_v042.py`（8 个），
+全套 324 个测试通过（原 316 个全过，
+`test_dot_evidence.py` 单位断言随定版更新）。
 
 ## v0.41（捷配券种官网核对回填）
 
@@ -1056,9 +1086,9 @@ finding 并入报告与费用清单，`cost_breakdown` 带
   `.eprj2`（SQLite）明确不解析并灰灯说明
 - CLI/MCP 自动识别 `.epru`/`.epro`/`.epro2`/`.eprj2` 输入；
   ERC/trace/DFM 消费完整性标记，提取不完整不假绿/假红
-- 单位矛盾如实标注：证据称坐标单位 0.1 mil，但板框
-  3937.01 单位=100mm 反推 0.0254mm/单位（差 10 倍），
-  本版按板框范围换算，待 dot 复跑确认
+- 单位当时如实标注矛盾（0.1 mil 表述 vs 板框反推
+  0.0254mm/单位）；v0.42 dot 实测定版 1 单位=1 mil，
+  旧表述撤回
 - 新增 `tests/test_dot_evidence.py`（15 个）；全套 166 个
   测试通过。完整真实工程仍待 dot 复跑验证
 

@@ -681,11 +681,23 @@ def report(board: dict, results: list[dict],
     if not results:
         worst, verdict = "unknown", "无检查结果，结论待确认"
     elif any(r["level"] == "red" for r in results):
-        worst, verdict = "red", "免费券大概率失效 / 必须改版或付费"
+        worst = "red"
+        # v0.42：DRC/电路红灯是可制造性问题，不等于废券/付费；
+        # 只有废券级/加钱项红灯才说免费券失效。
+        if any(r["level"] == "red" and r.get("coupon_impact") in
+               ("voucher_void", "surcharge") for r in results):
+            verdict = "免费券大概率失效 / 必须改版或付费"
+        else:
+            verdict = ("有电路/可制造性红灯，必须改版后复检"
+                       "（不等于废券或必须付费）")
     elif any(r["level"] == "unknown" for r in results):
         worst, verdict = "unknown", "有待确认项，补齐数据后复检"
     elif any(r["level"] == "yellow" for r in results):
-        worst, verdict = "yellow", "券能用，但有额外自付项"
+        worst = "yellow"
+        verdict = ("券能用，但有额外自付项" if any(
+            r["level"] == "yellow" and r.get("coupon_impact")
+            == "surcharge" for r in results)
+            else "有电路/可制造性黄灯，复核后复检（不等于加钱）")
     else:
         worst, verdict = "green", "在免费范围内，可放心下单"
     board_name = safe_text(board.get("name") or "未命名板")[:200] \

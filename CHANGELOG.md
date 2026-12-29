@@ -6,6 +6,19 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.42（2026-12-29）
+
+- dot 复跑剩余 5 项修复：SILK-003 已知红不被缺角度
+  容差吞；MECH-002 缺内壳高度单项灰；禁用 LAYER
+  模板 use:false 不计 used_codes、隐藏启用内层算；
+  .epro 板框 POLY layer=11 提取 + DOCHEAD/DOCTYPE
+  拆分归属（PAD/LINE/VIA 只归 PCB 文档、警告按文档）；
+  捷配 DRC 红非废券文案 + 摘要平台名随所选券
+- 坐标单位定版 1 单位=1 mil=0.0254mm（dot 实测，
+  旧 0.1 mil 撤回；DRC pos 单位独立）
+- 新增 tests/test_dot_regression_v042.py（8 个），
+  全套 324 个测试通过
+
 ## v0.41（2026-12-29）
 
 - 捷配券种官网核对回填（2026-12-29，

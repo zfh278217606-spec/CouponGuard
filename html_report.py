@@ -70,15 +70,24 @@ def _price_text(price) -> str:
     return f"待确认（{reason}）"
 
 
-def _verdict(counts):
+def _verdict(counts, findings=()):
     if not sum(counts.values()):
         return "⚪ 无检查结果，结论待确认"
     if counts["red"]:
-        return "🔴 免费券大概率失效 / 必须改版或付费"
+        # DRC/电路红灯不等于废券/付费（v0.42 dot 复跑）
+        if any(f.get("level") == "red" and f.get("coupon_impact")
+               in ("voucher_void", "surcharge") for f in findings):
+            return "🔴 免费券大概率失效 / 必须改版或付费"
+        return ("🔴 有电路/可制造性红灯，必须改版后复检"
+                "（不等于废券或必须付费）")
     if counts["unknown"]:
         return "⚪ 有待确认项，补齐数据后复检"
     if counts["yellow"]:
-        return "🟡 券能用，但有额外自付项"
+        if any(f.get("level") == "yellow"
+               and f.get("coupon_impact") == "surcharge"
+               for f in findings):
+            return "🟡 券能用，但有额外自付项"
+        return "🟡 有电路/可制造性黄灯，复核后复检（不等于加钱）"
     return "🟢 在免费范围内，可放心下单"
 
 
@@ -106,7 +115,7 @@ def render_html(findings, bill=None, meta=None,
         meta_bits.append(f"生成时间 {_esc(meta['generated_at'])}")
     if meta_bits:
         parts.append(f'<p class="meta">{" · ".join(meta_bits)}</p>')
-    parts.append(f'<p class="verdict">结论：{_esc(_verdict(counts))}</p>')
+    parts.append(f'<p class="verdict">结论：{_esc(_verdict(counts, findings))}</p>')
 
     parts.append('<div class="cards">')
     for level, label, color in _LEVELS:

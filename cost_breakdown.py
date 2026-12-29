@@ -10,12 +10,14 @@
   红/黄但券影响未知）；
 - summary_for_ai：中文一句话，AI 读完就知道下一步判断什么。
 
-价格纪律：价格未与嘉立创官网当期下单页核对时一律
+价格纪律：价格未与所选平台官网当期下单页核对时一律
 price={"kind": "unknown", ...}，不编造金额、不拿 0 冒充
 免费；只有 billing 价格快照 verified 且未过期、且账单行
 给了 money/range 时才透传数字（区间保持区间）。金额到底
-加多少，由 AI / 用户拿 non_free_items 去嘉立创官网计价器
-按当期选项核——本模块只负责把「不能白嫖的部分」列准。
+加多少，由 AI / 用户拿 non_free_items 去所选平台（嘉立创/
+捷配随 coupon_type）官网计价器按当期选项核——本模块只
+负责把「不能白嫖的部分」列准。官方 DRC/电路红灯是可制造
+性问题，不等于废券或必须付费，摘要中与费用结论分开说。
 
 电路通问题（ERC/电源/官方 DRC 等 coupon_impact=none 的
 红/黄）不进费用清单：纯白嫖判定只管打样费用，电路是否
@@ -25,16 +27,24 @@ price={"kind": "unknown", ...}，不编造金额、不拿 0 冒充
 _CATEGORIES = ("voucher_void", "surcharge", "unknown")
 _CATEGORY_ZH = {"voucher_void": "废券级", "surcharge": "加钱项",
                 "unknown": "待确认"}
-_AI_HINT = {
-    "voucher_void": "免费券失效：AI 先判断改版消除（见 fix_hint）"
-                    "还是接受付费；接受付费则去对应平台官网计价器（嘉立创/捷配）"
-                    "按板框/层数/工艺核整单价，不要估算金额",
-    "surcharge": "券仍可用但此项自付：AI 判断改下单选项消除"
-                 "还是接受自付；接受则去对应平台官网计价器（嘉立创/捷配）核"
-                 "此项差价，不要估算金额",
-    "unknown": "先补数据或核对下单选项后再判断是否影响免费，"
-               "确认前不要当免费",
-}
+def _platform_name(coupon_type):
+    """摘要平台名随所选券：捷配券说捷配，其余/未选说嘉立创。"""
+    return "捷配" if str(coupon_type or "").startswith("jiepei") \
+        else "嘉立创"
+
+
+def _ai_hint(category, platform):
+    hints = {
+        "voucher_void": "免费券失效：AI 先判断改版消除（见 fix_hint）"
+                        f"还是接受付费；接受付费则去{platform}官网计价器"
+                        "按板框/层数/工艺核整单价，不要估算金额",
+        "surcharge": "券仍可用但此项自付：AI 判断改下单选项消除"
+                     f"还是接受自付；接受则去{platform}官网计价器核"
+                     "此项差价，不要估算金额",
+        "unknown": "先补数据或核对下单选项后再判断是否影响免费，"
+                   "确认前不要当免费",
+    }
+    return hints[category]
 # 参数级改板建议（v0.22）：改哪个参数、改到什么范围、副作用、
 # 改完怎么复检。不保证改完必免费——复检仍以报告与下单页为准。
 _RECHECK = "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
@@ -106,9 +116,12 @@ def _fix_detail(rule_id, advice):
             "recheck_command": _RECHECK}
 
 
-_PRICE_UNKNOWN_REASON = "价格未与嘉立创官网当期下单页核对"
-_PRICE_SOURCE_UNVERIFIED = ("未官方核对，需 AI/用户去嘉立创"
-                            "官网计价器按当期选项核")
+def _price_unknown_reason(platform):
+    return f"价格未与{platform}官网当期下单页核对"
+
+
+def _price_source_unverified(platform):
+    return f"未官方核对，需 AI/用户去{platform}官网计价器按当期选项核"
 
 
 def _safe(val) -> str:
@@ -124,18 +137,18 @@ def _safe(val) -> str:
         for ch in text)
 
 
-def _verified_bill_prices(bill):
+def _verified_bill_prices(bill, platform="嘉立创"):
     """从账单取可透传的价格：快照 verified 且未过期才算数。
 
     返回 ({rule_id: price_dict}, price_source)。未核对/过期/
     无账单时返回 ({}, 未核对说明)，价格一律 unknown。
     """
     if not isinstance(bill, dict):
-        return {}, _PRICE_SOURCE_UNVERIFIED
+        return {}, _price_source_unverified(platform)
     snapshot = bill.get("snapshot") or {}
     status = bill.get("snapshot_status") or {}
     if snapshot.get("verified") is not True or status.get("expired"):
-        return {}, _PRICE_SOURCE_UNVERIFIED
+        return {}, _price_source_unverified(platform)
     prices = {}
     for line in bill.get("lines") or []:
         if not isinstance(line, dict):
@@ -151,12 +164,14 @@ def _verified_bill_prices(bill):
     return prices, source
 
 
-def _item(finding, category, prices, price_source):
+def _item(finding, category, prices, price_source,
+          platform="嘉立创"):
     rule_id = finding.get("rule_id") or "UNKNOWN"
     price = prices.get(rule_id)
     if price is None:
-        price = {"kind": "unknown", "reason": _PRICE_UNKNOWN_REASON}
-        source = _PRICE_SOURCE_UNVERIFIED
+        price = {"kind": "unknown",
+                 "reason": _price_unknown_reason(platform)}
+        source = _price_source_unverified(platform)
     else:
         source = price_source
     return {
@@ -169,7 +184,7 @@ def _item(finding, category, prices, price_source):
         "fix_hint": finding.get("advice") or "",
         "fix_detail": _fix_detail(rule_id,
                                   finding.get("advice") or ""),
-        "ai_decision_hint": _AI_HINT[category],
+        "ai_decision_hint": _ai_hint(category, platform),
     }
 
 
@@ -184,25 +199,30 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
     """
     findings = [f for f in findings if isinstance(f, dict)] \
         if isinstance(findings, list) else []
-    prices, price_source = _verified_bill_prices(bill)
+    platform = _platform_name(coupon_type)
+    prices, price_source = _verified_bill_prices(bill, platform)
     non_free, unknown_items = [], []
     circuit_problems = 0
+    drc_problems = 0
     for f in findings:
         level = f.get("level")
         impact = f.get("coupon_impact")
         if level in ("red", "yellow") and impact in (
                 "voucher_void", "surcharge"):
-            non_free.append(_item(f, impact, prices, price_source))
+            non_free.append(_item(f, impact, prices, price_source,
+                                  platform))
         elif level == "unknown" and impact == "unknown":
             unknown_items.append(_item(f, "unknown", prices,
-                                       price_source))
+                                       price_source, platform))
         elif level in ("red", "yellow") and impact == "unknown":
             # 已检出问题但券影响未知（如过孔咬焊盘）：费用待确认，
             # 不能算免费，也不能冒充已确认加钱项
             unknown_items.append(_item(f, "unknown", prices,
-                                       price_source))
+                                       price_source, platform))
         elif level in ("red", "yellow"):
             circuit_problems += 1  # 电路通部分，不影响打样费用
+            if str(f.get("rule_id") or "").startswith("OFFICIAL-"):
+                drc_problems += 1
     # 废券级排前面，AI 先看最贵的
     non_free.sort(key=lambda i: _CATEGORIES.index(i["category"]))
     void_n = sum(1 for i in non_free
@@ -220,7 +240,7 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
         and not (bill.get("snapshot_status") or {}).get("expired"))
     summary = _summary(free_possible, non_free, unknown_items,
                        void_n, surcharge_n, circuit_problems,
-                       price_verified)
+                       price_verified, platform, drc_problems)
     return {
         "coupon_type": coupon_type,
         "free_possible": free_possible,
@@ -232,23 +252,39 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
         "unknown_count": len(unknown_items),
         "price_status": "verified_snapshot" if price_verified
                         else "unverified_official",
+        "platform": platform,
+        "circuit_problem_count": circuit_problems,
+        "drc_problem_count": drc_problems,
         "next_step_for_ai": (
             "拿 non_free_items 逐项判断改版消除还是接受付费，"
-            "接受付费的去对应平台官网计价器（嘉立创/捷配）核金额"
+            f"接受付费的去{platform}官网计价器核金额"
             if non_free else
             "先补齐 unknown_items 的数据/下单选项后复检"
             if unknown_items else
-            "可按免费券下单，下单前仍以嘉立创下单页审核为准"),
+            "先改版消除官方 DRC/电路红黄灯并复检；这是可制造性"
+            "问题，不等于废券或必须付费，费用结论不等于可下单"
+            if circuit_problems else
+            f"可按免费券下单，下单前仍以{platform}下单页审核为准"),
     }
 
 
 def _summary(free_possible, non_free, unknown_items, void_n,
-             surcharge_n, circuit_problems, price_verified):
-    circuit = (f"另有 {circuit_problems} 项电路问题（不影响"
-               "打样费用，见 findings）" if circuit_problems else "")
+             surcharge_n, circuit_problems, price_verified,
+             platform="嘉立创", drc_problems=0):
+    if drc_problems:
+        circuit = (f"另有 {drc_problems} 项官方 DRC 可制造性问题"
+                   "（不等于废券或必须付费，改版复检前不要下单，"
+                   "见 findings）")
+        if circuit_problems > drc_problems:
+            circuit += (f"，及 {circuit_problems - drc_problems} 项"
+                        "其他电路问题")
+    else:
+        circuit = (f"另有 {circuit_problems} 项电路问题（不影响"
+                   "打样费用，见 findings）"
+                   if circuit_problems else "")
     if free_possible is True:
-        base = ("可纯白嫖：未检出废券级/加钱项且无待确认项，"
-                "下单前仍以嘉立创下单页审核为准")
+        base = ("费用上可纯白嫖：未检出废券级/加钱项且无待确认项，"
+                f"下单前仍以{platform}下单页审核为准")
         return base + (f"；{circuit}。" if circuit else "。")
     if free_possible is False:
         ids = "、".join(dict.fromkeys(
@@ -257,7 +293,7 @@ def _summary(free_possible, non_free, unknown_items, void_n,
                       "价格未官方核对保持 unknown")
         base = (f"不能纯白嫖：{void_n} 项废券级、{surcharge_n} 项"
                 f"加钱（{ids}），{price_note}，AI 需逐项判断改版"
-                "消除还是去对应平台官网计价器（嘉立创/捷配）核要加多少钱")
+                f"消除还是去{platform}官网计价器核要加多少钱")
         if unknown_items:
             base += f"；另有 {len(unknown_items)} 项待确认"
         return base + (f"；{circuit}。" if circuit else "。")
@@ -272,7 +308,7 @@ def _summary(free_possible, non_free, unknown_items, void_n,
     return base + (f"；{circuit}。" if circuit else "。")
 
 
-def _price_text(price) -> str:
+def _price_text(price, platform="嘉立创") -> str:
     if isinstance(price, dict) and price.get("kind") == "money":
         return f"¥{price['amount']:.2f}" \
             if price.get("currency", "CNY") == "CNY" \
@@ -282,7 +318,7 @@ def _price_text(price) -> str:
             if price.get("currency", "CNY") == "CNY" \
             else (f"{price['low']:.2f}–{price['high']:.2f} "
                   f"{price.get('currency')}")
-    return "待确认（未官方核对，需去对应平台官网计价器（嘉立创/捷配）核）"
+    return f"待确认（未官方核对，需去{platform}官网计价器核）"
 
 
 def format_cost_breakdown(breakdown: dict) -> str:
@@ -300,7 +336,7 @@ def format_cost_breakdown(breakdown: dict) -> str:
         lines.append(
             f"- [{_safe(i['rule_id'])}] {_safe(i['item'])}"
             f"（{_CATEGORY_ZH[i['category']]}）：{_safe(i['reason'])}")
-        lines.append(f"  价格：{_price_text(i['price'])}"
+        lines.append(f"  价格：{_price_text(i['price'], _platform_name(breakdown.get('coupon_type')))}"
                      f"（{_safe(i['price_source'])}）")
         if i.get("fix_hint"):
             lines.append(f"  修复：{_safe(i['fix_hint'])}")
