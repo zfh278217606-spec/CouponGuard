@@ -243,10 +243,10 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（195 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数）：
+全套自动化测试（197 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 195 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 197 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -337,6 +337,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   第一个完整真实工程样本的执行步骤、对照表（留空待填）、
   通过判据，不预设结果
 - [更新日志](CHANGELOG.md)：v0.2–v0.16 逐版条目
+- [English summary](README.en.md)：一页英文摘要，
+  **以中文 README 为准**，含话题与已知局限
+- Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
+  规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
+  误报漏报须附 rule_id 与可核验对照证据
+
+## v0.17（Issue 模板 + 英文摘要 + 性能回归）
+
+- 新增 `.github/ISSUE_TEMPLATE/` 四模板：`bug.yml`（版本/
+  环境/输入类型/复现命令/实际与期望，脱敏提醒）、
+  `false-report.yml`（误报/漏报/灯色不对，必填 rule_id +
+  报告原文 + 下单页/官方 DRC 对照证据，灰灯不算误报）、
+  `rule-question.yml`（阈值疑问，官方出处可选填、核对后
+  回填 verified）、`feature.yml`（真实场景先行，不复刻
+  官方 DRC 定位），及 `config.yml`（保留空白 Issue，
+  FAQ/README 入口链接）
+- 新增 `README.en.md` 一页英文摘要：定位/功能/快速开始/
+  退出码/已知局限，页首标注**中文 README 为权威版本**，
+  保留 `#嘉立创EDA AI生态热身赛` 话题
+- 新增 `tests/test_perf.py`（2 个）：合成 2000 元件 `.epru`
+  解析与 2000 焊盘×2000 过孔盘中孔几何计时回归，阈值
+  刻意宽松（30s/15s，本机亚秒级）只抓数量级退化，
+  不作基准宣称；几何用例同时断言 20 处盘中孔判定正确
+- 无检查逻辑变更；全套 197 个测试通过（原 195 + 新增 2）
 
 ## v0.16（CI + 更新日志 + 文案规范 + 底板实测预案）
 
