@@ -756,7 +756,11 @@ def main(argv=None):
     ap.add_argument("--coupon", default=None, metavar="TYPE",
                     help="按所选券种判定适用/不适用/待确认"
                          "（osp/enig/general/color_silkscreen/lcsc/"
-                         "smt/3d_print/cnc/event，--coupons 看目录）")
+                         "smt/3d_print/cnc/event/jiepei240/jiepei400/"
+                         "jiepei600，--coupons 看目录）")
+    ap.add_argument("--coupon-expiry", default=None, metavar="DATE",
+                    help="所选券到期日 YYYY-MM-DD（券面有效期）；"
+                         "过期红灯、7 天内临期黄灯（v0.30）")
     ap.add_argument("--mode", choices=["smt_econ", "pcb_only"], default="smt_econ",
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
     ap.add_argument("--json", action="store_true",
@@ -970,8 +974,11 @@ def main(argv=None):
         # 券种匹配（v0.28）：按所选券判定适用/不适用/待确认，
         # finding 并入报告与费用清单（红=此券不适用）。
         try:
+            _board = dict(board) if isinstance(board, dict) else {}
+            if args.coupon_expiry:
+                _board["expiry_date"] = args.coupon_expiry
             results.append(_coupons.match_coupon(
-                board, coupon_type, findings=results))
+                _board, coupon_type, findings=results))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
             results.append({
                 "level": "unknown", "rule_id": "COUPON-MATCH-ERR",

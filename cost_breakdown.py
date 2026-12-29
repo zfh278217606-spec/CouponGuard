@@ -27,10 +27,10 @@ _CATEGORY_ZH = {"voucher_void": "废券级", "surcharge": "加钱项",
                 "unknown": "待确认"}
 _AI_HINT = {
     "voucher_void": "免费券失效：AI 先判断改版消除（见 fix_hint）"
-                    "还是接受付费；接受付费则去嘉立创官网计价器"
+                    "还是接受付费；接受付费则去对应平台官网计价器（嘉立创/捷配）"
                     "按板框/层数/工艺核整单价，不要估算金额",
     "surcharge": "券仍可用但此项自付：AI 判断改下单选项消除"
-                 "还是接受自付；接受则去嘉立创官网计价器核"
+                 "还是接受自付；接受则去对应平台官网计价器（嘉立创/捷配）核"
                  "此项差价，不要估算金额",
     "unknown": "先补数据或核对下单选项后再判断是否影响免费，"
                "确认前不要当免费",
@@ -234,7 +234,7 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
                         else "unverified_official",
         "next_step_for_ai": (
             "拿 non_free_items 逐项判断改版消除还是接受付费，"
-            "接受付费的去嘉立创官网计价器核金额"
+            "接受付费的去对应平台官网计价器（嘉立创/捷配）核金额"
             if non_free else
             "先补齐 unknown_items 的数据/下单选项后复检"
             if unknown_items else
@@ -257,7 +257,7 @@ def _summary(free_possible, non_free, unknown_items, void_n,
                       "价格未官方核对保持 unknown")
         base = (f"不能纯白嫖：{void_n} 项废券级、{surcharge_n} 项"
                 f"加钱（{ids}），{price_note}，AI 需逐项判断改版"
-                "消除还是去嘉立创官网计价器核要加多少钱")
+                "消除还是去对应平台官网计价器（嘉立创/捷配）核要加多少钱")
         if unknown_items:
             base += f"；另有 {len(unknown_items)} 项待确认"
         return base + (f"；{circuit}。" if circuit else "。")
@@ -282,7 +282,7 @@ def _price_text(price) -> str:
             if price.get("currency", "CNY") == "CNY" \
             else (f"{price['low']:.2f}–{price['high']:.2f} "
                   f"{price.get('currency')}")
-    return "待确认（未官方核对，需去嘉立创官网计价器核）"
+    return "待确认（未官方核对，需去对应平台官网计价器（嘉立创/捷配）核）"
 
 
 def format_cost_breakdown(breakdown: dict) -> str:

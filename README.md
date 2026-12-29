@@ -253,10 +253,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（271 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数）：
+全套自动化测试（282 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 271 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 282 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -380,12 +380,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [AI 智能体接入指南](docs/AGENT_GUIDE.md)：给其他 AI
   智能体的 MCP/CLI 接入、提示词模板、灯色/退出码口径、
   不能白嫖清单读法与禁止编造价格纪律
-- [更新日志](CHANGELOG.md)：v0.2–v0.29 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.30 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.30（捷配券种 + 券到期判定）
+
+券不止嘉立创一家：`coupons.py` 目录新增捷配三档，
+`--coupon jiepei240/jiepei400/jiepei600`（别名 `捷配240`
+等）按层数/金额上限/企业权益判定，超上限黄灯自付、
+超层数或非企业用企业档红灯不适用；已知条件标注来源
+（2026-12-28 捷配账号注册/领券记录整理，待官网核对，
+400 档层数对应关系未核实如实标注）。
+
+- **禁用类目红灯**：开源/复刻、键盘、工艺品、洞洞板、
+  无电气连接板属捷配禁用类目，JSON 标记
+  `is_keyboard`/`craft_board`/`perfboard`/
+  `open_source_replica`/`no_electrical_connection` 或
+  `board_category` 命中即红灯并提示撤券风险，引导换
+  嘉立创券种；未标记不猜类目
+- **券到期判定**：目录每券带 `expiry_date` 字段（默认
+  `null` 不编造日期），实际券面到期日经 JSON
+  `expiry_date` 或 CLI `--coupon-expiry YYYY-MM-DD`
+  传入——已过期红灯「此券用不了」、7 天内临期黄灯
+  催下单、日期格式非法灰灯；对全部券种生效
+- 新增 `tests/test_coupons_jiepei.py`（11 个）；全套
+  282 个测试通过（原 271 无一改动）
 
 ## v0.29（MCP 接券种参数 + AI 智能体接入指南）
 
@@ -425,6 +448,9 @@ finding 并入报告与费用清单，`cost_breakdown` 带
 | `3d_print` | 3D 打印券 | 外壳/结构件，不抵 PCB |
 | `cnc` | CNC 券 | 机加工，不抵 PCB |
 | `event` | 活动券（桌面有灵） | PCB ¥20/¥50、元器件 ¥30/¥50、彩印 ¥50，须报名审核 |
+| `jiepei240` | 捷配样板券 240 档 | 1-2 层/铝基 5 片上限 ¥240，非企业每月可用 1 张，禁用键盘/复刻/工艺品/洞洞板（v0.30） |
+| `jiepei400` | 捷配样板券 400 档 | 上限 ¥400，企业权益/层数对应待核对，禁用类目同上（v0.30） |
+| `jiepei600` | 捷配样板券 600 档 | 6 层上限 ¥600，企业专享，禁用类目同上（v0.30） |
 
 - 已知条件标注来源与日期（账号领券/活动页记录），
   未逐条官网核对，`verified` 一律 False；额度/有效期/

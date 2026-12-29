@@ -1,4 +1,4 @@
-"""CouponGuard 嘉立创券种目录与匹配（v0.28）。
+"""CouponGuard 券种目录与匹配（v0.28 嘉立创，v0.30 捷配+到期）。
 
 嘉立创的券不止一种：OSP 券、沉金券、通用券、彩色丝印券、
 元器件（LCSC）券、SMT 券、3D 打印券、CNC 券、活动券各有
@@ -23,6 +23,9 @@ coupon_type，AI 拿着结论判断换券、改版还是接受付费。
 _SRC_ACCOUNT = "2026-12 实际账号领券记录整理，待官网当期页面核对"
 _SRC_EVENT = "2026-12-29 活动页记录整理，待官网当期页面核对"
 _SRC_UNKNOWN = "条件未核对，待官网当期页面核对"
+_SRC_JIEPEI = "2026-12-28 捷配账号注册/领券记录整理，待官网当期页面核对"
+_JIEPEI_BANS = ("捷配禁用类目：开源/复刻板、键盘板、工艺品板、"
+                "洞洞板、无电气连接板，违规有撤券风险")
 
 COUPON_CATALOG = [
     {
@@ -38,7 +41,7 @@ COUPON_CATALOG = [
         ],
         "unknown_conditions": ["当期额度/有效期/每月张数待官网核对"],
         "source": _SRC_ACCOUNT, "source_date": "2026-12-26",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "enig",
@@ -53,7 +56,7 @@ COUPON_CATALOG = [
         ],
         "unknown_conditions": ["当期额度/有效期/工艺费金额待官网核对"],
         "source": _SRC_ACCOUNT, "source_date": "2026-12-26",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "general",
@@ -67,7 +70,7 @@ COUPON_CATALOG = [
         "unknown_conditions": [
             "门槛金额/抵扣额度/适用工艺范围待官网核对"],
         "source": _SRC_ACCOUNT, "source_date": "2026-12-26",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "color_silkscreen",
@@ -78,7 +81,7 @@ COUPON_CATALOG = [
         "known_conditions": ["仅用于下单选了彩色丝印的板子"],
         "unknown_conditions": ["额度/层数与板框限制/有效期等全部待官网核对"],
         "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "lcsc",
@@ -91,7 +94,7 @@ COUPON_CATALOG = [
         ],
         "unknown_conditions": ["当期面额/门槛/适用品类/有效期待官网核对"],
         "source": _SRC_ACCOUNT, "source_date": "2026-12-27",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "smt",
@@ -106,7 +109,7 @@ COUPON_CATALOG = [
         ],
         "unknown_conditions": ["额度/经济型与标准型适用范围/有效期待官网核对"],
         "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "3d_print",
@@ -117,7 +120,7 @@ COUPON_CATALOG = [
         "known_conditions": ["适用于 3D 打印订单，不适用于 PCB 打样"],
         "unknown_conditions": ["额度/材料与尺寸限制/有效期等全部待官网核对"],
         "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "cnc",
@@ -128,7 +131,7 @@ COUPON_CATALOG = [
         "known_conditions": ["适用于 CNC 机加工订单，不适用于 PCB 打样"],
         "unknown_conditions": ["额度/材料与尺寸限制/有效期等全部待官网核对"],
         "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
-        "verified": False,
+        "verified": False, "expiry_date": None,
     },
     {
         "id": "event",
@@ -143,7 +146,58 @@ COUPON_CATALOG = [
         ],
         "unknown_conditions": ["各档触发条件/有效期/叠加规则待官网核对"],
         "source": _SRC_EVENT, "source_date": "2026-12-29",
-        "verified": False,
+        "verified": False, "expiry_date": None,
+    },
+    {
+        "id": "jiepei240",
+        "name_zh": "捷配免费样板券 240 档",
+        "aliases": ["捷配240", "jiepei240券", "捷配券", "240档"],
+        "category": "pcb_jiepei",
+        "applies_to": "捷配 PCB 样板（1-2 层/铝基板）",
+        "known_conditions": [
+            "1-2 层/铝基板 5 片，样板费上限 ¥240 免除",
+            "每月可领 2 张，非企业会员每月可用 1 张，"
+            "领取与使用须同月",
+            "无板框尺寸/阻焊颜色/EDA 原生锁定（记录口径）",
+            _JIEPEI_BANS,
+        ],
+        "unknown_conditions": ["当期额度/有效期/超额计费方式待官网核对"],
+        "source": _SRC_JIEPEI, "source_date": "2026-12-28",
+        "verified": False, "expiry_date": None,
+    },
+    {
+        "id": "jiepei400",
+        "name_zh": "捷配免费样板券 400 档",
+        "aliases": ["捷配400", "jiepei400券", "400档"],
+        "category": "pcb_jiepei",
+        "applies_to": "捷配 PCB 样板（中档，层数上限待核对）",
+        "known_conditions": [
+            "样板费上限 ¥400 免除（档位金额记录口径）",
+            "4 层档权益记录为企业会员专享，400 档与层数"
+            "对应关系待官网核对",
+            "领取与使用须同月（记录口径）",
+            _JIEPEI_BANS,
+        ],
+        "unknown_conditions": [
+            "适用层数/片数/企业门槛/有效期待官网核对"],
+        "source": _SRC_JIEPEI, "source_date": "2026-12-28",
+        "verified": False, "expiry_date": None,
+    },
+    {
+        "id": "jiepei600",
+        "name_zh": "捷配免费样板券 600 档",
+        "aliases": ["捷配600", "jiepei600券", "600档"],
+        "category": "pcb_jiepei",
+        "applies_to": "捷配 PCB 样板（6 层）",
+        "known_conditions": [
+            "6 层样板，样板费上限 ¥600 免除（档位记录口径）",
+            "6 层权益记录为企业会员专享，非企业用不了",
+            "领取与使用须同月（记录口径）",
+            _JIEPEI_BANS,
+        ],
+        "unknown_conditions": ["片数/企业认证口径/有效期待官网核对"],
+        "source": _SRC_JIEPEI, "source_date": "2026-12-28",
+        "verified": False, "expiry_date": None,
     },
 ]
 
@@ -174,9 +228,9 @@ def get_coupon(coupon_type):
 
 def format_catalog() -> str:
     """--coupons 目录文本：券种/适用对象/已知与未知条件/来源。"""
-    lines = ["嘉立创券种目录（CouponGuard v0.28）",
+    lines = ["券种目录（CouponGuard v0.30，嘉立创+捷配）",
              "条件为 2026-12 账号/活动记录整理，未逐条官网核对，"
-             "下单前以嘉立创当期页面与券面为准。", ""]
+             "下单前以各平台当期页面与券面为准。", ""]
     for c in COUPON_CATALOG:
         lines.append(f"[{c['id']}] {c['name_zh']} — {c['applies_to']}")
         for cond in c["known_conditions"]:
@@ -276,7 +330,133 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi):
         "下单前核对券面有效期与当期规则", "none")
 
 
-def match_coupon(board, coupon_type, findings=None) -> dict:
+
+_BANNED_FIELDS = {
+    "is_keyboard": "键盘板", "keyboard": "键盘板",
+    "open_source_replica": "开源/复刻板", "replica": "开源/复刻板",
+    "craft_board": "工艺品板", "perfboard": "洞洞板",
+    "no_electrical_connection": "无电气连接板",
+}
+_BANNED_CATEGORIES = {"keyboard": "键盘板", "键盘": "键盘板",
+                      "craft": "工艺品板", "工艺品": "工艺品板",
+                      "perfboard": "洞洞板", "洞洞板": "洞洞板",
+                      "replica": "开源/复刻板", "复刻": "开源/复刻板"}
+
+
+def _banned_category(board):
+    for field, label in _BANNED_FIELDS.items():
+        if board.get(field) is True:
+            return label
+    cat = board.get("board_category")
+    if isinstance(cat, str):
+        return _BANNED_CATEGORIES.get(cat.strip().lower())
+    return None
+
+
+def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
+    name = coupon["name_zh"]
+    banned = _banned_category(board)
+    if banned:
+        return _finding(
+            coupon, "red",
+            f"本板标记为{banned}，属捷配禁用类目（开源/复刻、"
+            "键盘、工艺品、洞洞板、无电气连接板），此券不适用"
+            "且违规有撤券风险",
+            "换嘉立创券种，或改自研有电气连接的常规板",
+            "voucher_void")
+    layers = _num(board, "layers")
+    if layers is not None and layer_hi is not None \
+            and layers > layer_hi:
+        return _finding(
+            coupon, "red",
+            f"{layers:g} 层超过{name}记录适用上限 {layer_hi} 层"
+            "（待官网核对），此券不适用",
+            "升更高档捷配券（400/600 档），或换嘉立创券种",
+            "voucher_void")
+    enterprise = board.get("enterprise")
+    if enterprise_req and enterprise is False:
+        return _finding(
+            coupon, "red",
+            f"{name}记录为企业会员专享权益，当前标记非企业，"
+            "此券用不了",
+            "完成企业认证后复检，或用 240 档/嘉立创券种",
+            "voucher_void")
+    amount = _num(board, "order_amount_cny", "board_amount_cny")
+    qty = _num(board, "quantity", "pieces")
+    missing = []
+    if layers is None:
+        missing.append("层数（--layers）")
+    if enterprise_req and enterprise is not True:
+        missing.append("是否企业会员（JSON 字段 enterprise: true）")
+    if amount is None:
+        missing.append("样板金额（JSON 字段 order_amount_cny）")
+    if missing:
+        return _finding(
+            coupon, "unknown",
+            f"{name}适用性待确认：缺 {'、'.join(missing)}；"
+            f"记录上限 ¥{cap_cny:g}，禁用类目与同月领用规则"
+            "待官网核对",
+            "补齐参数后复检，确认前不要当可用", "unknown")
+    over = []
+    if amount > cap_cny:
+        over.append(f"样板 ¥{amount:g} 超上限 ¥{cap_cny:g}，"
+                    "超出部分大概率自付（计费方式待官网核对）")
+    if coupon["id"] == "jiepei240" and qty is not None and qty > 5:
+        over.append(f"{qty:g} 片超记录 5 片范围，超出大概率自付")
+    if over:
+        return _finding(
+            coupon, "yellow",
+            f"{name}方向适用但有自付项：" + "；".join(over),
+            "接受超出自付，或减片数/降规格到上限内",
+            "surcharge")
+    return _finding(
+        coupon, "green",
+        f"{name}适用（{layers:g} 层、样板 ¥{amount:g} "
+        f"≤ ¥{cap_cny:g}）；领取与使用须同月、有效期与"
+        "当期规则待官网核对",
+        "下单前核对券面有效期与企业权益状态", "none")
+
+
+def apply_expiry(finding, board, coupon, today=None):
+    """券到期判定：expiry_date 过期红、7 天内临期黄。
+
+    board 字段 expiry_date / coupon_expiry_date（ISO 日期）；
+    无字段不判定（目录 expiry_date 为 None，不编造日期）；
+    日期格式非法报灰灯。today 可注入便于测试。
+    """
+    import datetime
+    raw = board.get("expiry_date", board.get("coupon_expiry_date"))
+    if raw is None:
+        return finding
+    try:
+        expiry = datetime.date.fromisoformat(str(raw).strip())
+    except ValueError:
+        return _finding(
+            coupon, "unknown",
+            f"券到期日 {raw!r} 不是 ISO 日期（YYYY-MM-DD），"
+            "是否过期待确认",
+            "按券面有效期填 expiry_date 后复检", "unknown")
+    today = today or datetime.date.today()
+    days = (expiry - today).days
+    if days < 0:
+        return _finding(
+            coupon, "red",
+            f"券已于 {expiry.isoformat()} 过期（{-days} 天前），"
+            "此券用不了",
+            "领新券或换其他券种，不要按免费规划下单",
+            "voucher_void")
+    if days <= 7 and finding["level"] in ("green", "yellow"):
+        finding = dict(finding)
+        finding["level"] = "yellow"
+        if finding["coupon_impact"] == "none":
+            finding["coupon_impact"] = "surcharge"
+        finding["detail"] += (f"；券 {expiry.isoformat()} 到期，"
+                               f"仅剩 {days} 天，临期尽快下单")
+        finding["advice"] = "临期券优先安排下单，过期即失效"
+    return finding
+
+
+def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
     """按所选券判定适用/不适用/待确认，返回 finding dict。
 
     board 为板子参数 dict（可含 prior_month_paid_cny /
@@ -418,5 +598,20 @@ def match_coupon(board, coupon_type, findings=None) -> dict:
             "已报名活动，活动券方向适用；各档触发条件/有效期"
             "待官网核对",
             "按活动页要求提交后领取，下单前核对券面", "none")
+    if cid == "jiepei240":
+        return _match_jiepei(board, coupon, 240, 2, False)
+    if cid == "jiepei400":
+        return _match_jiepei(board, coupon, 400, 4, True)
+    if cid == "jiepei600":
+        return _match_jiepei(board, coupon, 600, 6, True)
     return _finding(coupon, "unknown", "券种判定未实现，待确认",
                     "用 --coupons 查目录", "unknown")
+
+
+def match_coupon(board, coupon_type, findings=None, today=None) -> dict:
+    """券种匹配 + 到期判定（v0.30 expiry_date）。"""
+    finding = _match_coupon_inner(board, coupon_type, findings=findings)
+    coupon = get_coupon(coupon_type)
+    if coupon is None or not isinstance(board, dict):
+        return finding
+    return apply_expiry(finding, board, coupon, today=today)
