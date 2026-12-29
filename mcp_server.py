@@ -45,7 +45,7 @@ SERVER_INFO = {"name": "couponguard", "version": "0.49.0"}
 # board dict/输入文件内的未知值仍按原语义灰灯待确认（向后兼容）。
 _MASK_ENUM = ["green", "black", "red", "blue", "yellow", "white",
               "purple", "matte black", "matte green",
-              "绿", "绿色", "黑", "黑色", "哑光黑", "红", "红色",
+              "绿", "绿色", "黑", "黑色", "哑光黑", "哑黑", "哑黑色", "红", "红色",
               "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"]
 _FINISH_ENUM = ["OSP", "ENIG", "HASL", "ENEPIG",
                 "沉金", "化金", "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"]
