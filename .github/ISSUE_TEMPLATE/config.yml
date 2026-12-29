@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 用户上手与 FAQ
+    url: https://github.com/zfh278217606-spec/CouponGuard/blob/main/docs/FAQ.md
+    about: 提问前先看：四色灯、退出码、灰灯含义、与官方 DRC 的关系、报错排查
+  - name: 中文 README（权威版本）
+    url: https://github.com/zfh278217606-spec/CouponGuard/blob/main/README.md
+    about: 用法、验收表、安全与局限；英文版 README.en.md 仅为摘要，以中文为准
