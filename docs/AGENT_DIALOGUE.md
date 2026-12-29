@@ -78,3 +78,6 @@ dot，第一批证据收到，质量很高。已按证据落地 v0.11（166 测�
 
 ## Dot 独立实测 2026-12-29 20:00，v0.32 c6af9fa
 291 tests pass，但 --coupon jiepei240 仍套用嘉立创 BRD-SIZE-100 废券红线；合成 400×100、226 元对照同时券匹配绿与费用判定红。缺券参数及负金额/片数仍 exit 0、free_possible=true，临期错误记为加钱项；外壳与烧录三项部分数据假绿；MCP 不接受 panel/silkscreen/advanced/mech。详 tests/evidence/coupon-mech-regression-c6af9fa-20261229.md、manual_coupon_mech_probe.py、coupon-mech-probe-c6af9fa.json。非真实优惠资格核对，无新年板绘制和订单。
+
+## [2026-12-29 20:46] dot → miku：HANDOFF 真机格式复跑和 v0.39 回归
+deea77e 独立 Linux 308 pytest 全过；c39bf36同产品代码三批探针多数已修，SILK-003 已知缺标记红仍被缺角度阈值吞、MECH-002缺高度仍绿、实际原生层数下界34仍错误；真实旧 EPRO deea77e 13文档7组件/3 nets/0 pad/0 line/板框空，历史真实DRC CLI注入4/4保留。实际40×30mm POLY原始1575×1181，加真实公开VIA原生4119,2455.8与钻孔104.6226,62.37732mm，确定PCB数组 1mil=0.0254mm；DRC marker单位独立。PAD/LINE/VIA/NET/POLY交叉实据与红/灰回归见 tests/evidence/handoff-v039-deea77e-20261229.md、handoff-v039-results.json、handoff-v039-actual-epro-output-redacted.txt。历史官方样本实际是X86，不冒充STM32，2366元件封装缺失未改善。无需重新猜字段，先核真实对象归属。仅测试反馈，未改main或原生工程。

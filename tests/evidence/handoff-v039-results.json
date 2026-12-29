@@ -1,0 +1,320 @@
+{
+  "note": "Synthetic tests unless explicitly marked recorded real DRC; thresholds not vendor prices.",
+  "advanced": {
+    "complete_control": {
+      "exit": 0,
+      "levels": {
+        "SILK-001": "green",
+        "SILK-002": "green",
+        "SILK-003": "green",
+        "ADV-001": "green",
+        "ADV-002": "green",
+        "ADV-003": "green",
+        "ADV-004": "green",
+        "ADV-005": "green"
+      }
+    },
+    "partial_second_entry": {
+      "exit": 3,
+      "levels": {
+        "SILK-001": "unknown",
+        "SILK-002": "unknown",
+        "SILK-003": "unknown",
+        "ADV-001": "unknown",
+        "ADV-002": "unknown",
+        "ADV-003": "unknown",
+        "ADV-004": "unknown",
+        "ADV-005": "unknown"
+      }
+    },
+    "invalid_second_entry": {
+      "exit": 3,
+      "levels": {
+        "SILK-001": "unknown",
+        "SILK-002": "unknown",
+        "SILK-003": "unknown",
+        "ADV-001": "unknown",
+        "ADV-002": "unknown",
+        "ADV-003": "unknown",
+        "ADV-004": "unknown",
+        "ADV-005": "unknown"
+      }
+    },
+    "known_red_missing_other_threshold": {
+      "exit": 1,
+      "levels": {
+        "SILK-001": "green",
+        "SILK-002": "green",
+        "SILK-003": "unknown",
+        "ADV-001": "red",
+        "ADV-002": "green",
+        "ADV-003": "green",
+        "ADV-004": "green",
+        "ADV-005": "green"
+      }
+    },
+    "cap_only_masks_other_red": {
+      "exit": 1,
+      "levels": {
+        "SILK-001": "green",
+        "SILK-002": "green",
+        "SILK-003": "green",
+        "ADV-001": "green",
+        "ADV-002": "unknown",
+        "ADV-003": "green",
+        "ADV-004": "red",
+        "ADV-005": "green"
+      }
+    }
+  },
+  "coupon_mech": {
+    "small_control": {
+      "exit": 0,
+      "free_possible": true,
+      "levels": {
+        "COUPON-JIEPEI240": "green"
+      }
+    },
+    "large_jiepei": {
+      "exit": 0,
+      "free_possible": true,
+      "levels": {
+        "COUPON-JIEPEI240": "green"
+      }
+    },
+    "missing_quantity_category_expiry": {
+      "exit": 3,
+      "free_possible": null,
+      "levels": {
+        "COUPON-JIEPEI240": "unknown"
+      }
+    },
+    "invalid_negative_order": {
+      "exit": 3,
+      "free_possible": null,
+      "levels": {
+        "COUPON-JIEPEI240": "unknown"
+      }
+    },
+    "banned_invalid_expiry": {
+      "exit": 1,
+      "free_possible": false,
+      "levels": {
+        "COUPON-JIEPEI240": "red"
+      }
+    },
+    "mech_control": {
+      "exit": 0,
+      "free_possible": true,
+      "levels": {
+        "BRD-SIZE-100": "green",
+        "MECH-001": "green",
+        "MECH-002": "green",
+        "MECH-003": "green"
+      }
+    },
+    "mech_partial": {
+      "exit": 3,
+      "free_possible": null,
+      "levels": {
+        "BRD-SIZE-100": "green",
+        "MECH-001": "unknown",
+        "MECH-002": "green",
+        "MECH-003": "unknown"
+      }
+    }
+  },
+  "mcp": {
+    "panel": {
+      "isError": false
+    },
+    "silkscreen": {
+      "isError": false
+    },
+    "advanced": {
+      "isError": false
+    },
+    "mech": {
+      "isError": false
+    }
+  },
+  "expiry_near": {
+    "level": "yellow",
+    "rule_id": "COUPON-JIEPEI240",
+    "item": "券种匹配：捷配免费样板券 240 档",
+    "detail": "捷配免费样板券 240 档适用（2 层、样板 ¥200 ≤ ¥240）；领取与使用须同月、有效期与当期规则待官网核对；券 2026-12-31 到期，仅剩 2 天，临期尽快下单",
+    "advice": "临期券优先安排下单，过期即失效",
+    "coupon_impact": "none"
+  },
+  "billing_compare": {
+    "jlc_osp": {
+      "exit": 1,
+      "free_possible": false,
+      "levels": {
+        "BRD-SIZE-100": "red",
+        "COUPON-OSP": "red"
+      }
+    },
+    "jiepei": {
+      "exit": 0,
+      "free_possible": true,
+      "levels": {
+        "COUPON-JIEPEI240": "green"
+      }
+    },
+    "jiepei_drc": {
+      "exit": 1,
+      "free_possible": true,
+      "levels": {
+        "OFFICIAL-SMD-PAD-TO-TRACK": "red",
+        "OFFICIAL-SMD-PAD-TO-SMD-PAD": "red",
+        "OFFICIAL-BOARD-EDGE": "red",
+        "OFFICIAL-TRACK": "red",
+        "COUPON-JIEPEI240": "green"
+      }
+    }
+  },
+  "raw_real_arrays": {
+    "PAD": [
+      "PAD",
+      "e2",
+      0,
+      "CG_TEST_A",
+      1,
+      "A",
+      500,
+      500,
+      0,
+      [
+        "ROUND",
+        0.03937,
+        0.03937
+      ],
+      [
+        "ELLIPSE",
+        60,
+        60
+      ],
+      [],
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null,
+      0
+    ],
+    "LINE": [
+      "LINE",
+      "e5",
+      0,
+      "CG_TEST_A",
+      1,
+      500,
+      500,
+      600,
+      500,
+      1,
+      0
+    ],
+    "NET": [
+      "NET",
+      "CG_TEST_A",
+      null,
+      null,
+      1,
+      null,
+      0,
+      null
+    ],
+    "POLY": [
+      "POLY",
+      "e1",
+      0,
+      "",
+      11,
+      10,
+      [
+        0,
+        0,
+        "L",
+        0,
+        1181,
+        1575,
+        1181,
+        1575,
+        0,
+        0,
+        0
+      ],
+      0
+    ],
+    "VIA": [
+      "VIA",
+      "e245",
+      0,
+      "LUX",
+      "",
+      4119,
+      2455.8,
+      12,
+      24,
+      0,
+      null,
+      null,
+      0,
+      []
+    ],
+    "units": {
+      "pcb_mm_per_unit": 0.0254,
+      "poly_width_mm": 40.005,
+      "poly_height_mm": 29.9974,
+      "via_xy_mm": [
+        104.6226,
+        62.37732
+      ],
+      "via_hole_mm": 0.3048,
+      "via_outer_mm": 0.6096,
+      "drc_marker_units_not_pcb": true
+    },
+    "fields_zero_index": {
+      "PAD": {
+        "net": 3,
+        "layer": 4,
+        "number": 5,
+        "x": 6,
+        "y": 7,
+        "angle": 8,
+        "ellipse_dimensions": 10
+      },
+      "LINE": {
+        "net": 3,
+        "layer": 4,
+        "x1": 5,
+        "y1": 6,
+        "x2": 7,
+        "y2": 8,
+        "width": 9
+      },
+      "NET": {
+        "name": 1
+      },
+      "POLY": {
+        "layer": 4,
+        "line_width": 5,
+        "path": 6
+      },
+      "VIA": {
+        "net": 3,
+        "x": 5,
+        "y": 6,
+        "hole_diameter": 7,
+        "via_diameter": 8,
+        "layer_span": "unverified"
+      }
+    }
+  }
+}
