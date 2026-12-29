@@ -221,10 +221,16 @@ def test_mil_to_mm_conversion():
 
 
 def test_no_zip_extraction_code():
-    # Zip Slip 推演不成立：全仓无解压逻辑，.zip 输入走 JSON 报错
+    # v0.11 起 .epro 工程包用 zipfile 只读成员（不落盘）；
+    # Zip Slip 防线：全仓无 extract/extractall 解压落盘 API，
+    # tarfile 仍禁用，zipfile 只允许出现在解析器且带安全校验
+    # （穿越/上限行为见 tests/test_dot_evidence.py）。
     for py in ROOT.glob("*.py"):
         src = py.read_text(encoding="utf-8")
-        assert "zipfile" not in src and "tarfile" not in src, py.name
+        assert "tarfile" not in src, py.name
+        assert ".extract(" not in src and "extractall" not in src, py.name
+        if py.name != "eprj3_parser.py":
+            assert "zipfile" not in src, py.name
 
 
 # ---------------------------------------------------------- ERC/电源
