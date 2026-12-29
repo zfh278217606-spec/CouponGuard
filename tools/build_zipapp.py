@@ -25,6 +25,7 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_DIR / "dist"
 TARGET = DIST_DIR / "couponguard.pyz"
+# 固定时间戳（2026-12-29）保证可复现构建
 _FIXED_MTIME = 1798761600
 
 _MAIN_PY = '''\
@@ -77,7 +78,7 @@ def _run_demo():
             with redirect_stdout(buf):
                 code = couponguard.main([str(path), "--json"])
             findings = []
-            marker = buf.getvalue().rfind("\n{")
+            marker = buf.getvalue().rfind("\\n{")
             if marker >= 0:
                 try:
                     findings = json.loads(
@@ -86,7 +87,7 @@ def _run_demo():
                     problems.append("--json 输出无法解析")
             levels = [f.get("level") for f in findings
                       if isinstance(f, dict) and f.get("level") in _RANK]
-            worst = max(levels, key=lambda lv: _RANK[lv]) if levels \
+            worst = max(levels, key=lambda lv: _RANK[lv]) if levels \\
                 else "unknown"
             rule_ids = {f.get("rule_id") for f in findings
                         if isinstance(f, dict)}
@@ -128,6 +129,7 @@ if __name__ == "__main__":
 
 
 def _stage(stage: Path) -> list[str]:
+    """把模块/规则/demo 样本拷进 staging，返回内嵌文件清单。"""
     names = []
     for src in sorted(REPO_DIR.glob("*.py")):
         shutil.copyfile(src, stage / src.name)
@@ -164,6 +166,7 @@ def build(target: Path = TARGET) -> Path:
 
 
 def smoke(target: Path = TARGET) -> int:
+    """构建后冒烟：--demo 四色灯 + 异目录单跑绿样本（验内嵌规则）。"""
     proc = subprocess.run(
         [sys.executable, str(target), "--demo"],
         capture_output=True, text=True, timeout=120)
