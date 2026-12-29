@@ -30,10 +30,15 @@ v0.8：可选走线质量检查（trace.py，--checks trace：锐角/stub/
 探测 lceda-pro、归一化官方结果并中文归因、与自有结果去重
 （官方优先）；DRC 命令接口未实机确认前如实灰灯，--official-
 drc-json 可喂官方结果 JSON 做归一化演示。默认行为不变。
+v0.9：硬化。空元件/未检元件/非法层数颜色表面处理一律灰灯，
+规则文件错类型/过期整体灰灯退出码 2，空报告不得全绿；
+退出码：0 全绿或仅黄灯，1 有红灯，2 输入/规则错误，
+3 无红灯但有灰灯待确认（CI 不得把灰灯当通过）。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
 import argparse, json, math, sys
+from datetime import date as _date
 from pathlib import Path
 
 RULE_VERSION = "2026-12-29"
@@ -59,6 +64,82 @@ _REQUIRED_FIELDS = {
 }
 _IMPACT_RANK = {"voucher_void": 3, "surcharge": 2, "unknown": 1, "none": 0}
 _SEVERITIES = {"red", "yellow", "green", "unknown"}
+
+
+def _reject_json_constant(val):
+    raise ValueError(f"非标准 JSON 常量 {val}")
+
+
+def _is_finite_number(val):
+    return isinstance(val, (int, float)) and not isinstance(val, bool) \
+        and math.isfinite(val)
+
+
+# 已知规则的 threshold 期望类型；未知规则只做通用类型检查
+_THRESHOLD_KIND = {
+    "BRD-SIZE-100": "positive_number",
+    "PCB-BLK-2L": "positive_int",
+    "PCB-ENIG-FEE": "nonempty_str",
+    "PCB-VIA-IN-PAD": "bool",
+    "SMT-BGA-04": "positive_number",
+    "SMT-PIN-04": "positive_number",
+    "SMT-PKG-MICRO": "str_list",
+}
+
+
+def _validate_rule_types(rule):
+    """校验一条规则的字段类型，返回错误说明或 None。"""
+    rid = rule.get("rule_id")
+    if not isinstance(rid, str) or not rid.strip():
+        return f"规则 rule_id 必须是非空字符串：{rid!r}"
+    for field in ("title", "version", "source", "message_zh", "fix_hint"):
+        if not isinstance(rule[field], str):
+            return f"规则 {rid} 的 {field} 必须是字符串"
+    for field in ("effective_from", "effective_to"):
+        val = rule[field]
+        if not isinstance(val, str):
+            return f"规则 {rid} 的 {field} 必须是日期字符串"
+        if val:
+            try:
+                _date.fromisoformat(val)
+            except ValueError:
+                return f"规则 {rid} 的 {field} 不是合法日期：{val}"
+    if rule["severity"] not in _SEVERITIES:
+        return f"规则 {rid} 的 severity 非法：{rule['severity']}"
+    if rule["voucher_impact"] not in _IMPACT_RANK:
+        return (f"规则 {rid} 的 voucher_impact 非法："
+                f"{rule['voucher_impact']}")
+    if not _is_finite_number(rule["priority"]):
+        return f"规则 {rid} 的 priority 必须是有限数字"
+    if not isinstance(rule["applies_to"], list) or not all(
+            isinstance(x, str) for x in rule["applies_to"]):
+        return f"规则 {rid} 的 applies_to 必须是字符串列表"
+    cond = rule["condition"]
+    if not isinstance(cond, dict) or not {"field", "operator", "threshold"} <= set(cond):
+        return f"规则 {rid} 的 condition 缺 field/operator/threshold"
+    if not isinstance(cond["field"], str) or not isinstance(cond["operator"], str):
+        return f"规则 {rid} 的 condition.field/operator 必须是字符串"
+    thr = cond["threshold"]
+    kind = _THRESHOLD_KIND.get(rid)
+    if kind == "positive_number" and not (_is_finite_number(thr) and thr > 0):
+        return f"规则 {rid} 的 threshold 必须是正数：{thr!r}"
+    if kind == "positive_int" and not (
+            isinstance(thr, int) and not isinstance(thr, bool) and thr > 0):
+        return f"规则 {rid} 的 threshold 必须是正整数：{thr!r}"
+    if kind == "nonempty_str" and not (isinstance(thr, str) and thr.strip()):
+        return f"规则 {rid} 的 threshold 必须是非空字符串：{thr!r}"
+    if kind == "bool" and not isinstance(thr, bool):
+        return f"规则 {rid} 的 threshold 必须是布尔值：{thr!r}"
+    if kind == "str_list" and not (
+            isinstance(thr, list) and thr
+            and all(isinstance(x, str) and x.strip() for x in thr)):
+        return f"规则 {rid} 的 threshold 必须是非空字符串列表：{thr!r}"
+    if kind is None and not (_is_finite_number(thr)
+                             or isinstance(thr, (str, bool))
+                             or (isinstance(thr, list) and all(
+                                 isinstance(x, str) for x in thr))):
+        return f"规则 {rid} 的 threshold 类型非法：{thr!r}"
+    return None
 
 
 def load_rules(path=None) -> dict:
@@ -88,7 +169,11 @@ def load_rules(path=None) -> dict:
         result["error"] = f"规则文件损坏或无法读取：{rules_path}（{exc}）"
         return result
 
-    meta = data.get("meta") or {}
+    meta = data.get("meta")
+    if meta is not None and not isinstance(meta, dict):
+        result["error"] = f"规则文件 {rules_path} 的 [meta] 不是表结构"
+        return result
+    meta = meta or {}
     if isinstance(meta.get("version"), str) and meta["version"]:
         result["version"] = meta["version"]
     raw_rules = data.get("rules")
@@ -106,18 +191,13 @@ def load_rules(path=None) -> dict:
             result["error"] = (f"规则 {rule.get('rule_id', f'第{idx + 1}条')} "
                                f"缺字段：{', '.join(sorted(missing))}")
             return result
-        cond = rule["condition"]
-        if not isinstance(cond, dict) or not {"field", "operator", "threshold"} <= set(cond):
-            result["error"] = f"规则 {rule['rule_id']} 的 condition 缺 field/operator/threshold"
+        # v0.9 错类型一律整体灰灯：错类型阈值曾让黑板/BGA 规则
+        # 静默跳过判定给出假绿，宁可整份规则不用也不部分生效。
+        type_err = _validate_rule_types(rule)
+        if type_err:
+            result["error"] = type_err
             return result
-        if rule["severity"] not in _SEVERITIES:
-            result["error"] = f"规则 {rule['rule_id']} 的 severity 非法：{rule['severity']}"
-            return result
-        if rule["voucher_impact"] not in _IMPACT_RANK:
-            result["error"] = (f"规则 {rule['rule_id']} 的 voucher_impact 非法："
-                               f"{rule['voucher_impact']}")
-            return result
-        by_id.setdefault(str(rule["rule_id"]), []).append(rule)
+        by_id.setdefault(rule["rule_id"], []).append(rule)
 
     missing_ids = _REQUIRED_RULE_IDS - set(by_id)
     if missing_ids:
@@ -139,6 +219,14 @@ def load_rules(path=None) -> dict:
                 f"规则 {rule_id} 有 {len(candidates)} 条同优先级冲突条目，"
                 "无法消解，降灰灯待确认")
         result["rules"][rule_id] = top
+    today = _date.today().isoformat()
+    for rule_id, rule in result["rules"].items():
+        eff_to = rule.get("effective_to") or ""
+        if eff_to and eff_to < today:
+            result["error"] = (f"规则 {rule_id} 已于 {eff_to} 过期，"
+                               "拒绝用过期规则给出结论，请更新 rules.toml")
+            result["rules"] = {}
+            return result
     return result
 
 
@@ -173,6 +261,25 @@ def _norm_bool(val):
     return None
 
 
+# 已知阻焊颜色/表面处理（中英文）。不在表内的值报灰灯待确认，
+# 不把拼写错误/未知工艺当免费绿灯。黑系含哑光黑。
+_KNOWN_MASK_COLORS = {"green", "black", "red", "blue", "yellow", "white",
+                      "purple", "matte black", "matte green",
+                      "绿", "绿色", "黑", "黑色", "哑光黑", "红", "红色",
+                      "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"}
+_KNOWN_FINISHES = {"OSP", "ENIG", "HASL", "ENEPIG", "沉金", "化金",
+                   "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"}
+
+
+def _parse_layers(val):
+    """层数：正整数（数字字符串/整数值浮点可），其余 None 待确认。
+    2.9 层、-1 层、99 层这类非法/异常值不截断冒充。"""
+    num = _to_float(val)
+    if num is None or num != int(num) or num <= 0 or num > 32:
+        return None
+    return int(num)
+
+
 def _fmt(template, fallback, **kwargs):
     """规则文案模板填充；模板写错时退回内置文案，不崩溃。"""
     if isinstance(template, str) and template:
@@ -190,8 +297,19 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     rules：None 用同目录 rules.toml；可传规则文件路径，或 load_rules()
     返回的规则集 dict。规则加载失败时只返回一条灰灯，绝不假绿。
     """
+    if not isinstance(board, dict):
+        return [{"level": "unknown", "rule_id": "INPUT-ERR",
+                 "item": "板子参数",
+                 "detail": "板子参数不是对象，无法检查，结论待确认",
+                 "advice": "按 JSON 对象格式补齐板子参数后复检",
+                 "coupon_impact": "unknown"}]
     ruleset = rules if isinstance(rules, dict) and "rules" in rules \
         else load_rules(rules)
+    if not ruleset.get("error") and (
+            not isinstance(ruleset.get("rules"), dict)
+            or not _REQUIRED_RULE_IDS <= set(ruleset["rules"])):
+        ruleset = {**ruleset,
+                   "error": "规则集残缺（缺必需规则），拒绝给出结论"}
     if ruleset.get("error"):
         return [{"level": "unknown", "rule_id": "RULES-LOAD-ERR",
                  "item": "规则文件",
@@ -244,21 +362,33 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     r = rule("PCB-BLK-2L")
     if not conflicted("PCB-BLK-2L", r["title"]):
         black_max = threshold("PCB-BLK-2L")
-        layers_raw = board.get("layers")
-        layers = int(layers_raw) if isinstance(layers_raw, (int, float)) \
-            and not isinstance(layers_raw, bool) else None
-        color = str(board.get("solder_mask") or "").strip().lower()
-        if color == "black" and layers is not None \
-                and isinstance(black_max, (int, float)) and layers > black_max:
+        layers = _parse_layers(board.get("layers"))
+        color_raw = board.get("solder_mask")
+        color = str(color_raw).strip().lower() if isinstance(
+            color_raw, str) else ""
+        is_black = "black" in color or "黑" in color
+        if not isinstance(black_max, int) or isinstance(black_max, bool):
+            add("unknown", "PCB-BLK-2L", r["title"],
+                "规则阈值类型非法，阻焊免费范围待确认",
+                "修复 rules.toml 后复检", "unknown")
+        elif color and color not in _KNOWN_MASK_COLORS:
+            add("unknown", "PCB-BLK-2L", r["title"],
+                f"阻焊颜色 {color} 不在已知颜色表内，免费范围待确认",
+                "核对下单选项颜色写法后复检", "unknown")
+        elif is_black and layers is not None and layers > black_max:
             add(r["severity"], "PCB-BLK-2L", r["title"],
                 _fmt(r["message_zh"],
                      f"黑色阻焊免费只限 {black_max} 层，{layers} 层黑板要付费",
                      layers=layers, threshold=black_max, color=color),
                 r["fix_hint"], r["voucher_impact"])
-        elif color == "black" and layers is None:
+        elif is_black and layers is None:
             add("unknown", "PCB-BLK-2L", r["title"],
-                "黑色阻焊但层数未知，无法确认是否超过免费层数上限",
-                "补齐层数后复检", "unknown")
+                "黑色阻焊但层数未知或非法，无法确认是否超过免费层数上限",
+                "补齐合法层数后复检", "unknown")
+        elif color and layers is None:
+            add("unknown", "PCB-BLK-2L", r["title"],
+                "层数未知或非法，无法确认免费层数范围",
+                "补齐合法层数后复检", "unknown")
         elif color:
             add("green", "PCB-BLK-2L", r["title"],
                 _fmt(r.get("message_zh_ok"), f"{color} / {layers} 层在免费范围内",
@@ -271,14 +401,26 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     # 表面处理 / 沉金费
     r = rule("PCB-ENIG-FEE")
     if not conflicted("PCB-ENIG-FEE", r["title"]):
-        enig = str(threshold("PCB-ENIG-FEE")).strip().upper()
-        finish = str(board.get("surface_finish") or "").strip().upper()
-        if finish and finish == enig:
+        enig_raw = threshold("PCB-ENIG-FEE")
+        enig = enig_raw.strip().upper() if isinstance(enig_raw, str) else ""
+        finish_raw = board.get("surface_finish")
+        finish = finish_raw.strip().upper() if isinstance(
+            finish_raw, str) else ""
+        if not enig:
+            add("unknown", "PCB-ENIG-FEE", r["title"],
+                "规则阈值类型非法，表面处理费用待确认",
+                "修复 rules.toml 后复检", "unknown")
+        elif finish and finish == enig:
             add(r["severity"], "PCB-ENIG-FEE", r["title"],
                 _fmt(r["message_zh"],
                      "沉金券不覆盖沉金工艺费，需自付（随面积/层数浮动，以当期下单页为准）",
                      finish=finish, threshold=enig),
                 r["fix_hint"], r["voucher_impact"])
+        elif finish and finish not in _KNOWN_FINISHES \
+                and finish_raw.strip() not in _KNOWN_FINISHES:
+            add("unknown", "PCB-ENIG-FEE", r["title"],
+                f"表面处理 {finish} 不在已知工艺表内，费用待确认",
+                "核对下单选项表面处理写法后复检", "unknown")
         elif finish:
             add("green", "PCB-ENIG-FEE", r["title"],
                 _fmt(r.get("message_zh_ok"), f"{finish} 无额外工艺费风险",
@@ -305,16 +447,42 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                                         rule("SMT-PKG-MICRO"))
         bga_min = _to_float(threshold("SMT-BGA-04"))
         pin_min = _to_float(threshold("SMT-PIN-04"))
-        micro = {_norm_pkg(p) for p in threshold("SMT-PKG-MICRO")} \
-            if isinstance(threshold("SMT-PKG-MICRO"), list) else set()
+        micro_raw = threshold("SMT-PKG-MICRO")
+        micro = {_norm_pkg(p) for p in micro_raw} \
+            if isinstance(micro_raw, list) and micro_raw else None
+        # 阈值非法（手写规则集绕过 load 校验时）灰灯，不静默跳过
+        for rid, thr, rule_obj in (("SMT-BGA-04", bga_min, bga_rule),
+                                   ("SMT-PIN-04", pin_min, pin_rule),
+                                   ("SMT-PKG-MICRO", micro, pkg_rule)):
+            if thr is None:
+                add("unknown", rid, rule_obj["title"],
+                    "规则阈值类型非法，经济型 SMT 适配待确认",
+                    "修复 rules.toml 后复检", "unknown")
+        comps_raw = board.get("components")
+        if not isinstance(comps_raw, list) or not comps_raw:
+            add("unknown", "IR-COMP-UNKNOWN", "元件封装/间距",
+                "无元件信息，无法确认经济型 SMT 适配",
+                "补齐 components 后复检", "unknown")
+            comps_raw = []
         conflict_reported = set()
-        for comp in board.get("components") or []:
+        unchecked, bad_entries = [], 0
+        for comp in comps_raw:
             if not isinstance(comp, dict):
+                bad_entries += 1
                 continue
             name = comp.get("name", "未命名元件")
+            if not isinstance(name, str):
+                name = str(name)[:100]
+            seen = False
             pitch = _to_float(comp.get("bga_pitch_mm"))
-            if pitch is not None:
-                if "SMT-BGA-04" in conflicts:
+            if "bga_pitch_mm" in comp:
+                seen = True
+                if pitch is None or pitch <= 0 or pitch > 10:
+                    add("unknown", "SMT-BGA-04",
+                        f"{bga_rule['title']} · {name}",
+                        f"球距数据非法（{comp.get('bga_pitch_mm')!r}），待确认",
+                        "补齐合法球距（mm）后复检", "unknown")
+                elif "SMT-BGA-04" in conflicts:
                     if "SMT-BGA-04" not in conflict_reported:
                         conflicted("SMT-BGA-04", bga_rule["title"])
                         conflict_reported.add("SMT-BGA-04")
@@ -327,8 +495,14 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                              pitch=pitch, threshold=bga_min),
                         bga_rule["fix_hint"], bga_rule["voucher_impact"])
             pin = _to_float(comp.get("pin_pitch_mm"))
-            if pin is not None:
-                if "SMT-PIN-04" in conflicts:
+            if "pin_pitch_mm" in comp:
+                seen = True
+                if pin is None or pin <= 0 or pin > 10:
+                    add("unknown", "SMT-PIN-04",
+                        f"{pin_rule['title']} · {name}",
+                        f"引脚间距数据非法（{comp.get('pin_pitch_mm')!r}），待确认",
+                        "补齐合法引脚间距（mm）后复检", "unknown")
+                elif "SMT-PIN-04" in conflicts:
                     if "SMT-PIN-04" not in conflict_reported:
                         conflicted("SMT-PIN-04", pin_rule["title"])
                         conflict_reported.add("SMT-PIN-04")
@@ -339,24 +513,47 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                              f"引脚间距 {pin:g}mm < {pin_min}mm，经济型 SMT 不支持",
                              pin=pin, threshold=pin_min),
                         pin_rule["fix_hint"], pin_rule["voucher_impact"])
-            pkg = _norm_pkg(comp.get("package"))
-            if pkg in micro:
-                if "SMT-PKG-MICRO" in conflicts:
-                    if "SMT-PKG-MICRO" not in conflict_reported:
-                        conflicted("SMT-PKG-MICRO", pkg_rule["title"])
-                        conflict_reported.add("SMT-PKG-MICRO")
-                else:
-                    add(pkg_rule["severity"], "SMT-PKG-MICRO",
-                        f"{pkg_rule['title']} · {name}",
-                        _fmt(pkg_rule["message_zh"],
-                             f"{pkg} 小于 0402，经济型 SMT 不支持", pkg=pkg),
-                        pkg_rule["fix_hint"], pkg_rule["voucher_impact"])
+            if "package" in comp and comp.get("package") not in (None, ""):
+                seen = True
+                pkg = _norm_pkg(comp.get("package"))
+                if not pkg:
+                    unchecked.append(name)
+                elif micro is not None and pkg in micro:
+                    if "SMT-PKG-MICRO" in conflicts:
+                        if "SMT-PKG-MICRO" not in conflict_reported:
+                            conflicted("SMT-PKG-MICRO", pkg_rule["title"])
+                            conflict_reported.add("SMT-PKG-MICRO")
+                    else:
+                        add(pkg_rule["severity"], "SMT-PKG-MICRO",
+                            f"{pkg_rule['title']} · {name}",
+                            _fmt(pkg_rule["message_zh"],
+                                 f"{pkg} 小于 0402，经济型 SMT 不支持", pkg=pkg),
+                            pkg_rule["fix_hint"], pkg_rule["voucher_impact"])
+            if not seen:
+                unchecked.append(name)
+        if bad_entries:
+            add("unknown", "IR-COMP-UNKNOWN", "元件封装/间距",
+                f"{bad_entries} 条元件记录格式非法，未参与检查，"
+                "经济型 SMT 适配待确认",
+                "修复 components 数据后复检", "unknown")
+        if unchecked:
+            add("unknown", "IR-COMP-UNKNOWN", "元件封装/间距",
+                f"{len(unchecked)} 个元件没有可识别的封装/间距信息"
+                f"（{', '.join(unchecked[:5])}），经济型 SMT 适配待确认",
+                "补齐封装/间距属性后复检", "unknown")
     return out
 
 
 def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) -> str:
     icon = {"red": "🔴", "yellow": "🟡", "green": "🟢", "unknown": "⚪"}
-    if any(r["level"] == "red" for r in results):
+    results = [r if isinstance(r, dict) and r.get("level") in icon
+               else {"level": "unknown", "rule_id": "INVALID-FINDING",
+                     "item": "检查结果", "detail": "结果条目非法，待确认",
+                     "advice": "", "coupon_impact": "unknown"}
+               for r in (results or [])]
+    if not results:
+        worst, verdict = "unknown", "无检查结果，结论待确认"
+    elif any(r["level"] == "red" for r in results):
         worst, verdict = "red", "免费券大概率失效 / 必须改版或付费"
     elif any(r["level"] == "unknown" for r in results):
         worst, verdict = "unknown", "有待确认项，补齐数据后复检"
@@ -364,11 +561,14 @@ def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) 
         worst, verdict = "yellow", "券能用，但有额外自付项"
     else:
         worst, verdict = "green", "在免费范围内，可放心下单"
-    lines = [f"CouponGuard 报告 — {board.get('name', '未命名板')}（规则 {rules_version}）",
+    board_name = str(board.get("name") or "未命名板")[:200] \
+        if isinstance(board, dict) else "未命名板"
+    lines = [f"CouponGuard 报告 — {board_name}（规则 {rules_version}）",
              f"结论：{icon[worst]} {verdict}", ""]
     for r in results:
-        lines.append(f"{icon[r['level']]} [{r['rule_id']}] {r['item']}：{r['detail']}")
-        if r["advice"]:
+        lines.append(f"{icon[r['level']]} [{r.get('rule_id', '')}] "
+                     f"{r.get('item', '')}：{r.get('detail', '')}")
+        if r.get("advice"):
             lines.append(f"   建议：{r['advice']}")
     return "\n".join(lines)
 
@@ -447,25 +647,26 @@ def main(argv=None):
         print(ir_summary(ir))
         print()
     else:
-        with open(path, encoding="utf-8") as f:
-            board = json.load(f)
+        try:
+            if path.stat().st_size > 128 * 1024 * 1024:
+                print("输入 JSON 超过 128MB 上限，拒绝解析", file=sys.stderr)
+                return 2
+            with open(path, encoding="utf-8-sig") as f:
+                board = json.load(f, parse_constant=_reject_json_constant)
+        except (OSError, ValueError, RecursionError) as exc:
+            print(f"输入读取失败：{exc}", file=sys.stderr)
+            return 2
+        if not isinstance(board, dict):
+            print("板子参数 JSON 顶层必须是对象", file=sys.stderr)
+            return 2
     ruleset = load_rules(args.rules)
     if ruleset["error"]:
         print(f"规则文件错误：{ruleset['error']}", file=sys.stderr)
     results = check(board, mode=args.mode, rules=ruleset)
-    if ir is not None and args.mode == "smt_econ" and not ruleset["error"]:
-        comps = board.get("components") or []
-        unchecked = [c["name"] for c in comps
-                     if not any(k in c for k in
-                                ("package", "bga_pitch_mm", "pin_pitch_mm"))]
-        if unchecked:
-            results.append({
-                "level": "unknown", "rule_id": "IR-COMP-UNKNOWN",
-                "item": "元件封装/间距",
-                "detail": f"{len(unchecked)} 个元件在工程里没有可识别的封装/间距属性"
-                          f"（{', '.join(unchecked[:5])}），经济型 SMT 适配待确认",
-                "advice": "核对封装库属性，或用 JSON 输入补齐后复检",
-                "coupon_impact": "unknown"})
+    if ir is not None and not ruleset["error"]:
+        parse_finding = eprj3_parser.parse_warning_finding(ir)
+        if parse_finding:
+            results.append(parse_finding)
     if extra_checks and not ruleset["error"]:
         # ERC/电源输入：工程输入用 BoardIR，JSON 输入用板子 dict 本身
         # （可含 components/nets/pins/power 字段）；缺字段时各规则灰灯。
@@ -478,6 +679,12 @@ def main(argv=None):
                 print(f"找不到 {name}.py：--checks {name} 需要它与 "
                       "couponguard.py 同目录", file=sys.stderr)
                 return 2
+            except Exception as exc:  # 检查模块异常降灰灯，不崩不假绿
+                results.append({
+                    "level": "unknown", "rule_id": f"{name.upper()}-CHECK-ERR",
+                    "item": f"{name} 检查",
+                    "detail": f"{name} 检查执行异常（{exc}），结论待确认",
+                    "advice": "修复输入数据后复检", "coupon_impact": "unknown"})
     if args.official_drc or args.official_drc_json:
         try:
             import drc_bridge
@@ -488,14 +695,24 @@ def main(argv=None):
         raw_official = None
         if args.official_drc_json:
             try:
-                with open(args.official_drc_json, encoding="utf-8") as f:
-                    raw_official = json.load(f)
-            except (OSError, ValueError) as exc:
+                if Path(args.official_drc_json).stat().st_size \
+                        > 128 * 1024 * 1024:
+                    raise ValueError("官方 DRC 结果 JSON 超过 128MB 上限")
+                with open(args.official_drc_json, encoding="utf-8-sig") as f:
+                    raw_official = json.load(
+                        f, parse_constant=_reject_json_constant)
+            except (OSError, ValueError, RecursionError) as exc:
                 print(f"官方 DRC 结果 JSON 读取失败：{exc}", file=sys.stderr)
                 return 2
-        official = drc_bridge.check_official_drc(
-            ir if ir is not None else args.input, raw=raw_official)
-        results = drc_bridge.dedupe_findings(results + official)
+        try:
+            official = drc_bridge.check_official_drc(
+                ir if ir is not None else args.input, raw=raw_official)
+            results = drc_bridge.dedupe_findings(results + official)
+        except Exception as exc:
+            results.append({
+                "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",
+                "item": "官方 DRC", "detail": f"官方 DRC 聚合异常（{exc}），待确认",
+                "advice": "核对官方结果后复检", "coupon_impact": "unknown"})
     print(report(board, results, rules_version=ruleset["version"]))
     bill = None
     if args.bill or args.html:
@@ -535,7 +752,11 @@ def main(argv=None):
         print(json.dumps(ir, ensure_ascii=False, indent=2))
     if ruleset["error"]:
         return 2
-    return 1 if any(r["level"] == "red" for r in results) else 0
+    if any(r["level"] == "red" for r in results):
+        return 1
+    if any(r["level"] == "unknown" for r in results):
+        return 3  # 无红灯但有灰灯待确认：CI 不得把灰灯当通过
+    return 0
 
 
 if __name__ == "__main__":

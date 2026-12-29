@@ -92,11 +92,13 @@ def check_trace_width(ir):
     for idx, t in enumerate(traces):
         label = _trace_label(t, idx)
         current, width = _pos(t.get("current_a")), _pos(t.get("width_mm"))
-        rise = _pos(t.get("temp_rise_c")) or 10.0
+        # 字段在场但非法不得静默套默认值（v0.9：曾假绿）
+        rise = _pos(t.get("temp_rise_c")) if "temp_rise_c" in t else 10.0
         layer = str(t.get("layer") or "outer").lower()
-        oz = _pos(t.get("copper_oz")) or 1.0
+        oz = _pos(t.get("copper_oz")) if "copper_oz" in t else 1.0
         required = required_width_mm(current, rise, layer, oz) \
-            if current is not None else None
+            if current is not None and rise is not None and oz is not None \
+            else None
         if current is None or width is None or required is None:
             out.append(_finding("unknown", rid, f"{item} · {label}",
                                 "电流/线宽缺失或非法（零/负/非数），无法校核",
@@ -133,9 +135,10 @@ def check_voltage_drop(ir):
     for idx, t in enumerate(traces):
         label = _trace_label(t, idx)
         voltage = _pos(t.get("voltage_v"))
+        oz = _pos(t.get("copper_oz")) if "copper_oz" in t else 1.0
         drop = trace_drop_v(t.get("current_a"), t.get("length_mm"),
-                            t.get("width_mm"),
-                            _pos(t.get("copper_oz")) or 1.0)
+                            t.get("width_mm"), oz) \
+            if oz is not None else None
         if voltage is None or drop is None:
             out.append(_finding("unknown", rid, f"{item} · {label}",
                                 "电压/电流/长度/线宽缺失或非法，无法估算压降",
@@ -193,7 +196,14 @@ def check_decoupling(ir):
             out.append(_finding("red", rid, f"{item} · {label}",
                                 "去耦电容缺失", "电源脚就近补 0.1µF 去耦"))
             continue
-        dist = _pos(e.get("distance_mm"))
+        dist_raw = e.get("distance_mm")
+        dist = None
+        if not isinstance(dist_raw, bool) and dist_raw is not None:
+            try:
+                _d = float(dist_raw)
+                dist = _d if math.isfinite(_d) and _d >= 0 else None
+            except (TypeError, ValueError):
+                dist = None
         if dist is None:
             out.append(_finding("unknown", rid, f"{item} · {label}",
                                 "距电源脚距离缺失（缺坐标），待确认",
@@ -264,6 +274,9 @@ def check_bq25640(ir):
             out.append(_finding(level, rid, f"{item} · {label}",
                                 f"{label}明确缺失（存在性检查，待数据手册核对）",
                                 "按 BQ25640 数据手册补齐外围"))
+            continue
+        if val is not None and not isinstance(val, bool):
+            unknown_items.append(label + "（标注非布尔值）")
             continue
         inferred = False
         if field == "inductor":

@@ -6,7 +6,7 @@ render_html(findings, bill=None, meta=None) -> str：离线单文件，
 Finding 明细表、费用账单表（传 bill 时）、灰灯待确认清单
 （缺什么/如何补）、打印样式。
 """
-import html
+import html, math
 
 _LEVELS = [("red", "🔴 红灯", "#c0392b"), ("yellow", "🟡 黄灯", "#b7950b"),
            ("green", "🟢 绿灯", "#1e8449"), ("unknown", "⚪ 待确认", "#616a6b")]
@@ -31,7 +31,10 @@ table{break-inside:auto}tr{break-inside:avoid}}
 
 
 def _esc(val) -> str:
-    return html.escape("" if val is None else str(val), quote=True)
+    text = "" if val is None else str(val)
+    if len(text) > 10000:
+        text = text[:10000] + "…（已截断）"
+    return html.escape(text, quote=True)
 
 
 def _price_text(price) -> str:
@@ -43,10 +46,14 @@ def _price_text(price) -> str:
     suffix = "" if cur == "CNY" else f" {cur}"
     try:
         if kind == "money":
-            return f"{sym}{float(price['amount']):.2f}{suffix}"
+            amount = float(price["amount"])
+            if math.isfinite(amount) and amount >= 0:
+                return f"{sym}{amount:.2f}{suffix}"
         if kind == "range":
-            return (f"{sym}{float(price['low']):.2f}–"
-                    f"{sym}{float(price['high']):.2f}{suffix}")
+            low, high = float(price["low"]), float(price["high"])
+            if math.isfinite(low) and math.isfinite(high) \
+                    and 0 <= low <= high:
+                return f"{sym}{low:.2f}–{sym}{high:.2f}{suffix}"
     except (KeyError, TypeError, ValueError):
         pass
     reason = price.get("reason") or "价格待确认（以下单页为准）"
@@ -54,6 +61,8 @@ def _price_text(price) -> str:
 
 
 def _verdict(counts):
+    if not sum(counts.values()):
+        return "⚪ 无检查结果，结论待确认"
     if counts["red"]:
         return "🔴 免费券大概率失效 / 必须改版或付费"
     if counts["unknown"]:
@@ -69,8 +78,8 @@ def render_html(findings, bill=None, meta=None) -> str:
     meta = meta if isinstance(meta, dict) else {}
     counts = {level: 0 for level, _, _ in _LEVELS}
     for f in findings:
-        if f.get("level") in counts:
-            counts[f["level"]] += 1
+        # 非法 level 计入待确认，不被计数洗白成全绿（v0.9）
+        counts[f["level"] if f.get("level") in counts else "unknown"] += 1
     title = meta.get("name") or "未命名板"
 
     parts = ["<!DOCTYPE html>", '<html lang="zh-CN">', "<head>",

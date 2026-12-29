@@ -130,7 +130,11 @@ python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
 - MCP（`mcp_server.py`）：纯标准库 JSON-RPC over stdio，工具
   `check_board`（board dict 或工程路径）/`explain_rule`/`list_rules`；
   协议级错误走 JSON-RPC error，工具错误走 isError；协议版本列表
-  待与 MCP 官方规范核对，握手版本不一致时回退共同版本
+  待与 MCP 官方规范核对，握手版本不一致时回退共同版本。
+  `check_board` 的 `path` 只允许白名单根目录内（默认当前目录 +
+  仓库目录，`--allow-root <dir>` 或环境变量
+  `COUPONGUARD_MCP_ROOTS` 追加），符号链接解析后判定，
+  穿越一律拒绝；结果含 `verdict`/`has_unknown`，灰灯不丢
 
 每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
 `source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
@@ -192,7 +196,11 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 | 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费，退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
 
-全套自动化测试（98 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥）：
+退出码语义：`0` 全绿或仅黄灯（已知自付项）；`1` 有红灯；
+`2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
+灰灯待确认——CI/脚本不得把灰灯当通过。
+
+全套自动化测试（135 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -208,6 +216,7 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [x] HTML 报告 + MCP Server + SMT 费用账单（--html/--bill，价格待核对不编造）
 - [x] DFM 几何检查原型（--checks dfm，阈值未核对 strict 灰灯）+ 差异化/视频脚本文档
 - [x] 走线质量检查（--checks trace：锐角/stub/缩颈）+ 官方 DRC 聚合桥骨架（--official-drc，命令接口未实机确认灰灯）
+- [x] v0.9 硬化：对抗审查逐项核实，假绿灯传播链修复 + 证明性测试（tests/test_hardening.py）
 - [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins/走线提取）
 - [ ] 接入嘉立创 EDA CLI 真实 DRC 调用（待桌面端实机验证命令与结果格式）
 - [ ] 演示视频
@@ -220,6 +229,39 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [演示视频脚本](docs/VIDEO_SCRIPT.md)：9 镜约 2:50 分镜，
   场景→克隆复现→跑检查→定位 Finding→改一处复跑→异常镜头→
   完成情况与限制→话题结尾，命令均为仓库真实命令
+
+## v0.9（硬化：假绿灯传播链逐项核实）
+
+对抗审查推演 24 条逐项对照真实代码：真问题修复，推演不成立的
+写证明性测试（`tests/test_hardening.py`，37 个；全套 135 个）。
+
+- 聚合假绿：空 `components`/未检元件/非法元件记录 ⚪；
+  空报告/非法 level 不得全绿（文本与 HTML 同步）；非法层数
+  （2.9/-1/99）、未知阻焊色/表面处理 ⚪，哑光黑纳入黑板规则；
+  球距/引脚间距 NaN/负数/异常大值 ⚪；退出码新增 `3`
+  （无红有灰），输入错误优雅退出码 2 不抛 traceback
+- 规则文件：字段错类型（阈值/priority/severity/rule_id/meta）、
+  过期规则整体 ⚪ 退出码 2，不部分生效；同 rule_id 未决冲突
+  ⚪（既有设计，测试证明）
+- 解析器：流式读 + 文件/行数/单行上限截断警告、深嵌套 JSON 与
+  NaN 字面量降坏行、坏编码警告、BOM 容忍；工程目录内符号链接
+  指向外部的文档跳过（防路径穿越）；坏行/截断/警告经
+  `IR-PARSE-WARNINGS` 进 findings 灰灯，不只躺在 warnings 里
+- ERC/电源/DFM/trace：`4k7` 解析修正（曾截成 4000）、
+  `0x144` 不截成 `0x14`、地址表外带地址器件参与冲突检查、
+  在场但非法的温升/铜厚不再静默套默认值、DFM 非法条目不吞、
+  负阈值 strict ⚪、走线 segments 段数不符 ⚪、零长度段 ⚪、
+  stub 锚点网格索引防平方爆炸
+- 账单：负价/NaN 价一律未知、快照 `verified` 须严格布尔、
+  未生效快照降级、NaN 球距不再判可经济型、SMT 灰灯不被吞
+- HTML/DRC 桥：XSS 全转义证明性测试（含属性上下文）、非法价格
+  不渲染、官方结果文本截断、去重保留更严重者（官方黄灯不得
+  覆盖自有红灯/灰灯）
+- MCP：`path` 白名单根目录 + 符号链接解析判定、单行请求
+  1M 字符上限、深嵌套请求不崩、结果带 `verdict`/`has_unknown`
+- 推演不成立：Zip Slip（全仓无解压代码）、mil→mm 换算
+  （0.0254 精确）、阈值恰等于边界（板框 100 🟢/BGA 0.4 🔴/
+  引脚 0.4 不红）均有证明性测试
 
 ## v0.8（走线质量 + 官方 DRC 聚合桥骨架）
 

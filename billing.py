@@ -62,34 +62,49 @@ class UnknownPrice:
         return {"kind": "unknown", "reason": self.reason}
 
 
+def _valid_amount(val):
+    """价格金额：有限且非负（负价/NaN 曾直接进账单，v0.9 修）。"""
+    return isinstance(val, (int, float)) and not isinstance(val, bool) \
+        and math.isfinite(val) and val >= 0
+
+
 def _as_price(val, currency="CNY"):
     """把 prices 参数里的值归一成价格类型；非法一律 Unknown。"""
-    if isinstance(val, (Money, PriceRange, UnknownPrice)):
+    if isinstance(val, UnknownPrice):
         return val
+    if isinstance(val, Money):
+        return val if _valid_amount(val.amount) else UnknownPrice()
+    if isinstance(val, PriceRange):
+        return val if _valid_amount(val.low) and _valid_amount(val.high) \
+            and val.low <= val.high else UnknownPrice()
     if isinstance(val, bool) or val is None:
         return UnknownPrice()
     if isinstance(val, (int, float)):
-        return Money(float(val), currency) if math.isfinite(val) \
+        return Money(float(val), currency) if _valid_amount(val) \
             else UnknownPrice()
     if isinstance(val, dict):
         kind = val.get("kind")
         cur = val.get("currency") or currency
         try:
             if kind == "money":
-                return Money(float(val["amount"]), cur)
+                amount = float(val["amount"])
+                return Money(amount, cur) if _valid_amount(amount) \
+                    else UnknownPrice()
             if kind == "range":
                 low, high = float(val["low"]), float(val["high"])
-                if low > high:
-                    low, high = high, low
-                return PriceRange(low, high, cur)
+                if not (_valid_amount(low) and _valid_amount(high)):
+                    return UnknownPrice()
+                return PriceRange(min(low, high), max(low, high), cur)
         except (KeyError, TypeError, ValueError):
             return UnknownPrice()
     if isinstance(val, (list, tuple)) and len(val) == 2:
         try:
             low, high = float(val[0]), float(val[1])
-            return PriceRange(min(low, high), max(low, high), currency)
         except (TypeError, ValueError):
             return UnknownPrice()
+        if not (_valid_amount(low) and _valid_amount(high)):
+            return UnknownPrice()
+        return PriceRange(min(low, high), max(low, high), currency)
     return UnknownPrice()
 
 
@@ -141,6 +156,17 @@ def _snapshot_status(snapshot, today):
             today = date.fromisoformat(today)
         except ValueError:
             today = date.today()
+    eff_from = str(snapshot.get("effective_from") or "")
+    if eff_from:
+        try:
+            if date.fromisoformat(eff_from) > today:
+                return {"level": "unknown", "expired": True,
+                        "detail": f"价格快照 {snapshot.get('snapshot_id', '')} "
+                                  f"尚未生效（{eff_from} 起），价格待确认"}
+        except ValueError:
+            return {"level": "unknown", "expired": True,
+                    "detail": f"价格快照 effective_from 非法（{eff_from}），"
+                              "价格降级待确认"}
     eff_to = str(snapshot.get("effective_to") or "")
     if eff_to:
         try:
@@ -153,7 +179,7 @@ def _snapshot_status(snapshot, today):
             return {"level": "unknown", "expired": True,
                     "detail": f"价格快照 effective_to 非法（{eff_to}），"
                               "价格降级待确认"}
-    if not snapshot.get("verified"):
+    if snapshot.get("verified") is not True:  # "false" 字符串不得算已核对
         return {"level": "unknown", "expired": False,
                 "detail": "价格快照尚未与官网当期下单页核对，金额待确认"}
     return {"level": "green", "expired": False,
@@ -174,22 +200,35 @@ def _board_smt_reasons(board):
     unchecked = []
     for comp in comps:
         if not isinstance(comp, dict):
+            unchecked.append("非法元件记录")
             continue
         name = comp.get("name") or comp.get("designator") or "未命名元件"
         seen = False
         for key, rule_id, label in (
                 ("bga_pitch_mm", "SMT-BGA-04", "BGA 球距"),
                 ("pin_pitch_mm", "SMT-PIN-04", "引脚间距")):
-            val = comp.get(key)
-            if isinstance(val, (int, float)) and not isinstance(val, bool):
+            if key in comp:
                 seen = True
+                val = comp.get(key)
+                if not (isinstance(val, (int, float))
+                        and not isinstance(val, bool)
+                        and math.isfinite(val) and 0 < val <= 10):
+                    unknowns.append(
+                        {"rule_id": rule_id, "level": "unknown",
+                         "detail": f"{name} {label} 数据非法（{val!r}），"
+                                   "经济型 SMT 准入待确认"})
+                    continue
                 hit = val <= 0.4 + _EPS if key == "bga_pitch_mm" \
                     else val < 0.4 - _EPS
                 if hit:
                     reds.append({"rule_id": rule_id, "level": "red",
                                  "detail": f"{name} {label} {val:g}mm，"
                                            "经济型 SMT 不支持"})
-        pkg = str(comp.get("package") or "").strip().upper()
+        pkg_raw = comp.get("package")
+        pkg = pkg_raw.strip().upper() if isinstance(pkg_raw, str) else ""
+        if pkg_raw not in (None, "") and not pkg:
+            seen = True
+            unchecked.append(str(name))
         if pkg:
             seen = True
             norm = pkg[1:] if len(pkg) > 1 and pkg[0] in "CRL" \
@@ -200,7 +239,7 @@ def _board_smt_reasons(board):
                                        "经济型 SMT 不支持"})
         if not seen:
             unchecked.append(str(name))
-    if unchecked and not reds:
+    if unchecked:
         unknowns.append({"rule_id": "IR-COMP-UNKNOWN", "level": "unknown",
                          "detail": f"{len(unchecked)} 个元件无封装/间距信息"
                                    f"（{', '.join(unchecked[:5])}），"
@@ -247,7 +286,7 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
                 reasons.append({"rule_id": f["rule_id"], "level": "red",
                                 "detail": f.get("detail", "")})
             elif f.get("level") == "unknown" and f.get("rule_id") in (
-                    "IR-COMP-UNKNOWN", "RULES-LOAD-ERR"):
+                    "IR-COMP-UNKNOWN", "RULES-LOAD-ERR") + tuple(_SMT_RED_RULES):
                 reasons.append({"rule_id": f["rule_id"], "level": "unknown",
                                 "detail": f.get("detail", "")})
         if not reasons and board is not None:

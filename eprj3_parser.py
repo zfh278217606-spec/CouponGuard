@@ -22,6 +22,13 @@ import json, math, re
 from pathlib import Path
 
 MIL_TO_MM = 0.0254
+# v0.9 硬化上限：防大文件/超长行/海量文档吃内存。超限不崩溃，
+# 截断并记 warning -> 上层灰灯（parse_warning_finding），不静默绿。
+MAX_FILE_BYTES = 128 * 1024 * 1024
+MAX_LINE_CHARS = 8 * 1024 * 1024
+MAX_LINES_PER_DOC = 2_000_000
+MAX_DOCS = 1000
+MAX_PATH_POINTS = 200_000
 DOC_SUFFIX_KIND = {".esch2": "sch", ".epcb2": "pcb", ".epan2": "panel"}
 # ELayerCode: 1=顶层铜，11=板框层，15 起为内层（官方格式文档 ELayerCode 页）。
 # 底层铜的代码未在已查页面中确认，故铜层候选只统计能确认的 1 与内层段，
@@ -35,6 +42,17 @@ _PACKAGE_TOKEN_RE = re.compile(
     r"(?<![0-9])(01005|0201|0402|0603|0805|1206|1210)(?![0-9])"
     r"|(?<![0-9A-Za-z])(BGA|WLCSP|QFN|QFP|LGA|SOT-?\d+|SOIC|TSSOP|MSOP)(?![0-9A-Za-z])",
     re.IGNORECASE)
+
+
+def _reject_constant(val):
+    raise ValueError(f"非标准 JSON 常量 {val}")
+
+
+def _loads(text):
+    """严格 JSON：拒绝 NaN/Infinity 字面量（Python 默认接受，
+    会让 NaN 球距之类脏数据混进 BoardIR）。深嵌套 RecursionError
+    由调用方捕获降级坏行。"""
+    return json.loads(text, parse_constant=_reject_constant)
 
 
 def _warn(warnings, source, line, message):
@@ -58,8 +76,8 @@ def parse_record_line(line, source="", line_no=0):
         if body_s.endswith("|"):
             body_s = body_s[:-1].strip()
         try:
-            head = json.loads(head_s)
-        except (ValueError, TypeError):
+            head = _loads(head_s)
+        except (ValueError, TypeError, RecursionError):
             return None, {"source": str(source), "line": line_no,
                           "message": "外层 JSON 解析失败，已跳过该行"}
         if not isinstance(head, dict) or not isinstance(head.get("type"), str):
@@ -70,8 +88,8 @@ def parse_record_line(line, source="", line_no=0):
                      "ticket": head.get("ticket"), "inner": None,
                      "deleted": True, "line_no": line_no}, None)
         try:
-            inner = json.loads(body_s)
-        except (ValueError, TypeError):
+            inner = _loads(body_s)
+        except (ValueError, TypeError, RecursionError):
             return None, {"source": str(source), "line": line_no,
                           "message": "内层 JSON 解析失败，已跳过该行"}
         if not isinstance(inner, dict):
@@ -82,8 +100,8 @@ def parse_record_line(line, source="", line_no=0):
                  "deleted": False, "line_no": line_no}, None)
     # 纯 JSON 行（容错兼容，非官方格式）
     try:
-        obj = json.loads(s[:-1] if s.endswith("|") else s)
-    except (ValueError, TypeError):
+        obj = _loads(s[:-1] if s.endswith("|") else s)
+    except (ValueError, TypeError, RecursionError):
         return None, {"source": str(source), "line": line_no,
                       "message": "无法解析的记录行，已跳过"}
     if not isinstance(obj, dict) or not isinstance(obj.get("type"), str):
@@ -134,24 +152,47 @@ def resolve_records(records):
 
 
 def parse_document(path, root=None):
-    """解析单个 .esch2/.epcb2/.epan2 文档，返回文档 dict（含 _records）。"""
+    """解析单个 .esch2/.epcb2/.epan2 文档，返回文档 dict（含 _records）。
+
+    v0.9：流式逐行读（不整文件进内存），文件字节/行数/单行长度
+    超上限截断并记 warning + truncated=True；坏编码替换并警告；
+    BOM 容忍（utf-8-sig）。截断/坏行最终经 parse_warning_finding
+    变成灰灯，不静默绿。
+    """
     path = Path(path)
     warnings = []
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError as e:
-        text = ""
-        _warn(warnings, path, 0, f"文件读取失败：{e}")
-    if "�" in text:
-        _warn(warnings, path, 0, "文件含无法按 UTF-8 解码的字节，已替换处理")
     records, bad = [], 0
-    for i, line in enumerate(text.splitlines(), 1):
-        rec, warn = parse_record_line(line, source=path, line_no=i)
-        if warn:
-            bad += 1
-            warnings.append(warn)
-        if rec:
-            records.append(rec)
+    truncated = False
+    total_chars = 0
+    saw_replacement = False
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            for i, line in enumerate(f, 1):
+                total_chars += len(line)
+                if i > MAX_LINES_PER_DOC or total_chars > MAX_FILE_BYTES:
+                    truncated = True
+                    _warn(warnings, path, i,
+                          f"文档超过解析上限（{MAX_FILE_BYTES // 1024 // 1024}MB/"
+                          f"{MAX_LINES_PER_DOC} 行），已截断，结论待确认")
+                    break
+                if len(line) > MAX_LINE_CHARS:
+                    bad += 1
+                    _warn(warnings, path, i,
+                          f"单行超过 {MAX_LINE_CHARS // 1024 // 1024}MB 上限，已跳过该行")
+                    continue
+                if "�" in line:
+                    saw_replacement = True
+                rec, warn = parse_record_line(line, source=path, line_no=i)
+                if warn:
+                    bad += 1
+                    warnings.append(warn)
+                if rec:
+                    records.append(rec)
+    except OSError as e:
+        truncated = True
+        _warn(warnings, path, 0, f"文件读取失败：{e}")
+    if saw_replacement:
+        _warn(warnings, path, 0, "文件含无法按 UTF-8 解码的字节，已替换处理")
     resolved, superseded, deleted = resolve_records(records)
 
     def counts(recs):
@@ -172,7 +213,8 @@ def parse_document(path, root=None):
         "name": path.stem, "doc_type": doc_type, "title": title,
         "record_counts": counts(records), "resolved_counts": counts(resolved),
         "bad_lines": bad, "deleted_records": deleted,
-        "superseded_records": superseded, "warnings": warnings,
+        "superseded_records": superseded, "truncated": truncated,
+        "warnings": warnings,
         "_records": resolved,
     }
 
@@ -227,18 +269,22 @@ def _path_points(path):
     createPolygon 入参形态）；也兼容 [[x,y],...] 与 [{'x':..,'y':..},...]。
     弧段控制点会被当普通点进包围盒——估算性质已在 unknowns 标注。
     """
-    if not isinstance(path, list) or not path:
+    if not isinstance(path, list) or not path or len(path) > MAX_PATH_POINTS:
         return None
     pts = []
     if all(isinstance(p, (list, tuple)) for p in path):
         for p in path:
-            if len(p) >= 2 and all(isinstance(v, (int, float)) for v in p[:2]):
+            if len(p) >= 2 and all(isinstance(v, (int, float))
+                                   and not isinstance(v, bool)
+                                   and math.isfinite(v) for v in p[:2]):
                 pts.append((float(p[0]), float(p[1])))
         return pts or None
     if all(isinstance(p, dict) for p in path):
         for p in path:
             x, y = p.get("x"), p.get("y")
-            if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)) \
+                    and not isinstance(x, bool) and not isinstance(y, bool) \
+                    and math.isfinite(x) and math.isfinite(y):
                 pts.append((float(x), float(y)))
         return pts or None
     nums = [float(v) for v in path
@@ -292,12 +338,19 @@ def _layer_candidates(docs):
 
 
 def discover_documents(path):
-    """定位工程文档。返回 (project_name, root, index_files, doc_paths, warnings)。"""
+    """定位工程文档。返回 (project_name, root, index_files, doc_paths, warnings)。
+
+    v0.9 路径穿越防护：目录输入时，解析后落在工程根目录之外的
+    文档（符号链接指向外部）一律跳过并警告——工程包不该读到
+    包外文件。用户显式指定的单个文档文件除外（那是他点名的）。
+    文档数超上限截断并警告。
+    """
     path = Path(path)
     warnings = []
     if path.is_file() and path.suffix.lower() in DOC_SUFFIX_KIND:
         return path.stem, path.parent, [], [path], warnings
     root = path.parent if path.is_file() else path
+    root_resolved = root.resolve() if root.exists() else root
     index = sorted(root.glob("*.eprj3")) if root.is_dir() else []
     if path.is_file() and path.suffix.lower() == ".eprj3":
         name = path.stem
@@ -308,6 +361,22 @@ def discover_documents(path):
         for suffix in DOC_SUFFIX_KIND:
             docs.extend(sorted(root.rglob(f"*{suffix}")))
     docs = sorted(set(docs))
+    contained = []
+    for doc in docs:
+        try:
+            resolved = doc.resolve()
+        except OSError:
+            resolved = doc
+        if resolved.is_relative_to(root_resolved):
+            contained.append(doc)
+        else:
+            _warn(warnings, doc, 0,
+                  "文档符号链接指向工程目录之外，已跳过（防路径穿越）")
+    docs = contained
+    if len(docs) > MAX_DOCS:
+        _warn(warnings, root, 0,
+              f"工程文档超过 {MAX_DOCS} 个上限，已截断，结论待确认")
+        docs = docs[:MAX_DOCS]
     if not docs:
         _warn(warnings, root, 0,
               "工程目录下没找到 .esch2/.epcb2/.epan2 文档，无法提取板级参数")
@@ -340,6 +409,11 @@ def parse_project(path):
                      "reason": "阻焊颜色是下单选项，不在工程文件里"})
     unknowns.append({"field": "surface_finish",
                      "reason": "表面处理是下单选项，不在工程文件里"})
+    bad_total = sum(d["bad_lines"] for d in docs)
+    if bad_total or any(d.get("truncated") for d in docs) or warnings:
+        unknowns.append({"field": "parse_completeness",
+                         "reason": f"解析有 {bad_total} 行坏行/"
+                                   f"{len(warnings)} 条警告，提取可能不完整"})
     unknowns.append({"field": "via_in_pad",
                      "reason": "盘中孔需 VIA 与 PAD 几何分析，本版未判定"})
 
@@ -363,6 +437,7 @@ def parse_project(path):
         "stats": {
             "documents": len(docs), "components": len(components),
             "bad_lines": sum(d["bad_lines"] for d in docs),
+            "truncated_documents": sum(1 for d in docs if d.get("truncated")),
             "records_resolved": sum(sum(d["resolved_counts"].values()) for d in docs),
         },
     }
@@ -372,7 +447,8 @@ def parse_project(path):
 def _pitch_from_attrs(attrs, keywords):
     for key, val in attrs.items():
         if any(k in key.lower() for k in keywords):
-            if isinstance(val, (int, float)) and not isinstance(val, bool):
+            if isinstance(val, (int, float)) and not isinstance(val, bool) \
+                    and math.isfinite(val) and val > 0:
                 return float(val)
             m = _PITCH_VALUE_RE.search(str(val or ""))
             if m:
@@ -416,3 +492,24 @@ def board_to_check_input(ir):
             "surface_finish": board["surface_finish"],
             "via_in_pad": board["via_in_pad"],
             "components": components}
+
+
+def parse_warning_finding(ir):
+    """IR 有坏行/截断/警告时返回一条灰灯 Finding，否则 None。
+
+    坏行不能只躺在 warnings 里被报告洗白：只要解析不完整，
+    总判定就不得全绿（CLI/MCP 聚合时并入 findings）。"""
+    if not isinstance(ir, dict):
+        return None
+    stats = ir.get("stats") or {}
+    bad = stats.get("bad_lines") or 0
+    truncated = stats.get("truncated_documents") or 0
+    warnings = ir.get("warnings") or []
+    if not bad and not truncated and not warnings:
+        return None
+    return {"level": "unknown", "rule_id": "IR-PARSE-WARNINGS",
+            "item": "工程解析完整性",
+            "detail": f"解析有 {bad} 行坏行、{truncated} 个截断文档、"
+                      f"{len(warnings)} 条警告，提取可能不完整，结论待确认",
+            "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+            "coupon_impact": "unknown"}

@@ -121,7 +121,7 @@ def _threshold(thresholds, rule_id):
         return None
     for key in ("threshold_mm", "value", "max_mm", "min_mm"):
         val = _num(entry.get(key))
-        if val is not None:
+        if val is not None and val >= 0:
             return val
     return None
 
@@ -192,9 +192,19 @@ def _check_stub(ir, traces, thresholds):
             key = _snap_key(pt)
             vertex_count[key] = vertex_count.get(key, 0) + 1
 
+    # 锚点网格索引，避免端点×锚点两两比较的平方爆炸
+    anchor_grid = {}
+    for ax, ay in anchors:
+        anchor_grid.setdefault(_snap_key((ax, ay)), []).append((ax, ay))
+
     def near_anchor(pt):
-        return any(math.hypot(pt[0] - ax, pt[1] - ay) <= SNAP_MM
-                   for ax, ay in anchors)
+        cx, cy = _snap_key(pt)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for ax, ay in anchor_grid.get((cx + dx, cy + dy), ()):
+                    if math.hypot(pt[0] - ax, pt[1] - ay) <= SNAP_MM:
+                        return True
+        return False
 
     stubs = []  # (端段长度, net, layer, 端点)
     for tr in traces:
@@ -247,7 +257,7 @@ def _check_neck(traces):
     missing = []
     for tr in traces:
         widths = tr["segment_widths"]
-        if not widths or len(widths) < 2 \
+        if not widths or len(widths) != len(tr["points"]) - 1 \
                 or any(w is None for w in widths):
             missing.append(tr["net"])
             continue
@@ -304,6 +314,15 @@ def check_traces(ir, thresholds=None) -> list[dict]:
             "unknown", "DFM-TRC-000", "走线质量",
             f"{bad} 条走线条目非法（缺 points 或坐标非法），未参与检查",
             "修复走线数据后复检", reason=REASON_MISSING_TRACES,
+            category="trace"))
+    degenerate = sum(
+        1 for tr in traces for a, b in zip(tr["points"], tr["points"][1:])
+        if a == b)
+    if degenerate:
+        findings.append(_finding(
+            "unknown", "DFM-TRC-000", "走线质量",
+            f"{degenerate} 段走线零长度（相邻顶点重合），角度无法判定",
+            "清理重复顶点后复检", reason=REASON_MISSING_TRACES,
             category="trace"))
     findings.extend(_check_acute(traces))
     findings.extend(_check_stub(ir, traces, thresholds))

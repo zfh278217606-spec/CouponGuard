@@ -122,6 +122,8 @@ def _text(val):
     if val is None:
         return None
     s = str(val).strip()
+    if len(s) > 500:
+        s = s[:500] + "…（已截断）"
     return s or None
 
 
@@ -268,7 +270,14 @@ def normalize_official_findings(raw) -> list[dict]:
     if not entries:
         return [_finding("green", "OFFICIAL-DRC", "官方 DRC",
                          "官方 DRC 无报错条目", category="drc")]
-    return [_normalize_entry(e) for e in entries]
+    out = [_normalize_entry(e) for e in entries[:10000]]
+    if len(entries) > 10000:
+        out.append(_finding(
+            "unknown", "OFFICIAL-DRC-TRUNCATED", "官方 DRC",
+            f"官方结果 {len(entries)} 条超过归一化上限，已截断，结论待确认",
+            "分批导出官方结果后复检", reason=REASON_UNRECOGNIZED,
+            category="drc"))
+    return out
 
 
 # ------------------------------------------------------------------- 入口
@@ -326,9 +335,13 @@ def _dedupe_key(finding):
             str(finding.get("rule_id", "")))
 
 
+_SEVERITY_RANK = {"red": 3, "unknown": 2, "yellow": 1, "green": 0}
+
+
 def dedupe_findings(findings) -> list[dict]:
-    """按 类别+层+坐标量化 去重；同键官方 Finding 优先，
-    保留首次出现的位置顺序。绿灯不参与去重（各自保留）。"""
+    """按 类别+层+坐标量化 去重；同键保留更严重者（红>灰>黄），
+    同级官方 Finding 优先（v0.9：官方黄灯不得覆盖自有红灯/灰灯
+    把问题洗白）。保留首次出现的位置顺序。绿灯不参与去重。"""
     out = []
     index_by_key = {}
     for finding in findings or []:
@@ -341,7 +354,11 @@ def dedupe_findings(findings) -> list[dict]:
             out.append(finding)
             continue
         kept = out[index_by_key[key]]
-        if kept.get("source") != "official" \
-                and finding.get("source") == "official":
+        kept_rank = _SEVERITY_RANK.get(kept.get("level"), 2)
+        new_rank = _SEVERITY_RANK.get(finding.get("level"), 2)
+        if new_rank > kept_rank or (
+                new_rank == kept_rank
+                and kept.get("source") != "official"
+                and finding.get("source") == "official"):
             out[index_by_key[key]] = finding
     return out

@@ -17,12 +17,19 @@ isError=true。日志一律走 stderr，不污染 stdout 协议流。
 支持列表内则用其版本，否则回退到本端最新支持版本（握手
 兼容降级），不因版本不一致直接拒绝。
 """
-import argparse, json, sys
+import argparse, json, os, sys
 from pathlib import Path
+
+# v0.9 硬化：单行请求上限（防超大行吃内存）；path 参数只允许
+# 白名单根目录内（默认当前工作目录 + 本文件目录，--allow-root
+# 或环境变量 COUPONGUARD_MCP_ROOTS 追加），符号链接解析后判定，
+# ../ 与绝对路径穿越一律明确拒绝。
+MAX_REQUEST_CHARS = 1_000_000
+MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.6.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.9.0"}
 
 _TOOLS = [
     {
@@ -30,7 +37,7 @@ _TOOLS = [
         "description": "检查一块板子的免费打样工艺风险（红黄绿灰中文报告）。"
                        "传 board（板子参数 dict）或 path（JSON 文件或 "
                        ".eprj3 工程路径）二选一；可选 mode=pcb_only、"
-                       "checks=[erc,power]、bill=true 附 SMT 账单。",
+                       "checks=[erc,power,dfm,trace]、bill=true 附 SMT 账单。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -41,7 +48,7 @@ _TOOLS = [
                          "description": "板子参数 JSON 文件或 .eprj3 工程路径"},
                 "mode": {"type": "string", "enum": ["smt_econ", "pcb_only"]},
                 "checks": {"type": "array", "items": {"type": "string",
-                           "enum": ["erc", "power"]}},
+                           "enum": ["erc", "power", "dfm", "trace"]}},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
             },
@@ -85,9 +92,35 @@ def _tool_text(payload, is_error=False):
             "isError": is_error}
 
 
-def _load_board_from_path(path_str):
-    """返回 (board, ir 或 None)；失败抛 ValueError。"""
+def _allowed_roots(allowed_roots=None):
+    roots = [Path.cwd(), Path(__file__).resolve().parent]
+    env = os.environ.get("COUPONGUARD_MCP_ROOTS", "")
+    roots += [Path(x) for x in env.split(os.pathsep) if x]
+    if allowed_roots:
+        roots += [Path(x) for x in allowed_roots]
+    out = []
+    for r in roots:
+        try:
+            out.append(r.resolve())
+        except OSError:
+            pass
+    return out
+
+
+def _load_board_from_path(path_str, allowed_roots=None):
+    """返回 (board, ir 或 None)；失败抛 ValueError。
+    路径解析（符号链接）后必须落在白名单根目录内。"""
     path = Path(path_str)
+    try:
+        resolved = path.resolve()
+    except OSError as exc:
+        raise ValueError(f"路径无法解析：{path_str}（{exc}）")
+    if not any(resolved.is_relative_to(root)
+               for root in _allowed_roots(allowed_roots)):
+        raise ValueError(
+            f"路径不在允许范围内，已拒绝：{path_str}"
+            "（用 --allow-root 或 COUPONGUARD_MCP_ROOTS 追加工程目录）")
+    path = resolved
     if not path.exists():
         raise ValueError(f"路径不存在：{path_str}")
     if path.is_dir() or path.suffix.lower() in (
@@ -95,14 +128,18 @@ def _load_board_from_path(path_str):
         import eprj3_parser
         ir = eprj3_parser.parse_project(path)
         return eprj3_parser.board_to_check_input(ir), ir
-    with open(path, encoding="utf-8") as f:
-        board = json.load(f)
+    if path.stat().st_size > MAX_INPUT_BYTES:
+        raise ValueError("输入 JSON 超过 128MB 上限，拒绝解析")
+    with open(path, encoding="utf-8-sig") as f:
+        board = json.load(
+            f, parse_constant=lambda v: (_ for _ in ()).throw(
+                ValueError(f"非标准 JSON 常量 {v}")))
     if not isinstance(board, dict):
         raise ValueError("板子参数 JSON 顶层必须是对象")
     return board, None
 
 
-def _call_check_board(args, rules_path):
+def _call_check_board(args, rules_path, allowed_roots=None):
     import couponguard
     if not isinstance(args, dict):
         return _tool_text("check_board 参数必须是对象", is_error=True)
@@ -111,7 +148,7 @@ def _call_check_board(args, rules_path):
         board = args["board"]
     elif isinstance(args.get("path"), str) and args["path"]:
         try:
-            board, ir = _load_board_from_path(args["path"])
+            board, ir = _load_board_from_path(args["path"], allowed_roots)
         except Exception as exc:
             return _tool_text(f"读取输入失败：{exc}", is_error=True)
     else:
@@ -121,23 +158,46 @@ def _call_check_board(args, rules_path):
     if mode not in ("smt_econ", "pcb_only"):
         return _tool_text(f"mode 非法：{mode}（可选 smt_econ/pcb_only）",
                           is_error=True)
+    checks = args.get("checks") or []
+    if not isinstance(checks, list) or any(
+            name not in ("erc", "power", "dfm", "trace") for name in checks):
+        return _tool_text(
+            f"checks 不认识的检查：{checks}（可选 erc,power,dfm,trace）",
+            is_error=True)
     ruleset = couponguard.load_rules(rules_path)
     findings = couponguard.check(board, mode=mode, rules=ruleset)
-    checks = args.get("checks") or []
-    if isinstance(checks, list) and not ruleset["error"]:
+    if ir is not None and not ruleset["error"]:
+        import eprj3_parser
+        parse_finding = eprj3_parser.parse_warning_finding(ir)
+        if parse_finding:
+            findings.append(parse_finding)
+    if not ruleset["error"]:
         for name in checks:
-            if name not in ("erc", "power"):
-                return _tool_text(f"checks 不认识的检查：{name}（可选 erc,power）",
-                                  is_error=True)
-            module = __import__(name)
-            findings.extend(getattr(module, f"check_{name}")(
-                ir if ir is not None else board))
+            try:
+                module = __import__(name)
+                findings.extend(getattr(module, f"check_{name}")(
+                    ir if ir is not None else board))
+            except Exception as exc:
+                findings.append({
+                    "level": "unknown", "rule_id": f"{name.upper()}-CHECK-ERR",
+                    "item": f"{name} 检查",
+                    "detail": f"{name} 检查执行异常（{exc}），结论待确认",
+                    "advice": "修复输入数据后复检",
+                    "coupon_impact": "unknown"})
     payload = {
         "report": couponguard.report(board, findings,
                                      rules_version=ruleset["version"]),
         "findings": findings,
         "rules_version": ruleset["version"],
         "has_red": any(f["level"] == "red" for f in findings),
+        # 灰灯状态不丢：调用方不得只看 has_red 把待确认当通过
+        "has_unknown": any(f["level"] == "unknown" for f in findings),
+        "verdict": ("red" if any(f["level"] == "red" for f in findings)
+                    else "unknown" if any(
+                        f["level"] == "unknown" for f in findings)
+                    else "yellow" if any(
+                        f["level"] == "yellow" for f in findings)
+                    else "green" if findings else "unknown"),
     }
     if args.get("bill"):
         import billing
@@ -145,7 +205,7 @@ def _call_check_board(args, rules_path):
     return _tool_text(payload)
 
 
-def _call_explain_rule(args, rules_path):
+def _call_explain_rule(args, rules_path, allowed_roots=None):
     import couponguard
     rule_id = args.get("rule_id") if isinstance(args, dict) else None
     if not isinstance(rule_id, str) or not rule_id:
@@ -161,7 +221,7 @@ def _call_explain_rule(args, rules_path):
     return _tool_text(rule)
 
 
-def _call_list_rules(args, rules_path):
+def _call_list_rules(args, rules_path, allowed_roots=None):
     import couponguard
     ruleset = couponguard.load_rules(rules_path)
     if ruleset["error"]:
@@ -181,7 +241,7 @@ _TOOL_HANDLERS = {"check_board": _call_check_board,
                   "list_rules": _call_list_rules}
 
 
-def handle_request(req, rules_path=None):
+def handle_request(req, rules_path=None, allowed_roots=None):
     """处理一条 JSON-RPC 请求 dict，返回响应 dict；
     通知（无 id）返回 None。协议级错误走 error 对象。"""
     if not isinstance(req, dict) or req.get("jsonrpc") != "2.0" \
@@ -217,7 +277,8 @@ def handle_request(req, rules_path=None):
         if not isinstance(arguments, dict):
             return _error(req_id, -32602, "tools/call 的 arguments 必须是对象")
         try:
-            return _result(req_id, _TOOL_HANDLERS[name](arguments, rules_path))
+            return _result(req_id, _TOOL_HANDLERS[name](
+                arguments, rules_path, allowed_roots))
         except Exception as exc:  # 工具执行错误走 isError，不崩协议
             _log(f"工具 {name} 执行异常：{exc}")
             return _result(req_id, _tool_text(f"工具执行失败：{exc}",
@@ -225,25 +286,40 @@ def handle_request(req, rules_path=None):
     return _error(req_id, -32601, f"未知方法：{method}")
 
 
-def serve(stdin=None, stdout=None, rules_path=None):
-    """stdio 逐行 JSON-RPC 循环；空行跳过，坏 JSON 回 -32700。"""
+def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
+    """stdio 逐行 JSON-RPC 循环；空行跳过，坏 JSON 回 -32700，
+    超长行回 -32600 并丢弃该行剩余内容，不吃内存不崩。"""
     stdin = stdin if stdin is not None else sys.stdin
     stdout = stdout if stdout is not None else sys.stdout
-    for line in stdin:
+
+    def emit(resp):
+        if resp is not None:
+            stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            stdout.flush()
+
+    while True:
+        line = stdin.readline(MAX_REQUEST_CHARS + 2)
+        if not line:
+            break
+        if len(line) > MAX_REQUEST_CHARS and not line.endswith("\n"):
+            # 丢弃超长行剩余部分直到换行
+            while True:
+                chunk = stdin.readline(MAX_REQUEST_CHARS + 2)
+                if not chunk or chunk.endswith("\n"):
+                    break
+            emit(_error(None, -32600,
+                        f"请求行超过 {MAX_REQUEST_CHARS} 字符上限，已拒绝"))
+            continue
         line = line.strip()
         if not line:
             continue
         try:
             req = json.loads(line)
-        except json.JSONDecodeError as exc:
-            resp = _error(None, -32700, f"Parse error: {exc}")
-            stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            stdout.flush()
+        except (json.JSONDecodeError, RecursionError) as exc:
+            emit(_error(None, -32700, f"Parse error: {exc}"))
             continue
-        resp = handle_request(req, rules_path=rules_path)
-        if resp is not None:
-            stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            stdout.flush()
+        emit(handle_request(req, rules_path=rules_path,
+                            allowed_roots=allowed_roots))
     return 0
 
 
@@ -251,9 +327,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="CouponGuard MCP Server（stdio）")
     ap.add_argument("--rules", default=None,
                     help="规则文件路径（默认同目录 rules.toml）")
+    ap.add_argument("--allow-root", action="append", default=[],
+                    metavar="DIR",
+                    help="允许 check_board path 读取的工程根目录（可重复；"
+                         "默认当前目录与本文件目录）")
     args = ap.parse_args(argv)
     _log("CouponGuard MCP Server 启动（stdio）")
-    return serve(rules_path=args.rules)
+    return serve(rules_path=args.rules, allowed_roots=args.allow_root)
 
 
 if __name__ == "__main__":

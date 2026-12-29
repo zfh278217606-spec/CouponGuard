@@ -42,6 +42,12 @@ def _nets(ir):
     return [n for n in nets if isinstance(n, dict)] if isinstance(nets, list) else []
 
 
+def _pins_of(net):
+    pins = net.get("pins") if isinstance(net, dict) else None
+    return [p for p in pins if isinstance(p, dict)] \
+        if isinstance(pins, list) else []
+
+
 def _comp_name(c):
     return str(c.get("designator") or c.get("name") or "未命名元件")
 
@@ -59,9 +65,14 @@ def _parse_addr(val):
         return None
     if isinstance(val, int):
         return val if 0 <= val <= 0x7F else None
-    m = re.search(r"0[xX]([0-9a-fA-F]{1,2})", str(val))
+    if isinstance(val, float):
+        return int(val) if math.isfinite(val) and val == int(val) \
+            and 0 <= val <= 0x7F else None
+    # 严格全串匹配：0x144 不得截成 0x14（v0.9 修）
+    m = re.fullmatch(r"0[xX]([0-9a-fA-F]{1,2})", str(val).strip())
     if m:
-        return int(m.group(1), 16)
+        addr = int(m.group(1), 16)
+        return addr if addr <= 0x7F else None
     return None
 
 
@@ -86,7 +97,7 @@ def _bus_of(c, nets):
     name = _comp_name(c)
     found = {}
     for net in nets:
-        for pin in net.get("pins") or []:
+        for pin in _pins_of(net):
             if not isinstance(pin, dict):
                 continue
             if str(pin.get("component") or pin.get("designator")) != name:
@@ -101,15 +112,24 @@ def _bus_of(c, nets):
     return None
 
 
+def _has_explicit_addr(c):
+    attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
+    if any(k in c for k in ("i2c_address", "address")):
+        return True
+    return any("address" in k.lower() or "地址" in k for k in attrs)
+
+
 def _i2c_entries(ir):
     """[(位号, 器件, 地址集合, 是否已确认, 总线或 None)]"""
     nets = _nets(ir)
     entries = []
     for c in _components(ir):
         part = _comp_part(c)
+        explicit = _explicit_addr(c)
+        matched = False
         for dev, (addrs, fixed, _note) in I2C_DEVICES.items():
             if dev in part:
-                explicit = _explicit_addr(c)
+                matched = True
                 if explicit is not None:
                     entries.append((_comp_name(c), dev, {explicit}, True,
                                     _bus_of(c, nets)))
@@ -117,6 +137,10 @@ def _i2c_entries(ir):
                     entries.append((_comp_name(c), dev, set(addrs), fixed,
                                     _bus_of(c, nets)))
                 break
+        if not matched and explicit is not None:
+            # 地址表外器件但标了地址：照样参与冲突检查，不假绿
+            entries.append((_comp_name(c), "未知I2C器件", {explicit}, True,
+                            _bus_of(c, nets)))
     return entries
 
 
@@ -126,7 +150,18 @@ def check_i2c_address(ir):
         return [_finding("unknown", rid, item,
                          "无 components 数据，无法确认 I2C 器件与地址",
                          "补齐 BoardIR components（真实工程字段待提取）后复检")]
+    bad_addr = [c for c in _components(ir)
+                if _has_explicit_addr(c) and _explicit_addr(c) is None]
+    if bad_addr:
+        return [_finding("unknown", rid, item,
+                         f"{len(bad_addr)} 个元件标了 I2C 地址但无法解析"
+                         "（须 0x00-0x7F），地址冲突待确认",
+                         "核对地址写法后复检")]
     entries = _i2c_entries(ir)
+    if len(entries) > 2000:
+        return [_finding("unknown", rid, item,
+                         f"I2C 器件 {len(entries)} 个超过检查上限，待确认",
+                         "分总线拆分后复检")]
     if not entries:
         return [_finding("green", rid, item,
                          "元件清单中未检出已知 I2C 器件（地址表待数据手册核对）")]
@@ -175,16 +210,18 @@ def _parse_ohms(val):
     if isinstance(val, (int, float)):
         return float(val) if math.isfinite(val) and val > 0 else None
     s = str(val).strip().lower().replace("ω", "").replace("ohm", "")
-    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([km]?)(?:\d*)?", s)
+    # 4k7 写法必须先匹配，否则会被通用式截成 4k=4000（v0.9 修）
+    m2 = re.fullmatch(r"(\d+)([km])(\d+)", s)
+    if m2:
+        mult = 1e3 if m2.group(2) == "k" else 1e6
+        return (int(m2.group(1))
+                + int(m2.group(3)) / 10 ** len(m2.group(3))) * mult
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([km]?)", s)
     if not m:
-        # 4k7 写法
-        m2 = re.fullmatch(r"(\d+)([km])(\d+)", s)
-        if m2:
-            mult = 1e3 if m2.group(2) == "k" else 1e6
-            return (int(m2.group(1)) + int(m2.group(3)) / 10) * mult
         return None
     mult = {"": 1, "k": 1e3, "m": 1e6}[m.group(2)]
-    return float(m.group(1)) * mult
+    val_ohms = float(m.group(1)) * mult
+    return val_ohms if val_ohms > 0 else None
 
 
 def _is_power_net(net):
@@ -226,7 +263,7 @@ def check_i2c_pullup(ir):
     # 元件 -> 所连网络名集合
     comp_nets = {}
     for net in nets:
-        for pin in net.get("pins") or []:
+        for pin in _pins_of(net):
             if isinstance(pin, dict):
                 comp_nets.setdefault(
                     str(pin.get("component") or pin.get("designator")),
@@ -296,8 +333,10 @@ def check_power_short(ir):
     out = []
     for net in nets:
         name = str(net.get("name") or "")
-        aliases = [str(a) for a in net.get("aliases") or []]
-        merged = [str(a) for a in net.get("connected_nets") or []]
+        aliases = [str(a) for a in net["aliases"]] \
+            if isinstance(net.get("aliases"), list) else []
+        merged = [str(a) for a in net["connected_nets"]] \
+            if isinstance(net.get("connected_nets"), list) else []
         names = [name] + aliases + merged
         has_gnd = any(_GND_RE.search(n) for n in names) \
             or str(net.get("kind") or "").lower() in ("ground", "gnd", "地")
@@ -308,12 +347,13 @@ def check_power_short(ir):
                 volts.add(int(m.group(1))
                           + (int(m.group(2)) / 10 if m.group(2) else 0))
         pin_volts = set()
-        for pin in net.get("pins") or []:
+        for pin in _pins_of(net):
             if isinstance(pin, dict) \
                     and str(pin.get("pin_type") or pin.get("type") or "").lower() \
                     in ("power_out", "power-output"):
                 pv = pin.get("voltage_v")
-                if isinstance(pv, (int, float)) and not isinstance(pv, bool):
+                if isinstance(pv, (int, float)) and not isinstance(pv, bool) \
+                        and math.isfinite(pv):
                     pin_volts.add(float(pv))
         if has_gnd and (volts or _is_power_net(net)):
             out.append(_finding("red", rid, item,
@@ -342,7 +382,7 @@ def _all_pins(ir):
     if out:
         return out
     for net in _nets(ir):
-        for pin in net.get("pins") or []:
+        for pin in _pins_of(net):
             if isinstance(pin, dict):
                 out.append({**pin, "net": pin.get("net") or net.get("name")})
     return out

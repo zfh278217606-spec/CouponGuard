@@ -99,14 +99,17 @@ def _board_size(ir):
 
 
 def _list_field(ir, *keys):
-    """返回 (列表, 是否存在该键)；非列表视为不存在。"""
+    """返回 (dict 列表, 是否存在该键, 非法条目数)。
+    非法条目不再静默丢弃（v0.9：holes=[123] 曾变绿），
+    调用方据 bad>0 报灰灯。"""
     for key in keys:
         if key in ir:
             val = ir[key]
             if isinstance(val, list):
-                return [v for v in val if isinstance(v, dict)], True
-            return [], False
-    return [], False
+                good = [v for v in val if isinstance(v, dict)]
+                return good, True, len(val) - len(good)
+            return [], False, 0
+    return [], False, 0
 
 
 def _threshold(thresholds, rule_id, *value_keys):
@@ -118,7 +121,7 @@ def _threshold(thresholds, rule_id, *value_keys):
         return None
     for key in value_keys:
         val = _num(entry.get(key))
-        if val is not None:
+        if val is not None and val >= 0:  # 负阈值曾让判定恒绿（v0.9）
             return val
     return None
 
@@ -149,12 +152,16 @@ def _worst(candidates):
 # ---------------------------------------------------------------- DFM-VIP-01
 def _check_vip(ir, thresholds):
     rule_id, item = "DFM-VIP-01", "盘中孔孔边距"
-    holes, present = _list_field(ir, "holes", "vias")
+    holes, present, bad = _list_field(ir, "holes", "vias")
     if not present:
         return [_finding("unknown", rule_id, item,
                          "无 holes/vias 几何字段，盘中孔孔边距待确认",
                          "解析器提取孔位几何或用 JSON 补齐后复检",
                          reason=REASON_MISSING_HOLE)]
+    if bad:
+        return [_finding("unknown", rule_id, item,
+                         f"{bad} 条孔记录格式非法，未参与检查，孔边距待确认",
+                         "修复 holes 数据后复检", reason=REASON_MISSING_HOLE)]
     if any("in_pad" in h or "via_in_pad" in h for h in holes):
         holes = [h for h in holes
                  if h.get("in_pad") is True or h.get("via_in_pad") is True]
@@ -193,11 +200,17 @@ def _check_vip(ir, thresholds):
 # ----------------------------------------------------------------- DFM-AR-01
 def _check_annular(ir, thresholds):
     rule_id, item = "DFM-AR-01", "过孔环宽"
-    pads, pads_present = _list_field(ir, "pads")
-    holes, holes_present = _list_field(ir, "holes", "vias")
+    pads, pads_present, pads_bad = _list_field(ir, "pads")
+    holes, holes_present, holes_bad = _list_field(ir, "holes", "vias")
     candidates_src = [(p, i, "焊盘") for i, p in enumerate(pads)] + \
                      [(h, i, "孔") for i, h in enumerate(holes)
                       if _first(h, "pad_diameter_mm", "pad_mm") is not None]
+    if pads_bad or holes_bad:
+        return [_finding("unknown", rule_id, item,
+                         f"{pads_bad + holes_bad} 条焊盘/孔记录格式非法，"
+                         "未参与检查，环宽待确认",
+                         "修复 pads/holes 数据后复检",
+                         reason=REASON_MISSING_PAD)]
     if not pads_present and not candidates_src:
         return [_finding("unknown", rule_id, item,
                          "无 pads/holes 焊盘几何字段，环宽待确认",
@@ -215,8 +228,15 @@ def _check_annular(ir, thresholds):
                 "unknown", rule_id, item,
                 f"{_label(obj, idx, prefix)} 缺焊盘直径或孔径，环宽待确认",
                 "补齐焊盘/孔径后复检", reason=REASON_MISSING_PAD)]
-        ecc = _num(_first(obj, "eccentricity_mm", "offset_mm",
-                          "eccentricity"))
+        ecc_raw = _first(obj, "eccentricity_mm", "offset_mm",
+                         "eccentricity")
+        ecc = _num(ecc_raw)
+        if ecc_raw is not None and ecc is None:
+            return [_finding(
+                "unknown", rule_id, item,
+                f"{_label(obj, idx, prefix)} 同心偏移数据非法，环宽待确认",
+                "补齐合法 eccentricity_mm 后复检",
+                reason=REASON_MISSING_PAD)]
         annular = (d_pad - d_hole) / 2 - abs(ecc or 0.0)
         measured.append((annular, _label(obj, idx, prefix)))
     worst, label = _worst(measured)
@@ -235,13 +255,22 @@ def _check_annular(ir, thresholds):
 # ---------------------------------------------------------------- DFM-SMB-01
 def _check_mask_bridge(ir, thresholds):
     rule_id, item = "DFM-SMB-01", "阻焊桥"
-    openings, present = _list_field(ir, "mask_openings",
-                                    "solder_mask_openings")
+    openings, present, bad = _list_field(ir, "mask_openings",
+                                         "solder_mask_openings")
     if not present:
         return [_finding("unknown", rule_id, item,
                          "无 mask_openings 阻焊开窗几何字段，阻焊桥待确认",
                          "解析器提取开窗几何或用 JSON 补齐后复检",
                          reason=REASON_MISSING_MASK)]
+    if bad:
+        return [_finding("unknown", rule_id, item,
+                         f"{bad} 条开窗记录格式非法，未参与检查，阻焊桥待确认",
+                         "修复 mask_openings 数据后复检",
+                         reason=REASON_MISSING_MASK)]
+    if len(openings) > 2000:
+        return [_finding("unknown", rule_id, item,
+                         f"阻焊开窗 {len(openings)} 个超过两两配对上限，待确认",
+                         "分区域拆分后复检", reason=REASON_MISSING_MASK)]
     if len(openings) < 2:
         return [_finding("green", rule_id, item,
                          "阻焊开窗少于 2 个，无桥可查，本规则不适用")]
@@ -285,7 +314,7 @@ def _check_mask_bridge(ir, thresholds):
 # ---------------------------------------------------------------- DFM-FID-01
 def _check_fiducial(ir, thresholds):
     rule_id, item = "DFM-FID-01", "MARK 点"
-    fids, present = _list_field(ir, "fiducials", "marks", "fiducial_marks")
+    fids, present, bad = _list_field(ir, "fiducials", "marks", "fiducial_marks")
     if not present:
         return [_finding("unknown", rule_id, item,
                          "无 fiducials MARK 点几何字段，待确认",
@@ -293,6 +322,11 @@ def _check_fiducial(ir, thresholds):
                          reason=REASON_MISSING_FID)]
     w, hgt = _board_size(ir)
     out = []
+    if bad:
+        out.append(_finding("unknown", rule_id, item,
+                            f"{bad} 条 MARK 记录格式非法，未参与检查，待确认",
+                            "修复 fiducials 数据后复检",
+                            reason=REASON_MISSING_FID))
 
     def sub(name, measured_desc, measured_mm, threshold, level=None,
             advice=""):
