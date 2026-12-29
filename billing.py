@@ -357,19 +357,33 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
     }
 
 
+def _safe(val) -> str:
+    """终端安全单行文本（v0.18，与 couponguard.safe_text 同口径）。"""
+    text = ("" if val is None else str(val)).encode(
+        "utf-8", "replace").decode("utf-8")
+    return "".join(
+        " " if ch in "\t\r\n" else
+        "�" if (ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0
+                or 0x202A <= ord(ch) <= 0x202E
+                or 0x2066 <= ord(ch) <= 0x2069
+                or ord(ch) == 0xFEFF) else ch
+        for ch in text)
+
+
 def format_bill(bill: dict) -> str:
     """账单文本版（CLI --bill 附在报告后）。"""
     icon = {"economic": "🟢", "standard": "🔴", "unknown": "⚪"}
     lines = ["", "费用账单（SMT 准入 + 加钱项）",
-             f"SMT 准入：{icon.get(bill['admission'], '⚪')} {bill['admission_zh']}"]
+             f"SMT 准入：{icon.get(bill['admission'], '⚪')} "
+             f"{_safe(bill['admission_zh'])}"]
     for r in bill["reasons"]:
-        lines.append(f"  - [{r['rule_id']}] {r['detail']}")
+        lines.append(f"  - [{_safe(r['rule_id'])}] {_safe(r['detail'])}")
     for line in bill["lines"]:
-        lines.append(f"  [{line['rule_id']}] {line['item']}："
+        lines.append(f"  [{_safe(line['rule_id'])}] {_safe(line['item'])}："
                      f"{format_price(line['price'])}")
     lines.append(f"  合计：{format_price(bill['total'])}")
     snap = bill["snapshot_status"]
     snap_icon = "🟢" if snap["level"] == "green" else "⚪"
-    lines.append(f"  {snap_icon} 价格快照：{snap['detail']}"
-                 f"（来源：{bill['snapshot'].get('source', '')}）")
+    lines.append(f"  {snap_icon} 价格快照：{_safe(snap['detail'])}"
+                 f"（来源：{_safe(bill['snapshot'].get('source', ''))}）")
     return "\n".join(lines)

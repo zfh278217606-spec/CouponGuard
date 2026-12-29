@@ -22,7 +22,7 @@
 未知键/错类型/非法值一律报错（调用方退出码 2），不静默忽略——
 拼错键名若被忽略，用户会以为参数已生效，是假绿灯的一种。
 """
-import math
+import io, math, stat
 from pathlib import Path
 
 # 字段 -> (中文名, CLI 参数名)
@@ -75,9 +75,23 @@ def load_order_config(path):
     except ImportError:
         raise OrderConfigError("当前 Python 无 tomllib（需 3.11+），"
                                "无法读取下单参数配置")
+    if p.exists():
+        try:
+            if not stat.S_ISREG(p.stat().st_mode):
+                raise OrderConfigError(
+                    f"下单参数配置文件不是普通文件，已拒绝：{p}")
+        except OSError as exc:
+            raise OrderConfigError(
+                f"下单参数配置文件无法读取：{p}（{exc}）")
     try:
         with open(p, "rb") as f:
-            data = tomllib.load(f)
+            raw = f.read(16 * 1024 * 1024 + 1)
+        if len(raw) > 16 * 1024 * 1024:
+            raise OrderConfigError(
+                f"下单参数配置文件超过 16MB 上限，已拒绝：{p}")
+        data = tomllib.load(io.BytesIO(raw))
+    except OrderConfigError:
+        raise
     except FileNotFoundError:
         raise OrderConfigError(f"下单参数配置文件不存在：{p}")
     except Exception as exc:

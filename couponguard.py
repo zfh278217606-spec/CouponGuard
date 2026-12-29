@@ -47,7 +47,7 @@ TOML，优先级 CLI>配置>输入文件/工程推断，缺失灰灯退出码 3
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
-import argparse, json, math, sys
+import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
@@ -78,6 +78,39 @@ _SEVERITIES = {"red", "yellow", "green", "unknown"}
 
 def _reject_json_constant(val):
     raise ValueError(f"非标准 JSON 常量 {val}")
+
+
+# v0.18 安全二轮复审：不可信文本（板名/元件名/规则文案/路径等）
+# 进终端前统一清洗。控制字符（ESC 终端转义、\r 覆写、\n 伪造
+# 报告行）、C1 控制符与双向文本控制符一律替换为可见的 �；
+# 孤代理（JSON \ud800 这类）编码替换，避免 print/write 崩溃。
+_BIDI_CONTROLS = frozenset(
+    list(range(0x202A, 0x202F)) + list(range(0x2066, 0x206A))
+    + [0xFEFF])
+
+
+def safe_text(val) -> str:
+    """把任意值变成可安全打印的单行文本（不含控制字符/孤代理）。"""
+    s = "" if val is None else str(val)
+    s = s.encode("utf-8", "replace").decode("utf-8")
+    return "".join(
+        " " if ch in "\t\r\n" else
+        "�" if (ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0
+                or ord(ch) in _BIDI_CONTROLS) else ch
+        for ch in s)
+
+
+def _is_regular_file(path) -> bool:
+    """只认普通文件：FIFO/设备/socket 打开会阻塞或无限读（v0.18）。"""
+    try:
+        return stat.S_ISREG(Path(path).stat().st_mode)
+    except OSError:
+        return False
+
+
+# TOML 配置（规则/下单参数）大小上限：合法文件远小于此，
+# 超限拒绝而非整文件进内存（v0.18）。
+MAX_TOML_BYTES = 16 * 1024 * 1024
 
 
 def _is_finite_number(val):
@@ -169,9 +202,17 @@ def load_rules(path=None) -> dict:
     except ImportError:  # Python < 3.11
         result["error"] = "当前 Python 无 tomllib（需 3.11+），无法加载规则文件"
         return result
+    if rules_path.exists() and not _is_regular_file(rules_path):
+        result["error"] = f"规则文件不是普通文件，已拒绝：{rules_path}"
+        return result
     try:
         with open(rules_path, "rb") as f:
-            data = tomllib.load(f)
+            raw = f.read(MAX_TOML_BYTES + 1)
+        if len(raw) > MAX_TOML_BYTES:
+            result["error"] = (f"规则文件超过 {MAX_TOML_BYTES // 1024 // 1024}MB "
+                               f"上限，已拒绝：{rules_path}")
+            return result
+        data = tomllib.load(io.BytesIO(raw))
     except FileNotFoundError:
         result["error"] = f"规则文件不存在：{rules_path}"
         return result
@@ -571,9 +612,10 @@ def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) 
         worst, verdict = "yellow", "券能用，但有额外自付项"
     else:
         worst, verdict = "green", "在免费范围内，可放心下单"
-    board_name = str(board.get("name") or "未命名板")[:200] \
+    board_name = safe_text(board.get("name") or "未命名板")[:200] \
         if isinstance(board, dict) else "未命名板"
-    lines = [f"CouponGuard 报告 — {board_name}（规则 {rules_version}）",
+    lines = [f"CouponGuard 报告 — {board_name}"
+             f"（规则 {safe_text(rules_version)}）",
              f"结论：{icon[worst]} {verdict}", ""]
     provenance = board.get("_order_provenance") \
         if isinstance(board, dict) else None
@@ -586,30 +628,34 @@ def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) 
             val = entry.get("value")
             shown = "缺失" if val is None else \
                 f"{val:g}mm" if field == "board_thickness_mm" \
-                and isinstance(val, (int, float)) else str(val)
-            parts.append(f"{label}={shown}（{entry.get('source', '?')}）")
+                and isinstance(val, (int, float)) else safe_text(val)
+            parts.append(f"{label}={shown}"
+                         f"（{safe_text(entry.get('source', '?'))}）")
         lines.append("下单参数溯源：" + "；".join(parts))
         lines.append("")
     for r in results:
-        lines.append(f"{icon[r['level']]} [{r.get('rule_id', '')}] "
-                     f"{r.get('item', '')}：{r.get('detail', '')}")
+        lines.append(f"{icon[r['level']]} [{safe_text(r.get('rule_id', ''))}] "
+                     f"{safe_text(r.get('item', ''))}："
+                     f"{safe_text(r.get('detail', ''))}")
         if r.get("advice"):
-            lines.append(f"   建议：{r['advice']}")
+            lines.append(f"   建议：{safe_text(r['advice'])}")
     return "\n".join(lines)
 
 
 def ir_summary(ir: dict) -> str:
     """BoardIR 人读摘要：文档、元件、能提取的板级参数与待确认项。"""
     stats, board = ir["stats"], ir["board"]
-    lines = [f"BoardIR — 工程 {ir['project']['name']}（{ir['schema']}）",
+    lines = [f"BoardIR — 工程 {safe_text(ir['project']['name'])}"
+             f"（{safe_text(ir['schema'])}）",
              f"文档 {stats['documents']} 个，元件记录 {stats['components']} 条，"
              f"归约后记录 {stats['records_resolved']} 条，坏行 {stats['bad_lines']} 行"]
     for d in ir["documents"]:
-        lines.append(f"  - [{d['kind']}] {d['path']}"
-                     + (f"（{d['doc_type']}）" if d["doc_type"] else ""))
+        lines.append(f"  - [{safe_text(d['kind'])}] {safe_text(d['path'])}"
+                     + (f"（{safe_text(d['doc_type'])}）"
+                        if d["doc_type"] else ""))
     if board["width_mm"] is not None:
         lines.append(f"板框（估算）：{board['width_mm']:g}x{board['height_mm']:g}mm"
-                     f"（{board['outline']['method']}）")
+                     f"（{safe_text(board['outline']['method'])}）")
     else:
         lines.append("板框：⚪ 未提取到，待确认")
     cand = board["layers_candidate"]
@@ -623,9 +669,11 @@ def ir_summary(ir: dict) -> str:
                      f"{len(ir.get('vias') or [])} 个"
                      "（.epru 候选布局提取，完整性待确认）")
     for u in ir["unknowns"]:
-        lines.append(f"  ⚪ 待确认 {u['field']}：{u['reason']}")
+        lines.append(f"  ⚪ 待确认 {safe_text(u['field'])}："
+                     f"{safe_text(u['reason'])}")
     for w in ir["warnings"]:
-        lines.append(f"  ⚠️ {w['source']}:{w['line']} {w['message']}")
+        lines.append(f"  ⚠️ {safe_text(w['source'])}:{w['line']} "
+                     f"{safe_text(w['message'])}")
     return "\n".join(lines)
 
 
@@ -694,13 +742,17 @@ def main(argv=None):
         print()
     else:
         try:
+            if path.exists() and not _is_regular_file(path):
+                print("输入不是普通文件（FIFO/设备等），已拒绝",
+                      file=sys.stderr)
+                return 2
             if path.stat().st_size > 128 * 1024 * 1024:
                 print("输入 JSON 超过 128MB 上限，拒绝解析", file=sys.stderr)
                 return 2
             with open(path, encoding="utf-8-sig") as f:
                 board = json.load(f, parse_constant=_reject_json_constant)
         except (OSError, ValueError, RecursionError) as exc:
-            print(f"输入读取失败：{exc}", file=sys.stderr)
+            print(f"输入读取失败：{safe_text(exc)}", file=sys.stderr)
             return 2
         if not isinstance(board, dict):
             print("板子参数 JSON 顶层必须是对象", file=sys.stderr)
@@ -725,12 +777,12 @@ def main(argv=None):
                      "board_thickness_mm": args.board_thickness},
                 config=config, config_path=args.order_config, ir=ir)
     except order_params.OrderConfigError as exc:
-        print(f"下单参数错误：{exc}", file=sys.stderr)
+        print(f"下单参数错误：{safe_text(exc)}", file=sys.stderr)
         return 2
     board["_order_provenance"] = provenance
     ruleset = load_rules(args.rules)
     if ruleset["error"]:
-        print(f"规则文件错误：{ruleset['error']}", file=sys.stderr)
+        print(f"规则文件错误：{safe_text(ruleset['error'])}", file=sys.stderr)
     results = check(board, mode=args.mode, rules=ruleset)
     if not ruleset["error"]:
         results = order_findings + results
@@ -784,6 +836,8 @@ def main(argv=None):
         raw_official = None
         if args.official_drc_json:
             try:
+                if not _is_regular_file(args.official_drc_json):
+                    raise ValueError("官方 DRC 结果 JSON 不是普通文件")
                 if Path(args.official_drc_json).stat().st_size \
                         > 128 * 1024 * 1024:
                     raise ValueError("官方 DRC 结果 JSON 超过 128MB 上限")
@@ -791,7 +845,7 @@ def main(argv=None):
                     raw_official = json.load(
                         f, parse_constant=_reject_json_constant)
             except (OSError, ValueError, RecursionError) as exc:
-                print(f"官方 DRC 结果 JSON 读取失败：{exc}", file=sys.stderr)
+                print(f"官方 DRC 结果 JSON 读取失败：{safe_text(exc)}", file=sys.stderr)
                 return 2
         try:
             official = drc_bridge.check_official_drc(
@@ -828,17 +882,19 @@ def main(argv=None):
         try:
             Path(args.html).write_text(html_text, encoding="utf-8")
         except OSError as exc:
-            print(f"HTML 报告写入失败：{exc}", file=sys.stderr)
+            print(f"HTML 报告写入失败：{safe_text(exc)}", file=sys.stderr)
             return 2
-        print(f"HTML 报告已写入：{args.html}")
+        print(f"HTML 报告已写入：{safe_text(args.html)}")
     if args.json:
-        print(json.dumps(results, ensure_ascii=False, indent=2))
+        print(json.dumps(results, ensure_ascii=False, indent=2)
+              .encode("utf-8", "replace").decode("utf-8"))
     if args.dump_ir:
         if ir is None:
             print("--dump-ir 只对工程输入有效", file=sys.stderr)
             return 2
         print("--- BoardIR JSON ---")
-        print(json.dumps(ir, ensure_ascii=False, indent=2))
+        print(json.dumps(ir, ensure_ascii=False, indent=2)
+              .encode("utf-8", "replace").decode("utf-8"))
     if ruleset["error"]:
         return 2
     if any(r["level"] == "red" for r in results):

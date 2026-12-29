@@ -30,7 +30,7 @@ PAD/LINE/VIA/NET 的数组字段布局证据未给全，本版按候选布局
 确定值；阻焊色/表面处理是下单选项、不在工程文件里；盘中孔
 需几何分析未判定。完整真实工程仍待 dot 复跑验证。
 """
-import io, json, math, re, zipfile
+import io, json, math, re, stat, zipfile
 from pathlib import Path, PurePosixPath
 
 MIL_TO_MM = 0.0254
@@ -179,6 +179,14 @@ def resolve_records(records):
     return resolved, superseded, deleted
 
 
+def _is_regular_file(path) -> bool:
+    """只认普通文件：FIFO/设备打开会阻塞（v0.18 安全二轮）。"""
+    try:
+        return stat.S_ISREG(Path(path).stat().st_mode)
+    except OSError:
+        return False
+
+
 def parse_document(path, root=None):
     """解析单个 .esch2/.epcb2/.epan2 文档，返回文档 dict（含 _records）。
 
@@ -193,7 +201,13 @@ def parse_document(path, root=None):
     truncated = False
     total_chars = 0
     saw_replacement = False
+    if path.exists() and not _is_regular_file(path):
+        truncated = True
+        _warn(warnings, path, 0,
+              "文档不是普通文件（FIFO/设备等），已拒绝读取，结论待确认")
     try:
+        if truncated:
+            raise OSError("非普通文件，已跳过")
         with open(path, encoding="utf-8-sig", errors="replace") as f:
             for i, line in enumerate(f, 1):
                 total_chars += len(line)
@@ -543,6 +557,13 @@ def parse_epru_file(path, root=None):
         else str(path)
     warnings = []
     try:
+        if path.exists() and not _is_regular_file(path):
+            doc = parse_epru_lines([], source=rel, name=path.stem)
+            doc["truncated"] = True
+            _warn(doc["warnings"], rel, 0,
+                  ".epru 不是普通文件（FIFO/设备等），已拒绝读取，"
+                  "结论待确认")
+            return doc
         if path.stat().st_size > MAX_FILE_BYTES:
             doc = parse_epru_lines([], source=rel, name=path.stem)
             doc["truncated"] = True
@@ -959,6 +980,11 @@ def parse_epro_archive(path):
     project_meta = {}
     archive_info = {"members": 0, "parsed_members": [],
                     "skipped_members": 0, "member_extensions": {}}
+    if path.exists() and not _is_regular_file(path):
+        _warn(warnings, path, 0,
+              ".epro 工程包不是普通文件（FIFO/设备等），已拒绝读取")
+        return path.stem, docs, warnings, index_files, project_meta, \
+            archive_info
     try:
         zf = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as e:
@@ -1091,7 +1117,11 @@ def discover_documents(path):
             resolved = doc.resolve()
         except OSError:
             resolved = doc
-        if resolved.is_relative_to(root_resolved):
+        if resolved.is_relative_to(root_resolved) \
+                and not _is_regular_file(doc):
+            _warn(warnings, doc, 0,
+                  "文档不是普通文件（FIFO/设备等），已跳过（防阻塞）")
+        elif resolved.is_relative_to(root_resolved):
             contained.append(doc)
         else:
             _warn(warnings, doc, 0,
@@ -1206,7 +1236,7 @@ def parse_project(path):
                          "reason": f"解析有 {bad_total} 行坏行/"
                                    f"{len(warnings)} 条警告，提取可能不完整"})
     unknowns.append({"field": "via_in_pad",
-                     "reason": "盘中孔需 VIA 与 PAD 几何分析，本版未判定"})
+                     "reason": "盘中孔由 via_in_pad.py 按 pads/vias 坐标+半径几何判定；半径/字段布局未定版时灰灯"})
 
     ir = {
         "schema": "couponguard.board_ir/0.3-prototype",

@@ -32,6 +32,15 @@ table{break-inside:auto}tr{break-inside:avoid}}
 
 def _esc(val) -> str:
     text = "" if val is None else str(val)
+    # v0.18：孤代理编码替换防 write 崩溃；控制/双向字符替换防伪造
+    text = text.encode("utf-8", "replace").decode("utf-8")
+    text = "".join(
+        " " if ch in "\t\r\n" else
+        "�" if (ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0
+                or 0x202A <= ord(ch) <= 0x202E
+                or 0x2066 <= ord(ch) <= 0x2069
+                or ord(ch) == 0xFEFF) else ch
+        for ch in text)
     if len(text) > 10000:
         text = text[:10000] + "…（已截断）"
     return html.escape(text, quote=True)

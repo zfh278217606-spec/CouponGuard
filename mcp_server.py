@@ -21,7 +21,7 @@ isError=true。日志一律走 stderr，不污染 stdout 协议流。
 支持列表内则用其版本，否则回退到本端最新支持版本（握手
 兼容降级），不因版本不一致直接拒绝。
 """
-import argparse, json, os, sys
+import argparse, json, os, stat, sys
 from pathlib import Path
 
 # v0.9 硬化：单行请求上限（防超大行吃内存）；path 参数只允许
@@ -120,7 +120,11 @@ _TOOLS = [
 
 
 def _log(msg):
-    print(f"[couponguard-mcp] {msg}", file=sys.stderr)
+    text = str(msg).encode("utf-8", "replace").decode("utf-8")
+    text = "".join(" " if ch in "\t\r\n" else
+                   "�" if ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0
+                   else ch for ch in text)
+    print(f"[couponguard-mcp] {text}", file=sys.stderr)
 
 
 def _result(req_id, result):
@@ -135,6 +139,8 @@ def _error(req_id, code, message):
 def _tool_text(payload, is_error=False):
     text = payload if isinstance(payload, str) else json.dumps(
         payload, ensure_ascii=False, indent=2)
+    # v0.18：孤代理替换，防 stdout 协议流 write 崩溃断连
+    text = text.encode("utf-8", "replace").decode("utf-8")
     return {"content": [{"type": "text", "text": text}],
             "isError": is_error}
 
@@ -170,6 +176,9 @@ def _load_board_from_path(path_str, allowed_roots=None):
     path = resolved
     if not path.exists():
         raise ValueError(f"路径不存在：{path_str}")
+    if not path.is_dir() and not stat.S_ISREG(path.stat().st_mode):
+        raise ValueError(
+            f"路径不是普通文件（FIFO/设备等），已拒绝：{path_str}")
     if path.is_dir() or path.suffix.lower() in (
             ".eprj3", ".epcb2", ".esch2", ".epan2",
             ".epru", ".epro", ".epro2", ".eprj2"):
@@ -424,7 +433,9 @@ def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
 
     def emit(resp):
         if resp is not None:
-            stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            stdout.write(json.dumps(resp, ensure_ascii=False)
+                         .encode("utf-8", "replace").decode("utf-8")
+                         + "\n")
             stdout.flush()
 
     while True:
