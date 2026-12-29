@@ -246,8 +246,13 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 全套自动化测试（195 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数）：
 
 ```bash
-python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 195 tests OK
+python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
+
+GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
+以 Python 3.11/3.12 矩阵跑同一套 unittest + 三验收案例
+退出码断言，并断言收集测试数 ≥195 防 0 测试假绿。
 
 ## 验收表
 
@@ -326,6 +331,28 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
   门禁）、M1 真实化/M2 稳定化/M3 v1.0 里程碑、不做清单
 - [立创开源项目页文案](docs/PROJECT_PAGE.md)：项目页
   标题/简介/正文定稿，含话题与已知局限，不暗示官方背书
+- [对外文案规范](docs/WORDING.md)：必备要素、禁用→替代
+  表述、指标口径、灯色/退出码统一口径
+- [副屏底板实测预案](docs/BASEBOARD_TEST_PLAN.md)：
+  第一个完整真实工程样本的执行步骤、对照表（留空待填）、
+  通过判据，不预设结果
+- [更新日志](CHANGELOG.md)：v0.2–v0.16 逐版条目
+
+## v0.16（CI + 更新日志 + 文案规范 + 底板实测预案）
+
+- 新增 GitHub Actions CI（`.github/workflows/test.yml`）：
+  push/PR 触发、Python 3.11/3.12 矩阵、零第三方依赖，
+  标准库 unittest 跑全套 + 三验收案例退出码断言（0/1/1），
+  并断言收集测试数 ≥195
+- 新增 `tests/test_unittest_adapter.py`：本仓测试是裸
+  `test_` 函数，`unittest discover` 默认只收集 TestCase
+  会跑 0 个假绿；适配层用 `load_tests` 协议逐个包装，
+  `tmp_path` 注入临时目录，unittest 实跑 195 个
+- 新增 `CHANGELOG.md`（v0.2–v0.16 逐版条目）、
+  `docs/WORDING.md`（对外文案规范：必备要素/禁用表述/
+  指标口径）、`docs/BASEBOARD_TEST_PLAN.md`（副屏扩展
+  底板真实工程实测预案，对照表留空待填不预设结果）
+- 无检查逻辑变更；全套 195 个测试通过（unittest 实跑）
 
 ## v0.15（MCP 接下单参数与盘中孔几何 + 路线图/项目页文案）
 

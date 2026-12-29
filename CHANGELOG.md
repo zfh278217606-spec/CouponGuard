@@ -1,0 +1,126 @@
+# CouponGuard 更新日志
+
+#嘉立创EDA AI生态热身赛
+
+版本号与 README 各版本节一致；日期为实际落地日。测试数为
+该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
+unittest 均可跑，见 v0.16）。
+
+## v0.16（2026-12-29）
+
+- 新增 GitHub Actions CI（`.github/workflows/test.yml`）：
+  push/PR 触发，Python 3.11/3.12 矩阵，零第三方依赖，
+  标准库 unittest 跑全套 + 三验收案例退出码断言（0/1/1），
+  并断言收集测试数 ≥195 防 0 测试假绿
+- 新增 `tests/test_unittest_adapter.py`：`load_tests` 协议把
+  裸 `test_` 函数包装给 unittest，`tmp_path` 注入临时目录；
+  此前 `unittest discover` 只收集 TestCase 会跑 0 个
+- 新增 `docs/WORDING.md`（对外文案规范）与
+  `docs/BASEBOARD_TEST_PLAN.md`（副屏底板真实工程实测预案）
+- 无检查逻辑变更；全套 195 个测试通过
+
+## v0.15（2026-12-29）
+
+- MCP `check_board` 接下单参数（顶层四字段或 `order_params`
+  对象，枚举校验、冲突/非法走 isError、溯源进结果）与
+  盘中孔几何判定，与 CLI v0.13 同口径
+- 新增 `docs/ROADMAP.md`、`docs/PROJECT_PAGE.md`；FAQ 补
+  下单参数/盘中孔与 MCP 说明
+- 全套 195 个测试通过（原 183 无一改动）
+
+## v0.14（2026-12-29）
+
+- 新增 `docs/RULE_VERIFICATION_HANDBOOK.md`（规则官网核对
+  手册）、`docs/REAL_BENCHMARK.md`（真实样本接入规范，
+  真实指标空表待填）、`docs/VIDEO_ASSETS.md`（视频素材清单）
+- 无代码变更；全套 183 个测试通过
+
+## v0.13（2026-12-29）
+
+- 下单参数输入（`order_params.py`）：CLI 参数/`--order-config`
+  TOML，优先级与溯源明确，缺失 ⚪ `ORDER-PARAMS` 灰灯
+  不静默默认，非法配置退出码 2
+- 盘中孔几何判定（`via_in_pad.py`）：pads/vias 圆心距判定
+  完全落入 🔴/部分重叠 🟡/填孔未知 ⚪，空间网格配对
+- 全套 183 个测试通过（原 166 无一改动）
+
+## v0.12（2026-12-29）
+
+- 新增 `docs/FAQ.md`、`docs/THRESHOLD_TRACEABILITY.md`、
+  `docs/SUBMISSION_COUNTDOWN.md`；未核对数字标【待核对】
+- 无代码变更；全套 166 个测试通过
+
+## v0.11（2026-12-29）
+
+- 按 dot 真机证据（嘉立创 EDA 专业版 V4.1.140）修复：
+  官方 DRC 嵌套分类树递归归一化（2 分类 4 叶子得 4 条）、
+  `.epru` 数组记录解析、`.epro` ZIP 安全只读（拒穿越/限大小/
+  不落盘）、完整性标记驱动灰灯
+- 坐标单位矛盾如实标注（0.1 mil 表述与板框反推差 10 倍，
+  按板框范围换算，待复跑确认）
+- 全套 166 个测试通过；完整真实工程仍待 dot 复跑
+
+## v0.10（2026-12-29）
+
+- 合成变异 benchmark（`benchmark/`，18 算子、SEED 确定性、
+  Wilson 95% CI、严格口径 GRAY 不算检出）；合成实测
+  Recall 0.944，不宣称真实检出率，真实表空表待填
+- README 新增「安全与局限」节
+- 全套 151 个测试通过
+
+## v0.9（2026-12-29）
+
+- 对抗审查 24 条逐项核实硬化：假绿灯传播链修复（空元件/
+  非法层数色值/NaN 间距/规则错类型/解析警告进 findings 等），
+  推演不成立项写证明性测试
+- 退出码新增 `3`（无红有灰，CI 不得放行）；MCP 路径白名单；
+  DRC 去重保留更严重者
+- 全套 135 个测试通过
+
+## v0.8（2026-12-29）
+
+- 走线质量检查（`trace.py`：锐角/stub/缩颈）与官方 DRC
+  聚合桥骨架（`drc_bridge.py`：探测/归一化/中文归因/去重；
+  命令接口未实机确认前灰灯，不编造命令名）
+- 全套 98 个测试通过
+
+## v0.7（2026-12-29）
+
+- DFM 几何检查（`dfm.py`：盘中孔孔边距/环宽/阻焊桥/MARK），
+  阈值未官方核对 strict 灰灯只报实测值
+- 新增 `docs/COMPETITOR_DIFF.md`、`docs/VIDEO_SCRIPT.md`
+- 全套 79 个测试通过
+
+## v0.6（2026-12-29）
+
+- 单文件离线 HTML 报告（`--html`）、纯标准库 MCP Server
+  （check_board/explain_rule/list_rules）、SMT 三态准入与
+  费用账单（`--bill`，未知价不冒充 0，价格占位待核对）
+- 全套 66 个测试通过
+
+## v0.5（2026-12-29）
+
+- ERC（I2C 地址冲突/上拉/电源短路/悬空引脚）与电源静态
+  校核（IPC-2221 线宽/压降/去耦/BQ25640 外围），
+  `--checks erc,power`，缺字段灰灯
+- 全套 48 个测试通过
+
+## v0.4（2026-12-29）
+
+- 规则引擎 TOML 化（`rules.toml` 7 条规则外置、冲突消解、
+  损坏降级灰灯退出码 2、浮点边界容差）
+- 全套 23 个测试通过
+
+## v0.3（2026-12-29）
+
+- `.eprj3` 离线解析器原型 + BoardIR（合成 fixture 验证），
+  CLI 自动识别输入，`--dump-ir`
+- 全套 12 个测试通过
+
+## v0.2（2026-12-29）
+
+- 首个公开版本：板子参数 JSON 检查（板框/黑板层数/沉金费/
+  BGA 球距/引脚间距/盘中孔/微型封装），红黄绿灰报告，
+  rule_id + 券影响分级，沉金费不写死金额，`--mode pcb_only`、
+  `--json`，脏数据降级灰灯
+- 3 个验收案例（正常板全绿、0.4mm BGA 红、超尺寸黑板红+黄）
