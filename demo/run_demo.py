@@ -55,12 +55,20 @@ def run(output_dir=None) -> int:
              str(path), "--json",
              "--html", str(out_dir / f"{sid}.html")],
             capture_output=True, text=True, timeout=60)
-        # --json 输出在报告文本之后；从最后一个顶层 '[' 起解析
-        findings = []
-        marker = proc.stdout.rfind("\n[")
+        # --json 输出在报告文本之后；v0.20 起为对象
+        # {findings, cost_breakdown}，旧版为裸 findings 列表，
+        # 两种都认。从最后一个顶层 '{'/'[' 起解析。
+        findings, breakdown = [], None
+        marker = max(proc.stdout.rfind("\n{"),
+                     proc.stdout.rfind("\n["))
         if marker >= 0:
             try:
-                findings = json.loads(proc.stdout[marker + 1:])
+                payload = json.loads(proc.stdout[marker + 1:])
+                if isinstance(payload, dict):
+                    findings = payload.get("findings") or []
+                    breakdown = payload.get("cost_breakdown")
+                else:
+                    findings = payload
             except ValueError:
                 problems.append("--json 输出无法解析")
         else:
@@ -95,7 +103,10 @@ def run(output_dir=None) -> int:
             "expected_exit_code": sample["expected_exit_code"],
             "worst_level": worst,
             "expected_worst_level": sample["expected_worst_level"],
-            "rule_ids": rule_ids, "problems": problems, "ok": ok,
+            "rule_ids": rule_ids,
+            "free_possible": breakdown.get("free_possible")
+                             if isinstance(breakdown, dict) else None,
+            "problems": problems, "ok": ok,
             "report_txt": f"{sid}.txt", "report_html": f"{sid}.html",
         })
     (out_dir / "summary.json").write_text(
