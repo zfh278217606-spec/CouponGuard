@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "couponguard": {
+      "command": "python3",
+      "args": [
+        "/path/to/CouponGuard/mcp_server.py",
+        "--allow-root",
+        "/path/to/your-eda-projects"
+      ]
+    }
+  }
+}
