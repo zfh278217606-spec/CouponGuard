@@ -49,7 +49,7 @@ def test_bga_trap_non_free_items_structure_and_unknown_price():
     for item in out["non_free_items"]:
         assert set(item) == {"rule_id", "item", "reason", "category",
                              "price", "price_source", "fix_hint",
-                             "ai_decision_hint"}
+                             "fix_detail", "ai_decision_hint"}
         assert item["category"] in ("voucher_void", "surcharge")
         # 价格未官方核对：unknown，不编造金额
         assert item["price"]["kind"] == "unknown"
