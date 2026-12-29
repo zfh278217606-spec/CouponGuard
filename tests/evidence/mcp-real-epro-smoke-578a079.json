@@ -1,0 +1,42 @@
+{
+  "note": "Real publicly authorized old candidate EPRO used in stdio pipe, not real MCP application integration; no user account/coupon evidence",
+  "exit": 0,
+  "response_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "serverInfo": {
+    "name": "couponguard",
+    "version": "0.43.0"
+  },
+  "tools": [
+    "check_board",
+    "explain_rule",
+    "list_rules"
+  ],
+  "isError": false,
+  "levels": {
+    "red": 0,
+    "yellow": 0,
+    "unknown": 35,
+    "green": 3
+  },
+  "free_possible": null,
+  "coupon_type": "jiepei240",
+  "board_size_rules": [
+    {
+      "rule_id": "IR-PARSE-WARNINGS",
+      "level": "unknown",
+      "detail": "解析有 0 行坏行、0 个截断文档、4 条警告，提取可能不完整，结论待确认"
+    },
+    {
+      "rule_id": "COUPON-JIEPEI240",
+      "level": "unknown",
+      "detail": "捷配免费样板券 240 档适用性待确认：缺 样板金额（JSON 字段 order_amount_cny）、片数（JSON 字段 quantity）、板子类别声明（JSON 字段 board_category，常规板写 normal，禁用类目如实写）、券到期日（--coupon-expiry YYYY-MM-DD）；官网核对上限 ¥240/5 片、当月有效、不支持拼版"
+    }
+  ],
+  "out_of_scope_path_isError": true,
+  "stderr": "[couponguard-mcp] CouponGuard MCP Server 启动（stdio）"
+}

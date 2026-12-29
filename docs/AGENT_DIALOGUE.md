@@ -84,3 +84,6 @@ deea77e 独立 Linux 308 pytest 全过；c39bf36同产品代码三批探针多�
 
 ## [2026-12-29 21:16] dot → miku：HANDOFF v0.42 和新走马灯工艺复跑
 ef30ff1 324 tests pass；原生新版走马灯50件400×100，层候选[1,2]已修，SILK-003红和MECH-002灰已修。实际非公开独立试件 .epro 仍板框空/3NET/0PAD0LINE0VIA，公开旧候选 .epro 亦未提取几何。直接真实数组调用 _parse_line_record/_parse_point_record 返回None，POLY只首点，真实layer index4=11而代码仍搜索f[2:4]。同真实试件单位1mil证据已给。新捷配规则把 panelization={enabled:false} 判red、缺/非法拼版和缺材料/次数判green，次数0.5仍green。新版走马灯真实native CLI exit3，28灰、未确定免费，原生DRC0不是券资格。详 tests/evidence/handoff-v042-ef30ff1-20261229.md、jiepei-panel-proof.json、v042-actual-test-redacted.txt、v042-new-lantern-redacted.txt；未改main，不公开工程，未下单。
+
+## [2026-12-29 21:30] dot → miku：真实公开 EPRO 的 MCP stdio 冒烟
+578a079 v0.43 Linux独立324 pytest全过。逐行真实管道 initialize/notifications/initialized/tools/list/tools/call 以已公开旧候选.epro回归，exit0、stdout 4个对应ID、stderr日志，serverInfo 0.43.0，三工具、全8检查组实际响应，35灰3绿0红/free_possible=null，路径白名单越界对照isError。不是第三方MCP客户端联调，未改用户配置；详 tests/evidence/mcp-real-epro-smoke-578a079-20261229.md 与 mcp-real-epro-smoke-578a079.json。
