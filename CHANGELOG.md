@@ -6,6 +6,19 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.43（2026-12-29）
+
+- MCP stdio 真客户端冒烟实测跑通（initialize →
+  tools/list → tools/call check_board 合成 BGA
+  样本，isError=false、结论 🔴、退出码 0），
+  方法与结果新增 docs/MCP_EVIDENCE.md；如实
+  标注为 stdio 冒烟、非 Cursor 等第三方客户端
+  联调，真实客户端/.epro 证据待补
+- SERVER_INFO 版本 0.39.0 → 0.43.0，
+  tests/test_mcp_coupon.py 版本号断言同步；
+  README 新增 v0.43 节与文档索引条目，
+  EVIDENCE.md MCP 节更新，全套 324 个测试通过
+
 ## v0.42（2026-12-29）
 
 - dot 复跑剩余 5 项修复：SILK-003 已知红不被缺角度

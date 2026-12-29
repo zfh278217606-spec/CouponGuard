@@ -417,6 +417,10 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [AI 智能体接入指南](docs/AGENT_GUIDE.md)：给其他 AI
   智能体的 MCP/CLI 接入、提示词模板、灯色/退出码口径、
   不能白嫖清单读法与禁止编造价格纪律
+- [MCP 冒烟证据](docs/MCP_EVIDENCE.md)：本地 stdio
+  真客户端冒烟方法与结果（initialize/tools/list/
+  check_board 实测），如实标注非 Cursor 等第三方
+  客户端联调，待补证据清单
 - [下单前最终清单](docs/FINAL_CHECKLIST.md)：券/
   板子参数/电路/费用/灰灯认领逐项打勾，退出码
   放行口径与下单后记录
@@ -453,12 +457,28 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.42 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.43 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.43（MCP stdio 真客户端冒烟证据）
+
+本地 stdio 真客户端冒烟实测跑通（2026-12-29）：管道逐行
+发送 JSON-RPC，`initialize`（回退协议版本 2025-06-18）→
+`tools/list`（check_board/explain_rule/list_rules）→
+`tools/call check_board` 查合成样本
+`examples/bga-trap.json`，`isError=false`，结论 🔴
+命中 SMT-BGA-04 废券级与 PCB-ENIG-FEE 黄灯、带
+不能白嫖清单，退出码 0、日志走 stderr。方法与结果
+记录在 `docs/MCP_EVIDENCE.md`（含可复现命令）；
+**如实标注：这是 stdio 冒烟，不是 Cursor / Claude
+Code 等第三方客户端联调**，真实客户端与真实 `.epro`
+经 MCP 调用证据待补。`SERVER_INFO` 版本同步
+0.39.0 → 0.43.0（`tests/test_mcp_coupon.py` 版本号
+断言随之更新），全套 324 个测试通过。
 
 ## v0.42（dot 复跑剩余 5 项修复 + 单位定版）
 
