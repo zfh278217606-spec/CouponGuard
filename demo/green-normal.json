@@ -1,0 +1,1 @@
+{"board_thickness_mm":1.6,"components":[{"name":"U1 主控（合成）","package":"QFN","pin_pitch_mm":0.5},{"name":"R1 电阻（合成）","package":"0603"}],"demo_note":"合成构造：80x50mm、2 层绿板、OSP、QFN 0.5mm 引脚间距，全部在免费范围内。预期全绿、退出码 0。","height_mm":50,"layers":2,"name":"演示·绿灯（合成样本，非真实工程）","solder_mask":"green","surface_finish":"OSP","synthetic":true,"width_mm":80}

@@ -1,0 +1,1 @@
+{"components":[{"name":"U1 未知器件（合成）"}],"demo_note":"合成构造：故意缺下单参数（阻焊色/表面处理/板厚未给）且元件无封装间距信息——查不了就报灰灯待确认，绝不假绿。预期灰灯（ORDER-PARAMS 等）、无红灯、退出码 3。","height_mm":50,"layers":2,"name":"演示·灰灯（合成样本，非真实工程）","synthetic":true,"width_mm":80}

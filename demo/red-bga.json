@@ -1,0 +1,1 @@
+{"board_thickness_mm":1.6,"components":[{"bga_pitch_mm":0.4,"name":"U1 充电芯片（合成）","package":"BGA"}],"demo_note":"合成构造：0.4mm 球距 BGA——普通板布不出内圈线、被迫盘中孔/HDI，免费券失效且经济型 SMT 不支持。预期红灯（SMT-BGA-04）、退出码 1。形态取自作者真实踩坑，参数为合成。","height_mm":50,"layers":4,"name":"演示·红灯（合成样本，非真实工程）","solder_mask":"green","surface_finish":"OSP","synthetic":true,"width_mm":80}

@@ -1,0 +1,55 @@
+{
+  "schema": "couponguard.demo_manifest/1",
+  "synthetic": true,
+  "source": "本仓库 v0.18 合成构造，非真实工程导出；不含任何真实工程数据",
+  "note": "sha256 为样本文件字节哈希，run_demo.py 先验 hash 再跑检查；改样本须同步更新本清单",
+  "samples": [
+    {
+      "id": "green-normal",
+      "file": "green-normal.json",
+      "sha256": "78879343da7bc744629275e2a3c3f4039639636743412569ab9f84734ca6e96e",
+      "expected_worst_level": "green",
+      "expected_exit_code": 0,
+      "expected_rule_ids": [
+        "BRD-SIZE-100",
+        "PCB-BLK-2L",
+        "PCB-ENIG-FEE"
+      ],
+      "source": "合成构造：80x50mm 2层绿板 OSP QFN，全部免费范围内"
+    },
+    {
+      "id": "yellow-enig",
+      "file": "yellow-enig.json",
+      "sha256": "22da7a3aa15dc0d6941703e9e7636c13424b8d2aab06226430034b88d7bf40e0",
+      "expected_worst_level": "yellow",
+      "expected_exit_code": 0,
+      "expected_rule_ids": [
+        "PCB-ENIG-FEE"
+      ],
+      "source": "合成构造：同绿灯形态改沉金 ENIG，沉金工艺费自付"
+    },
+    {
+      "id": "red-bga",
+      "file": "red-bga.json",
+      "sha256": "229e7b7ce45a0a3409e0be6b7b9de3645a548dcecfc7c0a5d5d0d0a2cbeb7397",
+      "expected_worst_level": "red",
+      "expected_exit_code": 1,
+      "expected_rule_ids": [
+        "SMT-BGA-04"
+      ],
+      "source": "合成构造：0.4mm 球距 BGA，废券级（形态取自作者真实踩坑，参数合成）"
+    },
+    {
+      "id": "gray-unknown",
+      "file": "gray-unknown.json",
+      "sha256": "2453fda028d866e99a4957dbc4b726638b810949d644f2526e364c26ef409e33",
+      "expected_worst_level": "unknown",
+      "expected_exit_code": 3,
+      "expected_rule_ids": [
+        "ORDER-PARAMS",
+        "IR-COMP-UNKNOWN"
+      ],
+      "source": "合成构造：故意缺下单参数与封装信息，灰灯待确认不假绿"
+    }
+  ]
+}
