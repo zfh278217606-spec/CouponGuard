@@ -1,0 +1,157 @@
+"""CouponGuard 单文件 HTML 报告（v0.6）。
+
+render_html(findings, bill=None, meta=None) -> str：离线单文件，
+内嵌 CSS、无任何外链（无 http/https、无 src/href 外部资源），
+所有动态文本经 html.escape 转义防注入。含红黄绿灰计数卡、
+Finding 明细表、费用账单表（传 bill 时）、灰灯待确认清单
+（缺什么/如何补）、打印样式。
+"""
+import html
+
+_LEVELS = [("red", "🔴 红灯", "#c0392b"), ("yellow", "🟡 黄灯", "#b7950b"),
+           ("green", "🟢 绿灯", "#1e8449"), ("unknown", "⚪ 待确认", "#616a6b")]
+
+_CSS = """
+body{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+margin:2em auto;max-width:880px;padding:0 1em;color:#1c1c1c;line-height:1.6}
+h1{font-size:1.4em} h2{font-size:1.1em;margin-top:1.6em}
+.verdict{font-size:1.05em;font-weight:600}
+.cards{display:flex;gap:.6em;flex-wrap:wrap;margin:1em 0}
+.card{border:1px solid #ddd;border-radius:8px;padding:.6em 1em;min-width:6em;
+text-align:center}
+.card .n{font-size:1.6em;font-weight:700}
+table{border-collapse:collapse;width:100%;margin:.6em 0}
+th,td{border:1px solid #ddd;padding:.45em .6em;text-align:left;vertical-align:top}
+th{background:#f4f4f4}
+code{background:#f4f4f4;padding:.1em .3em;border-radius:4px}
+.meta{color:#666;font-size:.9em}
+@media print{body{margin:0;max-width:none}.card{break-inside:avoid}
+table{break-inside:auto}tr{break-inside:avoid}}
+"""
+
+
+def _esc(val) -> str:
+    return html.escape("" if val is None else str(val), quote=True)
+
+
+def _price_text(price) -> str:
+    if not isinstance(price, dict):
+        return "待确认"
+    kind = price.get("kind")
+    cur = price.get("currency") or "CNY"
+    sym = "¥" if cur == "CNY" else ""
+    suffix = "" if cur == "CNY" else f" {cur}"
+    try:
+        if kind == "money":
+            return f"{sym}{float(price['amount']):.2f}{suffix}"
+        if kind == "range":
+            return (f"{sym}{float(price['low']):.2f}–"
+                    f"{sym}{float(price['high']):.2f}{suffix}")
+    except (KeyError, TypeError, ValueError):
+        pass
+    reason = price.get("reason") or "价格待确认（以下单页为准）"
+    return f"待确认（{reason}）"
+
+
+def _verdict(counts):
+    if counts["red"]:
+        return "🔴 免费券大概率失效 / 必须改版或付费"
+    if counts["unknown"]:
+        return "⚪ 有待确认项，补齐数据后复检"
+    if counts["yellow"]:
+        return "🟡 券能用，但有额外自付项"
+    return "🟢 在免费范围内，可放心下单"
+
+
+def render_html(findings, bill=None, meta=None) -> str:
+    findings = [f for f in findings if isinstance(f, dict)] \
+        if isinstance(findings, list) else []
+    meta = meta if isinstance(meta, dict) else {}
+    counts = {level: 0 for level, _, _ in _LEVELS}
+    for f in findings:
+        if f.get("level") in counts:
+            counts[f["level"]] += 1
+    title = meta.get("name") or "未命名板"
+
+    parts = ["<!DOCTYPE html>", '<html lang="zh-CN">', "<head>",
+             '<meta charset="utf-8">',
+             '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             f"<title>CouponGuard 报告 — {_esc(title)}</title>",
+             f"<style>{_CSS}</style>", "</head>", "<body>",
+             f"<h1>CouponGuard 报告 — {_esc(title)}</h1>"]
+    meta_bits = []
+    if meta.get("rules_version"):
+        meta_bits.append(f"规则版本 {_esc(meta['rules_version'])}")
+    if meta.get("generated_at"):
+        meta_bits.append(f"生成时间 {_esc(meta['generated_at'])}")
+    if meta_bits:
+        parts.append(f'<p class="meta">{" · ".join(meta_bits)}</p>')
+    parts.append(f'<p class="verdict">结论：{_esc(_verdict(counts))}</p>')
+
+    parts.append('<div class="cards">')
+    for level, label, color in _LEVELS:
+        parts.append(f'<div class="card"><div class="n" style="color:{color}">'
+                     f'{counts[level]}</div><div>{label}</div></div>')
+    parts.append("</div>")
+
+    parts.append("<h2>检查明细</h2>")
+    parts.append("<table><thead><tr><th>等级</th><th>规则</th><th>项目</th>"
+                 "<th>详情</th><th>建议</th></tr></thead><tbody>")
+    icon = {level: label.split()[0] for level, label, _ in _LEVELS}
+    for f in findings:
+        parts.append(
+            "<tr>"
+            f"<td>{icon.get(f.get('level'), '⚪')}</td>"
+            f"<td><code>{_esc(f.get('rule_id'))}</code></td>"
+            f"<td>{_esc(f.get('item'))}</td>"
+            f"<td>{_esc(f.get('detail'))}</td>"
+            f"<td>{_esc(f.get('advice'))}</td>"
+            "</tr>")
+    parts.append("</tbody></table>")
+
+    if isinstance(bill, dict) and bill.get("lines"):
+        parts.append("<h2>费用账单</h2>")
+        if bill.get("admission_zh"):
+            parts.append(f"<p>SMT 准入：<strong>{_esc(bill['admission_zh'])}"
+                         "</strong></p>")
+        parts.append("<table><thead><tr><th>项目</th><th>规则</th>"
+                     "<th>说明</th><th>金额</th></tr></thead><tbody>")
+        for line in bill["lines"]:
+            if not isinstance(line, dict):
+                continue
+            parts.append(
+                "<tr>"
+                f"<td>{_esc(line.get('item'))}</td>"
+                f"<td><code>{_esc(line.get('rule_id'))}</code></td>"
+                f"<td>{_esc(line.get('detail'))}</td>"
+                f"<td>{_esc(_price_text(line.get('price')))}</td>"
+                "</tr>")
+        parts.append(
+            "<tr><td><strong>合计</strong></td><td></td><td></td>"
+            f"<td><strong>{_esc(_price_text(bill.get('total')))}</strong></td></tr>")
+        parts.append("</tbody></table>")
+        snap = bill.get("snapshot_status") or {}
+        if snap.get("detail"):
+            parts.append(f'<p class="meta">⚪ 价格快照：{_esc(snap["detail"])}</p>')
+
+    grays = [f for f in findings if f.get("level") == "unknown"]
+    parts.append("<h2>待确认清单（灰灯）</h2>")
+    if grays:
+        parts.append("<table><thead><tr><th>规则</th><th>缺什么</th>"
+                     "<th>如何补</th></tr></thead><tbody>")
+        for f in grays:
+            parts.append(
+                "<tr>"
+                f"<td><code>{_esc(f.get('rule_id'))}</code></td>"
+                f"<td>{_esc(f.get('item'))}：{_esc(f.get('detail'))}</td>"
+                f"<td>{_esc(f.get('advice') or '补齐数据后复检')}</td>"
+                "</tr>")
+        parts.append("</tbody></table>")
+    else:
+        parts.append("<p>无待确认项。</p>")
+
+    parts.append('<p class="meta">CouponGuard 离线报告 · '
+                 '提取不到的数据报待确认，绝不给假绿灯 · '
+                 '价格以嘉立创官网当期下单页为准</p>')
+    parts.append("</body></html>")
+    return "\n".join(parts)

@@ -19,6 +19,9 @@ voucher_void > surcharge > unknown > none 消解；未决冲突该规则
 v0.5：可选 ERC（erc.py）与电源静态校核（power.py），--checks erc,power
 启用，默认不启用以保持 v0.4 行为；BoardIR 暂无 nets/pins 时 ERC
 报灰灯说明待真实工程字段，不假绿。
+v0.6：--html 输出单文件离线 HTML 报告（html_report.py），--bill 附
+SMT 三态准入与费用账单（billing.py，价格未知待确认不编造）；
+另有 mcp_server.py 供 AI Agent 经 MCP 调用。默认行为不变。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -399,6 +402,10 @@ def main(argv=None):
     ap.add_argument("--checks", default="",
                     help="额外检查，逗号分隔：erc（I2C/上拉/电源短路/悬空）、"
                          "power（线宽/压降/去耦/BQ25640）；默认不启用")
+    ap.add_argument("--html", default=None, metavar="PATH",
+                    help="把报告另存为单文件离线 HTML（内嵌 CSS、无外链）")
+    ap.add_argument("--bill", action="store_true",
+                    help="报告后附 SMT 三态准入与费用账单（价格待确认不编造）")
     args = ap.parse_args(argv)
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
     invalid = [c for c in extra_checks if c not in ("erc", "power")]
@@ -455,6 +462,34 @@ def main(argv=None):
                       "couponguard.py 同目录", file=sys.stderr)
                 return 2
     print(report(board, results, rules_version=ruleset["version"]))
+    bill = None
+    if args.bill or args.html:
+        try:
+            import billing
+        except ImportError:
+            print("找不到 billing.py：--bill/--html 需要它与 couponguard.py 同目录",
+                  file=sys.stderr)
+            return 2
+        bill = billing.assess_smt(board, results)
+        if args.bill:
+            print(billing.format_bill(bill))
+    if args.html:
+        try:
+            import html_report
+        except ImportError:
+            print("找不到 html_report.py：--html 需要它与 couponguard.py 同目录",
+                  file=sys.stderr)
+            return 2
+        html_text = html_report.render_html(
+            results, bill=bill,
+            meta={"name": board.get("name"),
+                  "rules_version": ruleset["version"]})
+        try:
+            Path(args.html).write_text(html_text, encoding="utf-8")
+        except OSError as exc:
+            print(f"HTML 报告写入失败：{exc}", file=sys.stderr)
+            return 2
+        print(f"HTML 报告已写入：{args.html}")
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))
     if args.dump_ir:

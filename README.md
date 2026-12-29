@@ -70,6 +70,26 @@ python3 couponguard.py board.json --checks erc   # JSON 可含 components/nets/p
   `--checks` 时相关规则报 ⚪ 灰灯并说明缺什么，绝不假绿；
   I2C 地址与 BQ25640 外围要求待逐器件数据手册核对后定版
 
+HTML 报告与费用账单（v0.6，默认不启用）：
+
+```bash
+python3 couponguard.py examples/bga-trap.json --bill              # 附 SMT 账单
+python3 couponguard.py examples/bga-trap.json --html report.html  # 单文件离线 HTML
+python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
+```
+
+- HTML（`html_report.py`）：单文件离线、内嵌 CSS 无外链、转义防注入，
+  红黄绿灰计数卡 + 明细表 + 费用账单表 + 灰灯待确认清单 + 打印样式
+- 账单（`billing.py`）：SMT 三态准入（可经济型/须标准型/数据不足 ⚪，
+  理由关联 rule_id）；费用 Money/区间/未知三型，未知价禁止用 0 冒充、
+  区间合计传播、任一行未知则合计未知。**当前无经核对的价格数字**，
+  金额一律待确认（以下单页为准）；价格快照带 source/verified/
+  verified_date/effective_from/to/snapshot_id 字段，过期自动降级 ⚪
+- MCP（`mcp_server.py`）：纯标准库 JSON-RPC over stdio，工具
+  `check_board`（board dict 或工程路径）/`explain_rule`/`list_rules`；
+  协议级错误走 JSON-RPC error，工具错误走 isError；协议版本列表
+  待与 MCP 官方规范核对，握手版本不一致时回退共同版本
+
 每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
 `source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
 `unknown`/`none`）、`condition`（字段路径+运算符+阈值+单位）、
@@ -130,7 +150,7 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 | 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费，退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
 
-全套自动化测试（48 个，含规则引擎、ERC、电源、解析器）：
+全套自动化测试（66 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -143,9 +163,26 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [x] .eprj3 离线解析器原型 + BoardIR（合成 fixture 验证）
 - [x] 规则引擎化：阈值/文案外置 rules.toml（tomllib 零依赖），冲突消解与损坏降级灰灯
 - [x] ERC + 电源静态校核原型（--checks erc,power，合成 BoardIR 验证，缺字段灰灯）
+- [x] HTML 报告 + MCP Server + SMT 费用账单（--html/--bill，价格待核对不编造）
 - [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins 提取）
 - [ ] 接入嘉立创 EDA CLI（官方 DRC 聚合等）
 - [ ] 演示视频
+
+## v0.6（HTML 报告 + MCP + SMT 账单）
+
+- 新增 `html_report.py`：`render_html(findings, bill, meta)` 单文件
+  离线报告，内嵌 CSS、无外链、`html.escape` 防注入，计数卡/明细表/
+  账单表/灰灯清单/打印样式；CLI `--html <path>` 输出，默认行为不变
+- 新增 `mcp_server.py`：纯标准库 JSON-RPC over stdio，
+  initialize/tools/list/tools/call 分发，工具 check_board（board dict
+  或 .eprj3/JSON 路径，可选 checks/bill）/explain_rule/list_rules；
+  协议错误 -32601/-32602、工具错误 isError、日志走 stderr；
+  协议版本待官方核对，握手兼容降级
+- 新增 `billing.py`：SMT 三态准入（理由关联 rule_id）+ 账单行
+  （关联 Finding/rule_id）；Money/PriceRange/UnknownPrice，
+  未知价不冒充 0、区间传播；价格快照字段齐全但为占位
+  （verified=False，无价格数字），过期快照降级 ⚪；CLI `--bill`
+- 新增 `tests/test_html_mcp_billing.py`（18 个）；全套 66 个测试通过
 
 ## v0.5（ERC + 电源静态校核原型）
 
