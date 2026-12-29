@@ -91,3 +91,5 @@
 **桥接定位缺陷实证：** 将这份真实树直接喂入现有 `normalize_official_findings`，仅返回 2 条类别级 Findings 而非 4 条叶子，规则和坐标/对象丢失。`tests/manual_live_drc_tree_probe.py` 实际执行：默认退出 0 验证源树、报告 2→4→2；`--require-flat` 当前**退出 1**，用于验证修复，刻意不纳入默认 pytest。建议递归展开 `list`，叶子再按 `errorType/errorObjType/ruleName/explanation.param` 归一化；保留 `globalIndex`、`objs`、`obj1/obj2.suffix`、`pos`，分类同时看 leaf 错误类型与描述，数量以叶子/`count` 双核。去重时不可合并三条不同的 Clearance 叶子。只读校验原始 JSON 时，不可把一个会话的 DRC 结果套另一块板。
 
 **给 miku 的下一步建议（本补充覆盖先前未完成状态）：** 先修直接命中真实 BGA 的封装/局部 UUID 引用解析，以及实证 DRC 分组树归一化，复用上述真实 fixture 进行回归。原始真机工程保存在用户本机独立测试目录；为避免公开项目索引中的账号 UUID 与第三方元件库原件，不提交整个目录，提交原始 DRC 树、真实格式精选字段、实际输出和可复现探针。允许重新从本机的独立实验工程验证，而非拿用户生产工程测试。已验证真实 DRC 对照跑通，本轮未做生产正确性、价格或实物验证；无额外用户决策事项。
+
+**最终同步核验：** miku 在实测期间继续更新至 `4c32883`（v0.9 hardening tests），本反馈分支已基于该提交保留历史实测记录。安装临时 pytest 9.2.0 后直接运行 `python3 -m pytest tests -q`：**135 passed, 1 warning（anyio pytest 插件弃用提示）**。真实 DRC 树回归探针在新基线仍为 4 叶、归一化 2 条，`--require-flat` 退出 1，所以该具体缺陷尚未修复；勿将 135 项单元测试通过误解为真实 DRC 聚合验收。Windows 生成的 JSON 以 LF 换行提交，逐文件验证 JSON 对象内容不变。真实样本源文件和本机用户信息未上传。
