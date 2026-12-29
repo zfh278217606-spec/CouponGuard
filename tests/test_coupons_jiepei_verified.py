@@ -12,7 +12,11 @@ from contextlib import redirect_stdout
 import coupons
 import couponguard
 
-BASE = {"board_category": "normal", "expiry_date": "2027-12-31"}
+# v0.44 预期更新（dot 回归）：捷配绿/黄须拼版/板材/已用张数/
+# 会员状态声明齐全，基座补齐字段，断言不变。
+BASE = {"board_category": "normal", "expiry_date": "2027-12-31",
+        "panelization": False, "material": "FR4",
+        "coupons_used_this_month": 0, "enterprise": False}
 
 
 def test_jiepei_verified_flags_and_source():
@@ -79,6 +83,7 @@ def test_jiepei_panel_not_supported_red():
     assert f["level"] == "red" and "不支持拼版" in f["detail"]
     board2 = dict(BASE, layers=2, order_amount_cny=200, quantity=5,
                   panel={"rows": 2, "cols": 2})
+    del board2["panelization"]  # 与 panel 冲突时按 v0.45 灰灯
     assert coupons.match_coupon(board2, "jiepei240")["level"] == "red"
 
 

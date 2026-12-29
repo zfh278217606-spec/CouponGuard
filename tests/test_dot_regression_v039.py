@@ -23,9 +23,13 @@ import silkscreen  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TODAY = datetime.date(2026, 12, 29)
+# v0.44 预期更新（dot 回归）：捷配绿/黄须拼版/板材/已用张数/
+# 会员状态声明齐全，基座补齐字段，断言不变。
 FULL_JIEPEI = {"layers": 2, "order_amount_cny": 226, "quantity": 5,
                "board_category": "normal", "expiry_date": "2027-12-31",
-               "width_mm": 400, "height_mm": 100}
+               "width_mm": 400, "height_mm": 100,
+               "panelization": False, "material": "FR4",
+               "coupons_used_this_month": 0, "enterprise": False}
 
 
 def _by_id(findings):
