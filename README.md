@@ -110,17 +110,30 @@ voucher_void > surcharge > unknown 消解；未决冲突该规则降 ⚪ 灰灯�
 > 需要一份嘉立创 EDA 专业版真实导出的工程，核对板框 path 形状、
 > 层数计数、ATTR 键名等字段在真实文件中的实际形态。
 
-## 测试案例
+## 安装与复现
 
-| 案例 | 输入 | 期望结论 |
-| --- | --- | --- |
-| 正常板 | `examples/normal.json` | 🟢 全绿，免费范围内 |
-| 0.4mm BGA 板 | `examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费自付 |
-| 超尺寸黑板 | `examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费 |
-| 合成 .eprj3 工程 | `tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认 |
+环境要求：Python 3.11+（用到标准库 `tomllib`），零第三方依赖，
+无需 pip 安装任何包。
 
 ```bash
-python3 -m pytest tests -q
+git clone https://github.com/zfh278217606-spec/CouponGuard.git
+cd CouponGuard
+python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退出码 0
+```
+
+## 测试案例
+
+| 案例 | 运行命令 | 预期结果 |
+| --- | --- | --- |
+| 正常板 | `python3 couponguard.py examples/normal.json` | 🟢 全绿，免费范围内，退出码 0 |
+| 0.4mm BGA 板 | `python3 couponguard.py examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费自付，退出码 1 |
+| 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费，退出码 1 |
+| 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
+
+全套自动化测试（48 个，含规则引擎、ERC、电源、解析器）：
+
+```bash
+python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
 ```
 
 ## 验收表
