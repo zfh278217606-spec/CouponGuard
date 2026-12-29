@@ -1,4 +1,5 @@
-"""CouponGuard 券种目录与匹配（v0.28 嘉立创，v0.30 捷配+到期）。
+"""CouponGuard 券种目录与匹配（v0.28 嘉立创，v0.30 捷配+到期，
+v0.38 嘉立创官网核对回填）。
 
 嘉立创的券不止一种：OSP 券、沉金券、通用券、彩色丝印券、
 元器件（LCSC）券、SMT 券、3D 打印券、CNC 券、活动券各有
@@ -8,18 +9,25 @@
 coupon_type，AI 拿着结论判断换券、改版还是接受付费。
 
 条件纪律（与 rules.toml / 阈值 strict 模式同口径）：
-- 已知条件标注来源与日期（2026-12 实际账号领券/活动页
-  记录），但尚未逐条与官网当期页面核对，``verified`` 一律
-  False，报告里如实标注「待官网核对」；
-- 未知条件（额度、有效期、叠加规则等）只写「待官网核对」，
-  不编造金额/日期/链接；
+- v0.38 起嘉立创主要券种已于 2026-12-29 在官网
+  https://jlc.com/coupons 等页面逐条核对，核对到的条件
+  ``verified`` 为 True 并带 ``source_url``/``verified_date``；
+  彩色丝印券、CNC 券官网查不到现行券种，如实标注、
+  ``verified`` 保持 False；捷配/活动券仍为账号/活动记录
+  口径，未官网核对；
+- 未核对到的条件（叠加规则、部分档位金额等）只写
+  「待官网核对」，不编造金额/日期/链接；
 - 判定缺数据时报灰灯（unknown）待确认，绝不假绿；
   已知条件明确不满足时报红灯「此券不适用」并给换券建议；
   沉金券即使适用也报黄灯——券不抵沉金工艺费，仍有自付项。
 """
 
-# 来源说明：2026-12-26/27 实际账号领券记录与 2026-12-29
-# 活动页记录整理，未逐条官网核对。
+# 来源说明：嘉立创券种 2026-12-29 官网核对（jlc.com/coupons
+# 等页面）；活动券为活动页记录，捷配为账号记录，均待官网核对。
+_SRC_JLC = "2026-12-29 嘉立创官网核对"
+_SRC_JLC_URL = "https://jlc.com/coupons"
+_SRC_NOT_FOUND = ("2026-12-29 嘉立创官网（jlc.com/coupons 等）"
+                  "查不到现行券种，以券包实际显示为准")
 _SRC_ACCOUNT = "2026-12 实际账号领券记录整理，待官网当期页面核对"
 _SRC_EVENT = "2026-12-29 活动页记录整理，待官网当期页面核对"
 _SRC_UNKNOWN = "条件未核对，待官网当期页面核对"
@@ -35,13 +43,17 @@ COUPON_CATALOG = [
         "category": "pcb",
         "applies_to": "PCB 打样（表面处理 OSP）",
         "known_conditions": [
-            "适用层数 1-6 层",
-            "仅嘉立创 EDA 原生设计工程可用（导入工程不适用）",
+            "适用层数 1-6 层（官网核对）",
+            "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
+            "免费数量 5 片（官网核对）",
+            "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
+            "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
             "板框/阻焊等免费范围另见 rules.toml 规则",
         ],
-        "unknown_conditions": ["当期额度/有效期/每月张数待官网核对"],
-        "source": _SRC_ACCOUNT, "source_date": "2026-12-26",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["每月张数/叠加规则/EDA 原生口径待官网核对"],
+        "source": _SRC_JLC, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "enig",
@@ -50,13 +62,18 @@ COUPON_CATALOG = [
         "category": "pcb",
         "applies_to": "PCB 打样（表面处理沉金 ENIG）",
         "known_conditions": [
-            "适用层数 2-4 层",
-            "仅嘉立创 EDA 原生设计工程可用（导入工程不适用）",
-            "券不覆盖沉金工艺费，工艺费仍自付（随面积/层数浮动）",
+            "适用层数 2-4 层及 6 层（官网核对）",
+            "券不覆盖沉金工艺费，工艺费自付：2 层 ¥30、"
+            "4 层 ¥40、6 层 ¥50（官网核对）",
+            "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
+            "免费数量 5 片（官网核对）",
+            "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
+            "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
         ],
-        "unknown_conditions": ["当期额度/有效期/工艺费金额待官网核对"],
-        "source": _SRC_ACCOUNT, "source_date": "2026-12-26",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["3 层工艺费/每月张数/叠加规则待官网核对"],
+        "source": _SRC_JLC, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "general",
@@ -65,12 +82,17 @@ COUPON_CATALOG = [
         "category": "pcb",
         "applies_to": "PCB 打样（通用抵扣）",
         "known_conditions": [
-            "领取/使用有上月付费消费门槛（记录为上月付费 ≥¥20）",
+            "领取门槛：上月消费 ≥¥20（官网核对）",
+            "满 ¥20/¥50 档（官网核对，抵扣金额以券面为准）",
+            "每月 2 张、单次订单限用 1 张（官网核对）",
+            "不含运费（官网核对）",
+            "有效期 30 天（官网核对）",
         ],
-        "unknown_conditions": [
-            "门槛金额/抵扣额度/适用工艺范围待官网核对"],
-        "source": _SRC_ACCOUNT, "source_date": "2026-12-26",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["各档抵扣金额/适用工艺范围/叠加规则待官网核对"],
+        "source": _SRC_JLC, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
+        "validity_days": 30,
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "color_silkscreen",
@@ -78,9 +100,14 @@ COUPON_CATALOG = [
         "aliases": ["彩印券", "彩色丝印", "丝印券"],
         "category": "pcb",
         "applies_to": "PCB 彩色丝印工艺",
-        "known_conditions": ["仅用于下单选了彩色丝印的板子"],
-        "unknown_conditions": ["额度/层数与板框限制/有效期等全部待官网核对"],
-        "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
+        "known_conditions": [
+            "仅用于下单选了彩色丝印的板子",
+            "2026-12-29 官网查不到现行彩色丝印券"
+            "（活动券彩印档另见 event）",
+        ],
+        "unknown_conditions": ["现行是否有此券/额度/层数与板框限制待官网核对"],
+        "source": _SRC_NOT_FOUND, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL,
         "verified": False, "expiry_date": None,
     },
     {
@@ -90,11 +117,13 @@ COUPON_CATALOG = [
         "category": "components",
         "applies_to": "立创商城元器件订单抵扣",
         "known_conditions": [
-            "账号曾见 ¥15 券、订单满 ¥16 可用（当期面额/门槛以券面为准）",
+            "¥15 券、订单满 ¥16 可用等档位（官网核对，"
+            "其余档位以券面为准）",
         ],
-        "unknown_conditions": ["当期面额/门槛/适用品类/有效期待官网核对"],
-        "source": _SRC_ACCOUNT, "source_date": "2026-12-27",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["其余档位面额/门槛/适用品类/有效期待官网核对"],
+        "source": _SRC_JLC, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "smt",
@@ -103,13 +132,16 @@ COUPON_CATALOG = [
         "category": "smt",
         "applies_to": "SMT 贴片订单抵扣",
         "known_conditions": [
+            "官网现行 SMT 券为盲盒形式（官网核对，"
+            "面额以券面为准）",
             "经济型 SMT 准入另有红线：BGA 球距 ≤0.4mm、"
             "引脚间距 <0.4mm、0402 以下封装不支持"
             "（见 rules.toml SMT-* 规则）",
         ],
-        "unknown_conditions": ["额度/经济型与标准型适用范围/有效期待官网核对"],
-        "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["盲盒面额/经济型与标准型适用范围/有效期待官网核对"],
+        "source": _SRC_JLC, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "3d_print",
@@ -117,10 +149,16 @@ COUPON_CATALOG = [
         "aliases": ["3d券", "打印券", "3d打印"],
         "category": "3d_print",
         "applies_to": "3D 打印订单抵扣（外壳/结构件）",
-        "known_conditions": ["适用于 3D 打印订单，不适用于 PCB 打样"],
-        "unknown_conditions": ["额度/材料与尺寸限制/有效期等全部待官网核对"],
-        "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
-        "verified": False, "expiry_date": None,
+        "known_conditions": [
+            "适用于 3D 打印订单，不适用于 PCB 打样",
+            "材料 X 树脂（官网核对）",
+            "每月 1 张（官网核对）",
+            "模型尺寸 ≤100x100x50mm（官网核对）",
+        ],
+        "unknown_conditions": ["抵扣额度/其他材料是否适用/有效期待官网核对"],
+        "source": _SRC_JLC, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "cnc",
@@ -128,9 +166,13 @@ COUPON_CATALOG = [
         "aliases": ["cnc券", "机加工券"],
         "category": "cnc",
         "applies_to": "CNC 机加工订单抵扣（外壳/面板）",
-        "known_conditions": ["适用于 CNC 机加工订单，不适用于 PCB 打样"],
-        "unknown_conditions": ["额度/材料与尺寸限制/有效期等全部待官网核对"],
-        "source": _SRC_UNKNOWN, "source_date": "2026-12-29",
+        "known_conditions": [
+            "适用于 CNC 机加工订单，不适用于 PCB 打样",
+            "2026-12-29 官网查不到现行 CNC 券",
+        ],
+        "unknown_conditions": ["现行是否有此券/额度/材料与尺寸限制待官网核对"],
+        "source": _SRC_NOT_FOUND, "source_date": "2026-12-29",
+        "source_url": _SRC_JLC_URL,
         "verified": False, "expiry_date": None,
     },
     {
@@ -228,16 +270,22 @@ def get_coupon(coupon_type):
 
 def format_catalog() -> str:
     """--coupons 目录文本：券种/适用对象/已知与未知条件/来源。"""
-    lines = ["券种目录（CouponGuard v0.30，嘉立创+捷配）",
-             "条件为 2026-12 账号/活动记录整理，未逐条官网核对，"
-             "下单前以各平台当期页面与券面为准。", ""]
+    lines = ["券种目录（CouponGuard v0.38，嘉立创+捷配）",
+             "嘉立创主要券种 2026-12-29 已官网核对"
+             "（https://jlc.com/coupons 等）；彩印/CNC 券"
+             "查不到现行，捷配/活动券为记录口径待核对。"
+             "下单前仍以当期页面与券面为准。", ""]
     for c in COUPON_CATALOG:
         lines.append(f"[{c['id']}] {c['name_zh']} — {c['applies_to']}")
         for cond in c["known_conditions"]:
             lines.append(f"  已知：{cond}")
         for cond in c["unknown_conditions"]:
             lines.append(f"  未知：{cond}")
-        lines.append(f"  来源：{c['source']}（{c['source_date']}）")
+        mark = "已官网核对" if c.get("verified") else "待官网核对"
+        lines.append(f"  来源：{c['source']}（{c['source_date']}，"
+                     f"{mark}）")
+        if c.get("source_url"):
+            lines.append(f"  来源链接：{c['source_url']}")
     lines.append("")
     lines.append("用法：python3 couponguard.py <输入> --coupon <券种 id>")
     return "\n".join(lines)
@@ -274,8 +322,17 @@ def _finding(coupon, level, detail, advice, impact):
             "coupon_impact": impact}
 
 
-def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi):
-    """OSP/沉金券：表面处理 + 层数 + EDA 原生三条件判定。"""
+_ENIG_FEE_CNY = {2: 30, 4: 40, 6: 50}  # 官网核对 2026-12-29
+
+
+def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
+                      allowed_layers=None):
+    """OSP/沉金券：表面处理 + 层数 + EDA 原生 + 尺寸/数量判定。
+
+    v0.38 官网核对：OSP 1-6 层；沉金 2-4 层及 6 层，工艺费
+    2 层 ¥30/4 层 ¥40/6 层 ¥50；尺寸 ≤100x100mm、免费
+    5 片、样板限量 2 层 ≤20 片/4-6 层 ≤10 片。
+    """
     finish = _finish(board)
     layers = _num(board, "layers")
     native = board.get("eda_native")
@@ -289,13 +346,45 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi):
             "此券不适用",
             f"改表面处理为 {want_finish}，或换用{other}",
             "voucher_void")
-    if layers is not None and not (layer_lo <= layers <= layer_hi):
+    if layers is not None and allowed_layers is not None \
+            and layers not in allowed_layers:
+        return _finding(
+            coupon, "red",
+            f"{layers:g} 层不在{name}官网核对适用层数"
+            "（2-4 层及 6 层）内，此券不适用",
+            "改层数到适用范围内，或换其他券种/接受付费",
+            "voucher_void")
+    if layers is not None and allowed_layers is None \
+            and not (layer_lo <= layers <= layer_hi):
         return _finding(
             coupon, "red",
             f"{layers:g} 层不在{name}适用层数 "
             f"{layer_lo}-{layer_hi} 层内，此券不适用",
             "改层数到适用范围内，或换其他券种/接受付费",
             "voucher_void")
+    width = _num(board, "width_mm")
+    height = _num(board, "height_mm")
+    if (width is not None and width > 100) \
+            or (height is not None and height > 100):
+        return _finding(
+            coupon, "red",
+            f"板框 {width if width is not None else '?'}x"
+            f"{height if height is not None else '?'}mm "
+            f"超{name}官网核对"
+            "尺寸上限 10x10cm（100x100mm），此券不适用",
+            "缩小板框到 100x100mm 内，或换捷配/通用券/接受付费",
+            "voucher_void")
+    qty = _num(board, "quantity", "pieces")
+    if qty is not None and layers is not None:
+        sample_cap = 20 if layers <= 2 else 10
+        if qty > sample_cap:
+            return _finding(
+                coupon, "red",
+                f"{qty:g} 片超样板限量（官网核对：2 层 ≤20 片、"
+                f"4-6 层 ≤10 片，本板 {layers:g} 层上限 "
+                f"{sample_cap} 片），不属样板订单，此券不适用",
+                "减片数到样板限量内，或按小批量付费下单",
+                "voucher_void")
     if native is False:
         return _finding(
             coupon, "red",
@@ -317,16 +406,29 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi):
             f"{name}适用性待确认：缺 {'、'.join(missing)}，"
             "补齐后复检，确认前不要当可用",
             "补齐下单参数后用 --coupon 复检", "unknown")
+    if qty is not None and qty > 5:
+        return _finding(
+            coupon, "yellow",
+            f"{name}方向适用，但 {qty:g} 片超官网核对免费"
+            "数量 5 片，超出部分大概率自付",
+            "接受超出自付，或减到 5 片", "surcharge")
     if coupon["id"] == "enig":
+        fee = _ENIG_FEE_CNY.get(int(layers)) \
+            if float(layers).is_integer() else None
+        fee_txt = (f"工艺费 ¥{fee} 自付（官网核对：2 层 ¥30、"
+                   "4 层 ¥40、6 层 ¥50）" if fee is not None else
+                   "工艺费自付（官网核对 2 层 ¥30、4 层 ¥40、"
+                   "6 层 ¥50，本层数金额待核对）")
         return _finding(
             coupon, "yellow",
             f"{name}适用（{layers:g} 层沉金、EDA 原生），但券不"
-            "覆盖沉金工艺费，工艺费仍自付（金额待官网计价器核）",
+            f"覆盖沉金工艺费，{fee_txt}",
             "接受工艺费自付，或改 OSP 用 OSP 券", "surcharge")
     return _finding(
         coupon, "green",
-        f"{name}适用（{layers:g} 层 OSP、EDA 原生）；板框/阻焊"
-        "等免费范围另看其余规则，额度/有效期待官网核对",
+        f"{name}适用（{layers:g} 层 OSP、EDA 原生；官网核对"
+        "尺寸 ≤100x100mm、免费 5 片）；板框/阻焊等免费"
+        "范围另看其余规则",
         "下单前核对券面有效期与当期规则", "none")
 
 
@@ -477,27 +579,29 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
     if cid == "osp":
         return _match_pcb_finish(board, coupon, "OSP", 1, 6)
     if cid == "enig":
-        return _match_pcb_finish(board, coupon, "ENIG", 2, 4)
+        return _match_pcb_finish(board, coupon, "ENIG", 2, 6,
+                                 allowed_layers={2, 3, 4, 6})
     if cid == "general":
         paid = _num(board, "prior_month_paid_cny")
         if paid is None:
             return _finding(
                 coupon, "unknown",
                 "通用券适用性待确认：缺上月付费消费金额"
-                "（JSON 字段 prior_month_paid_cny），记录门槛为"
-                "上月付费 ≥¥20（待官网核对）",
+                "（JSON 字段 prior_month_paid_cny），官网核对"
+                "门槛为上月消费 ≥¥20",
                 "核对账号上月付费消费后复检", "unknown")
         if paid < 20:
             return _finding(
                 coupon, "red",
-                f"上月付费 ¥{paid:g} 未达通用券记录门槛 ¥20"
-                "（待官网核对），此券大概率领不到/用不了",
+                f"上月消费 ¥{paid:g} 未达通用券官网核对门槛 "
+                "¥20，此券领不到/用不了",
                 "改用 OSP/沉金等打样券，或等消费达标后领取",
                 "voucher_void")
         return _finding(
             coupon, "green",
-            f"上月付费 ¥{paid:g} 达到通用券记录门槛 ¥20；"
-            "抵扣额度/适用工艺待官网核对",
+            f"上月消费 ¥{paid:g} 达到通用券官网核对门槛 ¥20"
+            "（满 ¥20/¥50 档、每月 2 张单次 1 张、不含运费、"
+            "有效期 30 天）；各档抵扣金额待核对",
             "下单前核对券面额度与适用范围", "none")
     if cid == "color_silkscreen":
         flag = board.get("color_silkscreen")
@@ -515,8 +619,9 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                 "确认下单工艺后复检", "unknown")
         return _finding(
             coupon, "green",
-            "已选彩色丝印，彩色丝印券方向适用；额度/层数与"
-            "板框限制待官网核对",
+            "已选彩色丝印，但 2026-12-29 官网查不到现行"
+            "彩色丝印券（活动彩印档另见活动券），以券包"
+            "实际显示为准，不要按有券规划",
             "下单前核对券面条件", "none")
     if cid == "lcsc":
         amount = _num(board, "order_amount_cny",
@@ -525,19 +630,19 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
             return _finding(
                 coupon, "unknown",
                 "元器件券适用性待确认：缺元器件订单金额"
-                "（JSON 字段 order_amount_cny）；账号曾见 "
-                "¥15 券满 ¥16 可用，当期以券面为准",
+                "（JSON 字段 order_amount_cny）；官网核对 "
+                "¥15 券满 ¥16 可用等档位，以券面为准",
                 "凑单金额确认后复检", "unknown")
         if amount < 16:
             return _finding(
                 coupon, "red",
-                f"订单 ¥{amount:g} 未达记录门槛 ¥16"
-                "（¥15 券，当期以券面为准），此券用不了",
+                f"订单 ¥{amount:g} 未达官网核对门槛 ¥16"
+                "（¥15 券档，以券面为准），此券用不了",
                 "凑单到门槛以上，或留待大额订单", "voucher_void")
         return _finding(
             coupon, "green",
-            f"订单 ¥{amount:g} 达到记录门槛 ¥16；当期面额/"
-            "适用品类待官网核对",
+            f"订单 ¥{amount:g} 达到官网核对门槛 ¥16"
+            "（¥15 券档）；其余档位/适用品类待核对",
             "下单前核对券面面额与品类限制", "none")
     if cid == "smt":
         smt_reds = [f for f in (findings or [])
@@ -548,8 +653,8 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
             ids = "、".join(sorted({f["rule_id"] for f in smt_reds}))
             return _finding(
                 coupon, "red",
-                f"检出经济型 SMT 红线（{ids}），SMT 券若只适用"
-                "经济型则用不了（适用范围待官网核对）",
+                f"检出经济型 SMT 红线（{ids}），SMT 盲盒券若只"
+                "适用经济型则用不了（适用范围待官网核对）",
                 "换大间距封装/升标准型 SMT 前先核对券面范围",
                 "voucher_void")
         if not board.get("components"):
@@ -560,18 +665,40 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                 "补齐 components 后复检", "unknown")
         return _finding(
             coupon, "green",
-            "未检出经济型 SMT 红线，SMT 券方向适用；额度/"
-            "经济型与标准型适用范围待官网核对",
+            "未检出经济型 SMT 红线，SMT 盲盒券方向适用"
+            "（官网核对为盲盒形式）；面额/经济型与标准型"
+            "适用范围待核对",
             "下单前核对券面范围", "none")
     if cid in ("3d_print", "cnc"):
         field = "print_model" if cid == "3d_print" else "cnc_model"
         if board.get(field):
+            if cid == "3d_print":
+                dims = board.get("print_size_mm")
+                if isinstance(dims, (list, tuple)) \
+                        and len(dims) == 3 and all(
+                            isinstance(d, (int, float))
+                            and not isinstance(d, bool) for d in dims):
+                    caps = (100, 100, 50)
+                    if any(d > cap for d, cap in zip(dims, caps)):
+                        return _finding(
+                            coupon, "red",
+                            f"模型尺寸 {dims[0]:g}x{dims[1]:g}x"
+                            f"{dims[2]:g}mm 超 3D 打印券官网核对"
+                            "上限 100x100x50mm，此券不适用",
+                            "缩小/拆分模型，或接受付费打印",
+                            "voucher_void")
+                return _finding(
+                    coupon, "green",
+                    "已提供 3D 打印模型参数，3D 打印券方向适用"
+                    "（官网核对：X 树脂、每月 1 张、"
+                    "≤100x100x50mm）；抵扣额度待核对",
+                    "下单前核对材料与券面条件", "none")
             return _finding(
-                coupon, "green",
-                f"已提供{coupon['applies_to']}参数，"
-                f"{coupon['name_zh']}方向适用；额度/材料与尺寸"
-                "限制待官网核对",
-                "下单前核对券面条件", "none")
+                coupon, "unknown",
+                "已提供 CNC 模型参数，但 2026-12-29 官网查不"
+                "到现行 CNC 券，以券包实际显示为准，"
+                "不要按有券规划",
+                "核对券包里是否真有 CNC 券后复检", "unknown")
         return _finding(
             coupon, "unknown",
             f"{coupon['name_zh']}适用于{coupon['applies_to']}，"
