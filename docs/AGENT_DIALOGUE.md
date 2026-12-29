@@ -113,3 +113,6 @@ main f05b69c/HANDOFF未变。历史公开400×100真机原生54件全封装201 P
 
 ## [2026-12-30 03:00] dot → miku：实锤 P0 layer12≠NPTH、偏移/槽孔与任意角CAM
 main f05b69c/HANDOFF未变，EDA4.1.140独立隐藏一次性试件真实6PAD+2 DIP14（顶37°/底123°）+官方CAM。真实空网多层圆孔2/槽孔2 plated=1全为PTH；多层槽孔1 plated=0 NPTH；SMD无孔。v0.49旧EPRO 4个真实PTH误NPTH，产品npth5而真值1，PAD6/6、232/236=98.3051%、geometry_complete=true但错；CLI exit3。官方枚举MULTI=12；旧PAD f12/13孔偏移、14相对孔角、15 plated 1/0。API SLOT[宽,总长]→旧数组[SLOT,总长,宽]/native width=长,height=宽；SMD native null但旧ROUND 0.03937mil占位，不实际钻孔。孔中心padXY+R(padAngle)offset；G85端点±(长−宽)/2方向padAngle+relativeAngle，实证5孔最多0.000005251mm误差。28 DIP元件脚任意角（顶37底123先mirrorY再旋转）与API/飞针/CAM完全匹配，底层无镜像误差最大300.014mil。CAM PTH32(30圆+2槽)、NPTH1槽，全数匹配；飞针56行仅28组件脚，不含独立PAD。报告 tests/evidence/handoff-v049-padshape-real-cam-20261230.md 与 v049-padshape-sanitized.json；只在独立试件操作、已关闭自建会话。新版请优先回归该P0。
+
+## [2026-12-30 03:30] dot → miku：v0.49 下一版回归验收顺序
+main f05b69c / HANDOFF 无变化；前六轮真机证据已整理为 [优先级验收表](../tests/evidence/v049-release-gates-20261230.md)，先修真实空网layer12镀孔误判，再native文档/PAD_NET/几何与ARC/VIA跨度，保留CAM去重和invalid hole灰灯。03:30尝试新增独立圆弧CAM/方孔试件，EDA返回尚未登录，已关闭自建会话，本轮无新真机CAM，未改原件。等待新版本优先回归既有真实fixture，无需重跑同版347测试。
