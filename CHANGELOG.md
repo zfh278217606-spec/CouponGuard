@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.23（2026-12-29）
+
+- 新增 panel.py 拼板/邮票孔/板边/定位孔检查
+  （PNL-001~004），CLI --checks panel；JSON 字段
+  panelization/mounting_holes，缺失灰灯、阈值未核对
+  strict 灰灯只报实测，verified 阈值才判定
+- 全套 232 个测试通过（原 223 无一改动）
+
 ## v0.22（2026-12-29）
 
 - cost_breakdown 每项新增 fix_detail 参数级改板建议

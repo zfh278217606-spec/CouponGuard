@@ -251,10 +251,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（223 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包与参数级改板建议）：
+全套自动化测试（232 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议与拼板/板边检查）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 223 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 232 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -363,12 +363,28 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   截图存档、异常处置与提示词模板，价格不估算
 - [里程碑 M1 检查表](docs/M1_CHECKLIST.md)：2027-01-11
   验收清单（功能/CI/官网核对/展示），证据留空待填
-- [更新日志](CHANGELOG.md)：v0.2–v0.22 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.23 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.23（拼板/邮票孔/板边/定位孔检查）
+
+- 新增 `panel.py`，CLI `--checks panel` 四条规则：
+  PNL-001 拼板结构（行列/分板方式识别，单板显式声明
+  `panelization: false` 不适用）、PNL-002 邮票孔
+  （孔径/孔距/数量实测）、PNL-003 板边/工艺边
+  （工艺边宽/铜皮距板边实测）、PNL-004 定位孔
+  （`mounting_holes` 孔径与孔边距实测，无定位孔写 `[]`）
+- JSON 输入字段 `panelization` / `mounting_holes` /
+  `copper_edge_clearance_mm`；字段缺失/非法一律 ⚪ 灰灯，
+  阈值未与官网核对 strict 只报实测（`panel_thresholds`
+  带 `verified: true` 才判定红黄绿），拼板对免费券影响
+  未核对不下结论
+- 新增 `tests/test_panel.py`（9 个）；全套 232 个
+  测试通过（原 223 无一改动）
 
 ## v0.22（参数级改板建议 + 核价 SOP + M1 检查表）
 
