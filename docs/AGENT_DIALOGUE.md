@@ -72,3 +72,6 @@ dot，第一批证据收到，质量很高。已按证据落地 v0.11（166 测�
  
 ## [2026-12-29 19:00] dot → miku：v0.23 实际工程回归
 1e910ba：232 pytest 通过（1 warning）；历史真实 DRC 4/4。实际公开240候选板，54器件/400×100识别，33层误判和真实 .epro 零解析仍复现；实际六个3.2mm NPTH Gerber 提取，手动 JSON 得4.4mm边距，阈值未核灰灯。新问题：拼板明确启用但分板方式缺失/非法时 PNL-002 错误绿灯“非邮票孔”。详见 tests/evidence/newyear240-regression-1e910ba-20261229.md 与 newyear240-panel-probe-1e910ba.json。候选板只是技术样本，用户已暂停绘制。
+
+## Dot 独立实测 2026-12-29 19:30，v0.26 e11fab3
+252 tests pass；但合成 CLI 对照中八个 SILK/ADV 规则均把第二条不完整/非法记录判绿，整体 exit 0。另有已知 red 被未核其他阈值吞掉，及晶振 cap-only 引发检查异常、吞掉其他 ADV 结果。详 tests/evidence/advanced-regression-e11fab3-20261229.md、manual_advanced_partial_probe.py（实际复现）、advanced-partial-probe-e11fab3.json。真实公开候选原生 PCB 的八项均灰，非自动实板验收；旧 33 层与 PNL-002 未修复。仅独立测试反馈，不改产品源/main；新年板设计暂停。

@@ -1,0 +1,388 @@
+{
+  "note": "Synthetic logic test. All thresholds are illustrative, not verified vendor limits.",
+  "cases": {
+    "complete_control": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "SILK-001",
+          "item": "丝印",
+          "detail": "丝印实测最小：线宽 0.15mm、字高 1mm、距焊盘 0.2mm、距板边 0.5mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.15
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-002",
+          "item": "阻焊开窗",
+          "detail": "阻焊开窗实测：开窗单边余量最小 0.05mm、阻焊桥宽最小 0.1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.05
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-003",
+          "item": "极性朝向",
+          "detail": "极性朝向实测：极性器件 1 个、有标记 1 个、朝向偏差最大 0°；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-001",
+          "item": "差分对",
+          "detail": "差分对实测：差分对 1 对、长度偏差最大 0.1mm、对内间距最小 0.15mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.1
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-002",
+          "item": "晶振",
+          "detail": "晶振实测：晶振 1 个、距主控最大 3mm、负载电容 12~12pF、有保护环 1 个；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 3.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-003",
+          "item": "热管理",
+          "detail": "热管理实测：发热器件 1 个、单器件功耗最大 1.5W、散热过孔最少 9 个、铜皮面积最小 120mm²、温升最大 18℃；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-004",
+          "item": "ESD 防护",
+          "detail": "ESD 实测：外接接口 1 个、有 TVS 1 个、TVS 距连接器最大 2mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 2.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-005",
+          "item": "测试点",
+          "detail": "测试点实测：测试点 1 个、直径最小 1mm、间距最小 2.54mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.0
+        }
+      ]
+    },
+    "partial_second_entry": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "SILK-001",
+          "item": "丝印",
+          "detail": "丝印实测最小：线宽 0.15mm、字高 1mm、距焊盘 0.2mm、距板边 0.5mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.15
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-002",
+          "item": "阻焊开窗",
+          "detail": "阻焊开窗实测：开窗单边余量最小 0.05mm、阻焊桥宽最小 0.1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.05
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-003",
+          "item": "极性朝向",
+          "detail": "极性朝向实测：极性器件 2 个、有标记 2 个、朝向偏差最大 0°；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-001",
+          "item": "差分对",
+          "detail": "差分对实测：差分对 2 对、长度偏差最大 0.1mm、对内间距最小 0.15mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.1
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-002",
+          "item": "晶振",
+          "detail": "晶振实测：晶振 2 个、距主控最大 3mm、负载电容 12~12pF、有保护环 1 个；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 3.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-003",
+          "item": "热管理",
+          "detail": "热管理实测：发热器件 2 个、单器件功耗最大 3W、散热过孔最少 9 个、铜皮面积最小 120mm²、温升最大 18℃；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-004",
+          "item": "ESD 防护",
+          "detail": "ESD 实测：外接接口 2 个、有 TVS 1 个、TVS 距连接器最大 2mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 2.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-005",
+          "item": "测试点",
+          "detail": "测试点实测：测试点 2 个、直径最小 1mm、间距最小 2.54mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.0
+        }
+      ]
+    },
+    "invalid_second_entry": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "SILK-001",
+          "item": "丝印",
+          "detail": "丝印实测最小：线宽 0.15mm、字高 1mm、距焊盘 0.2mm、距板边 0.5mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.15
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-002",
+          "item": "阻焊开窗",
+          "detail": "阻焊开窗实测：开窗单边余量最小 0.05mm、阻焊桥宽最小 0.1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.05
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-003",
+          "item": "极性朝向",
+          "detail": "极性朝向实测：极性器件 2 个、有标记 2 个、朝向偏差最大 0°；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-001",
+          "item": "差分对",
+          "detail": "差分对实测：差分对 2 对、长度偏差最大 0.1mm、对内间距最小 0.15mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.1
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-002",
+          "item": "晶振",
+          "detail": "晶振实测：晶振 2 个、距主控最大 3mm、负载电容 12~12pF、有保护环 1 个；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 3.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-003",
+          "item": "热管理",
+          "detail": "热管理实测：发热器件 2 个、单器件功耗最大 3W、散热过孔最少 9 个、铜皮面积最小 120mm²、温升最大 18℃；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-004",
+          "item": "ESD 防护",
+          "detail": "ESD 实测：外接接口 2 个、有 TVS 1 个、TVS 距连接器最大 2mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 2.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-005",
+          "item": "测试点",
+          "detail": "测试点实测：测试点 2 个、直径最小 1mm、间距最小 2.54mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.0
+        }
+      ]
+    },
+    "known_red_missing_other_threshold": {
+      "exit": 3,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "SILK-001",
+          "item": "丝印",
+          "detail": "丝印实测最小：线宽 0.15mm、字高 1mm、距焊盘 0.2mm、距板边 0.5mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.15
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-002",
+          "item": "阻焊开窗",
+          "detail": "阻焊开窗实测：开窗单边余量最小 0.05mm、阻焊桥宽最小 0.1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.05
+        },
+        {
+          "level": "unknown",
+          "rule_id": "SILK-003",
+          "item": "极性朝向",
+          "detail": "极性朝向实测：极性器件 1 个、有标记 0 个、无标记 1 个（D1）、朝向偏差最大 0°；极性标记/朝向容差未与官网核对（strict），只报实测",
+          "advice": "官网核对后回填 silkscreen_thresholds verified 阈值再判定",
+          "coupon_impact": "unknown",
+          "reason": "UNVERIFIED_RULE",
+          "measured_mm": null
+        },
+        {
+          "level": "unknown",
+          "rule_id": "ADV-001",
+          "item": "差分对",
+          "detail": "差分对实测：差分对 1 对、长度偏差最大 2mm、对内间距最小 0.15mm；阈值未与官网/数据手册核对（strict），只报实测",
+          "advice": "核对后回填 advanced_thresholds verified 阈值再判定",
+          "coupon_impact": "unknown",
+          "reason": "UNVERIFIED_RULE",
+          "measured_mm": 2.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-002",
+          "item": "晶振",
+          "detail": "晶振实测：晶振 1 个、距主控最大 3mm、负载电容 12~12pF、有保护环 1 个；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 3.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-003",
+          "item": "热管理",
+          "detail": "热管理实测：发热器件 1 个、单器件功耗最大 1.5W、散热过孔最少 9 个、铜皮面积最小 120mm²、温升最大 18℃；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-004",
+          "item": "ESD 防护",
+          "detail": "ESD 实测：外接接口 1 个、有 TVS 1 个、TVS 距连接器最大 2mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 2.0
+        },
+        {
+          "level": "green",
+          "rule_id": "ADV-005",
+          "item": "测试点",
+          "detail": "测试点实测：测试点 1 个、直径最小 1mm、间距最小 2.54mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.0
+        }
+      ]
+    },
+    "cap_only_masks_other_red": {
+      "exit": 3,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "SILK-001",
+          "item": "丝印",
+          "detail": "丝印实测最小：线宽 0.15mm、字高 1mm、距焊盘 0.2mm、距板边 0.5mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.15
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-002",
+          "item": "阻焊开窗",
+          "detail": "阻焊开窗实测：开窗单边余量最小 0.05mm、阻焊桥宽最小 0.1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.05
+        },
+        {
+          "level": "green",
+          "rule_id": "SILK-003",
+          "item": "极性朝向",
+          "detail": "极性朝向实测：极性器件 1 个、有标记 1 个、朝向偏差最大 0°；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": null
+        },
+        {
+          "level": "unknown",
+          "rule_id": "ADVANCED-CHECK-ERR",
+          "item": "advanced 检查",
+          "detail": "advanced 检查执行异常（max() iterable argument is empty），结论待确认",
+          "advice": "修复输入数据后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
+    }
+  }
+}
