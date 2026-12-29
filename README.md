@@ -342,12 +342,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [安全复审（二轮）](docs/SECURITY_REVIEW.md)：必修项
   S2-01~S2-04 实测复现→修复→回归测试对照表、已有防护
   复核结论、残余风险与下一轮触发条件
-- [更新日志](CHANGELOG.md)：v0.2–v0.18 逐版条目
+- [隐私说明](PRIVACY.md)：工程文件只在本机解析、不上传、
+  无遥测，逐项对照代码核实，未实现标规划
+- [立项审核跟进](docs/APPROVAL_FOLLOWUP.md)：审核状态/电话
+  确认话术/红线自查，审核通过前不发社区帖
+- [与副屏联动叙事](docs/CROSS_PROMO.md)：ESP32-P4 副屏
+  底板为真实案例来源，双活动分工与表述边界
+- [更新日志](CHANGELOG.md)：v0.2–v0.19 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.19（隐私说明 + 立项跟进 + 副屏联动）
+
+- **隐私一句话：工程文件只在本机解析，不上传、无遥测、
+  无账号**（[PRIVACY.md](PRIVACY.md) 逐项对照代码核实，
+  未实现的在线更新/统计标规划）
+- 新增 `docs/APPROVAL_FOLLOWUP.md`（立项审核跟进：状态/
+  电话确认话术/红线自查，审核通过前不发社区帖）与
+  `docs/CROSS_PROMO.md`（与 ESP32-P4 副屏联动叙事：
+  真实案例来源、双活动分工、表述边界）
+- 无代码变更；全套 208 个测试通过
 
 ## v0.18（演示数据包 + 安全二轮复审）
 
