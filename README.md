@@ -276,12 +276,38 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 
 ## 文档
 
+- [用户上手与 FAQ](docs/FAQ.md)：安装、四色灯、退出码
+  0/1/2/3、`.epro`/`.epru` 输入、灰灯含义、与官方 DRC
+  关系、MCP 接入（`--allow-root`）、报错排查、信/不信边界
+- [阈值与规则溯源规范](docs/THRESHOLD_TRACEABILITY.md)：
+  rules.toml 来源字段 schema、官网核对记录模板、verified
+  回填流程、未 verified 灰灯纪律
+- [提交倒计时清单](docs/SUBMISSION_COUNTDOWN.md)：
+  2026-12-29 至 2027-02-12 逐周清单、关键路径、三里程碑
+  go/no-go、2027-02-04 内部冻结（春节/提交窗口待核对）
 - [定位与差异化说明](docs/COMPETITOR_DIFF.md)：与官方 DRC /
   下单页计算器 / 同类投板核验工具的盲区对比（竞品列待核对）、
   证据标注 EV-xx、表述边界与待核对清单
 - [演示视频脚本](docs/VIDEO_SCRIPT.md)：9 镜约 2:50 分镜，
   场景→克隆复现→跑检查→定位 Finding→改一处复跑→异常镜头→
   完成情况与限制→话题结尾，命令均为仓库真实命令
+
+## v0.12（文档落地：FAQ + 阈值溯源 + 提交倒计时）
+
+- 新增 `docs/FAQ.md`：用户上手（安装、四色灯、退出码
+  0/1/2/3、`.epro`/`.epru` 输入、灰灯含义、与官方 DRC
+  关系、MCP `--allow-root` 接入、报错排查、信/不信边界）；
+  券规则官方数字未核对处标【待核对】不编造
+- 新增 `docs/THRESHOLD_TRACEABILITY.md`：rules.toml 来源
+  字段 schema（含 verified/verified_date/source_url/
+  source_quote 回填字段）、官网核对记录模板、verified
+  回填流程、未 verified 灰灯纪律；核对记录暂为空，
+  7 条规则与 DFM 阈值、价格均待官网核对
+- 新增 `docs/SUBMISSION_COUNTDOWN.md`：2026-12-29 至
+  2027-02-12 逐周清单、关键路径、三里程碑 go/no-go、
+  2027-02-04 内部冻结建议；春节假期与提交窗口标待核对
+- README 文档索引补齐三份新文档；无代码变更，
+  全套 166 个测试通过
 
 ## v0.11（dot 真机证据修复：DRC 嵌套树 + .epru/.epro 解析）
 
