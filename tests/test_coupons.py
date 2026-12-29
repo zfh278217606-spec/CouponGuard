@@ -21,7 +21,9 @@ def test_catalog_covers_all_coupon_types():
         assert c["name_zh"] and c["applies_to"]
         assert c["known_conditions"] and c["unknown_conditions"]
         assert c["source"] and c["source_date"]
-        assert c["verified"] is False  # 未逐条官网核对，不冒充
+        # v0.38 官网核对后 verified 按券种如实标记，见
+        # test_coupons_verified.py；此处只查字段存在
+        assert isinstance(c["verified"], bool)
         assert any("待官网核对" in u or "待官网" in u
                    for u in c["unknown_conditions"])
 
@@ -56,8 +58,10 @@ def test_enig_applicable_but_surcharge():
     assert "不覆盖沉金工艺费" in f["detail"]
     one_layer = dict(ok, layers=1)
     assert coupons.match_coupon(one_layer, "enig")["level"] == "red"
+    # v0.38 官网核对：沉金券 2-4 层及 6 层适用，6 层黄灯
     six_layer = dict(ok, layers=6)
-    assert coupons.match_coupon(six_layer, "enig")["level"] == "red"
+    f6 = coupons.match_coupon(six_layer, "enig")
+    assert f6["level"] == "yellow" and "¥50" in f6["detail"]
 
 
 def test_general_prior_month_threshold():
