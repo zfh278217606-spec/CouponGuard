@@ -70,6 +70,26 @@ python3 couponguard.py board.json --checks erc   # JSON 可含 components/nets/p
   `--checks` 时相关规则报 ⚪ 灰灯并说明缺什么，绝不假绿；
   I2C 地址与 BQ25640 外围要求待逐器件数据手册核对后定版
 
+DFM 几何检查（v0.7，默认不启用，`--checks dfm`）：
+
+```bash
+python3 couponguard.py board.json --checks dfm   # JSON 可含 holes/pads/mask_openings/fiducials 几何字段
+```
+
+- DFM（`dfm.py`）：DFM-VIP-01 盘中孔孔边距
+  `d_edge=min(x,W-x,y,H-y)-r_hole`、DFM-AR-01 环宽
+  `(D_pad-D_hole)/2-|e|`、DFM-SMB-01 阻焊桥
+  `dist-(r1+o1)-(r2+o2)`、DFM-FID-01 MARK 点直径/板边距/
+  数量对角/开窗四子项；实测 <阈值 🔴、=阈值临界 🟡、>阈值 🟢
+- **阈值纪律**：模块不内置阈值数字。嘉立创当期工艺阈值尚未
+  逐条对官网核对，strict 默认下未核对阈值输出 ⚪
+  `GRAY(UNVERIFIED_RULE)` 只报实测值、阻断绿灯；JSON 输入带
+  `dfm_thresholds`（每条 `verified: true` + 来源）才判定红黄绿
+- 几何字段缺失报 ⚪ 灰灯并带 reason 枚举
+  （`MISSING_HOLE_GEOMETRY`/`MISSING_PAD_DIAMETER`/
+  `MISSING_SOLDER_MASK_OPENING`/`MISSING_FIDUCIAL_DATA`）；
+  当前解析器尚未提取几何字段，工程输入启用时如实灰灯
+
 HTML 报告与费用账单（v0.6，默认不启用）：
 
 ```bash
@@ -150,7 +170,7 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 | 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费，退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
 
-全套自动化测试（66 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单）：
+全套自动化测试（79 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -164,9 +184,31 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [x] 规则引擎化：阈值/文案外置 rules.toml（tomllib 零依赖），冲突消解与损坏降级灰灯
 - [x] ERC + 电源静态校核原型（--checks erc,power，合成 BoardIR 验证，缺字段灰灯）
 - [x] HTML 报告 + MCP Server + SMT 费用账单（--html/--bill，价格待核对不编造）
+- [x] DFM 几何检查原型（--checks dfm，阈值未核对 strict 灰灯）+ 差异化/视频脚本文档
 - [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins 提取）
 - [ ] 接入嘉立创 EDA CLI（官方 DRC 聚合等）
 - [ ] 演示视频
+
+## 文档
+
+- [定位与差异化说明](docs/COMPETITOR_DIFF.md)：与官方 DRC /
+  下单页计算器 / 同类投板核验工具的盲区对比（竞品列待核对）、
+  证据标注 EV-xx、表述边界与待核对清单
+- [演示视频脚本](docs/VIDEO_SCRIPT.md)：9 镜约 2:50 分镜，
+  场景→克隆复现→跑检查→定位 Finding→改一处复跑→异常镜头→
+  完成情况与限制→话题结尾，命令均为仓库真实命令
+
+## v0.7（DFM 几何模块 + 文档）
+
+- 新增 `dfm.py`：DFM-VIP-01 盘中孔孔边距、DFM-AR-01 环宽、
+  DFM-SMB-01 阻焊桥、DFM-FID-01 MARK 点四子项，EPS=1e-6mm
+  临界判定（<T 🔴、=T 🟡、>T 🟢）；CLI `--checks dfm`
+- 阈值全符号 T 待官方核对：strict 默认未核对阈值输出 ⚪
+  `GRAY(UNVERIFIED_RULE)` 阻断绿灯，调用方显式传入 verified
+  阈值（JSON 的 `dfm_thresholds`）才判定；缺几何字段灰灯
+  带 reason 枚举，绝不假绿
+- 新增 `docs/COMPETITOR_DIFF.md` 与 `docs/VIDEO_SCRIPT.md`
+- 新增 `tests/test_dfm.py`（13 个）；全套 79 个测试通过
 
 ## v0.6（HTML 报告 + MCP + SMT 账单）
 

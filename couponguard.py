@@ -22,6 +22,9 @@ v0.5：可选 ERC（erc.py）与电源静态校核（power.py），--checks erc,
 v0.6：--html 输出单文件离线 HTML 报告（html_report.py），--bill 附
 SMT 三态准入与费用账单（billing.py，价格未知待确认不编造）；
 另有 mcp_server.py 供 AI Agent 经 MCP 调用。默认行为不变。
+v0.7：可选 DFM 几何检查（dfm.py，--checks dfm）：盘中孔孔边距/
+环宽/阻焊桥/MARK 点。阈值未经官方核对时 strict 灰灯只报实测值，
+JSON 输入可带 dfm_thresholds（verified 阈值）才判定红黄绿。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -401,16 +404,18 @@ def main(argv=None):
                     help="规则文件路径（默认 couponguard.py 同目录 rules.toml）")
     ap.add_argument("--checks", default="",
                     help="额外检查，逗号分隔：erc（I2C/上拉/电源短路/悬空）、"
-                         "power（线宽/压降/去耦/BQ25640）；默认不启用")
+                         "power（线宽/压降/去耦/BQ25640）、"
+                         "dfm（盘中孔/环宽/阻焊桥/MARK，阈值未核对灰灯）；"
+                         "默认不启用")
     ap.add_argument("--html", default=None, metavar="PATH",
                     help="把报告另存为单文件离线 HTML（内嵌 CSS、无外链）")
     ap.add_argument("--bill", action="store_true",
                     help="报告后附 SMT 三态准入与费用账单（价格待确认不编造）")
     args = ap.parse_args(argv)
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
-    invalid = [c for c in extra_checks if c not in ("erc", "power")]
+    invalid = [c for c in extra_checks if c not in ("erc", "power", "dfm")]
     if invalid:
-        print(f"--checks 不认识的检查：{', '.join(invalid)}（可选 erc,power）",
+        print(f"--checks 不认识的检查：{', '.join(invalid)}（可选 erc,power,dfm）",
               file=sys.stderr)
         return 2
 
