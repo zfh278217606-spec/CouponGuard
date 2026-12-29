@@ -164,6 +164,8 @@ python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
   `check_board` 下单参数（v0.15）：顶层四字段或
   `order_params` 对象传入，缺失灰灯不猜默认值、溯源进
   结果、枚举非法 isError；pads/vias 几何自动判定盘中孔。
+  `check_board` 的 `coupon` 券种参数（v0.29）与 CLI
+  `--coupon` 同口径，见 v0.29 节。
   `check_board` 的 `path` 只允许白名单根目录内（默认当前目录 +
   仓库目录，`--allow-root <dir>` 或环境变量
   `COUPONGUARD_MCP_ROOTS` 追加），符号链接解析后判定，
@@ -251,10 +253,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（263 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配）：
+全套自动化测试（271 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 263 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 271 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -375,12 +377,34 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [电源/信号完整性检查设计](docs/INTEGRITY_CHECKS.md)：
   PI/SI 规划清单与实现顺序，**设计稿待实现**，
   阈值待核对、未计入现有能力
-- [更新日志](CHANGELOG.md)：v0.2–v0.28 逐版条目
+- [AI 智能体接入指南](docs/AGENT_GUIDE.md)：给其他 AI
+  智能体的 MCP/CLI 接入、提示词模板、灯色/退出码口径、
+  不能白嫖清单读法与禁止编造价格纪律
+- [更新日志](CHANGELOG.md)：v0.2–v0.29 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.29（MCP 接券种参数 + AI 智能体接入指南）
+
+- MCP `check_board` 新增 `coupon` 参数，与 CLI `--coupon`
+  同口径：券种 id / 中文名 / 别名（如 `沉金券`）可解析，
+  不认识的券种 isError 明确报错（对应 CLI 退出码 2），
+  不静默忽略；按所选券判定适用 / 不适用 / 待确认，
+  `COUPON-*` finding 并入报告与费用清单（SMT 券借
+  SMT-* 红线判定），`cost_breakdown.coupon_type` 与结果
+  顶层 `coupon_type` 同步带所选券种，未传为 `null` 且
+  不做券种匹配。`SERVER_INFO` 版本升 0.29.0
+- 新增 `docs/AGENT_GUIDE.md` AI 智能体接入指南：MCP/CLI
+  两种接入、灯色与退出码 0/1/2/3 口径、不能白嫖清单
+  读法与决策顺序、用户/智能体两份提示词模板、典型
+  工作流；硬性纪律写明禁止编造价格/额度/阈值/官方
+  链接，灰灯不等于通过，下单参数与券种不替用户猜
+- 新增 `tests/test_mcp_coupon.py`（8 个，含 MCP 与 CLI
+  同输入同券种对照）；全套 271 个测试通过
+  （原 263 无一改动）
 
 ## v0.28（嘉立创券种目录与匹配）
 

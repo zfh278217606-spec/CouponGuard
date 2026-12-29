@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """CouponGuard MCP Server（v0.6 原型，v0.15 接下单参数与盘中孔几何，
-v0.20 check_board 结果带 cost_breakdown 不能白嫖清单）。
+v0.20 check_board 结果带 cost_breakdown 不能白嫖清单，
+v0.29 check_board 接 coupon 券种参数）。
 
 纯 Python 标准库实现的 JSON-RPC over stdio（逐行 JSON），
 供 AI Agent 调用 CouponGuard 检查。工具：
@@ -9,7 +10,10 @@ v0.20 check_board 结果带 cost_breakdown 不能白嫖清单）。
   solder_mask/surface_finish/layers/board_thickness_mm 可顶层传
   或放 order_params 对象（v0.15，与 CLI 同口径：缺失灰灯不猜
   默认值、溯源进结果、枚举非法 isError）；pads/vias 几何
-  （board dict 或工程 IR）自动做盘中孔判定
+  （board dict 或工程 IR）自动做盘中孔判定；coupon 券种
+  （v0.29，与 CLI --coupon 同口径：id/中文名/别名可解析，
+  不认识的券种 isError，按所选券判定适用/不适用/待确认，
+  finding 并入报告与费用清单，cost_breakdown 带 coupon_type）
 - explain_rule：按 rule_id 返回 rules.toml 中的规则条目
 - list_rules：列出全部规则摘要
 
@@ -34,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.20.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.29.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -59,6 +63,11 @@ _TOOLS = [
                        "board_thickness_mm 顶层或 order_params 对象传入"
                        "（缺失报灰灯不猜默认值，溯源进 order_params 结果）；"
                        "board/IR 带 pads/vias 几何时自动判定盘中孔。"
+                       "coupon 传所选嘉立创券种（osp/enig/general/"
+                       "color_silkscreen/lcsc/smt/3d_print/cnc/event，"
+                       "中文名/别名亦可，与 CLI --coupon 同口径）："
+                       "按券判定适用/不适用/待确认，不认识的券种报错；"
+                       "不传则不做券种匹配。"
                        "结果带 cost_breakdown：free_possible 纯白嫖判定 + "
                        "non_free_items 不能白嫖清单（价格未官方核对为 "
                        "unknown，加多少钱去嘉立创官网计价器核）+ "
@@ -76,6 +85,13 @@ _TOOLS = [
                            "enum": ["erc", "power", "dfm", "trace"]}},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
+                "coupon": {"type": "string",
+                           "description": "所选嘉立创券种 id（osp/enig/"
+                                          "general/color_silkscreen/lcsc/"
+                                          "smt/3d_print/cnc/event）或"
+                                          "中文名/别名（如 沉金券）；"
+                                          "与 CLI --coupon 同口径，"
+                                          "不认识的券种 isError"},
                 "solder_mask": {"type": "string",
                                 "enum": _MASK_ENUM,
                                 "description": "下单阻焊颜色（下单选项，不在工程文件里）"},
@@ -254,6 +270,23 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     import couponguard
     if not isinstance(args, dict):
         return _tool_text("check_board 参数必须是对象", is_error=True)
+    # 券种（v0.29，与 CLI --coupon 同口径）：id/中文名/别名解析，
+    # 不认识的券种明确报错（CLI 退出码 2，MCP isError），不静默
+    # 忽略假绿；未传 coupon 则不做券种匹配，coupon_type 为 None。
+    coupon_type = None
+    if args.get("coupon") is not None:
+        try:
+            import coupons as _coupons
+        except ImportError:
+            return _tool_text(
+                "找不到 coupons.py：coupon 需要它与 "
+                "mcp_server.py 同目录", is_error=True)
+        coupon_type = _coupons.resolve_coupon_type(args["coupon"])
+        if coupon_type is None:
+            return _tool_text(
+                f"coupon 不认识的券种：{args['coupon']!r}"
+                f"（可选 {', '.join(_coupons.coupon_ids())}，"
+                "中文名/别名亦可）", is_error=True)
     board, ir = None, None
     if isinstance(args.get("board"), dict):
         board = args["board"]
@@ -326,6 +359,20 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     "detail": f"{name} 检查执行异常（{exc}），结论待确认",
                     "advice": "修复输入数据后复检",
                     "coupon_impact": "unknown"})
+    if coupon_type and not ruleset["error"]:
+        # 券种匹配（v0.29，与 CLI v0.28 同口径）：按所选券判定
+        # 适用/不适用/待确认，finding 并入报告与费用清单
+        # （红=此券不适用，SMT 券借 SMT-* 红线判定）。
+        try:
+            findings.append(_coupons.match_coupon(
+                board, coupon_type, findings=findings))
+        except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
+            findings.append({
+                "level": "unknown", "rule_id": "COUPON-MATCH-ERR",
+                "item": "券种匹配",
+                "detail": f"券种匹配异常（{exc}），适用性待确认",
+                "advice": "核对券种与下单参数后复检",
+                "coupon_impact": "unknown"})
     bill = None
     if args.get("bill"):
         import billing
@@ -333,13 +380,17 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     # 不能白嫖的部分（v0.20）：AI 直接读 cost_breakdown 判断
     # 改版消除还是去官网计价器核加多少钱；价格未核对 unknown。
     import cost_breakdown as _cb
-    breakdown = _cb.build_cost_breakdown(findings, bill=bill)
+    breakdown = _cb.build_cost_breakdown(
+        findings, bill=bill, coupon_type=coupon_type)
     payload = {
         "report": couponguard.report(board, findings,
                                      rules_version=ruleset["version"],
                                      cost_breakdown=breakdown),
         "findings": findings,
         "cost_breakdown": breakdown,
+        # 所选券种标准 id（未传 coupon 为 None），与
+        # cost_breakdown.coupon_type 一致，供 AI 判断换券/改版
+        "coupon_type": coupon_type,
         "rules_version": ruleset["version"],
         # 下单参数溯源：每项值+来源（MCP 参数/输入文件/工程推断/缺失）
         "order_params": provenance,

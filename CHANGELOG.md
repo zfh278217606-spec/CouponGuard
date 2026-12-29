@@ -6,6 +6,16 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.29（2026-12-29）
+
+- MCP check_board 新增 coupon 券种参数，与 CLI --coupon
+  同口径：id/中文名/别名解析、不认识的券种 isError、
+  COUPON-* finding 并入报告与费用清单，cost_breakdown
+  与结果顶层带 coupon_type，未传不匹配
+- 新增 docs/AGENT_GUIDE.md AI 智能体接入指南（MCP/CLI
+  接入、提示词模板、退出码口径、禁止编造价格）
+- 全套 271 个测试通过（原 263 无一改动）
+
 ## v0.28（2026-12-29）
 
 - 新增 coupons.py 嘉立创券种目录与匹配（OSP 1-6 层/
