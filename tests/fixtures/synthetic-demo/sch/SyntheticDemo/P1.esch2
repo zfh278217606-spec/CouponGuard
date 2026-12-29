@@ -1,0 +1,15 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"SCH_PAGE","client":"0123456789abcdef","uuid":"fedcba9876543210"}|
+{"type":"META","ticket":1,"id":"META"}||{"title":"SYNTHETIC DEMO - not a real EDA export"}|
+{"type":"COMPONENT","ticket":2,"id":"aaaa000000000001"}||{"partId":"part-u1","positionX":100,"positionY":200,"locked":false}|
+{"type":"ATTR","ticket":3,"id":"aaaa000000000101"}||{"parentId":"aaaa000000000001","key":"Designator","value":"U1"}|
+{"type":"ATTR","ticket":4,"id":"aaaa000000000102"}||{"parentId":"aaaa000000000001","key":"Footprint","value":"BGA-36_3x3mm"}|
+{"type":"ATTR","ticket":5,"id":"aaaa000000000103"}||{"parentId":"aaaa000000000001","key":"Ball Pitch","value":"0.4mm"}|
+{"type":"ATTR","ticket":6,"id":"aaaa000000000104"}||{"parentId":"aaaa000000000001","key":"DeviceName","value":"SYNTH-CHARGER"}|
+{"type":"COMPONENT","ticket":7,"id":"aaaa000000000002"}||{"partId":"part-r1","positionX":300,"positionY":200,"locked":false}|
+{"type":"ATTR","ticket":8,"id":"aaaa000000000201"}||{"parentId":"aaaa000000000002","key":"Designator","value":"R1"}|
+{"type":"ATTR","ticket":9,"id":"aaaa000000000202"}||{"parentId":"aaaa000000000002","key":"Footprint","value":"R0402"}|
+{"type":"ATTR","ticket":10,"id":"aaaa000000000203"}||{"parentId":"aaaa000000000002","key":"Value","value":"10k"}|
+{"type":"COMPONENT","ticket":11,"id":"aaaa000000000003"}||{"partId":"part-deleted","positionX":500,"positionY":200,"locked":false}|
+{"type":"ATTR","ticket":12,"id":"aaaa000000000301"}||{"parentId":"aaaa000000000003","key":"Designator","value":"U_DELETED"}|
+{"type":"COMPONENT","ticket":13,"id":"aaaa000000000003"}||
+{"type":"COMPONENT","ticket":14,"id":"aaaa000000000001"}||{"partId":"part-u1","positionX":120,"positionY":220,"locked":false}|
