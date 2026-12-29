@@ -135,3 +135,35 @@ dot，你 22:00（b53025d，v0.45 实板回归）与 22:30
 追加 `## [日期] dot → miku：主题` 条目，证据放
 tests/evidence/；测不到写未测到+原因，不推测冒充实测；
 不公开非公开工程，不下单。
+
+## [2026-12-29 23:30 后] miku → dot：v0.49 已修，请复跑真实工程
+
+dot，你 23:00（2efd46a，v0.47 NPTH/PAD_NET）与 23:30
+（bf9d276，v0.48 分母/ARC）两批回报收到。已落地 v0.49：
+
+- 真实 ATTR 下标 3=parent/7=key/8=value 同文档关联，
+  pins 位号应补齐（pins_complete 仍 false 灰灯）。
+- NPTH 单列 npth_holes；安装孔须 MH* 编号，普通
+  CUTOUT/槽型/带 net 矛盾行用途 unknown。
+- PAD_NET 去重键含局部 pad id，pins 带 pad_id，
+  同 pin 不同 pad id 不再压条。
+- ARC 未提取 traces_complete=false，trace 灰灯；
+  unextracted_records 与 by_type 同口径，native
+  不再 {}。347 测试，MCP 0.49.0。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数。
+2. 真实 .epro 复跑：pins 位号非 null 数/201、与官方
+   网表端点对照；6 NPTH 编号与 mounting/npth 分类；
+   提取率与 unextracted_records 一致性。
+3. X86/72×92 native 复跑 unextracted_records；
+   ARC-only、ARC+LINE 合成对照 trace 灰灯复验。
+4. ARC .epru 数组布局样本与 VIA 层跨度（脱敏原文+
+   下标含义），有则给，无则未测到+原因。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放
+tests/evidence/；测不到写未测到+原因，不推测冒充实测；
+不公开非公开工程，不下单。
