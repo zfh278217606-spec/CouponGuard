@@ -1,0 +1,352 @@
+{
+  "ok": true,
+  "value": {
+    "version": "4.1.140",
+    "name": "CouponGuard-Dot-Test-20261229-170744",
+    "outline": {
+      "id": "53be73abdffffb16",
+      "path": [
+        0,
+        0,
+        "L",
+        1575,
+        0,
+        1575,
+        1181,
+        0,
+        1181,
+        0,
+        0
+      ]
+    },
+    "pads": [
+      {
+        "id": "7128e3c234120886",
+        "x": 500,
+        "y": 500,
+        "net": "CG_TEST_A"
+      },
+      {
+        "id": "0446e341d25a7425",
+        "x": 510,
+        "y": 500,
+        "net": "CG_TEST_B"
+      },
+      {
+        "id": "c11093b8ecd2bc20",
+        "x": 1600,
+        "y": 600,
+        "net": "CG_TEST_C"
+      }
+    ],
+    "line": {
+      "id": "b911f1209ae00f80",
+      "width": 1
+    },
+    "persisted": {
+      "ok": true,
+      "value": {
+        "waitedMs": 0,
+        "pendingDocs": []
+      }
+    },
+    "baseline": {
+      "passed": true,
+      "details": []
+    },
+    "after": {
+      "passed": false,
+      "details": [
+        {
+          "name": "Clearance Error",
+          "list": [
+            {
+              "name": "SMD Pad to Track",
+              "list": [
+                {
+                  "visible": true,
+                  "errorType": "Clearance Error",
+                  "errorObjType": "SMD Pad to Track",
+                  "ruleName": "copperThickness1oz",
+                  "ruleTypeName": "Safe Spacing",
+                  "obj1": {
+                    "typeName": "Track",
+                    "suffix": "(CG_TEST_A): e0"
+                  },
+                  "obj2": {
+                    "typeName": "SMD Pad",
+                    "suffix": "(CG_TEST_B): e1"
+                  },
+                  "layer": "Top Layer",
+                  "explanation": {
+                    "str": "{obj1} to {obj2} distance is {minDistance}, should be {shouldBe}",
+                    "param": {
+                      "minDistance": "0mil",
+                      "shouldBe": ">= 6mil",
+                      "obj1": "Object 1",
+                      "obj2": "object 2",
+                      "type": "ClearanceError"
+                    },
+                    "errData": {
+                      "globalIndex": "err8",
+                      "position": {
+                        "x": 50,
+                        "y": 50
+                      },
+                      "name": "copperThickness1oz",
+                      "obj1": "b911f1209ae00f80",
+                      "obj1Type": "Track",
+                      "obj2": "0446e341d25a7425",
+                      "obj2Type": "SMD Pad",
+                      "minDistance": 0,
+                      "clearance": 0.59843,
+                      "errorType": "Safe Spacing",
+                      "isInSameComponent": false,
+                      "layerIds": [
+                        1
+                      ],
+                      "obj1Suffix": "(CG_TEST_A): e0",
+                      "obj2Suffix": "(CG_TEST_B): e1"
+                    }
+                  },
+                  "objs": [
+                    "b911f1209ae00f80",
+                    "0446e341d25a7425"
+                  ],
+                  "globalIndex": "err8",
+                  "pos": {
+                    "x": 50,
+                    "y": 50
+                  },
+                  "parentId": "DRCTab|_|Errors|_|Clearance Error|_|SMD Pad to Track"
+                }
+              ],
+              "count": 1,
+              "title": [
+                "SMD Pad",
+                "to",
+                "Track",
+                "(1)"
+              ],
+              "visible": true
+            },
+            {
+              "name": "SMD Pad to SMD Pad",
+              "list": [
+                {
+                  "visible": true,
+                  "errorType": "Clearance Error",
+                  "errorObjType": "SMD Pad to SMD Pad",
+                  "ruleName": "copperThickness1oz",
+                  "ruleTypeName": "Safe Spacing",
+                  "obj1": {
+                    "typeName": "SMD Pad",
+                    "suffix": "(CG_TEST_A): e0"
+                  },
+                  "obj2": {
+                    "typeName": "SMD Pad",
+                    "suffix": "(CG_TEST_B): e1"
+                  },
+                  "layer": "Top Layer",
+                  "explanation": {
+                    "str": "{obj1} to {obj2} distance is {minDistance}, should be {shouldBe}",
+                    "param": {
+                      "minDistance": "0mil",
+                      "shouldBe": ">= 6mil",
+                      "obj1": "Object 1",
+                      "obj2": "object 2",
+                      "type": "ClearanceError"
+                    },
+                    "errData": {
+                      "globalIndex": "err9",
+                      "position": {
+                        "x": 53,
+                        "y": 50
+                      },
+                      "name": "copperThickness1oz",
+                      "obj1": "7128e3c234120886",
+                      "obj1Type": "SMD Pad",
+                      "obj2": "0446e341d25a7425",
+                      "obj2Type": "SMD Pad",
+                      "minDistance": 0,
+                      "clearance": 0.59843,
+                      "errorType": "Safe Spacing",
+                      "isInSameComponent": false,
+                      "layerIds": [
+                        1
+                      ],
+                      "obj1Suffix": "(CG_TEST_A): e0",
+                      "obj2Suffix": "(CG_TEST_B): e1"
+                    }
+                  },
+                  "objs": [
+                    "7128e3c234120886",
+                    "0446e341d25a7425"
+                  ],
+                  "globalIndex": "err9",
+                  "pos": {
+                    "x": 53,
+                    "y": 50
+                  },
+                  "parentId": "DRCTab|_|Errors|_|Clearance Error|_|SMD Pad to SMD Pad"
+                }
+              ],
+              "count": 1,
+              "title": [
+                "SMD Pad",
+                "to",
+                "SMD Pad",
+                "(1)"
+              ],
+              "visible": true
+            },
+            {
+              "name": "Board Outline to SMD Pad",
+              "list": [
+                {
+                  "visible": true,
+                  "errorType": "Clearance Error",
+                  "errorObjType": "Board Outline to SMD Pad",
+                  "ruleName": "copperThickness1oz",
+                  "ruleTypeName": "Safe Spacing",
+                  "obj1": {
+                    "typeName": "Board Outline",
+                    "suffix": ": e0"
+                  },
+                  "obj2": {
+                    "typeName": "SMD Pad",
+                    "suffix": "(CG_TEST_C): e2"
+                  },
+                  "layer": "Top Layer",
+                  "explanation": {
+                    "str": "{obj1} to {obj2} distance is {minDistance}, should be {shouldBe}",
+                    "param": {
+                      "minDistance": "0mil",
+                      "shouldBe": ">= 11.8mil",
+                      "obj1": "Object 1",
+                      "obj2": "object 2",
+                      "type": "ClearanceError"
+                    },
+                    "errData": {
+                      "globalIndex": "err10",
+                      "position": {
+                        "x": 157.5,
+                        "y": 60
+                      },
+                      "name": "copperThickness1oz",
+                      "obj1": "53be73abdffffb16",
+                      "obj1Type": "Board Outline",
+                      "obj2": "c11093b8ecd2bc20",
+                      "obj2Type": "SMD Pad",
+                      "minDistance": 0,
+                      "clearance": 1.1800000000000002,
+                      "errorType": "Safe Spacing",
+                      "isInSameComponent": false,
+                      "layerIds": [
+                        1
+                      ],
+                      "obj1Suffix": ": e0",
+                      "obj2Suffix": "(CG_TEST_C): e2"
+                    }
+                  },
+                  "objs": [
+                    "53be73abdffffb16",
+                    "c11093b8ecd2bc20"
+                  ],
+                  "globalIndex": "err10",
+                  "pos": {
+                    "x": 157.5,
+                    "y": 60
+                  },
+                  "parentId": "DRCTab|_|Errors|_|Clearance Error|_|Board Outline to SMD Pad"
+                }
+              ],
+              "count": 1,
+              "title": [
+                "Board Outline",
+                "to",
+                "SMD Pad",
+                "(1)"
+              ],
+              "visible": true
+            }
+          ],
+          "visible": true,
+          "count": 3,
+          "title": [
+            "Clearance Error",
+            "(3)"
+          ]
+        },
+        {
+          "name": "Physical Error",
+          "list": [
+            {
+              "name": "Track",
+              "list": [
+                {
+                  "visible": true,
+                  "errorType": "Physical Error",
+                  "errorObjType": "Track",
+                  "ruleName": "copperThickness1oz",
+                  "obj1": {
+                    "typeName": "Track",
+                    "suffix": "(CG_TEST_A): e0"
+                  },
+                  "layer": "Top Layer",
+                  "explanation": {
+                    "str": "{obj1} stroke width is {width}, should be {shouldBe}",
+                    "param": {
+                      "width": "1mil",
+                      "shouldBe": "5mil ~ 100mil",
+                      "obj1": "Object 1",
+                      "type": "TrackError"
+                    },
+                    "errData": {
+                      "globalIndex": "err7",
+                      "position": {
+                        "x": 55,
+                        "y": 50
+                      },
+                      "name": "copperThickness1oz",
+                      "obj1": "b911f1209ae00f80",
+                      "width": 0.1,
+                      "minWidth": 0.5,
+                      "maxWidth": 10,
+                      "layerIds": [
+                        1
+                      ]
+                    }
+                  },
+                  "objs": [
+                    "b911f1209ae00f80"
+                  ],
+                  "globalIndex": "err7",
+                  "pos": {
+                    "x": 55,
+                    "y": 50
+                  },
+                  "parentId": "DRCTab|_|Errors|_|Physical Error|_|Track"
+                }
+              ],
+              "count": 1,
+              "title": [
+                "Track",
+                "(1)"
+              ],
+              "visible": true
+            }
+          ],
+          "visible": true,
+          "count": 1,
+          "title": [
+            "Physical Error",
+            "(1)"
+          ]
+        }
+      ]
+    }
+  },
+  "logs": [],
+  "durationMs": 7505
+}

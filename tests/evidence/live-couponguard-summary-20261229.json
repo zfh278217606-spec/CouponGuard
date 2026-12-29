@@ -1,0 +1,180 @@
+{
+  "source": "real_desktop_saved_test_project",
+  "repo_commit": "9c3a18911ce1e933b32f92d948df8409680fa9a1",
+  "stats": {
+    "documents": 4,
+    "components": 7,
+    "bad_lines": 0,
+    "records_resolved": 964
+  },
+  "board": {
+    "width_mm": 40.005,
+    "height_mm": 29.997,
+    "layers": null,
+    "layers_candidate": {
+      "layer_phys_copper_count": null,
+      "copper_layer_codes_used": [
+        1,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46
+      ]
+    }
+  },
+  "components": [
+    {
+      "doc_kind": "pcb",
+      "designator": "U1",
+      "footprint": "323950f96202069f",
+      "device_name": null,
+      "position": null
+    },
+    {
+      "doc_kind": "pcb",
+      "designator": "R1",
+      "footprint": "94ac0f5c5a1102ed",
+      "device_name": null,
+      "position": null
+    },
+    {
+      "doc_kind": "pcb",
+      "designator": "U2",
+      "footprint": "164d4ed3303db303",
+      "device_name": null,
+      "position": null
+    },
+    {
+      "doc_kind": "sch",
+      "designator": null,
+      "footprint": null,
+      "device_name": null,
+      "position": null
+    },
+    {
+      "doc_kind": "sch",
+      "designator": null,
+      "footprint": null,
+      "device_name": null,
+      "position": null
+    },
+    {
+      "doc_kind": "sch",
+      "designator": null,
+      "footprint": null,
+      "device_name": null,
+      "position": null
+    },
+    {
+      "doc_kind": "sch",
+      "designator": null,
+      "footprint": null,
+      "device_name": null,
+      "position": null
+    }
+  ],
+  "check_input_components": [
+    {
+      "name": "U1"
+    },
+    {
+      "name": "R1"
+    },
+    {
+      "name": "U2"
+    },
+    {
+      "name": "未命名元件"
+    },
+    {
+      "name": "未命名元件"
+    },
+    {
+      "name": "未命名元件"
+    },
+    {
+      "name": "未命名元件"
+    }
+  ],
+  "unknown_fields": [
+    "board_size_precision",
+    "layers",
+    "solder_mask",
+    "surface_finish",
+    "via_in_pad"
+  ],
+  "warnings_count": 0,
+  "drc_forward_test": {
+    "raw_top_categories": 2,
+    "raw_leaf_count": 4,
+    "normalized_count": 2,
+    "normalized_findings": [
+      {
+        "level": "red",
+        "rule_id": "OFFICIAL-CLEARANCE",
+        "item": "官方 DRC·间距不足",
+        "detail": "间距不足",
+        "advice": "拉开间距或调整 DRC 规则后复检",
+        "coupon_impact": "none",
+        "source": "official",
+        "reason": null,
+        "category": "clearance"
+      },
+      {
+        "level": "red",
+        "rule_id": "OFFICIAL-PHYSICAL-ERROR",
+        "item": "官方 DRC·Physical Error",
+        "detail": "Physical Error",
+        "advice": "",
+        "coupon_impact": "none",
+        "source": "official",
+        "reason": null,
+        "category": "physical-error"
+      }
+    ]
+  },
+  "dump-ir": {
+    "exit_code": 0,
+    "stdout_chars": 11433,
+    "stderr_chars": 0
+  },
+  "all-checks": {
+    "exit_code": 1,
+    "stdout_chars": 7111,
+    "stderr_chars": 0,
+    "json_finding_array_line": 61,
+    "finding_levels": {
+      "green": 3,
+      "unknown": 15,
+      "red": 2
+    }
+  }
+}

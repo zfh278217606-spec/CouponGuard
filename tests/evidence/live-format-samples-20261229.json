@@ -1,0 +1,750 @@
+{
+  "source": "new_test_folder_saved_and_closed_by_real_LCEDA_4.1.140",
+  "index": {
+    "relative_name": "CouponGuard-Dot-Test-20261229-170744.eprj3",
+    "size_bytes": 3401,
+    "top_level_types": {
+      "name": "str",
+      "owner_uuid": "str",
+      "creator_uuid": "str",
+      "created_at": "str",
+      "updated_at": "str",
+      "modifier_uuid": "str",
+      "content": "str",
+      "archive": "bool",
+      "cbb_project": "int",
+      "thumb": "str",
+      "ticket": "int",
+      "g_ticket": "int",
+      "boards": "list",
+      "block_symbol_attrs_groups": "dict",
+      "default_sheet": "str",
+      "branch_uuid": "str",
+      "pcb_count": "int",
+      "format": "str",
+      "profile": "dict",
+      "config": "dict"
+    },
+    "files": [
+      {
+        "file": "CouponGuard-Dot-Test-20261229-170744.eprj3",
+        "bytes": 3401,
+        "sha256": "626b6bc39828906856d8dc820c24537b8b52c81cffd810e3bac130591b81653c"
+      },
+      {
+        "file": "panel/Panel1.epan2",
+        "bytes": 294,
+        "sha256": "0f2105fa853fc890fde6b1c3e4d56a0f3283d7b6a9f1d7f047812d8810360d25"
+      },
+      {
+        "file": "pcb/PCB1.epcb2",
+        "bytes": 34249,
+        "sha256": "367094baddb109abd84e6a8aa80ddca1540842173bd5e9f9c8eb2a97d31d5664"
+      },
+      {
+        "file": "pcb/PCB1_1.epcb2",
+        "bytes": 219018,
+        "sha256": "2c0da02296bab978bd245b4b3e9d433ec09035c0c77ffaf52eb18e5c138cc68d"
+      },
+      {
+        "file": "sch/Schematic1/P1.esch2",
+        "bytes": 262038,
+        "sha256": "e242a82c3e73500b826215b618ed20ee074aead4fc1eb21df5575f461fea9b6f"
+      },
+      {
+        "file": "sch/Schematic1/Schematic1.ecfg",
+        "bytes": 331,
+        "sha256": "a25467b3fed9048a387ff45f25327456397c2d985fbac983792b713902a8fba0"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "relative_file": "pcb/PCB1.epcb2",
+      "raw_main_document_counts": {
+        "DOCHEAD": 1,
+        "META": 1,
+        "PRIMITIVE": 52,
+        "CANVAS": 1,
+        "LAYER": 60,
+        "LAYER_PHYS": 9,
+        "ACTIVE_LAYER": 1,
+        "RULE_TEMPLATE": 1,
+        "RULE": 16,
+        "SILK_OPTS": 2,
+        "D3_ATTRIBUTE": 1,
+        "PREFERENCE": 1,
+        "PANELIZE": 1,
+        "POLY": 1,
+        "NET": 3,
+        "PAD": 3,
+        "LINE": 1
+      },
+      "raw_component_keys": {},
+      "raw_attrs_keys": {},
+      "selected_raw_samples": [
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "LAYER_PHYS",
+            "ticket": 203,
+            "id": "[\"LAYER_PHYS\",3]"
+          },
+          "body_selected_fields": {
+            "material": null,
+            "thickness": 0
+          },
+          "body_keys": [
+            "isKeepIsland",
+            "lossTangent",
+            "material",
+            "permittivity",
+            "thickness",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "POLY",
+            "ticket": 336,
+            "id": "53be73abdffffb16"
+          },
+          "body_selected_fields": {
+            "layerId": 11,
+            "polyType": "NORMAL",
+            "path": [
+              0,
+              0,
+              "L",
+              0,
+              1181,
+              1575,
+              1181,
+              1575,
+              0,
+              0,
+              0
+            ],
+            "width": 10,
+            "netName": ""
+          },
+          "body_keys": [
+            "groupId",
+            "layerId",
+            "locked",
+            "netName",
+            "partitionId",
+            "path",
+            "polyType",
+            "specialColor",
+            "width",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "NET",
+            "ticket": 338,
+            "id": "[\"NET\",\"CG_TEST_A\"]"
+          },
+          "body_selected_fields": {
+            "netType": null,
+            "retLine": true
+          },
+          "body_keys": [
+            "differentialName",
+            "equalLengthGroupName",
+            "isPositiveNet",
+            "netType",
+            "retLine",
+            "specialColor"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "PAD",
+            "ticket": 339,
+            "id": "7128e3c234120886"
+          },
+          "body_selected_fields": {
+            "layerId": 1
+          },
+          "body_keys": [
+            "attrsMap",
+            "bottomPasteExpansion",
+            "bottomSolderExpansion",
+            "centerX",
+            "centerY",
+            "connectMode",
+            "defaultPad",
+            "groupId",
+            "hole",
+            "layerId",
+            "locked",
+            "netName",
+            "num",
+            "padAngle",
+            "padLen",
+            "padOffsetX",
+            "padOffsetY",
+            "padType",
+            "partitionId",
+            "plated",
+            "propagationDelay",
+            "relativeAngle",
+            "specialPad",
+            "spokeAngle",
+            "spokeSpace",
+            "spokeWidth",
+            "topPasteExpansion",
+            "topSolderExpansion",
+            "unusedInnerLayers",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "LINE",
+            "ticket": 344,
+            "id": "b911f1209ae00f80"
+          },
+          "body_selected_fields": {},
+          "body_keys": []
+        }
+      ]
+    },
+    {
+      "relative_file": "pcb/PCB1_1.epcb2",
+      "raw_main_document_counts": {
+        "DOCHEAD": 1,
+        "META": 1,
+        "PRIMITIVE": 52,
+        "CANVAS": 1,
+        "LAYER": 60,
+        "LAYER_PHYS": 9,
+        "ACTIVE_LAYER": 1,
+        "RULE_TEMPLATE": 1,
+        "RULE": 16,
+        "SILK_OPTS": 2,
+        "D3_ATTRIBUTE": 1,
+        "PREFERENCE": 1,
+        "PANELIZE": 1,
+        "POLY": 1,
+        "NET": 1,
+        "COMPONENT": 3,
+        "PAD_NET": 49,
+        "ATTR": 9
+      },
+      "raw_component_keys": {
+        "partitionId": 3,
+        "groupId": 3,
+        "layerId": 3,
+        "x": 3,
+        "y": 3,
+        "angle": 3,
+        "attrs": 3,
+        "locked": 3,
+        "zIndex": 3,
+        "specialColor": 3,
+        "pinSwap": 3,
+        "pinSwapInfo": 3,
+        "footprintPrimitives": 3
+      },
+      "raw_attrs_keys": {
+        "Footprint": 3,
+        "Designator": 3,
+        "Device": 2,
+        "None": 1
+      },
+      "selected_raw_samples": [
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "LAYER_PHYS",
+            "ticket": 495,
+            "id": "[\"LAYER_PHYS\",3]"
+          },
+          "body_selected_fields": {
+            "material": null,
+            "thickness": 0
+          },
+          "body_keys": [
+            "isKeepIsland",
+            "lossTangent",
+            "material",
+            "permittivity",
+            "thickness",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "POLY",
+            "ticket": 628,
+            "id": "adc7b3b9f9458a5c"
+          },
+          "body_selected_fields": {
+            "layerId": 11,
+            "polyType": "NORMAL",
+            "path": [
+              0,
+              0,
+              "L",
+              0,
+              1181,
+              1575,
+              1181,
+              1575,
+              0,
+              0,
+              0
+            ],
+            "width": 10,
+            "netName": ""
+          },
+          "body_keys": [
+            "groupId",
+            "layerId",
+            "locked",
+            "netName",
+            "partitionId",
+            "path",
+            "polyType",
+            "specialColor",
+            "width",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "NET",
+            "ticket": 629,
+            "id": "[\"NET\",\"\"]"
+          },
+          "body_selected_fields": {
+            "netType": null,
+            "retLine": true
+          },
+          "body_keys": [
+            "differentialName",
+            "equalLengthGroupName",
+            "isPositiveNet",
+            "netType",
+            "retLine",
+            "specialColor"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "COMPONENT",
+            "ticket": 630,
+            "id": "2f394d6319172a7b"
+          },
+          "body_selected_fields": {
+            "x": 350,
+            "y": 600,
+            "layerId": 1,
+            "angle": 0,
+            "locked": false
+          },
+          "body_keys": [
+            "angle",
+            "attrs",
+            "footprintPrimitives",
+            "groupId",
+            "layerId",
+            "locked",
+            "partitionId",
+            "pinSwap",
+            "pinSwapInfo",
+            "specialColor",
+            "x",
+            "y",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "PAD_NET",
+            "ticket": 631,
+            "id": "[\"PAD_NET\",\"2f394d6319172a7b\",\"A1\",\"e88\"]"
+          },
+          "body_selected_fields": {
+            "padNet": ""
+          },
+          "body_keys": [
+            "attrsMap",
+            "padLen",
+            "padNet",
+            "partitionId",
+            "propagationDelay"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "ATTR",
+            "ticket": 673,
+            "id": "2f394d6319172a7be135"
+          },
+          "body_selected_fields": {
+            "parentId": "2f394d6319172a7b",
+            "key": "Footprint",
+            "value": "323950f96202069f",
+            "x": null,
+            "y": null,
+            "layerId": 3,
+            "angle": 0
+          },
+          "body_keys": [
+            "angle",
+            "bold",
+            "expansion",
+            "fontFamily",
+            "fontSize",
+            "groupID",
+            "italic",
+            "key",
+            "keyVisible",
+            "layerId",
+            "locked",
+            "mirror",
+            "origin",
+            "parentId",
+            "partitionId",
+            "reverse",
+            "specialColor",
+            "strokeWidth",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "ATTR",
+            "ticket": 674,
+            "id": "2f394d6319172a7be136"
+          },
+          "body_selected_fields": {
+            "parentId": "2f394d6319172a7b",
+            "key": "Designator",
+            "value": "U1",
+            "x": 264.3215,
+            "y": 660.212,
+            "layerId": 3,
+            "angle": 0
+          },
+          "body_keys": [
+            "angle",
+            "bold",
+            "expansion",
+            "fontFamily",
+            "fontSize",
+            "groupID",
+            "italic",
+            "key",
+            "keyVisible",
+            "layerId",
+            "locked",
+            "mirror",
+            "origin",
+            "parentId",
+            "partitionId",
+            "reverse",
+            "specialColor",
+            "strokeWidth",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "PCB",
+          "header": {
+            "type": "ATTR",
+            "ticket": 675,
+            "id": "2f394d6319172a7be0"
+          },
+          "body_selected_fields": {
+            "parentId": "2f394d6319172a7b",
+            "key": "Device",
+            "value": "6a1f3af24b62e289",
+            "x": null,
+            "y": null,
+            "layerId": 3,
+            "angle": 0
+          },
+          "body_keys": [
+            "angle",
+            "bold",
+            "expansion",
+            "fontFamily",
+            "fontSize",
+            "groupID",
+            "italic",
+            "key",
+            "keyVisible",
+            "layerId",
+            "locked",
+            "mirror",
+            "origin",
+            "parentId",
+            "partitionId",
+            "reverse",
+            "specialColor",
+            "strokeWidth",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "zIndex"
+          ]
+        }
+      ]
+    },
+    {
+      "relative_file": "sch/Schematic1/P1.esch2",
+      "raw_main_document_counts": {
+        "DOCHEAD": 1,
+        "META": 1,
+        "COMPONENT": 4,
+        "ATTR": 65
+      },
+      "raw_component_keys": {
+        "partId": 4,
+        "x": 4,
+        "y": 4,
+        "rotation": 4,
+        "isMirror": 4,
+        "attrs": 4,
+        "zIndex": 4,
+        "yAxisDirection": 4
+      },
+      "raw_attrs_keys": {
+        "Symbol": 4,
+        "Device": 4,
+        "Company": 1,
+        "Drawed": 1,
+        "Reviewed": 1,
+        "Part Number": 1,
+        "Version": 1,
+        "Page Size": 1,
+        "@Project Name": 1,
+        "@Update Date": 1,
+        "@Create Date": 1,
+        "@Board Name": 1,
+        "@Page Name": 1,
+        "@Create Time": 1,
+        "@Page Count": 1,
+        "@Page No": 1,
+        "@Schematic Name": 1,
+        "@Update Time": 1,
+        "@Assembly Variant": 1,
+        "Border": 1,
+        "Title Block Position": 1,
+        "Size": 1,
+        "Width": 1,
+        "Height": 1,
+        "Region Start": 1,
+        "X Region Count": 1,
+        "Y Region Count": 1,
+        "Blade Width": 1,
+        "Color": 1,
+        "Title Block": 1,
+        "Name": 4,
+        "Description": 1,
+        "Unique ID": 3,
+        "Add into BOM": 3,
+        "Convert to PCB": 3,
+        "Footprint": 3,
+        "Designator": 3,
+        "Reuse Block": 3,
+        "Group ID": 3,
+        "Channel ID": 2,
+        "None": 1
+      },
+      "selected_raw_samples": [
+        {
+          "segment_doc_type": "SCH_PAGE",
+          "header": {
+            "type": "COMPONENT",
+            "ticket": 64,
+            "id": "1d8001b95c27e697"
+          },
+          "body_selected_fields": {
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "partId": "pid8a0e77bacb214e"
+          },
+          "body_keys": [
+            "attrs",
+            "isMirror",
+            "partId",
+            "rotation",
+            "x",
+            "y",
+            "yAxisDirection",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "SCH_PAGE",
+          "header": {
+            "type": "ATTR",
+            "ticket": 66,
+            "id": "c94c5c88660ef4c7"
+          },
+          "body_selected_fields": {
+            "parentId": "1d8001b95c27e697",
+            "key": "Device",
+            "value": "4d7c7c048375e112",
+            "x": null,
+            "y": null
+          },
+          "body_keys": [
+            "align",
+            "color",
+            "fillColor",
+            "fontFamily",
+            "fontSize",
+            "fontWeight",
+            "italic",
+            "key",
+            "keyVisible",
+            "parentId",
+            "rotation",
+            "underline",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "yAxisDirection",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "SCH_PAGE",
+          "header": {
+            "type": "ATTR",
+            "ticket": 97,
+            "id": "96019d097a387858"
+          },
+          "body_selected_fields": {
+            "parentId": "1d8001b95c27e697",
+            "key": "Name",
+            "value": null,
+            "x": null,
+            "y": null
+          },
+          "body_keys": [
+            "align",
+            "color",
+            "fillColor",
+            "fontFamily",
+            "fontSize",
+            "fontWeight",
+            "italic",
+            "key",
+            "keyVisible",
+            "parentId",
+            "rotation",
+            "symbolAlign",
+            "underline",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "yAxisDirection",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "SCH_PAGE",
+          "header": {
+            "type": "ATTR",
+            "ticket": 355,
+            "id": "f41b9875a91b903b"
+          },
+          "body_selected_fields": {
+            "parentId": "7ff1524b5402c26e",
+            "key": "Footprint",
+            "value": null,
+            "x": null,
+            "y": null
+          },
+          "body_keys": [
+            "align",
+            "color",
+            "fillColor",
+            "fontFamily",
+            "fontSize",
+            "fontWeight",
+            "italic",
+            "key",
+            "keyVisible",
+            "parentId",
+            "rotation",
+            "underline",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "yAxisDirection",
+            "zIndex"
+          ]
+        },
+        {
+          "segment_doc_type": "SCH_PAGE",
+          "header": {
+            "type": "ATTR",
+            "ticket": 356,
+            "id": "b37ef344ec04e75e"
+          },
+          "body_selected_fields": {
+            "parentId": "7ff1524b5402c26e",
+            "key": "Designator",
+            "value": null,
+            "x": 130,
+            "y": 410
+          },
+          "body_keys": [
+            "align",
+            "color",
+            "fillColor",
+            "fontFamily",
+            "fontSize",
+            "fontWeight",
+            "italic",
+            "key",
+            "keyVisible",
+            "locked",
+            "parentId",
+            "rotation",
+            "underline",
+            "value",
+            "valueVisible",
+            "x",
+            "y",
+            "yAxisDirection",
+            "zIndex"
+          ]
+        }
+      ]
+    }
+  ]
+}
