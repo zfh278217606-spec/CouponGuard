@@ -179,15 +179,15 @@ def _check_silkscreen(ir, thresholds):
         if not isinstance(entry, dict):
             invalid += 1
             continue
-        seen = False
+        seen = 0
         for label, keys, _thr_key, parse in specs:
             val = parse(_first(entry, *keys))
             if val is not None:
-                seen = True
+                seen += 1
                 mins[label] = val if label not in mins \
                     else min(mins[label], val)
-        if not seen:
-            invalid += 1
+        if seen < len(specs):
+            invalid += 1  # v0.39：任一条字段不全灰灯（红灯优先，见下）
     if not mins:
         return [_finding(
             "unknown", "SILK-001", item,
@@ -198,12 +198,6 @@ def _check_silkscreen(ir, thresholds):
         f"{label} {mins[label]:g}mm" for label, *_ in specs
         if label in mins)
     measured_mm = min(mins.values())
-    if invalid:
-        return [_finding(
-            "unknown", "SILK-001", item,
-            f"{measured}；另有 {invalid} 条数据非法未参与判定，待确认",
-            "修复非法条目后复检", reason=REASON_MISSING_SILK,
-            measured_mm=measured_mm)]
     judged, expected = [], 0
     for label, _keys, thr_key, _parse in specs:
         if label not in mins:
@@ -213,6 +207,18 @@ def _check_silkscreen(ir, thresholds):
                          allow_zero=thr_key.endswith("clearance_min_mm"))
         if thr is not None:
             judged.append(_judge_min(mins[label], thr))
+    if "red" in judged:
+        return [_finding("red", "SILK-001", item,
+                         f"{measured}；已检出低于核对阈值项"
+                         + (f"（另有 {invalid} 条不完整）" if invalid else ""),
+                         "丝印太细/太小/太贴焊盘时加粗放大挪位后复检",
+                         measured_mm=measured_mm)]
+    if invalid:
+        return [_finding(
+            "unknown", "SILK-001", item,
+            f"{measured}；另有 {invalid} 条数据不完整/非法，待确认",
+            "补齐每条线宽/字高/距焊盘/距板边后复检",
+            reason=REASON_MISSING_SILK, measured_mm=measured_mm)]
     if len(judged) < expected:
         return [_finding(
             "unknown", "SILK-001", item,
@@ -267,9 +273,8 @@ def _check_mask_openings(ir, thresholds):
         bridge = _nonneg(_first(entry, "bridge_width_mm",
                                 "solder_mask_bridge_mm",
                                 "min_bridge_width_mm"))
-        if clearance is None and bridge is None:
-            invalid += 1
-            continue
+        if clearance is None or bridge is None:
+            invalid += 1  # v0.39：开窗余量与桥宽须同条齐全
         if clearance is not None:
             clearances.append(clearance)
         if bridge is not None:
@@ -288,12 +293,6 @@ def _check_mask_openings(ir, thresholds):
         parts.append(f"阻焊桥宽最小 {min(bridges):g}mm")
     measured = "阻焊开窗实测：" + "、".join(parts)
     measured_mm = min(clearances + bridges)
-    if invalid:
-        return [_finding(
-            "unknown", "SILK-002", item,
-            f"{measured}；另有 {invalid} 条数据非法未参与判定，待确认",
-            "修复非法条目后复检", reason=REASON_MISSING_MASK,
-            measured_mm=measured_mm)]
     judged, expected = [], 0
     if clearances:
         expected += 1
@@ -307,6 +306,18 @@ def _check_mask_openings(ir, thresholds):
                          "bridge_width_min_mm", allow_zero=True)
         if thr is not None:
             judged.append(_judge_min(min(bridges), thr))
+    if "red" in judged:
+        return [_finding("red", "SILK-002", item,
+                         f"{measured}；已检出低于核对阈值项"
+                         + (f"（另有 {invalid} 条不完整）" if invalid else ""),
+                         "开窗余量/桥宽不足时加大开窗或拉开焊盘间距后复检",
+                         measured_mm=measured_mm)]
+    if invalid:
+        return [_finding(
+            "unknown", "SILK-002", item,
+            f"{measured}；另有 {invalid} 条数据不完整/非法，待确认",
+            "补齐每条开窗余量与桥宽后复检",
+            reason=REASON_MISSING_MASK, measured_mm=measured_mm)]
     if len(judged) < expected:
         return [_finding(
             "unknown", "SILK-002", item,
@@ -353,9 +364,11 @@ def _check_polarity(ir, thresholds):
         rotation = _num(_first(entry, "rotation_deg", "rotation"))
         expected = _num(_first(entry, "expected_rotation_deg",
                                "expected_deg"))
-        if not isinstance(marker, bool) and rotation is None:
-            invalid += 1
-            continue
+        if not isinstance(marker, bool) or rotation is None \
+                or expected is None:
+            invalid += 1  # v0.39：标记与朝向须同条齐全
+            if marker is not False:
+                continue
         total += 1
         refdes = entry.get("refdes") or entry.get("name") or "?"
         if marker is True:
@@ -378,11 +391,6 @@ def _check_polarity(ir, thresholds):
     if deviations:
         parts.append(f"朝向偏差最大 {max(deviations):g}°")
     measured = "极性朝向实测：" + "、".join(parts)
-    if invalid:
-        return [_finding(
-            "unknown", "SILK-003", item,
-            f"{measured}；另有 {invalid} 条数据非法未参与判定，待确认",
-            "修复非法条目后复检", reason=REASON_MISSING_POLARITY)]
     require_marker = _threshold_flag(thresholds, "SILK-003",
                                      "require_marker")
     tolerance = _threshold(thresholds, "SILK-003",
@@ -406,6 +414,18 @@ def _check_polarity(ir, thresholds):
                 judged.append("yellow")
             else:
                 judged.append("green")
+    if judged and "red" in judged:
+        return [_finding("red", "SILK-003", item,
+                         f"{measured}；已检出极性问题"
+                         + (f"（另有 {invalid} 条不完整）" if invalid else ""),
+                         "补极性标记/纠正朝向后复检")]
+    if invalid:
+        return [_finding(
+            "unknown", "SILK-003", item,
+            f"{measured}；另有 {invalid} 条数据不完整/非法，待确认",
+            "补齐每条 marker_present/rotation_deg/"
+            "expected_rotation_deg 后复检",
+            reason=REASON_MISSING_POLARITY)]
     if not judged:
         return [_finding(
             "unknown", "SILK-003", item,

@@ -61,7 +61,7 @@ MAX_EPRU_RECORD_FIELDS = 10000
 # ELayerCode: 1=顶层铜，11=板框层，15 起为内层（官方格式文档 ELayerCode 页）。
 # 底层铜的代码未在已查页面中确认，故铜层候选只统计能确认的 1 与内层段，
 # 并在 unknowns 里说明，不拿它当确定层数。
-COPPER_LAYER_CODES_KNOWN = {1} | set(range(15, 47))
+COPPER_LAYER_CODES_KNOWN = {1, 2} | set(range(15, 47))  # 2=BottomLayer（dot 回归）
 BOARD_OUTLINE_LAYER_ID = 11
 
 _PITCH_VALUE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*mm", re.IGNORECASE)
@@ -370,7 +370,11 @@ def _layer_candidates(docs):
         for r in doc["_records"]:
             inner = r["inner"] or {}
             if r["type"] == "LAYER_PHYS" \
-                    and str(inner.get("material", "")).upper() == "COPPER":
+                    and str(inner.get("material", "")).upper() == "COPPER" \
+                    and inner.get("use") is not False \
+                    and inner.get("used") is not False \
+                    and inner.get("enabled") is not False:
+                # v0.39 dot 回归：禁用模板层 use:false 不计入层数
                 phys_copper += 1
             lid = inner.get("layerId")
             if isinstance(lid, int) and lid in COPPER_LAYER_CODES_KNOWN:
@@ -1023,8 +1027,7 @@ def parse_epro_archive(path):
                       f"{info.filename[:200]!r}")
                 continue
             base = PurePosixPath(safe).name.lower()
-            if not (base.endswith(EPRU_SUFFIX)
-                    or base == "project2.json"):
+            if base.endswith(".epsb"):
                 archive_info["skipped_members"] += 1
                 continue
             if info.flag_bits & 0x1:
@@ -1051,6 +1054,24 @@ def parse_epro_archive(path):
                 _warn(warnings, path, 0,
                       f"成员 {safe} 实际解压超过上限，已跳过，结论待确认")
                 continue
+            # v0.39 dot 回归：真实 .epro 成员可能无 .epru 后缀
+            # （UUID 命名），按内容嗅探 DOCHEAD/数组记录再解析，
+            # 不再只认扩展名导致 0 文档。
+            if not base.endswith(EPRU_SUFFIX) and base != "project2.json":
+                head = data[:4096].decode("utf-8-sig", "ignore").lstrip()
+                first = head.splitlines()[0].strip() if head else ""
+                sniff = False
+                try:
+                    obj = _loads(first)
+                    sniff = (isinstance(obj, dict)
+                             and obj.get("type") in ("DOCHEAD", "CANVAS")) \
+                        or (isinstance(obj, list) and obj
+                            and isinstance(obj[0], str))
+                except (ValueError, TypeError, RecursionError):
+                    sniff = False
+                if not sniff:
+                    archive_info["skipped_members"] += 1
+                    continue
             archive_info["parsed_members"].append(safe)
             if base == "project2.json":
                 index_files.append(safe)

@@ -397,6 +397,21 @@ def _fmt(template, fallback, **kwargs):
     return fallback
 
 
+# v0.39 dot 回归：选捷配券时不套嘉立创专属红线
+# （100mm 板框/黑板层数/沉金工艺费/经济型 SMT 准入），
+# 捷配按其券面档位/禁用类目判定（coupons.py）。
+JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-ERR", "PCB-BLK-2L",
+                     "PCB-ENIG-FEE"}
+
+
+def filter_for_coupon(findings, coupon_type):
+    if coupon_type and str(coupon_type).startswith("jiepei"):
+        return [f for f in findings
+                if f.get("rule_id") not in JLC_ONLY_RULE_IDS
+                and not str(f.get("rule_id", "")).startswith("SMT-")]
+    return findings
+
+
 def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     """返回检查项列表：level(red/yellow/green/unknown)、rule_id、item、
     detail、advice、coupon_impact(voucher_void/surcharge/none/unknown)。
@@ -976,6 +991,7 @@ def main(argv=None):
                 "item": "官方 DRC", "detail": f"官方 DRC 聚合异常（{exc}），待确认",
                 "advice": "核对官方结果后复检", "coupon_impact": "unknown"})
     if coupon_type and not ruleset["error"]:
+        results = filter_for_coupon(results, coupon_type)
         # 券种匹配（v0.28）：按所选券判定适用/不适用/待确认，
         # finding 并入报告与费用清单（红=此券不适用）。
         try:

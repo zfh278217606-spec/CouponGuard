@@ -253,10 +253,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（298 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
+全套自动化测试（308 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 298 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 308 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -416,12 +416,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.38 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.39 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.39（dot 真机回归 P0 假绿修复）
+
+按 dot 真实板回归证据（分支
+`dot/realboard-panel-evidence-20261229` 三批回报）修复十项假绿：
+层数下界禁用模板层 `use:false` 不计、BOTTOM=2 计入；
+`.epro` 成员无 `.epru` 后缀时按内容嗅探解析（不再 0 文档）；
+PNL-002 分板方式缺失/非法/none 灰灯；SILK/ADV/MECH 任一条
+记录核心字段不全灰灯、已知红灯不被未核阈值/不完整条目吞掉、
+晶振 cap-only 不崩；选捷配券不套嘉立创 100mm/黑板/沉金费/
+经济型 SMT 红线；捷配缺 quantity/board_category/expiry 或
+负金额/负片数灰灯（`free_possible` 非 true）；键盘红灯不被
+非法到期日覆盖；临期黄灯不再误标加钱项；MCP `checks` 接受
+panel/silkscreen/advanced/mech。新增
+`tests/test_dot_regression_v039.py`（10 个），全套 308 个测试
+通过。预期更新注明：捷配旧用例补齐 quantity/board_category/
+expiry 字段、MCP 版本号 0.39.0。
 
 ## v0.38（嘉立创券种官网核对回填）
 

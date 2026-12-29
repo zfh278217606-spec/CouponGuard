@@ -207,9 +207,17 @@ def _check_stamp(ir, state, panel, thresholds):
             "拼板状态待确认，邮票孔无法判定",
             "先补齐 panelization 后复检", reason=REASON_MISSING_STAMP)]
     sep = _SEPARATIONS.get(str(panel.get("separation") or "").strip().lower())
+    if sep not in ("V-cut", "桥连"):
+        # v0.39 dot 回归：分板方式缺失/非法/none 时不得假绿
+        if sep != "邮票孔":
+            return [_finding(
+                "unknown", "PNL-002", item,
+                "分板方式缺失/非法/none，是否邮票孔待确认",
+                "补 panelization.separation（vcut/mouse_bites/tab）后复检",
+                reason=REASON_MISSING_STAMP)]
     if sep != "邮票孔":
         return [_finding("green", "PNL-002", item,
-                         f"分板方式为 {sep or '未声明'}，非邮票孔，本规则不适用")]
+                         f"分板方式为 {sep}，非邮票孔，本规则不适用")]
     entries, bad = _stamp_entries(panel)
     if not entries:
         return [_finding(

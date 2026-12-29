@@ -6,6 +6,20 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.39（2026-12-29）
+
+- dot 真机回归 P0 假绿修复（证据分支
+  dot/realboard-panel-evidence-20261229）：模板层
+  use:false 不计层数、BOTTOM=2 计入；.epro 无后缀
+  成员内容嗅探；PNL-002 分板方式缺失/非法/none 灰；
+  SILK/ADV/MECH 条目不全灰、红灯不被吞、晶振
+  cap-only 不崩；捷配券隔离嘉立创红线；捷配缺
+  quantity/board_category/expiry 或负值灰；键盘红
+  不被非法日期覆盖；临期非加钱项；MCP checks 接受
+  panel/silkscreen/advanced/mech
+- 新增 tests/test_dot_regression_v039.py（10 个），
+  全套 308 个测试通过
+
 ## v0.38（2026-12-29）
 
 - 嘉立创券种官网核对回填（2026-12-29，

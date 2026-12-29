@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.29.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.39.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -58,7 +58,8 @@ _TOOLS = [
         "description": "检查一块板子的免费打样工艺风险（红黄绿灰中文报告）。"
                        "传 board（板子参数 dict）或 path（JSON 文件或 "
                        ".eprj3 工程路径）二选一；可选 mode=pcb_only、"
-                       "checks=[erc,power,dfm,trace]、bill=true 附 SMT 账单。"
+                       "checks=[erc,power,dfm,trace,panel,silkscreen,"
+                       "advanced,mech]、bill=true 附 SMT 账单。"
                        "下单参数 solder_mask/surface_finish/layers/"
                        "board_thickness_mm 顶层或 order_params 对象传入"
                        "（缺失报灰灯不猜默认值，溯源进 order_params 结果）；"
@@ -82,7 +83,9 @@ _TOOLS = [
                          "description": "板子参数 JSON 文件或工程路径（.eprj3/.epru/.epro 等）"},
                 "mode": {"type": "string", "enum": ["smt_econ", "pcb_only"]},
                 "checks": {"type": "array", "items": {"type": "string",
-                           "enum": ["erc", "power", "dfm", "trace"]}},
+                           "enum": ["erc", "power", "dfm", "trace",
+                                                   "panel", "silkscreen",
+                                                   "advanced", "mech"]}},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
                 "coupon": {"type": "string",
@@ -304,9 +307,12 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                           is_error=True)
     checks = args.get("checks") or []
     if not isinstance(checks, list) or any(
-            name not in ("erc", "power", "dfm", "trace") for name in checks):
+            name not in ("erc", "power", "dfm", "trace", "panel",
+                         "silkscreen", "advanced", "mech")
+            for name in checks):
         return _tool_text(
-            f"checks 不认识的检查：{checks}（可选 erc,power,dfm,trace）",
+            f"checks 不认识的检查：{checks}（可选 erc,power,dfm,trace,"
+            "panel,silkscreen,advanced,mech）",
             is_error=True)
     # 下单参数（v0.15）：MCP 参数 > 输入文件字段/工程推断（仅层数），
     # 缺失灰灯不猜默认值，溯源进结果；枚举/取值非法 isError。
@@ -360,6 +366,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     "advice": "修复输入数据后复检",
                     "coupon_impact": "unknown"})
     if coupon_type and not ruleset["error"]:
+        findings = couponguard.filter_for_coupon(findings, coupon_type)
         # 券种匹配（v0.29，与 CLI v0.28 同口径）：按所选券判定
         # 适用/不适用/待确认，finding 并入报告与费用清单
         # （红=此券不适用，SMT 券借 SMT-* 红线判定）。

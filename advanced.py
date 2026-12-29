@@ -163,7 +163,11 @@ def _finish(rule_id, item, measured, judged, expected, advice,
             measured_mm=None):
     """judged 为已判定灯色列表，expected 为应判定项数；
     阈值不全 strict 灰灯只报实测。"""
-    if len(judged) < expected:
+    if "red" in judged:
+        return [_finding("red", rule_id, item,
+                         f"{measured}；已检出超限项（阈值不全不吞红灯）",
+                         advice, measured_mm=measured_mm)]
+    if len(judged) < expected or not judged:
         return [_finding(
             "unknown", rule_id, item,
             f"{measured}；阈值未与官网/数据手册核对（strict），只报实测",
@@ -224,9 +228,8 @@ def _check_diff_pairs(ir, thresholds):
             if len_p is not None and len_n is not None:
                 skew = abs(len_p - len_n)
         spacing = _pos(_first(entry, "spacing_mm", "pair_spacing_mm"))
-        if skew is None and spacing is None:
-            invalid += 1
-            continue
+        if skew is None or spacing is None:
+            invalid += 1  # v0.39：skew 与间距须同条齐全
         if skew is not None:
             skews.append(skew)
         if spacing is not None:
@@ -246,8 +249,6 @@ def _check_diff_pairs(ir, thresholds):
     measured = "差分对实测：" + "、".join(parts)
     measured_mm = max(skews) if skews else min(spacings)
     bad = _invalid_gate(rule_id, item, measured, invalid, measured_mm)
-    if bad:
-        return [bad]
     judged, expected = [], 0
     if skews:
         expected += 1
@@ -260,6 +261,8 @@ def _check_diff_pairs(ir, thresholds):
         thr = _threshold(thresholds, rule_id, "spacing_min_mm")
         if thr is not None:
             judged.append(_judge_min(min(spacings), thr))
+    if bad and "red" not in judged:
+        return [bad]
     return _finish(rule_id, item, measured, judged, expected,
                    "差分对等长绕线/调整对内间距后复检", measured_mm)
 
@@ -280,10 +283,9 @@ def _check_crystal(ir, thresholds):
                                   "distance_mm"))
         cap = _pos(_first(entry, "load_cap_pf", "load_capacitance_pf"))
         guard = _first(entry, "guard_ring", "has_guard_ring")
-        if distance is None and cap is None \
-                and not isinstance(guard, bool):
-            invalid += 1
-            continue
+        if distance is None or cap is None \
+                or not isinstance(guard, bool):
+            invalid += 1  # v0.39：距离/电容/保护环须同条齐全
         if distance is not None:
             distances.append(distance)
         if cap is not None:
@@ -313,8 +315,6 @@ def _check_crystal(ir, thresholds):
     measured = "晶振实测：" + "、".join(parts)
     measured_mm = max(distances) if distances else None
     bad = _invalid_gate(rule_id, item, measured, invalid, measured_mm)
-    if bad:
-        return [bad]
     judged, expected = [], 0
     if distances:
         expected += 1
@@ -336,6 +336,8 @@ def _check_crystal(ir, thresholds):
             expected += 1
             judged.append(_worst([_judge_min(min(caps), cap_min),
                                   _judge_max(max(caps), cap_max)]))
+    if bad and "red" not in judged:
+        return [bad]
     return _finish(rule_id, item, measured, judged, expected,
                    "晶振贴近主控/补保护环/按 CL 复核负载电容后复检",
                    measured_mm)
@@ -359,10 +361,9 @@ def _check_thermal(ir, thresholds):
         area = _pos(_first(entry, "copper_area_mm2", "copper_mm2"))
         rise = _nonneg(_first(entry, "temp_rise_c",
                               "temperature_rise_c"))
-        if power is None and via_count is None and area is None \
-                and rise is None:
-            invalid += 1
-            continue
+        if power is None or via_count is None or area is None \
+                or rise is None:
+            invalid += 1  # v0.39：功耗/过孔/铜皮/温升须同条齐全
         if power is not None:
             powers.append(power)
         if via_count is not None:
@@ -389,8 +390,6 @@ def _check_thermal(ir, thresholds):
         parts.append(f"温升最大 {max(rises):g}℃")
     measured = "热管理实测：" + "、".join(parts)
     bad = _invalid_gate(rule_id, item, measured, invalid)
-    if bad:
-        return [bad]
     judged, expected = [], 0
     if vias:
         expected += 1
@@ -411,6 +410,8 @@ def _check_thermal(ir, thresholds):
     if not expected:
         # 只有功耗实测、无可判定项：阈值核对前只报实测灰灯
         expected = 1
+    if bad and "red" not in judged:
+        return [bad]
     return _finish(rule_id, item, measured, judged, expected,
                    "加散热过孔/扩大铜皮/降功耗后复检")
 
@@ -431,9 +432,8 @@ def _check_esd(ir, thresholds):
         tvs = _first(entry, "tvs_present", "has_tvs", "esd_protected")
         distance = _nonneg(_first(entry, "distance_to_connector_mm",
                                   "distance_mm"))
-        if not isinstance(tvs, bool) and distance is None:
-            invalid += 1
-            continue
+        if not isinstance(tvs, bool) or distance is None:
+            invalid += 1  # v0.39：TVS 与距离须同条齐全
         if tvs is True:
             protected += 1
         elif tvs is False:
@@ -457,8 +457,6 @@ def _check_esd(ir, thresholds):
     measured = "ESD 实测：" + "、".join(parts)
     measured_mm = max(distances) if distances else None
     bad = _invalid_gate(rule_id, item, measured, invalid, measured_mm)
-    if bad:
-        return [bad]
     judged, expected = [], 0
     if protected or unprotected:
         expected += 1
@@ -470,6 +468,8 @@ def _check_esd(ir, thresholds):
         thr = _threshold(thresholds, rule_id, "distance_max_mm")
         if thr is not None:
             judged.append(_judge_max(max(distances), thr))
+    if bad and "red" not in judged:
+        return [bad]
     return _finish(rule_id, item, measured, judged, expected,
                    "接口补 TVS 并贴近连接器放置后复检", measured_mm)
 
@@ -491,9 +491,8 @@ def _check_test_points(ir, thresholds):
         spacing = _pos(_first(entry, "spacing_mm",
                               "min_spacing_mm", "pitch_mm"))
         count = _nonneg(entry.get("count"))
-        if diameter is None and spacing is None and count is None:
-            invalid += 1
-            continue
+        if diameter is None or spacing is None:
+            invalid += 1  # v0.39：直径与间距须同条齐全（count 汇总亦然）
         if diameter is not None:
             diameters.append(diameter)
         if spacing is not None:
@@ -515,8 +514,6 @@ def _check_test_points(ir, thresholds):
     measured = "测试点实测：" + "、".join(parts)
     measured_mm = min(diameters) if diameters else None
     bad = _invalid_gate(rule_id, item, measured, invalid, measured_mm)
-    if bad:
-        return [bad]
     judged, expected = [], 0
     if diameters:
         expected += 1
@@ -530,6 +527,8 @@ def _check_test_points(ir, thresholds):
             judged.append(_judge_min(min(spacings), thr))
     if not expected:
         expected = 1  # 只有数量实测：strict 只报实测灰灯
+    if bad and "red" not in judged:
+        return [bad]
     return _finish(rule_id, item, measured, judged, expected,
                    "加大测试点直径/拉开间距后复检", measured_mm)
 

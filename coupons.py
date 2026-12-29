@@ -485,6 +485,19 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
             "voucher_void")
     amount = _num(board, "order_amount_cny", "board_amount_cny")
     qty = _num(board, "quantity", "pieces")
+    # v0.39 dot 回归：负金额/负片数/非整数片数不得假免费
+    invalid = []
+    if amount is not None and amount < 0:
+        invalid.append("样板金额为负")
+    if qty is not None and (qty <= 0 or qty != int(qty)):
+        invalid.append("片数非法")
+    if layers is not None and (layers <= 0 or layers != int(layers)):
+        invalid.append("层数非法")
+    if invalid:
+        return _finding(
+            coupon, "unknown",
+            f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
+            "修正参数后复检", "unknown")
     missing = []
     if layers is None:
         missing.append("层数（--layers）")
@@ -492,6 +505,14 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
         missing.append("是否企业会员（JSON 字段 enterprise: true）")
     if amount is None:
         missing.append("样板金额（JSON 字段 order_amount_cny）")
+    if qty is None:
+        missing.append("片数（JSON 字段 quantity）")
+    if not isinstance(board.get("board_category"), str) \
+            or not board["board_category"].strip():
+        missing.append("板子类别声明（JSON 字段 board_category，"
+                       "常规板写 normal，禁用类目如实写）")
+    if board.get("expiry_date", board.get("coupon_expiry_date")) is None:
+        missing.append("券到期日（--coupon-expiry YYYY-MM-DD）")
     if missing:
         return _finding(
             coupon, "unknown",
@@ -533,6 +554,11 @@ def apply_expiry(finding, board, coupon, today=None):
     try:
         expiry = datetime.date.fromisoformat(str(raw).strip())
     except ValueError:
+        if finding["level"] == "red":
+            finding = dict(finding)
+            finding["detail"] += (f"；另券到期日 {raw!r} 格式非法，"
+                                   "待核对（不覆盖已知红灯）")
+            return finding
         return _finding(
             coupon, "unknown",
             f"券到期日 {raw!r} 不是 ISO 日期（YYYY-MM-DD），"
@@ -550,8 +576,7 @@ def apply_expiry(finding, board, coupon, today=None):
     if days <= 7 and finding["level"] in ("green", "yellow"):
         finding = dict(finding)
         finding["level"] = "yellow"
-        if finding["coupon_impact"] == "none":
-            finding["coupon_impact"] = "surcharge"
+        # v0.39：临期只是催下单，不是加钱项，impact 不改 surcharge
         finding["detail"] += (f"；券 {expiry.isoformat()} 到期，"
                                f"仅剩 {days} 天，临期尽快下单")
         finding["advice"] = "临期券优先安排下单，过期即失效"
@@ -583,6 +608,11 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                                  allowed_layers={2, 3, 4, 6})
     if cid == "general":
         paid = _num(board, "prior_month_paid_cny")
+        if paid is not None and paid < 0:
+            return _finding(coupon, "unknown",
+                            "上月消费金额为负，参数非法待确认",
+                            "修正 prior_month_paid_cny 后复检",
+                            "unknown")
         if paid is None:
             return _finding(
                 coupon, "unknown",
@@ -626,6 +656,10 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
     if cid == "lcsc":
         amount = _num(board, "order_amount_cny",
                       "components_amount_cny")
+        if amount is not None and amount < 0:
+            return _finding(coupon, "unknown",
+                            "订单金额为负，参数非法待确认",
+                            "修正 order_amount_cny 后复检", "unknown")
         if amount is None:
             return _finding(
                 coupon, "unknown",

@@ -139,7 +139,11 @@ def _finish(rule_id, item, measured, judged, expected, advice,
             measured_mm=None):
     """judged 为已判定灯色列表，expected 为应判定项数；
     阈值不全 strict 灰灯只报实测。"""
-    if len(judged) < expected:
+    if "red" in judged:
+        return [_finding("red", rule_id, item,
+                         f"{measured}；已检出超限项（阈值不全不吞红灯）",
+                         advice, measured_mm=measured_mm)]
+    if len(judged) < expected or not judged:
         return [_finding(
             "unknown", rule_id, item,
             f"{measured}；阈值未与外壳/治具核对（strict），只报实测",
@@ -198,8 +202,23 @@ def _check_clearance(ir, thresholds, state, enc):
             margins.append((inner_w - board_w) / 2)
         if board_d is not None and inner_d is not None:
             margins.append((inner_d - board_d) / 2)
-        if margins:
+        if len(margins) == 2:
             clearance = min(margins)
+        elif margins:
+            thr = _threshold(thresholds, rule_id,
+                             "clearance_min_mm", allow_zero=True)
+            if thr is not None and _judge_min(margins[0], thr) == "red":
+                return [_finding(
+                    "red", rule_id, item,
+                    f"外壳配合实测：单边间隙 {margins[0]:g}mm "
+                    "已低于核对阈值（另一方向未给）",
+                    "缩小板框/放大内腔后复检",
+                    measured_mm=margins[0])]
+            return [_finding(
+                "unknown", rule_id, item,
+                "enclosure 内腔/板框尺寸只给一个方向，间隙待确认",
+                "补齐 inner_width_mm 与 inner_depth_mm 后复检",
+                reason=REASON_MISSING[rule_id])]
     if clearance is None:
         return [_finding(
             "unknown", rule_id, item,
@@ -264,6 +283,7 @@ def _check_height_cutouts(ir, thresholds, state, enc):
                     invalid += 1
                 else:
                     offsets.append(offset)
+    _cutouts_missing = cutouts is None  # v0.39：未声明开孔不判绿
     if margin is None and not offsets:
         return [_finding(
             "unknown", rule_id, item,
@@ -280,14 +300,7 @@ def _check_height_cutouts(ir, thresholds, state, enc):
                      f"对位偏差最大 {max(offsets):g}mm")
     measured = "高度/开孔实测：" + "、".join(parts)
     measured_mm = margin if margin is not None else max(offsets)
-    if invalid:
-        return [_finding(
-            "unknown", rule_id, item,
-            f"{measured}；另有 {invalid} 条开孔数据非法"
-            "未参与判定，待确认",
-            "修复非法条目后复检",
-            reason=REASON_MISSING[rule_id],
-            measured_mm=measured_mm)]
+    _bad_height = invalid
     judged, expected = [], 0
     if margin is not None:
         expected += 1
@@ -301,6 +314,12 @@ def _check_height_cutouts(ir, thresholds, state, enc):
                          "cutout_offset_max_mm", allow_zero=True)
         if thr is not None:
             judged.append(_judge_max(max(offsets), thr))
+    if (_bad_height or _cutouts_missing) and "red" not in judged:
+        return [_finding(
+            "unknown", rule_id, item,
+            f"{measured}；开孔数据不齐全/非法（{_bad_height} 条），待确认（无开孔写 cutouts: []）",
+            "修复非法条目后复检", reason=REASON_MISSING[rule_id],
+            measured_mm=measured_mm)]
     return _finish(rule_id, item, measured, judged, expected,
                    "换矮元件/加高外壳/修正开孔位置后复检",
                    measured_mm)
@@ -340,10 +359,8 @@ def _check_programming(ir, thresholds):
                               "distance_to_edge_mm"))
         pins = _pos(entry.get("pins"))
         reach = _first(entry, "accessible", "accessible_in_case")
-        if pitch is None and edge is None and pins is None \
-                and not isinstance(reach, bool):
-            invalid += 1
-            continue
+        if pitch is None or not isinstance(reach, bool):
+            invalid += 1  # v0.39：间距与可达性须同条齐全
         if pitch is not None:
             pitches.append(pitch)
         if edge is not None:
@@ -372,14 +389,7 @@ def _check_programming(ir, thresholds):
                          f"（{'、'.join(blocked[:8])}）")
     measured = "烧录接口实测：" + "、".join(parts)
     measured_mm = min(pitches) if pitches else None
-    if invalid:
-        return [_finding(
-            "unknown", rule_id, item,
-            f"{measured}；另有 {invalid} 条数据非法"
-            "未参与判定，待确认",
-            "修复非法条目后复检",
-            reason=REASON_MISSING[rule_id],
-            measured_mm=measured_mm)]
+    _bad_prog = invalid
     judged, expected = [], 0
     if pitches:
         expected += 1
@@ -394,6 +404,12 @@ def _check_programming(ir, thresholds):
             judged.append("red" if require and blocked else "green")
     if not expected:
         expected = 1  # 只有距板边实测：strict 只报实测灰灯
+    if _bad_prog and "red" not in judged:
+        return [_finding(
+            "unknown", rule_id, item,
+            f"{measured}；另有 {_bad_prog} 条数据不完整/非法，待确认",
+            "补齐每条 pitch_mm/accessible 后复检",
+            reason=REASON_MISSING[rule_id], measured_mm=measured_mm)]
     return _finish(rule_id, item, measured, judged, expected,
                    "加大烧录间距/移接口到可达位置/外壳开窗后复检",
                    measured_mm)
