@@ -1,0 +1,38 @@
+name: 功能建议
+description: 新检查项、新输入格式或体验改进（请先说明真实场景）
+title: "[功能] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本工具定位：下单前查免费券/工艺/费用风险，不复刻官方 DRC。
+        与官方 DRC 完全重叠的几何电气检查一般不自研（走聚合路线）；
+        提取不到数据时报灰灯是设计纪律，不会改成猜测值。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 真实场景
+      description: 你在什么板子上、哪一步踩了什么坑，希望工具提前查出什么
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的检查方式
+      description: 输入数据从哪来（工程文件字段/下单参数/手动填）、判定口径、红黄灰如何分级
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 规则出处（可选）
+      description: 官网页面/数据手册链接与核对日期；没有出处也可以提，落地时会标待核对
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 发生频率
+      options:
+        - 每块板都会遇到
+        - 偶尔（特定封装/工艺）
+        - 只遇到过一次

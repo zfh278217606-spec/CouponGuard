@@ -1,0 +1,55 @@
+name: 误报 / 漏报
+description: 检查结论与实际下单/官方 DRC 结果不符（假红、假绿、该灰不灰）
+title: "[误报/漏报] "
+labels: ["false-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这类反馈最有价值：请尽量给出可核验的对照证据（下单页截图文字、
+        官方 DRC 结果、EDA 界面数值），并脱敏。灰灯（⚪ 待确认）表示
+        「查不了」，不算误报；只有明确红/绿与事实相反才算。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型
+      options:
+        - 误报（报红/黄，但实际没问题）
+        - 漏报（报绿，但实际废券/加钱/有错）
+        - 灯色不对（应灰报了红/绿，或应红/绿报了灰）
+    validations:
+      required: true
+  - type: input
+    id: rule-id
+    attributes:
+      label: 涉及的 rule_id
+      description: 报告里每条 Finding 的 rule_id，如 BRD-SIZE-100、PCB-VIA-IN-PAD
+      placeholder: "如 PCB-BLK-2L"
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: CouponGuard 报告原文（相关条目）
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reality
+    attributes:
+      label: 实际情况与证据
+      description: 下单页/官方 DRC/EDA 界面显示了什么；附日期（规则可能随当期政策变化）
+    validations:
+      required: true
+  - type: textarea
+    id: board
+    attributes:
+      label: 板子关键参数（脱敏）
+      description: 尺寸/层数/阻焊色/表面处理/相关封装与间距等，只写与本条有关的参数
+  - type: input
+    id: version
+    attributes:
+      label: CouponGuard 版本 / commit
+      placeholder: "如 v0.17 / abc1234"
+    validations:
+      required: true

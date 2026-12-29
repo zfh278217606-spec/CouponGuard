@@ -1,0 +1,39 @@
+name: 规则 / 阈值疑问
+description: 对某条规则、阈值、券影响分级或价格口径有疑问，或有官方出处可补充
+title: "[规则] "
+labels: ["rule-question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本项目纪律：阈值与价格未经官网/数据手册核对的一律标「待核对」
+        并报灰灯，不编造数字。如果你有官方页面出处，欢迎贴出（页面名称 +
+        链接 + 核对日期），核对后会回填 rules.toml 的 verified 字段。
+  - type: input
+    id: rule-id
+    attributes:
+      label: 规则 rule_id（或规则名称）
+      placeholder: "如 DFM-SMB-01 / 沉金工艺费"
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: 疑问内容
+      description: 哪条阈值/分级/文案让你困惑，期望它如何判定
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 官方出处（可选）
+      description: 官网页面名称、链接、截图文字、核对日期；没有就写「无，仅疑问」
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 影响面
+      options:
+        - 只是看不懂文案
+        - 影响我这块板下单决策
+        - 可能导致废券或多付钱
+        - 规则可能已过期（当期政策变化）
