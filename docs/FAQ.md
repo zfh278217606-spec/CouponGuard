@@ -98,7 +98,8 @@ python3 couponguard.py project.epro --order-config examples/order-config.toml
 优先级：CLI 参数 > `--order-config` TOML > 输入文件字段/
 工程推断（仅层数，只认 LAYER_PHYS 铜层计数，推断值报
 🟡 提示核对）。每个值的来源进报告「下单参数溯源」与
-`--json` 的 `ORDER-PARAMS.provenance`；下单层数与工程
+`--json` 的 `findings` 里 `ORDER-PARAMS.provenance`；
+下单层数与工程
 推断不一致报 `ORDER-LAYERS-CONFLICT`（🟡，小于工程铜层
 下界 ⚪），判定仍按下单值。配置里拼错键名/错类型直接
 退出码 2，不静默忽略——忽略了你会以为参数已生效。
