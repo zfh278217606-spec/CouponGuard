@@ -1,0 +1,251 @@
+{
+  "actual_gerber_extracted": {
+    "width_mm": 400,
+    "height_mm": 100,
+    "panelization": false,
+    "mounting_holes": [
+      {
+        "x_mm": 6.0,
+        "y_mm": 6.0,
+        "diameter_mm": 3.2
+      },
+      {
+        "x_mm": 160.0,
+        "y_mm": 6.0,
+        "diameter_mm": 3.2
+      },
+      {
+        "x_mm": 394.0,
+        "y_mm": 6.0,
+        "diameter_mm": 3.2
+      },
+      {
+        "x_mm": 6.0,
+        "y_mm": 94.0,
+        "diameter_mm": 3.2
+      },
+      {
+        "x_mm": 200.0,
+        "y_mm": 94.0,
+        "diameter_mm": 3.2
+      },
+      {
+        "x_mm": 394.0,
+        "y_mm": 94.0,
+        "diameter_mm": 3.2
+      }
+    ]
+  },
+  "actual_results": [
+    {
+      "level": "green",
+      "rule_id": "PNL-001",
+      "item": "拼板结构",
+      "detail": "已声明单板（未拼板），本规则不适用",
+      "advice": "",
+      "coupon_impact": "unknown",
+      "reason": null,
+      "measured_mm": null
+    },
+    {
+      "level": "green",
+      "rule_id": "PNL-002",
+      "item": "邮票孔",
+      "detail": "单板无邮票孔，本规则不适用",
+      "advice": "",
+      "coupon_impact": "unknown",
+      "reason": null,
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-003",
+      "item": "板边/工艺边",
+      "detail": "无铜皮距板边数据（copper_edge_clearance_mm），待确认",
+      "advice": "JSON 补 copper_edge_clearance_mm 后复检",
+      "coupon_impact": "unknown",
+      "reason": "MISSING_EDGE_DATA",
+      "measured_mm": null
+    },
+    {
+      "level": "unknown",
+      "rule_id": "PNL-004",
+      "item": "定位孔",
+      "detail": "定位孔 6 个、孔径 3.2–3.2mm、孔边距最小 4.4mm；定位孔孔边距阈值未与官网核对（strict），只报实测",
+      "advice": "官网核对后回填 panel_thresholds verified 阈值再判定",
+      "coupon_impact": "unknown",
+      "reason": "UNVERIFIED_RULE",
+      "measured_mm": 4.4
+    }
+  ],
+  "negative_synthetic_cases": {
+    "missing": [
+      {
+        "level": "unknown",
+        "rule_id": "PNL-001",
+        "item": "拼板结构",
+        "detail": "拼板已声明；分板方式未识别（None），拼板结构待确认",
+        "advice": "补齐 rows/cols/separation 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_PANELIZATION",
+        "measured_mm": null
+      },
+      {
+        "level": "green",
+        "rule_id": "PNL-002",
+        "item": "邮票孔",
+        "detail": "分板方式为 未声明，非邮票孔，本规则不适用",
+        "advice": "",
+        "coupon_impact": "unknown",
+        "reason": null,
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-003",
+        "item": "板边/工艺边",
+        "detail": "无工艺边/铜皮距板边数据，待确认",
+        "advice": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_EDGE_DATA",
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-004",
+        "item": "定位孔",
+        "detail": "无 mounting_holes 字段，定位孔待确认（无定位孔写 []）",
+        "advice": "JSON 补 mounting_holes 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_MOUNTING_HOLES",
+        "measured_mm": null
+      }
+    ],
+    "unrecognized": [
+      {
+        "level": "unknown",
+        "rule_id": "PNL-001",
+        "item": "拼板结构",
+        "detail": "拼板已声明；分板方式未识别（'unrecognized'），拼板结构待确认",
+        "advice": "补齐 rows/cols/separation 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_PANELIZATION",
+        "measured_mm": null
+      },
+      {
+        "level": "green",
+        "rule_id": "PNL-002",
+        "item": "邮票孔",
+        "detail": "分板方式为 未声明，非邮票孔，本规则不适用",
+        "advice": "",
+        "coupon_impact": "unknown",
+        "reason": null,
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-003",
+        "item": "板边/工艺边",
+        "detail": "无工艺边/铜皮距板边数据，待确认",
+        "advice": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_EDGE_DATA",
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-004",
+        "item": "定位孔",
+        "detail": "无 mounting_holes 字段，定位孔待确认（无定位孔写 []）",
+        "advice": "JSON 补 mounting_holes 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_MOUNTING_HOLES",
+        "measured_mm": null
+      }
+    ],
+    "explicit_none": [
+      {
+        "level": "unknown",
+        "rule_id": "PNL-001",
+        "item": "拼板结构",
+        "detail": "拼板 2×2 共 4 子板，分板方式 无分板；分板方式未声明，拼板结构待确认",
+        "advice": "补齐 rows/cols/separation 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_PANELIZATION",
+        "measured_mm": null
+      },
+      {
+        "level": "green",
+        "rule_id": "PNL-002",
+        "item": "邮票孔",
+        "detail": "分板方式为 无分板，非邮票孔，本规则不适用",
+        "advice": "",
+        "coupon_impact": "unknown",
+        "reason": null,
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-003",
+        "item": "板边/工艺边",
+        "detail": "无工艺边/铜皮距板边数据，待确认",
+        "advice": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_EDGE_DATA",
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-004",
+        "item": "定位孔",
+        "detail": "无 mounting_holes 字段，定位孔待确认（无定位孔写 []）",
+        "advice": "JSON 补 mounting_holes 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_MOUNTING_HOLES",
+        "measured_mm": null
+      }
+    ],
+    "valid_vcut": [
+      {
+        "level": "unknown",
+        "rule_id": "PNL-001",
+        "item": "拼板结构",
+        "detail": "拼板 2×2 共 4 子板，分板方式 V-cut；拼板对免费券的影响（整板尺寸/分板费）阈值未与官网核对，只报实测不下结论",
+        "advice": "去嘉立创官网核对拼板免费条件后回填 verified 阈值",
+        "coupon_impact": "unknown",
+        "reason": "UNVERIFIED_RULE",
+        "measured_mm": null
+      },
+      {
+        "level": "green",
+        "rule_id": "PNL-002",
+        "item": "邮票孔",
+        "detail": "分板方式为 V-cut，非邮票孔，本规则不适用",
+        "advice": "",
+        "coupon_impact": "unknown",
+        "reason": null,
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-003",
+        "item": "板边/工艺边",
+        "detail": "无工艺边/铜皮距板边数据，待确认",
+        "advice": "补 panelization.edge_rail_width_mm 或 copper_edge_clearance_mm 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_EDGE_DATA",
+        "measured_mm": null
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PNL-004",
+        "item": "定位孔",
+        "detail": "无 mounting_holes 字段，定位孔待确认（无定位孔写 []）",
+        "advice": "JSON 补 mounting_holes 后复检",
+        "coupon_impact": "unknown",
+        "reason": "MISSING_MOUNTING_HOLES",
+        "measured_mm": null
+      }
+    ]
+  }
+}
