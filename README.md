@@ -402,12 +402,34 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [插件生态设想](docs/PLUGIN_ECOSYSTEM.md)：
   规则/检查两类插件接口、沙箱安全与社区贡献
   流程，**规划未实现**，未计入现有能力
-- [更新日志](CHANGELOG.md)：v0.2–v0.34 逐版条目
+- [新手教程](docs/TUTORIAL.md)：从克隆、验收案例、
+  查自己的板子、按券判定到改版复检的六步教程，
+  命令均为仓库真实命令，样本标注合成
+- [错误恢复](docs/ERROR_RECOVERY.md)：退出码 2/3/1
+  与 MCP 报错的症状—原因—恢复对照，灰灯不假绿
+- [更新日志](CHANGELOG.md)：v0.2–v0.35 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.35（新手教程 + 错误恢复，纯文档）
+
+- 新增 `docs/TUTORIAL.md` 新手教程：准备（Python
+  3.11+ 零依赖/zipapp 离线包）、三验收案例与四色灯/
+  退出码口径、工程文件与 JSON 两种输入、下单参数
+  补齐、按券判定（`--coupons`/`--coupon`/
+  `--coupon-expiry`）、「不能白嫖的部分」读法、
+  可选电路检查组、改版复检与智能体接入；命令
+  均为仓库真实命令并实测预期，样本标注合成
+- 新增 `docs/ERROR_RECOVERY.md` 错误恢复：先冒烟
+  区分工具/输入问题，退出码 2（路径/JSON/规则
+  文件/券种名）、退出码 3 灰灯来源与补法、红灯
+  处理、MCP 白名单与 isError、数据安全边界与
+  提 issue 所需信息；出错如实灰灯绝不假绿
+- README 文档索引同步两条；无代码变更，
+  全套 291 个测试通过
 
 ## v0.34（用户访谈 + 插件生态设想，纯文档）
 
