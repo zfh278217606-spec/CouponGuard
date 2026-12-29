@@ -25,6 +25,11 @@ SMT 三态准入与费用账单（billing.py，价格未知待确认不编造）
 v0.7：可选 DFM 几何检查（dfm.py，--checks dfm）：盘中孔孔边距/
 环宽/阻焊桥/MARK 点。阈值未经官方核对时 strict 灰灯只报实测值，
 JSON 输入可带 dfm_thresholds（verified 阈值）才判定红黄绿。
+v0.8：可选走线质量检查（trace.py，--checks trace：锐角/stub/
+缩颈）与官方 DRC 聚合桥骨架（drc_bridge.py，--official-drc）：
+探测 lceda-pro、归一化官方结果并中文归因、与自有结果去重
+（官方优先）；DRC 命令接口未实机确认前如实灰灯，--official-
+drc-json 可喂官方结果 JSON 做归一化演示。默认行为不变。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -405,18 +410,25 @@ def main(argv=None):
     ap.add_argument("--checks", default="",
                     help="额外检查，逗号分隔：erc（I2C/上拉/电源短路/悬空）、"
                          "power（线宽/压降/去耦/BQ25640）、"
-                         "dfm（盘中孔/环宽/阻焊桥/MARK，阈值未核对灰灯）；"
-                         "默认不启用")
+                         "dfm（盘中孔/环宽/阻焊桥/MARK，阈值未核对灰灯）、"
+                         "trace（锐角/stub/缩颈）；默认不启用")
+    ap.add_argument("--official-drc", action="store_true",
+                    help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
+                         "命令接口未实机确认前报灰灯，不假绿")
+    ap.add_argument("--official-drc-json", default=None, metavar="PATH",
+                    help="官方 DRC 结果 JSON 文件，归一化后并入报告"
+                         "（演示/离线结果；implies --official-drc）")
     ap.add_argument("--html", default=None, metavar="PATH",
                     help="把报告另存为单文件离线 HTML（内嵌 CSS、无外链）")
     ap.add_argument("--bill", action="store_true",
                     help="报告后附 SMT 三态准入与费用账单（价格待确认不编造）")
     args = ap.parse_args(argv)
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
-    invalid = [c for c in extra_checks if c not in ("erc", "power", "dfm")]
+    invalid = [c for c in extra_checks
+               if c not in ("erc", "power", "dfm", "trace")]
     if invalid:
-        print(f"--checks 不认识的检查：{', '.join(invalid)}（可选 erc,power,dfm）",
-              file=sys.stderr)
+        print(f"--checks 不认识的检查：{', '.join(invalid)}"
+              "（可选 erc,power,dfm,trace）", file=sys.stderr)
         return 2
 
     path = Path(args.input)
@@ -466,6 +478,24 @@ def main(argv=None):
                 print(f"找不到 {name}.py：--checks {name} 需要它与 "
                       "couponguard.py 同目录", file=sys.stderr)
                 return 2
+    if args.official_drc or args.official_drc_json:
+        try:
+            import drc_bridge
+        except ImportError:
+            print("找不到 drc_bridge.py：--official-drc 需要它与 "
+                  "couponguard.py 同目录", file=sys.stderr)
+            return 2
+        raw_official = None
+        if args.official_drc_json:
+            try:
+                with open(args.official_drc_json, encoding="utf-8") as f:
+                    raw_official = json.load(f)
+            except (OSError, ValueError) as exc:
+                print(f"官方 DRC 结果 JSON 读取失败：{exc}", file=sys.stderr)
+                return 2
+        official = drc_bridge.check_official_drc(
+            ir if ir is not None else args.input, raw=raw_official)
+        results = drc_bridge.dedupe_findings(results + official)
     print(report(board, results, rules_version=ruleset["version"]))
     bill = None
     if args.bill or args.html:

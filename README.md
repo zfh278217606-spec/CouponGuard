@@ -90,6 +90,28 @@ python3 couponguard.py board.json --checks dfm   # JSON 可含 holes/pads/mask_o
   `MISSING_SOLDER_MASK_OPENING`/`MISSING_FIDUCIAL_DATA`）；
   当前解析器尚未提取几何字段，工程输入启用时如实灰灯
 
+走线质量与官方 DRC 聚合（v0.8，默认不启用）：
+
+```bash
+python3 couponguard.py board.json --checks trace        # JSON 可含 traces/pads/vias 几何字段
+python3 couponguard.py <工程目录> --official-drc         # 探测 lceda-pro 并聚合官方 DRC
+python3 couponguard.py board.json --official-drc-json drc.json  # 喂官方结果 JSON 归一化演示
+```
+
+- 走线（`trace.py`）：DFM-TRC-001 锐角拐弯（内夹角 <90° 🟡、
+  <45° 🔴，135° 正常）、DFM-TRC-002 stub 残桩（端点度数 1
+  且不在焊盘/过孔附近；长度阈值未核对 strict ⚪ 只报实测）、
+  DFM-TRC-003 线宽突变/缩颈（相邻段宽度比 <0.5 🟡，需
+  `segments` 逐段宽度）；缺 `traces` 字段整体 ⚪ 灰灯
+- 官方 DRC 桥（`drc_bridge.py`）：探测 `lceda-pro`（`--help`
+  超时/非零退出结构化降级）、官方结果归一化为同一套 Finding
+  （`OFFICIAL-` 前缀、中文归因、坐标/网络/元件有则带无则
+  不编造）、与自有结果按类别+层+坐标量化去重（官方优先）
+- **当前限制**：`lceda-pro` 的 DRC 命令接口尚未实机确认，
+  `--official-drc` 如实报 ⚪「未运行官方 DRC」阻断绿灯，
+  不编造命令名；待在装有嘉立创 EDA 桌面端的电脑上实机
+  验证命令与结果格式后接通真实调用
+
 HTML 报告与费用账单（v0.6，默认不启用）：
 
 ```bash
@@ -170,7 +192,7 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 | 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费，退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
 
-全套自动化测试（79 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何）：
+全套自动化测试（98 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -185,8 +207,9 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [x] ERC + 电源静态校核原型（--checks erc,power，合成 BoardIR 验证，缺字段灰灯）
 - [x] HTML 报告 + MCP Server + SMT 费用账单（--html/--bill，价格待核对不编造）
 - [x] DFM 几何检查原型（--checks dfm，阈值未核对 strict 灰灯）+ 差异化/视频脚本文档
-- [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins 提取）
-- [ ] 接入嘉立创 EDA CLI（官方 DRC 聚合等）
+- [x] 走线质量检查（--checks trace：锐角/stub/缩颈）+ 官方 DRC 聚合桥骨架（--official-drc，命令接口未实机确认灰灯）
+- [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins/走线提取）
+- [ ] 接入嘉立创 EDA CLI 真实 DRC 调用（待桌面端实机验证命令与结果格式）
 - [ ] 演示视频
 
 ## 文档
@@ -197,6 +220,27 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [演示视频脚本](docs/VIDEO_SCRIPT.md)：9 镜约 2:50 分镜，
   场景→克隆复现→跑检查→定位 Finding→改一处复跑→异常镜头→
   完成情况与限制→话题结尾，命令均为仓库真实命令
+
+## v0.8（走线质量 + 官方 DRC 聚合桥骨架）
+
+- 新增 `trace.py`：DFM-TRC-001 锐角/酸液陷阱（内夹角
+  <90° 🟡、<45° 🔴，135° 不报，角度为几何事实直接判定）、
+  DFM-TRC-002 stub 残桩（端点度数 1、snap 1e-3mm、不在
+  焊盘/过孔附近；长度阈值未核对 strict ⚪ 只报实测端段长）、
+  DFM-TRC-003 线宽突变/缩颈（相邻段宽度比 <0.5 🟡，只有
+  整线宽度时 ⚪）；CLI `--checks trace`，缺 `traces` 灰灯、
+  空列表绿
+- 新增 `drc_bridge.py`：`probe_lceda()` 探测 `lceda-pro`
+  候选名并跑 `--help`（超时/非零退出结构化降级不抛异常）；
+  `normalize_official_findings()` 容忍 list / 含
+  findings|errors|results 键的 dict / 单条 dict，归一化为
+  `OFFICIAL-` 前缀 Finding 并中文归因（间距/短路/未连接/
+  锐角等，未知类别保留原文）；`dedupe_findings()` 按
+  类别+层+坐标量化去重、官方优先
+- CLI 新增 `--official-drc` 与 `--official-drc-json <path>`，
+  默认关、行为不变；DRC 命令接口未实机确认前如实 ⚪ 灰灯
+  「未运行官方 DRC」，不编造命令名，待 dot 实机验证接通
+- 新增 `tests/test_drc_trace.py`（19 个）；全套 98 个测试通过
 
 ## v0.7（DFM 几何模块 + 文档）
 
