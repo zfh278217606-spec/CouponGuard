@@ -1,4 +1,8 @@
-"""v0.30 捷配券种 + 券到期判定测试。"""
+"""v0.30 捷配券种 + 券到期判定测试。
+
+v0.39 预期更新（dot 回归）：捷配判定须 quantity/board_category/
+expiry 齐全才判绿/黄，旧用例补齐字段，断言不变。
+"""
 import datetime
 import json
 import subprocess
@@ -25,14 +29,16 @@ def test_catalog_has_jiepei_tiers_with_source():
 
 def test_jiepei240_green_and_alias():
     f = coupons.match_coupon(
-        {"layers": 2, "order_amount_cny": 200, "quantity": 5},
+        {"layers": 2, "order_amount_cny": 200, "quantity": 5,
+         "board_category": "normal", "expiry_date": "2027-12-31"},
         "捷配240")
     assert f["level"] == "green" and f["rule_id"] == "COUPON-JIEPEI240"
 
 
 def test_jiepei240_over_cap_yellow():
     f = coupons.match_coupon(
-        {"layers": 2, "order_amount_cny": 300}, "jiepei240")
+        {"layers": 2, "order_amount_cny": 300, "quantity": 5,
+         "board_category": "normal", "expiry_date": "2027-12-31"}, "jiepei240")
     assert f["level"] == "yellow" and f["coupon_impact"] == "surcharge"
 
 
@@ -55,7 +61,8 @@ def test_jiepei_banned_categories_red():
 
 
 def test_jiepei600_enterprise_gate():
-    base = {"layers": 6, "order_amount_cny": 500}
+    base = {"layers": 6, "order_amount_cny": 500, "quantity": 5,
+            "board_category": "normal", "expiry_date": "2027-12-31"}
     assert coupons.match_coupon(
         dict(base, enterprise=False), "jiepei600")["level"] == "red"
     assert coupons.match_coupon(base, "jiepei600")["level"] == "unknown"
@@ -78,7 +85,8 @@ def test_expiry_expired_red_any_coupon():
 
 
 def test_expiry_near_yellow_and_far_unchanged():
-    board = {"layers": 2, "order_amount_cny": 200}
+    board = {"layers": 2, "order_amount_cny": 200, "quantity": 5,
+             "board_category": "normal"}
     near = coupons.match_coupon(
         dict(board, expiry_date="2027-01-03"), "jiepei240", today=TODAY)
     assert near["level"] == "yellow" and "临期" in near["detail"]
