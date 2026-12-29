@@ -1,0 +1,361 @@
+{
+  "old_epro": {
+    "stats": {
+      "nets": 46,
+      "traces": 432,
+      "pads": 6,
+      "vias": 18,
+      "pins": 201,
+      "mounting_holes": 6,
+      "npth_holes": 6,
+      "unextracted_records": {
+        "LAYER": 4
+      },
+      "extraction_rate": 0.996051,
+      "extraction_extracted_records": 1009,
+      "extraction_total_records": 1013,
+      "extraction_by_type": {
+        "COMPONENT": {
+          "extracted": 112,
+          "total": 112,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 176,
+          "total": 180,
+          "rate": 0.977778
+        },
+        "LAYER_PHYS": {
+          "extracted": 17,
+          "total": 17,
+          "rate": 1.0
+        },
+        "LINE": {
+          "extracted": 432,
+          "total": 432,
+          "rate": 1.0
+        },
+        "NET": {
+          "extracted": 46,
+          "total": 46,
+          "rate": 1.0
+        },
+        "PAD": {
+          "extracted": 6,
+          "total": 6,
+          "rate": 1.0
+        },
+        "PAD_NET": {
+          "extracted": 201,
+          "total": 201,
+          "rate": 1.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 18,
+          "total": 18,
+          "rate": 1.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+    },
+    "unextracted_consistent": true,
+    "pins_complete": false,
+    "pins_with_designator": 201,
+    "expected_endpoints": 201,
+    "actual_endpoints": 201,
+    "missing": 0,
+    "extra": 0,
+    "different": 0,
+    "C1": {
+      "1": "LUX",
+      "2": "GND"
+    },
+    "npth": [
+      [
+        6.0,
+        6.0,
+        3.2
+      ],
+      [
+        6.0,
+        94.0,
+        3.2
+      ],
+      [
+        160.0,
+        6.0,
+        3.2
+      ],
+      [
+        200.0,
+        94.0,
+        3.2
+      ],
+      [
+        394.0,
+        6.0,
+        3.2
+      ],
+      [
+        394.0,
+        94.0,
+        3.2
+      ]
+    ],
+    "npth_cam_match": true,
+    "mounting": 6
+  },
+  "correct": {
+    "pins": [
+      {
+        "component_id": "c1",
+        "designator": "J1",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "5V"
+      },
+      {
+        "component_id": "c2",
+        "designator": "J2",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "GND"
+      }
+    ],
+    "pins_complete": false,
+    "npth": [],
+    "mounting": 0
+  },
+  "swapped": {
+    "pins": [
+      {
+        "component_id": "c1",
+        "designator": "J1",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "GND"
+      },
+      {
+        "component_id": "c2",
+        "designator": "J2",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "5V"
+      }
+    ],
+    "pins_complete": false,
+    "npth": [],
+    "mounting": 0
+  },
+  "missing": {
+    "pins": [
+      {
+        "component_id": "c1",
+        "designator": "J1",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "5V"
+      }
+    ],
+    "pins_complete": false,
+    "npth": [],
+    "mounting": 0
+  },
+  "shared_pin_multiple_pad_ids": {
+    "pins": [
+      {
+        "component_id": "c1",
+        "designator": "J1",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "5V"
+      },
+      {
+        "component_id": "c1",
+        "designator": "J1",
+        "pin": "1",
+        "pad_id": "p2",
+        "net": "5V"
+      },
+      {
+        "component_id": "c2",
+        "designator": "J2",
+        "pin": "1",
+        "pad_id": "p1",
+        "net": "GND"
+      }
+    ],
+    "pins_complete": false,
+    "npth": [],
+    "mounting": 0
+  },
+  "holes": {
+    "pins": [],
+    "pins_complete": false,
+    "npth": [
+      {
+        "id": "h1",
+        "net": null,
+        "hole_purpose": "mounting",
+        "mounting_hole": true,
+        "hole_type": "ROUND",
+        "hole_diameter_mm": 3.200001
+      },
+      {
+        "id": "h2",
+        "net": null,
+        "hole_purpose": "unknown",
+        "mounting_hole": false,
+        "hole_type": "ROUND",
+        "hole_diameter_mm": 2.032
+      },
+      {
+        "id": "h4",
+        "net": null,
+        "hole_purpose": "unknown",
+        "mounting_hole": false,
+        "hole_type": "SLOT",
+        "hole_diameter_mm": null
+      }
+    ],
+    "mounting": 1
+  },
+  "empty": {
+    "complete": true,
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-001",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      },
+      {
+        "rule_id": "DFM-TRC-002",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      },
+      {
+        "rule_id": "DFM-TRC-003",
+        "level": "green",
+        "detail": "无走线，本规则不适用"
+      }
+    ]
+  },
+  "arc_only": {
+    "complete": false,
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-000",
+        "level": "unknown",
+        "detail": "走线提取不完整（字段布局未识别），不能确认无走线，待确认"
+      }
+    ]
+  },
+  "arc_line": {
+    "complete": false,
+    "findings": [
+      {
+        "rule_id": "DFM-TRC-001",
+        "level": "green",
+        "detail": "无 <90° 锐角拐弯"
+      },
+      {
+        "rule_id": "DFM-TRC-002",
+        "level": "unknown",
+        "detail": "发现 2 个悬空端点，最长端段 2.540mm（GND）；stub 长度阈值未经官方核对（strict 模式），只报实测值，阻断绿灯"
+      },
+      {
+        "rule_id": "DFM-TRC-003",
+        "level": "unknown",
+        "detail": "1 条走线只有整线宽度、无 segments 逐段宽度（GND），线宽突变待确认"
+      },
+      {
+        "rule_id": "DFM-TRC-000",
+        "level": "unknown",
+        "detail": "走线提取不完整（部分 LINE/ARC 未提取，ARC 布局未定版），以上结论只覆盖已提取走线，待确认"
+      }
+    ]
+  },
+  "x86": {
+    "stats": {
+      "nets": 0,
+      "traces": 0,
+      "pads": 0,
+      "vias": 0,
+      "pins": 0,
+      "mounting_holes": 0,
+      "npth_holes": 0,
+      "unextracted_records": {
+        "ARC": 8,
+        "LAYER_PHYS": 17,
+        "LINE": 37614,
+        "NET": 1393,
+        "PAD": 335,
+        "PAD_NET": 13145,
+        "VIA": 4542
+      },
+      "extraction_rate": 0.056709,
+      "extraction_extracted_records": 3430,
+      "extraction_total_records": 60484,
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 0,
+          "total": 8,
+          "rate": 0.0
+        },
+        "COMPONENT": {
+          "extracted": 3165,
+          "total": 3165,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 264,
+          "total": 264,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 0,
+          "total": 17,
+          "rate": 0.0
+        },
+        "LINE": {
+          "extracted": 0,
+          "total": 37614,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 0,
+          "total": 1393,
+          "rate": 0.0
+        },
+        "PAD": {
+          "extracted": 0,
+          "total": 335,
+          "rate": 0.0
+        },
+        "PAD_NET": {
+          "extracted": 0,
+          "total": 13145,
+          "rate": 0.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 0,
+          "total": 4542,
+          "rate": 0.0
+        }
+      },
+      "extraction_denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+    },
+    "unextracted_consistent": true,
+    "pins_complete": null
+  }
+}

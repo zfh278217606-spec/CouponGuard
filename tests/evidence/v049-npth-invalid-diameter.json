@@ -1,0 +1,166 @@
+{
+  "rows": [
+    [
+      "PAD",
+      "h1",
+      0,
+      "",
+      12,
+      "MH1",
+      100,
+      100,
+      0,
+      [
+        "ROUND"
+      ],
+      [
+        "ELLIPSE",
+        125.9843,
+        125.9843
+      ],
+      [],
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null,
+      0
+    ],
+    [
+      "PAD",
+      "h2",
+      0,
+      "",
+      12,
+      "MH2",
+      200,
+      100,
+      0,
+      [
+        "ROUND",
+        -1,
+        -1
+      ],
+      [
+        "ELLIPSE",
+        125.9843,
+        125.9843
+      ],
+      [],
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null,
+      0
+    ],
+    [
+      "PAD",
+      "h3",
+      0,
+      "",
+      12,
+      "MH3",
+      300,
+      100,
+      0,
+      [
+        "ROUND",
+        125.9843,
+        125.9843
+      ],
+      [
+        "ELLIPSE",
+        125.9843,
+        125.9843
+      ],
+      [],
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null,
+      0
+    ],
+    [
+      "PAD",
+      "h4",
+      0,
+      "",
+      12,
+      "MH4",
+      400,
+      100,
+      0,
+      [
+        "SLOT",
+        0,
+        160
+      ],
+      [
+        "ELLIPSE",
+        125.9843,
+        125.9843
+      ],
+      [],
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      null,
+      0
+    ]
+  ],
+  "mounting_holes": [
+    {
+      "id": "h1",
+      "hole_type": "ROUND",
+      "hole_diameter_mm": null,
+      "hole_purpose": "mounting",
+      "mounting_hole": true,
+      "npth": true
+    },
+    {
+      "id": "h2",
+      "hole_type": "ROUND",
+      "hole_diameter_mm": null,
+      "hole_purpose": "mounting",
+      "mounting_hole": true,
+      "npth": true
+    },
+    {
+      "id": "h3",
+      "hole_type": "ROUND",
+      "hole_diameter_mm": 3.200001,
+      "hole_purpose": "mounting",
+      "mounting_hole": true,
+      "npth": true
+    },
+    {
+      "id": "h4",
+      "hole_type": "SLOT",
+      "hole_diameter_mm": null,
+      "hole_purpose": "mounting",
+      "mounting_hole": true,
+      "npth": true
+    }
+  ],
+  "unextracted": {},
+  "rate": 1.0
+}
