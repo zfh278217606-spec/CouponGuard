@@ -1,0 +1,13 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","client":"0123456789abcdef","uuid":"0011223344556677"}|
+{"type":"META","ticket":1,"id":"META"}||{"title":"SYNTHETIC DEMO PCB - not a real EDA export"}|
+{"type":"LAYER_PHYS","ticket":1,"id":"[\"LAYER_PHYS\",1]"}||{"material":"COPPER","thickness":0.35,"permittivity":1,"lossTangent":0,"isKeepIsland":false,"zIndex":1}|
+{"type":"LAYER_PHYS","ticket":1,"id":"[\"LAYER_PHYS\",2]"}||{"material":"FR4","thickness":12.6,"permittivity":4.5,"lossTangent":0.02,"isKeepIsland":false,"zIndex":2}|
+{"type":"LAYER_PHYS","ticket":1,"id":"[\"LAYER_PHYS\",3]"}||{"material":"COPPER","thickness":0.35,"permittivity":1,"lossTangent":0,"isKeepIsland":false,"zIndex":3}|
+{"type":"POLY","ticket":2,"id":"bbbb000000000001"}||{"layerId":11,"polyType":"BOARD_OUTLINE","width":10,"path":[0,0,"L",3937,0,3937,2441,0,2441,0,0]}|
+{"type":"COMPONENT","ticket":3,"id":"bbbb000000000101"}||{"partId":"part-u1","positionX":1000,"positionY":1000,"locked":false}|
+{"type":"ATTR","ticket":4,"id":"bbbb000000000101a1"}||{"parentId":"bbbb000000000101","key":"Designator","value":"U1"}|
+{"type":"ATTR","ticket":5,"id":"bbbb000000000101a2"}||{"parentId":"bbbb000000000101","key":"Footprint","value":"BGA-36_3x3mm"}|
+{"type":"ATTR","ticket":6,"id":"bbbb000000000101a3"}||{"parentId":"bbbb000000000101","key":"Ball Pitch","value":"0.4mm"}|
+{"type":"COMPONENT","ticket":7,"id":"bbbb000000000102"}||{"partId":"part-r1","positionX":2000,"positionY":1000,"locked":false}|
+{"type":"ATTR","ticket":8,"id":"bbbb000000000102a1"}||{"parentId":"bbbb000000000102","key":"Designator","value":"R1"}|
+{"type":"ATTR","ticket":9,"id":"bbbb000000000102a2"}||{"parentId":"bbbb000000000102","key":"Footprint","value":"R0402"}|
