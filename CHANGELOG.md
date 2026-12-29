@@ -6,6 +6,21 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.47（2026-12-29）
+
+- dot v0.45 实板复跑修复：数字开头电源网络名
+  （5V/3V3/5V_CORE）不再被拒，纯数字仍不认网络名
+- NPTH 机械孔 PAD（layer12/空 net/ROUND 孔型，MH1
+  原文坐标 6mm、孔径 3.2mm）提取为 mounting_holes，
+  空 net 合法不算未提取
+- PAD_NET 定版提取 pins（元件 id/引脚号/网络名，
+  位号映射、去重键含引脚号、pin_count 计数）；
+  pins_complete 仍为 false，悬空引脚检查在完整性
+  未确认时报灰灯不假绿
+- 新增 tests/test_dot_regression_v047.py（4 个），
+  全套 339 个测试通过；真实工程 NPTH/pins 提取与
+  提取率待 dot 复跑回填
+
 ## v0.46（2026-12-29）
 
 - 提取率统计：BoardIR stats 新增 extraction_rate

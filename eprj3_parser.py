@@ -52,7 +52,10 @@ ARCHIVE_SUFFIXES = {".epro", ".epro2"}
 EPRU_UNIT_MM = 0.0254
 EPRU_LAYER_NAMES = {1: "TopLayer", 2: "BottomLayer",
                     3: "TopSilkscreen", 7: "BoardOutline",
-                    11: "MultiLayer"}
+                    11: "MultiLayer",
+                    # 12 为 dot v0.45 实测 NPTH 机械孔所在层码，
+                    # 官方层名未核，不冒充官方命名。
+                    12: "NPTHLayer(dot实测)"}
 # 内层铜代码段与旧格式一致（15 起）；11 为 MultiLayer/板框
 # POLY，不计铜层下界。隐藏但启用的内层仍计（见 LAYER 处理）。
 EPRU_COPPER_LAYERS = {1, 2} | set(range(15, 47))
@@ -432,7 +435,9 @@ def _known_layer_code(val):
     return code if code in _KNOWN_LAYER_CODES else None
 
 
-_NET_NAME_RE = re.compile(r"^[+A-Za-z_][A-Za-z0-9_+\-/]{0,63}$")
+# dot v0.45 实测：真实电源网络名可数字开头（5V/3V3/5V_CORE），
+# 但纯数字（引脚号等）不是网络名，_net_candidate 另行拒绝。
+_NET_NAME_RE = re.compile(r"^[+A-Za-z0-9_][A-Za-z0-9_+\-/]{0,63}$")
 _HEX_ID_RE = re.compile(r"^[0-9a-fA-F]{16,}$")
 _NON_NET_STRINGS = set(EPRU_LAYER_NAMES.values()) | {
     "COMPONENT", "ATTR", "PAD", "LINE", "ARC", "POLY", "TEXT",
@@ -444,7 +449,8 @@ def _net_candidate(val):
         return None
     s = val.strip()
     if not s or s in _NON_NET_STRINGS or _HEX_ID_RE.match(s) \
-            or not _NET_NAME_RE.match(s):
+            or not _NET_NAME_RE.match(s) \
+            or not any(c.isalpha() or c == "+" for c in s):
         return None
     return s
 
@@ -580,7 +586,15 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
     seen, superseded = set(), 0
     for r in records:
         rid = r["fields"][1] if len(r["fields"]) > 1 else None
-        if isinstance(rid, (str, int)) and r["type"] not in (
+        if r["type"] == "PAD_NET" and len(r["fields"]) > 2:
+            # PAD_NET: ["PAD_NET", component_id, pin_number, net, ...]
+            # (dot v0.45 定版)；fields[1] 是元件 id 而非记录 id，
+            # 按 type+id 去重会把同元件多引脚压成一条。
+            key = ("PAD_NET", str(rid), str(r["fields"][2]))
+            if key in seen:
+                superseded += 1
+            seen.add(key)
+        elif isinstance(rid, (str, int)) and r["type"] not in (
                 "DOCHEAD", "CANVAS"):
             key = (r["type"], str(rid))
             if key in seen:
@@ -707,7 +721,14 @@ def _epru_resolved(doc):
     by_key, order = {}, []
     for r in doc.get("_array_records") or []:
         rid = r["fields"][1] if len(r["fields"]) > 1 else None
-        if isinstance(rid, (str, int)) and r["type"] not in (
+        if r["type"] == "PAD_NET" and len(r["fields"]) > 2:
+            # fields[1] 是元件 id、fields[2] 是引脚号（dot v0.45
+            # 定版）；按 type+id 去重会把同元件多引脚压成一条。
+            key = ("PAD_NET", str(rid), str(r["fields"][2]))
+            if key not in by_key:
+                order.append(key)
+            by_key[key] = r
+        elif isinstance(rid, (str, int)) and r["type"] not in (
                 "DOCHEAD", "CANVAS"):
             key = (r["type"], str(rid))
             if key not in by_key:
@@ -948,11 +969,11 @@ def _parse_point_record(fields, known_nets=()):
     # （VIA 层跨度未定版，layer_code 如实 None，不冒充多层）
     if rtype == "PAD" and len(f) >= 8 and _is_num(f[2]) \
             and (isinstance(f[3], str) or f[3] is None) \
-            and _known_layer_code(f[4]) is not None \
+            and (_known_layer_code(f[4]) is not None or f[4] == 12) \
             and (isinstance(f[5], (str, int, float))
                  and not isinstance(f[5], bool)) \
             and nums((6, 7)):
-        layer = _known_layer_code(f[4])
+        layer = _known_layer_code(f[4]) or 12
         out = {"net": f[3].strip() if isinstance(f[3], str)
                and f[3].strip() else None,
                "x_mm": _epru_mm(f[6]), "y_mm": _epru_mm(f[7]),
@@ -970,6 +991,18 @@ def _parse_point_record(fields, known_nets=()):
             out["pad_height_mm"] = _epru_mm(ell[2])
             if ell[1] == ell[2]:
                 out["pad_diameter_mm"] = _epru_mm(ell[1])
+        if layer == 12:
+            # dot v0.45：layer12 + 空 net + ROUND 孔型 = NPTH 机械孔
+            # （MH1 236.2205mil=6mm、孔 125.9843mil=3.2mm，与
+            # Gerber NPTH 对照一致）；空 net 合法，不算未提取。
+            out["npth"] = True
+            out["plated"] = False
+            out["mounting_hole"] = True
+            hole = f[9] if len(f) > 9 else None
+            if isinstance(hole, list) and len(hole) >= 3 \
+                    and str(hole[0]).upper() == "ROUND" \
+                    and _is_num(hole[1]) and hole[1] > 0:
+                out["hole_diameter_mm"] = _epru_mm(hole[1])
         return out
     if rtype == "VIA" and len(f) >= 9 and _is_num(f[2]) \
             and (isinstance(f[3], str) or f[3] is None) \
@@ -1115,7 +1148,8 @@ def _extract_epru_bundle(docs, warnings):
     """
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     bundle = {"components": [], "nets": [], "traces": [], "pads": [],
-              "vias": [], "outline": None, "layer_codes_used": set(),
+              "vias": [], "pins": [], "mounting_holes": [],
+              "outline": None, "layer_codes_used": set(),
               "copper_layer_codes_used": set(), "unextracted": {},
               "unextracted_by_document": {}, "extraction": {},
               "has_pcb_doc": False, "pad_via_records": 0}
@@ -1148,7 +1182,7 @@ def _extract_epru_bundle(docs, warnings):
             return
         entry = net_map.setdefault(name, {
             "name": name, "sources": set(), "documents": set(),
-            "pad_count": 0, "trace_count": 0})
+            "pad_count": 0, "trace_count": 0, "pin_count": 0})
         entry["sources"].add(source)
         entry["documents"].add(doc_path)
     for doc in epru_docs:
@@ -1258,10 +1292,42 @@ def _extract_epru_bundle(docs, warnings):
                 entry = {"id": rid, "document": doc["path"], **parsed}
                 bundle["pads" if r["type"] == "PAD" else "vias"].append(
                     entry)
+                if parsed.get("mounting_hole"):
+                    bundle["mounting_holes"].append(entry)
                 if parsed["net"]:
                     note_net(parsed["net"], r["type"], doc["path"])
                     if r["type"] == "PAD":
                         net_map[parsed["net"]]["pad_count"] += 1
+        # PAD_NET 引脚-网络映射（dot v0.45 定版 index1=元件 id、
+        # index2=引脚号、index3=网络名；index4/5 含义未验证不猜）。
+        # 只从 PCB 文档提取，避免与原理图同名记录重复计数。
+        if is_pcb:
+            designators = {
+                str(c["id"]): c.get("designator")
+                for c in bundle["components"]
+                if c["document"] == doc["path"] and c.get("id") is not None}
+            for r in _epru_resolved(doc):
+                if r["type"] != "PAD_NET":
+                    continue
+                f = r["fields"]
+                ok = len(f) >= 4 and f[1] is not None \
+                    and isinstance(f[2], (str, int, float)) \
+                    and not isinstance(f[2], bool) \
+                    and (isinstance(f[3], str) or f[3] is None)
+                note_extraction("PAD_NET", bool(ok))
+                if not ok:
+                    note_unextracted(doc, "PAD_NET")
+                    continue
+                net = f[3].strip() if isinstance(f[3], str) \
+                    and f[3].strip() else None
+                bundle["pins"].append({
+                    "component_id": f[1],
+                    "designator": designators.get(str(f[1])),
+                    "pin": str(f[2]), "net": net,
+                    "document": doc["path"], "layout": "real-epro"})
+                if net:
+                    note_net(net, "PAD_NET", doc["path"])
+                    net_map[net]["pin_count"] += 1
         if outline_pts:
             outlines.append((doc["path"], outline_pts))
     bundle["copper_layer_codes_used"] = {
@@ -1632,9 +1698,9 @@ def parse_project(path):
         # 字段布局完整性仍如实灰灯。
         unknowns.append({
             "field": "epru_field_layout",
-            "reason": "PAD/LINE/VIA/POLY 真实数组布局已按 dot "
-                      "证据定版提取（v0.45），但 ARC/pins/VIA "
-                      "层跨度等未定版，完整性未确认；pins 未提取"})
+            "reason": "PAD/LINE/VIA/POLY/PAD_NET 真实数组布局已按 "
+                      "dot 证据定版提取（v0.45/v0.47），但 ARC/VIA "
+                      "层跨度等未定版，pins 完整性未确认"})
     bad_total = sum(d["bad_lines"] for d in docs)
     if bad_total or any(d.get("truncated") for d in docs) or warnings:
         unknowns.append({"field": "parse_completeness",
@@ -1673,6 +1739,8 @@ def parse_project(path):
             "nets": len(bundle["nets"]),
             "traces": len(bundle["traces"]),
             "pads": len(bundle["pads"]), "vias": len(bundle["vias"]),
+            "pins": len(bundle["pins"]),
+            "mounting_holes": len(bundle["mounting_holes"]),
             "unextracted_records": bundle["unextracted"],
             "unextracted_by_document":
                 bundle.get("unextracted_by_document", {}),
@@ -1695,6 +1763,8 @@ def parse_project(path):
         ir["nets_complete"] = False
         ir["pins_complete"] = False
         if bundle["has_pcb_doc"]:
+            ir["pins"] = bundle["pins"]
+            ir["mounting_holes"] = bundle["mounting_holes"]
             ir["traces"] = bundle["traces"]
             ir["traces_complete"] = not bundle["unextracted"].get("LINE")
             if bundle["pads"] or not bundle["pad_via_records"]:

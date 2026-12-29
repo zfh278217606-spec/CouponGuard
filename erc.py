@@ -433,7 +433,15 @@ def check_floating_pins(ir):
             out.append(_finding("yellow", rid, item,
                                 f"{label}（{ptype}）悬空，确认是否应标 NC",
                                 "不用引脚显式标 NC，功能脚补连接"))
-    if not out:
+    if not out and isinstance(ir, dict) \
+            and ir.get("pins_complete") is False:
+        # 已提取引脚全连接，但 pins 完整性未确认（dot v0.45
+        # PAD_NET 提取后仍灰）：不得假绿。
+        out.append(_finding("unknown", rid, item,
+                            f"已提取 {len(pins)} 个引脚均已连接或"
+                            "明确标 NC，但引脚提取完整性未确认",
+                            "待 dot 复跑确认 PAD_NET 覆盖后复检"))
+    elif not out:
         out.append(_finding("green", rid, item,
                             f"{len(pins)} 个引脚均已连接或明确标 NC"))
     return out

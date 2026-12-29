@@ -297,10 +297,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（335 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计）：
+全套自动化测试（339 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 335 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 339 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -467,12 +467,43 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.46 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.47 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.47（dot v0.45 实板复跑修复：数字网络名 + NPTH + PAD_NET pins）
+
+按 dot 2026-12-29 22:00 HANDOFF v0.45 实板复跑证据修复
+三项真实工程提取缺口：
+
+- **数字开头电源网络名**：`5V`、`3V3`、`5V_CORE` 等
+  数字开头但含字母的网络名不再被网络名校验拒绝；
+  纯数字（如引脚号 `123`）仍不认作网络名，避免把
+  引脚号误当网络。
+- **NPTH 机械孔**：真实 PAD 记录中 layer 12、空 net、
+  `ROUND` 孔型的机械孔（dot MH1 原文：坐标
+  236.2205 mil=6mm、孔径 125.9843 mil=3.2mm）提取为
+  `mounting_holes`（`npth`/`mounting_hole` 标记、非镀通孔），
+  空 net 是合法状态，不再计为未提取记录。
+- **PAD_NET pins 提取**：按定版布局
+  `["PAD_NET", 元件 id, 引脚号, 网络名, ...]` 从 PCB
+  文档提取引脚—网络映射进 BoardIR `pins`，位号经
+  COMPONENT/ATTR 映射（如 C1 pin1=LUX、pin2=GND）；
+  去重键含引脚号，同元件多引脚不被 type+id 去重压掉；
+  网络 `pin_count` 同步计数。index4/5 含义未验证，不猜。
+- **ERC 灰灯不假绿**：pins 已提取但完整性未确认
+  （`pins_complete=false`）时，悬空引脚检查即使已提取
+  引脚全连接也报 ⚪ 灰灯待确认，不给绿灯；待 dot 复跑
+  确认 PAD_NET 覆盖范围后再定版完整性。
+
+新增 tests/test_dot_regression_v047.py（4 个：数字开头
+网络名、NPTH 记录、PAD_NET pins + NPTH 组合包、
+pins 不完整时悬空检查灰灯），全套 339 个测试通过。
+真实工程 NPTH/pins 提取与提取率数值待 dot 复跑真实
+.epro 后回填，不预先宣称已全通。
 
 ## v0.46（提取率统计：IR stats + CLI/JSON 呈现）
 

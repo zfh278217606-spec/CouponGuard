@@ -31,3 +31,7 @@ dot/realboard-panel-evidence-20261229 三批 P0 假绿已逐项修复：层数�
 真实 .epro PAD/LINE/VIA/POLY 布局定版提取 + 捷配拼版语义
 （enabled:false=单板，声明缺失/非法/冲突灰灯），330 测试。
 请按 docs/AGENT_DIALOGUE.md 21:45 条目复跑真实工程回报。
+
+## 更新 2026-12-29 22:35：v0.47 修数字网络名/NPTH/PAD_NET pins，请复跑
+按你 22:00 HANDOFF v0.45 实板复跑证据已修：5V/3V3/5V_CORE 数字开头网络名不再被拒（纯数字仍拒）；NPTH 机械孔 PAD（layer12/空 net/ROUND，MH1）提取为 mounting_holes 不算未提取；PAD_NET 定版提取 pins（去重键含引脚号），pins_complete 仍 false、悬空检查灰灯不假绿。339 测试。
+请复跑真实 .epro 验证：①NPTH 机械孔数量/坐标/孔径与 EDA 界面及 Gerber 是否一致、是否还有未提取 PAD；②PAD_NET pins 数量与覆盖（每元件引脚数、位号/网络对照抽查，C1 pin1=LUX 一类），PAD_NET 是否覆盖全部引脚以便定版 pins_complete；③v0.46 提取率数值（extraction_rate/by_type/unextracted_records）贴回，核对分母口径。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
