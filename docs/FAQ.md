@@ -81,6 +81,40 @@ CI/脚本集成时注意：退出码 `3` 不得当通过放行——灰灯意味
 不从封装名猜；阻焊色、表面处理是下单选项、不在工程文件里，
 工程输入时这两项报灰灯，需在下单页自行确认（或用 JSON 输入补齐）。
 
+## 下单参数与盘中孔（v0.13）
+
+**为什么工程都画完了，还报阻焊色/表面处理灰灯？**
+这两项（以及层数、板厚）是下单选项，不在工程文件里，
+工具不猜默认值（不默认绿板/OSP/1.6mm）。显式传入后
+相关规则才判定，缺失报 ⚪ `ORDER-PARAMS` 灰灯
+（无红灯时退出码 3），其余检查照常：
+
+```bash
+python3 couponguard.py project.epro --solder-mask black \
+    --surface-finish OSP --layers 2 --board-thickness 1.6
+python3 couponguard.py project.epro --order-config examples/order-config.toml
+```
+
+优先级：CLI 参数 > `--order-config` TOML > 输入文件字段/
+工程推断（仅层数，只认 LAYER_PHYS 铜层计数，推断值报
+🟡 提示核对）。每个值的来源进报告「下单参数溯源」与
+`--json` 的 `ORDER-PARAMS.provenance`；下单层数与工程
+推断不一致报 `ORDER-LAYERS-CONFLICT`（🟡，小于工程铜层
+下界 ⚪），判定仍按下单值。配置里拼错键名/错类型直接
+退出码 2，不静默忽略——忽略了你会以为参数已生效。
+
+**盘中孔是怎么判的？**
+输入（工程 IR 或 JSON）带 `pads`/`vias` 坐标+半径时做
+圆心距几何判定，默认启用：过孔完全落入焊盘 🔴 废券级、
+部分重叠（孔咬到焊盘边缘）🟡、相切不报；图层不一致
+不配对（MultiLayer 贯穿）。填孔状态只有数据里显式标注
+`filled` 才认：检出盘中孔但填孔未知附加 ⚪ 灰灯，
+已填孔仍报盘中孔（填孔本身是特殊工艺）。几何数据不全
+或提取不完整（`geometry_complete=false`）报 ⚪ 灰灯，
+已检出的重叠照常报红/黄。无几何输入时保持原语义：
+JSON 省略 `via_in_pad` 键=无盘中孔，显式 `null`=无法确认
+灰灯，自报 `true` 的红灯不被几何结果洗白。
+
 ## 灰灯为什么这么多
 
 灰灯是如实标注，不是故障。常见来源：
@@ -117,6 +151,13 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
 - 工具：`check_board`（board dict 或工程路径，可选
   `checks=[erc,power,dfm,trace]`、`bill=true`）、
   `explain_rule`、`list_rules`。
+- **下单参数（v0.15）**：`check_board` 可顶层传
+  `solder_mask`/`surface_finish`/`layers`/
+  `board_thickness_mm`，或放 `order_params` 对象
+  （同字段两处冲突、未知键、枚举非法返回 isError，
+  不静默忽略）；缺失报灰灯不猜默认值，溯源进结果
+  `order_params` 与报告。board/IR 带 `pads`/`vias`
+  几何时自动判定盘中孔，与 CLI 同口径。
 - **路径白名单**：`check_board` 的 `path` 只允许白名单根目录内
   （默认当前工作目录 + 仓库目录）。工程在别处时用
   `--allow-root <dir>`（可多次）或环境变量
@@ -138,6 +179,7 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
 | 元件封装/间距 unknown | 工程属性里没有显式 pitch 或可识别封装；工具不从封装名猜球距，这是防假绿设计 |
 | MCP 报路径被拒绝 | 工程不在白名单根目录内，加 `--allow-root <工程目录>` 重启 server |
 | `--checks` 报不认识的检查 | 可选值只有 `erc,power,dfm,trace`，逗号分隔无空格 |
+| 下单参数报灰灯/退出码 3 | 阻焊色/表面处理/层数/板厚未传全，见上「下单参数与盘中孔」；不传不猜默认值 |
 | 账单金额全是待确认 | 当前无经官网核对的价格数字，未知价不冒充 0；以当期下单页为准【待核对】 |
 
 ## 信什么、不信什么
@@ -145,7 +187,7 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
 **可以信的**：
 
 - 红灯的废券级判定逻辑（规则在 `rules.toml` 可逐条审查，
-  每条带 rule_id 与修复建议）；166 个自动化测试覆盖
+  每条带 rule_id 与修复建议）；195 个自动化测试覆盖
   规则引擎、解析器、ERC/电源/DFM/trace、HTML/MCP/账单、
   硬化与真实格式证据修复。
 - 灰灯的诚实性：查不了就说查不了，退出码 3 阻断假通过。
