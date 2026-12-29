@@ -6,6 +6,20 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.46（2026-12-29）
+
+- 提取率统计：BoardIR stats 新增 extraction_rate
+  （已提取/目标记录总数）+ extracted/total 计数 +
+  extraction_by_type 按类型拆分 + 分母口径说明；
+  分母只含 COMPONENT/NET/LINE/PAD/VIA/板框 POLY/
+  LAYER/LAYER_PHYS 目标记录，辅助记录不进分母，
+  分母 0 时 rate=None 不报 0%/100%
+- CLI BoardIR 摘要新增提取率一行（无目标记录 ⚪
+  待确认）；--json 新增 extraction 字段，JSON 板参
+  输入为 null
+- 新增 tests/test_extraction_rate_v046.py（5 个），
+  全套 335 个测试通过；真实工程提取率待 dot 复跑
+
 ## v0.45（2026-12-29）
 
 - dot v0.42 复跑 P0 修复：真实 .epro PAD/LINE/VIA/POLY

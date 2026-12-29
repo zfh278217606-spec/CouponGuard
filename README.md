@@ -297,10 +297,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（324 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
+全套自动化测试（335 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 324 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 335 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -467,12 +467,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.45 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.46 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.46（提取率统计：IR stats + CLI/JSON 呈现）
+
+BoardIR `stats` 新增提取率：`extraction_rate` =
+已提取/目标记录总数，附 `extraction_extracted_records`、
+`extraction_total_records`、按类型拆分的
+`extraction_by_type`（各类型 extracted/total/rate）与
+分母口径说明 `extraction_denominator`。分母只含目标
+记录（COMPONENT/NET/LINE/PAD/VIA/板框 POLY/LAYER/
+LAYER_PHYS），DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录
+不进分母，避免稀释或虚高；已识别的非板框 POLY
+（铺铜等）非本版目标不计，图层识别不了的 POLY 计入
+分母未提取。**分母为 0 时 `extraction_rate=None`**，
+不报 0% 也不报 100%。CLI 工程输入的 BoardIR 摘要
+新增「提取率：xx.x%（已提取 a/目标记录 b）」一行
+（无目标记录报 ⚪ 待确认）；`--json` 输出新增
+`extraction` 字段（rate/extracted_records/
+total_records/by_type/denominator），JSON 板参输入
+无工程提取过程，该字段为 `null` 不冒充。新增
+tests/test_extraction_rate_v046.py（5 个：全提取、
+部分提取、零分母 None、CLI/JSON 呈现、JSON 输入
+null），全套 335 个测试通过。真实工程提取率数值
+待 dot 复跑真实 .epro 后回填，不预先宣称。
 
 ## v0.45（dot v0.42 复跑 P0 修复：真实 .epro 布局定版 + 捷配拼版语义）
 

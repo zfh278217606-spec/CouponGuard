@@ -748,6 +748,17 @@ def ir_summary(ir: dict) -> str:
              f"（{safe_text(ir['schema'])}）",
              f"文档 {stats['documents']} 个，元件记录 {stats['components']} 条，"
              f"归约后记录 {stats['records_resolved']} 条，坏行 {stats['bad_lines']} 行"]
+    rate = stats.get("extraction_rate")
+    if rate is None:
+        lines.append("提取率：⚪ 无目标记录，提取率待确认"
+                     "（分母 0 不报 0% 也不报 100%）")
+    else:
+        lines.append(
+            f"提取率：{rate:.1%}（已提取 "
+            f"{stats.get('extraction_extracted_records')}/目标记录 "
+            f"{stats.get('extraction_total_records')}；分母只含"
+            "元件/网络/走线/焊盘/过孔/板框/图层等目标记录，"
+            "不含辅助记录）")
     for d in ir["documents"]:
         lines.append(f"  - [{safe_text(d['kind'])}] {safe_text(d['path'])}"
                      + (f"（{safe_text(d['doc_type'])}）"
@@ -795,7 +806,8 @@ def main(argv=None):
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
     ap.add_argument("--json", action="store_true",
                     help="同时输出机器可读 JSON 对象 "
-                         "{findings, cost_breakdown}（v0.20）")
+                         "{findings, cost_breakdown, extraction}"
+                         "（v0.20/v0.46）")
     ap.add_argument("--dump-ir", action="store_true",
                     help="工程输入时输出 BoardIR JSON")
     ap.add_argument("--rules", default=None,
@@ -1062,8 +1074,22 @@ def main(argv=None):
     if args.json:
         # v0.20：--json 输出对象 {findings, cost_breakdown}，
         # 不再是裸 findings 列表（demo/run_demo.py 已适配）。
+        # v0.46：工程输入另带 extraction 提取率（分母 0 时
+        # rate=None），JSON 输入为 None 不冒充已提取。
+        extraction = None
+        if ir is not None:
+            s = ir.get("stats") or {}
+            extraction = {
+                "rate": s.get("extraction_rate"),
+                "extracted_records":
+                    s.get("extraction_extracted_records"),
+                "total_records": s.get("extraction_total_records"),
+                "by_type": s.get("extraction_by_type") or {},
+                "denominator": s.get("extraction_denominator"),
+            }
         print(json.dumps({"findings": results,
-                          "cost_breakdown": breakdown},
+                          "cost_breakdown": breakdown,
+                          "extraction": extraction},
                          ensure_ascii=False, indent=2)
               .encode("utf-8", "replace").decode("utf-8"))
     if args.dump_ir:

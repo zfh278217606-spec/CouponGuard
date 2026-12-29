@@ -1117,10 +1117,20 @@ def _extract_epru_bundle(docs, warnings):
     bundle = {"components": [], "nets": [], "traces": [], "pads": [],
               "vias": [], "outline": None, "layer_codes_used": set(),
               "copper_layer_codes_used": set(), "unextracted": {},
-              "unextracted_by_document": {},
+              "unextracted_by_document": {}, "extraction": {},
               "has_pcb_doc": False, "pad_via_records": 0}
     if not epru_docs:
         return bundle
+
+    def note_extraction(rtype, extracted):
+        # v0.46 提取率：只统计目标记录（COMPONENT/NET/LINE/
+        # PAD/VIA/板框 POLY/LAYER），DOCHEAD/CANVAS/ATTR/TEXT
+        # 等辅助记录不进分母，避免稀释或虚高。
+        entry = bundle["extraction"].setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        entry["total"] += 1
+        if extracted:
+            entry["extracted"] += 1
 
     def note_unextracted(doc, rtype):
         bundle["unextracted"][rtype] = \
@@ -1147,6 +1157,7 @@ def _extract_epru_bundle(docs, warnings):
         for r in _epru_resolved(doc):
             if r["type"] == "NET":
                 name = _net_record_name(r["fields"])
+                note_extraction("NET", bool(name))
                 if name:
                     known_nets.add(name)
                     note_net(name, "NET", doc["path"])
@@ -1158,7 +1169,15 @@ def _extract_epru_bundle(docs, warnings):
         if is_pcb:
             bundle["has_pcb_doc"] = True
         if doc["kind"] != "blob":
-            bundle["components"].extend(_epru_components(doc))
+            comps = _epru_components(doc)
+            bundle["components"].extend(comps)
+            comp_total = sum(1 for r in _epru_resolved(doc)
+                             if r["type"] == "COMPONENT")
+            if comp_total:
+                entry = bundle["extraction"].setdefault(
+                    "COMPONENT", {"extracted": 0, "total": 0})
+                entry["total"] += comp_total
+                entry["extracted"] += len(comps)
         if not is_pcb:
             continue
         outline_pts = []
@@ -1171,12 +1190,14 @@ def _extract_epru_bundle(docs, warnings):
                     bundle["layer_codes_used"].add(layer)
             elif r["type"] in ("LAYER", "LAYER_PHYS"):
                 code, disabled = _layer_record_code(f)
+                note_extraction(r["type"], code is not None)
                 # 禁用模板层不计；隐藏但启用（visible:false）
                 # 的内层仍计入层数下界。
                 if code is not None and not disabled:
                     bundle["layer_codes_used"].add(code)
             elif r["type"] == "LINE":
                 parsed = _parse_line_record(f, known_nets)
+                note_extraction("LINE", parsed is not None)
                 if parsed is None:
                     note_unextracted(doc, "LINE")
                     continue
@@ -1215,13 +1236,20 @@ def _extract_epru_bundle(docs, warnings):
                 # 11 误当板框。
                 if layer in EPRU_BOARD_OUTLINE_LAYERS:
                     pts = _poly_points_units(f)
+                    note_extraction("POLY", bool(pts))
                     if pts:
                         outline_pts.extend(pts)
                     else:
                         note_unextracted(doc, "POLY")
+                elif layer is None:
+                    # 图层都识别不了：无法判定是否为板框，
+                    # 计入分母未提取，不虚高提取率。已识别的
+                    # 非板框 POLY（铺铜等）非本版目标，不计。
+                    note_extraction("POLY", False)
             elif r["type"] in ("PAD", "VIA"):
                 bundle["pad_via_records"] += 1
                 parsed = _parse_point_record(f, known_nets)
+                note_extraction(r["type"], parsed is not None)
                 if parsed is None:
                     note_unextracted(doc, r["type"])
                     continue
@@ -1478,6 +1506,58 @@ def discover_documents(path):
     return name, root, [str(p.relative_to(root)) for p in index], docs, warnings
 
 
+def _extraction_stats(by_type):
+    """汇总提取率：已提取/目标记录总数，分母 0 时 rate=None。
+
+    分母只含目标记录（COMPONENT/NET/LINE/PAD/VIA/板框
+    POLY/LAYER/LAYER_PHYS），辅助记录不进分母；口径随
+    stats 一并输出，免得把提取率误读成全文件解析率。
+    """
+    extracted = sum(e["extracted"] for e in by_type.values())
+    total = sum(e["total"] for e in by_type.values())
+    return {
+        "extraction_rate": round(extracted / total, 6) if total else None,
+        "extraction_extracted_records": extracted,
+        "extraction_total_records": total,
+        "extraction_by_type": {
+            rtype: {"extracted": e["extracted"], "total": e["total"],
+                    "rate": round(e["extracted"] / e["total"], 6)
+                    if e["total"] else None}
+            for rtype, e in sorted(by_type.items())},
+        "extraction_denominator":
+            "目标记录（COMPONENT/NET/LINE/PAD/VIA/板框POLY/"
+            "LAYER/LAYER_PHYS），不含 DOCHEAD/CANVAS/ATTR/TEXT "
+            "等辅助记录",
+    }
+
+
+def _legacy_extraction(docs):
+    """旧日志格式文档的目标记录提取计数（口径同 .epru）。"""
+    by_type = {}
+
+    def note(rtype, extracted):
+        entry = by_type.setdefault(rtype, {"extracted": 0, "total": 0})
+        entry["total"] += 1
+        if extracted:
+            entry["extracted"] += 1
+
+    for doc in docs:
+        for r in doc.get("_records") or []:
+            inner = r.get("inner") or {}
+            if r["type"] == "COMPONENT":
+                note("COMPONENT", True)
+            elif doc["kind"] == "pcb" \
+                    and r["type"] in ("LAYER", "LAYER_PHYS"):
+                note(r["type"], isinstance(inner.get("layerId"), int)
+                     and not isinstance(inner.get("layerId"), bool))
+            elif doc["kind"] == "pcb" and r["type"] == "POLY" \
+                    and (inner.get("polyType") == "BOARD_OUTLINE"
+                         or inner.get("layerId")
+                         == BOARD_OUTLINE_LAYER_ID):
+                note("POLY", bool(_path_points(inner.get("path"))))
+    return by_type
+
+
 def parse_project(path):
     """解析工程并返回 BoardIR dict。
 
@@ -1598,6 +1678,14 @@ def parse_project(path):
                 bundle.get("unextracted_by_document", {}),
         },
     }
+    _by_type = {k: dict(v)
+                for k, v in bundle.get("extraction", {}).items()}
+    for rtype, entry in _legacy_extraction(legacy_docs).items():
+        merged = _by_type.setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        merged["extracted"] += entry["extracted"]
+        merged["total"] += entry["total"]
+    ir["stats"].update(_extraction_stats(_by_type))
     if epru_docs:
         # 只在真实提取过 .epru 时才带 nets/traces/pads/vias 键：
         # 旧工程缺键保持灰灯语义，空列表不得冒充「查过没问题」。
