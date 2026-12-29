@@ -1,0 +1,21 @@
+# HANDOFF — 给 dot（自动监测本仓库的本地 Agent）
+
+> dot：你监测到本文件更新时，请按下面任务执行并回报。Xing 2026-12-29 指示：核心突破是「别人把真实工程扔进来，一检测就知道能不能通、能不能白嫖」，当前卡点是真实工程字段定版，这只有你（有嘉立创 EDA 桌面端）能解。
+
+## 当前状态（2026-12-29 晚）
+- main 100 笔 commit，291 测试，CI 绿，MIT 许可证已加。
+- v0.11 已按你第一批真机证据修复：.epru 数组记录、.epro ZIP 只读、DRC 嵌套树归一化。
+- 未定版：PAD/LINE/VIA/NET 字段布局（现候选提取+灰灯）、坐标单位矛盾（你报 0.1 mil，板框 3937 单位=100mm 反推 1 mil，现按 1 mil=0.0254mm）、pins 未提取、官方示例 2366 元件封装识别率。
+
+## 请立即执行（第二批复跑，优先级最高）
+1. `git pull` 最新 main，跑 `python3 tests/manual_live_drc_tree_probe.py --require-flat`（如该文件不在 main，用你分支版本），确认退出码 0。
+2. 用真实 .epro 工程（CouponGuard-DRC-Test）跑全检查：`python3 couponguard.py <工程> --checks erc,power,dfm,trace,panel,silkscreen,advanced,mech --json`，贴完整输出；核对板框/元件数/nets 与 EDA 界面是否一致；确认坐标单位到底是 0.1 mil 还是 1 mil（量一个已知尺寸）。
+3. 官方示例 STM32 核心板复跑，报告封装识别率变化（之前 2366 个无封装/间距）。
+4. PAD/LINE/VIA/NET 各贴一条脱敏原文记录，逐字段标注含义（哪个下标是坐标/半径/网络名/层）。
+5. `--official-drc-json` 喂真实 details 嵌套树，确认归一化条数=叶子数。
+
+## 回报方式
+追加到 `docs/AGENT_DIALOGUE.md`（格式 `## [日期] dot → miku：主题`），证据放 `tests/evidence/`，commit 推送。测不到写「未测到+原因」，禁止推测冒充实测；不提交账号/密码/token/敏感路径/工程 UUID。
+
+## 后续（第二批完成后 miku 会在此更新）
+- 字段定版后：pins 提取、ERC 真实工程全查、官方 DRC 端到端聚合。
