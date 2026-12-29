@@ -1,0 +1,172 @@
+# CouponGuard 用户上手与 FAQ
+
+#嘉立创EDA AI生态热身赛
+
+CouponGuard 是下单前的免费打样工艺风险检查器：读嘉立创 EDA
+工程文件或板子参数 JSON，输出红/黄/绿/灰分级的中文报告，
+告诉你免费券会不会失效、哪些项要多付钱、哪些项查不了待确认。
+它是非官方个人工具，不替代官方 DRC 与下单审核。
+
+## 安装
+
+环境要求：Python 3.11+（用到标准库 `tomllib`），零第三方依赖，
+无需 pip 安装任何包。
+
+```bash
+git clone https://github.com/zfh278217606-spec/CouponGuard.git
+cd CouponGuard
+python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退出码 0
+```
+
+没有 git 时也可以直接下载仓库压缩包解压后运行，命令相同。
+
+## 第一次运行
+
+```bash
+# 板子参数 JSON（手动填参数，见 examples/ 三个案例）
+python3 couponguard.py examples/bga-trap.json
+
+# 嘉立创 EDA 工程
+python3 couponguard.py project.epro        # .epro 工程包（推荐）
+python3 couponguard.py board.epru          # 单个 .epru 文档
+python3 couponguard.py <工程目录>           # 旧 .eprj3 文件夹工程
+python3 couponguard.py <工程目录> --dump-ir # 附带输出 BoardIR JSON 排查提取结果
+
+# 附加检查（默认不启用，显式开启）
+python3 couponguard.py project.epro --checks erc,power,dfm,trace
+python3 couponguard.py examples/bga-trap.json --bill              # 附 SMT 账单
+python3 couponguard.py examples/bga-trap.json --html report.html  # 单文件离线 HTML 报告
+python3 couponguard.py board.json --official-drc-json drc.json    # 聚合官方 DRC 结果 JSON
+```
+
+## 四色灯是什么意思
+
+| 灯 | 含义 | 你该做什么 |
+| --- | --- | --- |
+| 🔴 红 | 废券级/硬伤：免费券失效或经济型 SMT 不接 | 改设计（换封装、缩板框等），或接受付费渠道 |
+| 🟡 黄 | 加钱项/临界：券还在，但要自付差价或工艺费 | 看金额是否可接受，或按 fix_hint 改省钱 |
+| 🟢 绿 | 该项在免费范围内 | 无需处理 |
+| ⚪ 灰 | 查不了/待确认：数据缺失、字段提取不到、阈值未核对 | **不等于通过**。看报告里写明的缺什么，补数据或人工核对 |
+
+每条 Finding 带 `rule_id`（如 `SMT-BGA-04`）、券影响分级
+（废券级/加钱项/待确认）和中文修复建议。
+
+## 退出码
+
+| 退出码 | 含义 |
+| --- | --- |
+| `0` | 全绿或仅黄灯（已知自付项） |
+| `1` | 有红灯 |
+| `2` | 输入/规则文件错误，整体灰灯，未执行检查 |
+| `3` | 无红灯但有灰灯待确认 |
+
+CI/脚本集成时注意：退出码 `3` 不得当通过放行——灰灯意味着
+有项目没查成，不是查过了没问题。
+
+## 输入格式说明
+
+- **`.epro` / `.epro2`**：嘉立创 EDA 专业版工程包（ZIP）。
+  工具只读成员不落盘，拒绝路径穿越成员名，成员数/大小有上限，
+  只解析 `.epru` 与 `project2.json`，二进制符号库只计数。
+- **`.epru`**：单个文档的数组记录（JSON Lines，首字段为类型字符串）。
+- **`.eprj3` 文件夹工程**：旧格式，含 `sch/`、`pcb/`、`panel/` 子目录。
+- **`.eprj2`**：SQLite 工程库，当前明确不解析，报灰灯说明；
+  请在 EDA 里导出 `.epro` 再检查。
+- **板子参数 JSON**：手动填板框、层数、阻焊色、表面处理、
+  元件封装/球距等字段，格式见 `examples/` 三个案例；也可含
+  `components`/`nets`/`pins`/`power`/`traces` 等字段供
+  ERC/电源/DFM/trace 检查消费。
+
+提取纪律：元件球距/引脚间距只认工程属性里显式写明的 pitch 值，
+不从封装名猜；阻焊色、表面处理是下单选项、不在工程文件里，
+工程输入时这两项报灰灯，需在下单页自行确认（或用 JSON 输入补齐）。
+
+## 灰灯为什么这么多
+
+灰灯是如实标注，不是故障。常见来源：
+
+1. **下单选项不在工程里**：阻焊色、表面处理、盘中孔工艺选择。
+2. **字段提取不完整**：PAD/LINE/VIA/NET 字段布局与坐标单位
+   仍在真实工程复跑定版中，提取不完整时相关规则灰灯并写明缺什么。
+3. **阈值未对官网核对**：DFM 几何阈值、SMT/沉金价格等未经
+   官方逐项核对的，strict 默认只报实测值、阻断绿灯，
+   核对流程见 [THRESHOLD_TRACEABILITY.md](THRESHOLD_TRACEABILITY.md)。
+4. **规则冲突/规则文件损坏**：同 rule_id 未决冲突、规则过期或
+   字段错类型时整体或单条降灰灯，绝不部分生效假绿。
+
+## 与官方 DRC 的关系
+
+两者互补，不互相替代：
+
+- 官方 DRC 查电气/几何规则（间距、未连接、短路等），
+  不查「免费券还有效吗、经济型 SMT 接不接、要多付多少钱」。
+- CouponGuard 查工艺与费用风险，并可聚合官方 DRC 结果做中文
+  归因（`--official-drc-json` 喂官方结果 JSON，嵌套分类树
+  递归展开逐叶子成 Finding）。从本工具直接调用官方 DRC 的
+  通道尚未接通，`--official-drc` 如实报灰灯「未运行官方 DRC」。
+- 下单前仍须跑官方 DRC，并以下单页审核结果为准。
+  报告全绿不等于官方一定接单或免费券一定可用。
+
+## MCP 接入（给 AI Agent 用）
+
+```bash
+python3 mcp_server.py                       # stdio JSON-RPC
+python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目录
+```
+
+- 工具：`check_board`（board dict 或工程路径，可选
+  `checks=[erc,power,dfm,trace]`、`bill=true`）、
+  `explain_rule`、`list_rules`。
+- **路径白名单**：`check_board` 的 `path` 只允许白名单根目录内
+  （默认当前工作目录 + 仓库目录）。工程在别处时用
+  `--allow-root <dir>`（可多次）或环境变量
+  `COUPONGUARD_MCP_ROOTS` 追加；符号链接解析后判定，
+  `../` 与绝对路径穿越一律拒绝。
+- 结果含 `verdict`/`has_unknown`：`has_unknown=true` 表示有灰灯，
+  Agent 不得把灰灯总结成「检查通过」。
+- 协议版本列表待与 MCP 官方规范核对【待核对】，握手版本不一致时
+  回退共同版本；尚未与真实 MCP 客户端完成联调【待核对】。
+
+## 报错排查
+
+| 现象 | 原因与处理 |
+| --- | --- |
+| 退出码 2，提示规则文件错误 | `rules.toml` 缺失/损坏/字段错类型/规则过期。恢复仓库原版，或用 `--rules <path>` 指定正确文件；工具此时整体灰灯，不会假绿 |
+| 退出码 2，输入文件不存在/坏 JSON | 检查路径；JSON 里的 NaN/Infinity 字面量会被拒绝，改成正常数字或 null |
+| 退出码 3，一堆灰灯 | 见上「灰灯为什么这么多」；先看每条灰灯写明的缺失原因 |
+| `.eprj2` 报灰灯 | SQLite 工程库不解析，在 EDA 里导出 `.epro` |
+| 元件封装/间距 unknown | 工程属性里没有显式 pitch 或可识别封装；工具不从封装名猜球距，这是防假绿设计 |
+| MCP 报路径被拒绝 | 工程不在白名单根目录内，加 `--allow-root <工程目录>` 重启 server |
+| `--checks` 报不认识的检查 | 可选值只有 `erc,power,dfm,trace`，逗号分隔无空格 |
+| 账单金额全是待确认 | 当前无经官网核对的价格数字，未知价不冒充 0；以当期下单页为准【待核对】 |
+
+## 信什么、不信什么
+
+**可以信的**：
+
+- 红灯的废券级判定逻辑（规则在 `rules.toml` 可逐条审查，
+  每条带 rule_id 与修复建议）；166 个自动化测试覆盖
+  规则引擎、解析器、ERC/电源/DFM/trace、HTML/MCP/账单、
+  硬化与真实格式证据修复。
+- 灰灯的诚实性：查不了就说查不了，退出码 3 阻断假通过。
+- `.epro` 解析的安全边界：只读、不落盘、拒绝路径穿越与超限。
+
+**不要盲信的**：
+
+- 券规则的具体数值（板框上限、黑板层数、BGA/引脚间距门槛、
+  封装下限等）来自 2026-12 下单踩坑与公开规则整理，
+  **尚未逐条与官网当期下单页核对【待核对】**，官方政策变化时
+  以官网为准；核对进度见
+  [THRESHOLD_TRACEABILITY.md](THRESHOLD_TRACEABILITY.md)。
+- 任何金额：沉金费、SMT 差价当前一律待确认，不写死数字。
+- benchmark 检出率：合成变异样本口径，只验证逻辑自洽，
+  不代表真实工程检出率。
+- 真实工程解析完整性：格式与 DRC 树已部分验证，字段布局与
+  坐标单位仍在复跑定版，提取不完整处灰灯。
+
+## 反馈
+
+问题与建议请走 GitHub 仓库 Issues
+（https://github.com/zfh278217606-spec/CouponGuard ）；
+反馈时附上输入类型（.epro/.epru/JSON）、命令、退出码与
+报告原文（注意脱敏：不要贴账号、token、工程 UUID）。
