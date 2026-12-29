@@ -1,0 +1,282 @@
+{
+  "source_hash": "9abe04a1c69404883698c2c743ec58fa5d64f05d12e667b0e1381b68d831c101",
+  "document_scopes": {
+    "SYMBOL": {
+      "DOCHEAD": 157,
+      "COMPONENT": 0,
+      "PAD": 0,
+      "PAD_NET": 0,
+      "NET": 0,
+      "LINE": 0,
+      "VIA": 0,
+      "ARC": 28,
+      "LAYER": 0,
+      "LAYER_PHYS": 0
+    },
+    "FOOTPRINT": {
+      "DOCHEAD": 166,
+      "COMPONENT": 0,
+      "PAD": 5358,
+      "PAD_NET": 0,
+      "NET": 103,
+      "LINE": 0,
+      "VIA": 0,
+      "ARC": 0,
+      "LAYER": 13097,
+      "LAYER_PHYS": 1702
+    },
+    "DEVICE": {
+      "DOCHEAD": 181,
+      "COMPONENT": 0,
+      "PAD": 0,
+      "PAD_NET": 0,
+      "NET": 0,
+      "LINE": 0,
+      "VIA": 0,
+      "ARC": 0,
+      "LAYER": 0,
+      "LAYER_PHYS": 0
+    },
+    "FONT": {
+      "DOCHEAD": 1,
+      "COMPONENT": 0,
+      "PAD": 0,
+      "PAD_NET": 0,
+      "NET": 0,
+      "LINE": 0,
+      "VIA": 0,
+      "ARC": 0,
+      "LAYER": 0,
+      "LAYER_PHYS": 0
+    },
+    "PCB": {
+      "DOCHEAD": 1,
+      "COMPONENT": 1066,
+      "PAD": 0,
+      "PAD_NET": 13145,
+      "NET": 1393,
+      "LINE": 37614,
+      "VIA": 4542,
+      "ARC": 8,
+      "LAYER": 117,
+      "LAYER_PHYS": 17
+    }
+  },
+  "pcb_component_count": 1066,
+  "component_designator_count": 1066,
+  "orphan_attr_parent_count": 9,
+  "pad_net_rows_by_header_arity": {
+    "3": 6618,
+    "4": 6527
+  },
+  "pad_net_rows_join_by_component": [
+    {
+      "arity": 3,
+      "component_exists": false,
+      "count": 4826
+    },
+    {
+      "arity": 3,
+      "component_exists": true,
+      "count": 1792
+    },
+    {
+      "arity": 4,
+      "component_exists": true,
+      "count": 6521
+    },
+    {
+      "arity": 4,
+      "component_exists": false,
+      "count": 6
+    }
+  ],
+  "canonical_physical_keys": 11351,
+  "pad_net_ambiguities": {
+    "duplicate_key": 1794,
+    "conflict": 428,
+    "attached_conflict": 427,
+    "four_field_newer_and_later": 428
+  },
+  "conflict_examples": [
+    {
+      "component_exists": true,
+      "pin": "35",
+      "id_redacted": "<component-id>",
+      "local_pad_redacted": "<pad-id>",
+      "rows": [
+        {
+          "id_len": 3,
+          "ticket": 1319,
+          "line": 54170,
+          "net": "$30N94"
+        },
+        {
+          "id_len": 4,
+          "ticket": 4048403,
+          "line": 123580,
+          "net": "$AU4_35"
+        }
+      ]
+    },
+    {
+      "component_exists": true,
+      "pin": "47",
+      "id_redacted": "<component-id>",
+      "local_pad_redacted": "<pad-id>",
+      "rows": [
+        {
+          "id_len": 3,
+          "ticket": 1324,
+          "line": 54175,
+          "net": "$30N90"
+        },
+        {
+          "id_len": 4,
+          "ticket": 4048404,
+          "line": 123593,
+          "net": "$AU4_47"
+        }
+      ]
+    },
+    {
+      "component_exists": true,
+      "pin": "2",
+      "id_redacted": "<component-id>",
+      "local_pad_redacted": "<pad-id>",
+      "rows": [
+        {
+          "id_len": 3,
+          "ticket": 1326,
+          "line": 54177,
+          "net": "$30N105"
+        },
+        {
+          "id_len": 4,
+          "ticket": 4048405,
+          "line": 123603,
+          "net": "$AU4_2"
+        }
+      ]
+    },
+    {
+      "component_exists": true,
+      "pin": "37",
+      "id_redacted": "<component-id>",
+      "local_pad_redacted": "<pad-id>",
+      "rows": [
+        {
+          "id_len": 3,
+          "ticket": 1328,
+          "line": 54179,
+          "net": "$30N109"
+        },
+        {
+          "id_len": 4,
+          "ticket": 4048406,
+          "line": 123579,
+          "net": "$AU4_37"
+        }
+      ]
+    },
+    {
+      "component_exists": true,
+      "pin": "9",
+      "id_redacted": "<component-id>",
+      "local_pad_redacted": "<pad-id>",
+      "rows": [
+        {
+          "id_len": 3,
+          "ticket": 1332,
+          "line": 54183,
+          "net": "$30N98"
+        },
+        {
+          "id_len": 4,
+          "ticket": 4048407,
+          "line": 123569,
+          "net": "$AU4_9"
+        }
+      ]
+    }
+  ],
+  "declared_net_names_count_including_blank": 1393,
+  "pad_net_rows_missing_declared_net": [
+    {
+      "arity": 3,
+      "component_exists": false,
+      "count": 28
+    },
+    {
+      "arity": 3,
+      "component_exists": true,
+      "count": 16
+    },
+    {
+      "arity": 4,
+      "component_exists": false,
+      "count": 1
+    }
+  ],
+  "empty_pin_number_rows": 45,
+  "empty_net_rows": 1552,
+  "active_copper_layer_records": [
+    {
+      "layer_id": 17,
+      "name": "Inner3",
+      "type": "SIGNAL",
+      "use": false
+    },
+    {
+      "layer_id": 1,
+      "name": "Top Layer",
+      "type": "TOP",
+      "use": true
+    },
+    {
+      "layer_id": 2,
+      "name": "Bottom Layer",
+      "type": "BOTTOM",
+      "use": true
+    },
+    {
+      "layer_id": 15,
+      "name": "VCC",
+      "type": "SIGNAL",
+      "use": true
+    },
+    {
+      "layer_id": 16,
+      "name": "GND",
+      "type": "SIGNAL",
+      "use": true
+    }
+  ],
+  "physical_copper_layer_records": [
+    {
+      "layer_id": 1,
+      "material": "Outer layer thickness 1oz",
+      "thickness": 1.378,
+      "zIndex": 1000
+    },
+    {
+      "layer_id": 15,
+      "material": "",
+      "thickness": 1.378,
+      "zIndex": 1002
+    },
+    {
+      "layer_id": 16,
+      "material": "",
+      "thickness": 1.378,
+      "zIndex": 1004
+    },
+    {
+      "layer_id": 2,
+      "material": "Outer layer thickness 1oz",
+      "thickness": 1.378,
+      "zIndex": 9000
+    }
+  ],
+  "limitation": "Official public sample; no independently exported X86 netlist, no inference of conflict resolution or physical manufactured stack. Scope one actual PCB DOCHEAD, separate from embedded SYMBOL/FOOTPRINT/DEVICE/FONT."
+}

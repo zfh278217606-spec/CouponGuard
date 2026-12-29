@@ -1,0 +1,128 @@
+{
+  "scope": "Independent read-only native record join against official PCB netlist saved from same candidate; no physical connectivity claim.",
+  "source_sha256": "a463060dd48e847dc767b1d8e108f0702252f338eb7548b52893123a445945a6",
+  "document_scope_counts": {
+    "SYMBOL": {
+      "DOCHEAD": 26,
+      "COMPONENT": 0,
+      "NET": 0,
+      "PAD_NET": 0,
+      "PAD": 0,
+      "LINE": 0,
+      "ARC": 3,
+      "VIA": 0,
+      "LAYER": 0,
+      "LAYER_PHYS": 0
+    },
+    "FOOTPRINT": {
+      "DOCHEAD": 21,
+      "COMPONENT": 0,
+      "NET": 0,
+      "PAD_NET": 0,
+      "PAD": 110,
+      "LINE": 0,
+      "ARC": 0,
+      "VIA": 0,
+      "LAYER": 541,
+      "LAYER_PHYS": 16
+    },
+    "DEVICE": {
+      "DOCHEAD": 26,
+      "COMPONENT": 0,
+      "NET": 0,
+      "PAD_NET": 0,
+      "PAD": 0,
+      "LINE": 0,
+      "ARC": 0,
+      "VIA": 0,
+      "LAYER": 0,
+      "LAYER_PHYS": 0
+    },
+    "PCB": {
+      "DOCHEAD": 1,
+      "COMPONENT": 50,
+      "NET": 32,
+      "PAD_NET": 184,
+      "PAD": 0,
+      "LINE": 466,
+      "ARC": 0,
+      "VIA": 21,
+      "LAYER": 60,
+      "LAYER_PHYS": 9
+    }
+  },
+  "components": 50,
+  "component_designator_unique": 50,
+  "pad_net_rows": 184,
+  "header_arity": {
+    "4": 184
+  },
+  "canonical_pad_keys": 184,
+  "duplicate_keys": 0,
+  "missing_pad_id": 0,
+  "header_payload_conflict": 0,
+  "orphan_component_rows": 0,
+  "missing_designator_rows": 0,
+  "missing_declared_net_rows": 0,
+  "empty_pin_number_rows": 0,
+  "native_endpoint_count": 184,
+  "official_endpoint_count": 184,
+  "missing_count": 0,
+  "extra_count": 0,
+  "different_count": 0,
+  "empty_net_native": 31,
+  "empty_net_official": 31,
+  "physical_copper_layers": [
+    {
+      "layer_id": 1,
+      "material": null,
+      "thickness": 1.379,
+      "zIndex": 1000
+    },
+    {
+      "layer_id": 2,
+      "material": null,
+      "thickness": 1.378,
+      "zIndex": 9000
+    }
+  ],
+  "logical_layers": [
+    {
+      "layer_id": 1,
+      "use": true,
+      "type": "TOP"
+    },
+    {
+      "layer_id": 2,
+      "use": true,
+      "type": "BOTTOM"
+    },
+    {
+      "layer_id": 15,
+      "use": false,
+      "type": "SIGNAL"
+    },
+    {
+      "layer_id": 16,
+      "use": false,
+      "type": "SIGNAL"
+    },
+    {
+      "layer_id": 17,
+      "use": false,
+      "type": "SIGNAL"
+    }
+  ],
+  "example": {
+    "header_id": [
+      "PAD_NET",
+      "<component-id>",
+      "1",
+      "<pad-id>"
+    ],
+    "payload": {
+      "padNet": "LUX",
+      "padLen": null
+    }
+  }
+}
