@@ -1,0 +1,31 @@
+{
+  "source": "official_public_sample_index_static_not_live_eda",
+  "elapsed_seconds": 9.077,
+  "stats": {
+    "documents": 37,
+    "components": 3165,
+    "bad_lines": 0,
+    "records_resolved": 213479
+  },
+  "document_kinds": {
+    "pcb": 1,
+    "sch": 36
+  },
+  "components_by_doc_kind": {
+    "pcb": 1066,
+    "sch": 2099
+  },
+  "check_input_components": 2366,
+  "outline_mm": {
+    "width_mm": 398.221,
+    "height_mm": 404.317
+  },
+  "unknown_fields": [
+    "board_size_precision",
+    "layers",
+    "solder_mask",
+    "surface_finish",
+    "via_in_pad"
+  ],
+  "warnings_count": 0
+}

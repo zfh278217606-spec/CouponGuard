@@ -1,0 +1,168 @@
+[
+  {
+    "level": "red",
+    "rule_id": "BRD-SIZE-100",
+    "item": "板框尺寸",
+    "detail": "398.221x404.317mm 超过免费券 100x100mm 上限，券失效",
+    "advice": "缩小板框，或改用不限尺寸的大板渠道",
+    "coupon_impact": "voucher_void"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "PCB-BLK-2L",
+    "item": "阻焊颜色",
+    "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+    "advice": "下单时确认颜色与层数组合",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "PCB-ENIG-FEE",
+    "item": "表面处理",
+    "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+    "advice": "下单时确认表面处理，沉金需自付工艺费",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "PCB-VIA-IN-PAD",
+    "item": "盘中孔",
+    "detail": "盘中孔状态无法确认",
+    "advice": "导出工程后复核",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "IR-COMP-UNKNOWN",
+    "item": "元件封装/间距",
+    "detail": "1066 个元件在工程里没有可识别的封装/间距属性（PR39, PR40, PR29, PR30, PR27），经济型 SMT 适配待确认",
+    "advice": "核对封装库属性，或用 JSON 输入补齐后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "green",
+    "rule_id": "ERC-I2C-001",
+    "item": "I2C 地址冲突",
+    "detail": "元件清单中未检出已知 I2C 器件（地址表待数据手册核对）",
+    "advice": "",
+    "coupon_impact": "none"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "ERC-I2C-002",
+    "item": "I2C 上拉电阻",
+    "detail": "无 nets 数据，无法确认 SDA/SCL 上拉（真实工程网络字段待提取）",
+    "advice": "补齐 BoardIR nets 后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "ERC-PWR-001",
+    "item": "电源短路",
+    "detail": "无 nets 数据，无法确认电源网与 GND 是否短路（真实工程网络字段待提取）",
+    "advice": "补齐 BoardIR nets 后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "ERC-PIN-001",
+    "item": "悬空引脚",
+    "detail": "无 pins 数据，无法确认引脚悬空（真实工程引脚字段待提取）",
+    "advice": "补齐 BoardIR pins 后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "PWR-WIDTH-001",
+    "item": "电源线宽（IPC-2221）",
+    "detail": "无 power.traces 数据，无法校核线宽（真实工程走线字段待提取）",
+    "advice": "补齐走线电流/线宽/层别后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "PWR-DROP-001",
+    "item": "走线压降",
+    "detail": "无 power.traces 数据，无法估算压降（真实工程走线字段待提取）",
+    "advice": "补齐走线电流/长度/线宽/电压后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "PWR-DECOUPLE-001",
+    "item": "去耦电容距离",
+    "detail": "无 power.decoupling 数据，去耦电容存在性与距离待确认（真实工程坐标字段待提取）",
+    "advice": "补齐去耦电容及距电源脚距离后复检",
+    "coupon_impact": "unknown"
+  },
+  {
+    "level": "green",
+    "rule_id": "PWR-BQ25640-001",
+    "item": "BQ25640 充电路径",
+    "detail": "元件清单未检出 BQ25640，本项不适用",
+    "advice": "",
+    "coupon_impact": "none"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "DFM-VIP-01",
+    "item": "盘中孔孔边距",
+    "detail": "无 holes/vias 几何字段，盘中孔孔边距待确认",
+    "advice": "解析器提取孔位几何或用 JSON 补齐后复检",
+    "coupon_impact": "unknown",
+    "reason": "MISSING_HOLE_GEOMETRY",
+    "measured_mm": null
+  },
+  {
+    "level": "unknown",
+    "rule_id": "DFM-AR-01",
+    "item": "过孔环宽",
+    "detail": "无 pads/holes 焊盘几何字段，环宽待确认",
+    "advice": "解析器提取焊盘几何或用 JSON 补齐后复检",
+    "coupon_impact": "unknown",
+    "reason": "MISSING_PAD_DIAMETER",
+    "measured_mm": null
+  },
+  {
+    "level": "unknown",
+    "rule_id": "DFM-SMB-01",
+    "item": "阻焊桥",
+    "detail": "无 mask_openings 阻焊开窗几何字段，阻焊桥待确认",
+    "advice": "解析器提取开窗几何或用 JSON 补齐后复检",
+    "coupon_impact": "unknown",
+    "reason": "MISSING_SOLDER_MASK_OPENING",
+    "measured_mm": null
+  },
+  {
+    "level": "unknown",
+    "rule_id": "DFM-FID-01",
+    "item": "MARK 点",
+    "detail": "无 fiducials MARK 点几何字段，待确认",
+    "advice": "解析器提取 MARK 点或用 JSON 补齐后复检",
+    "coupon_impact": "unknown",
+    "reason": "MISSING_FIDUCIAL_DATA",
+    "measured_mm": null
+  },
+  {
+    "level": "unknown",
+    "rule_id": "DFM-TRC-000",
+    "item": "走线质量",
+    "detail": "无 traces 走线几何字段，走线质量待确认",
+    "advice": "解析器提取走线几何或用 JSON 补齐 traces 后复检",
+    "coupon_impact": "unknown",
+    "reason": "MISSING_TRACE_GEOMETRY",
+    "measured_mm": null,
+    "category": "trace"
+  },
+  {
+    "level": "unknown",
+    "rule_id": "OFFICIAL-DRC-UNAVAILABLE",
+    "item": "官方 DRC",
+    "detail": "未运行官方 DRC：PATH 中未找到 lceda-pro/lceda_pro/lcedapro/lceda-pro.exe/lceda_pro.exe（需安装嘉立创 EDA 桌面端并把 CLI 加入 PATH）",
+    "advice": "在装有嘉立创 EDA 桌面端的电脑上运行，或用 --official-drc-json 喂官方结果 JSON",
+    "coupon_impact": "unknown",
+    "source": "official",
+    "reason": "OFFICIAL_DRC_UNAVAILABLE",
+    "category": "drc"
+  }
+]
