@@ -251,10 +251,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（252 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查）：
+全套自动化测试（263 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 252 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 263 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -369,14 +369,66 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [版本发布流程](docs/RELEASE_PROCESS.md)：发布前测试/
   验收/离线包冒烟/文档同步清单，网页分批上传与 CI
   核对，热修复与回滚
-- [更新日志](CHANGELOG.md)：v0.2–v0.26 逐版条目
+- [社区运营月计划](docs/COMMUNITY_PLAN.md)：四周节奏
+  （冷启动/真实化证据/案例教程/提交冲刺）、渠道分工、
+  反馈闭环与指标口径，不刷量、数字不预填
+- [电源/信号完整性检查设计](docs/INTEGRITY_CHECKS.md)：
+  PI/SI 规划清单与实现顺序，**设计稿待实现**，
+  阈值待核对、未计入现有能力
+- [更新日志](CHANGELOG.md)：v0.2–v0.28 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
-## v0.26（差分对/晶振/热管理/ESD/测试点检查）
+## v0.28（嘉立创券种目录与匹配）
+
+嘉立创的券有很多种，拿错券判定就会误报。新增
+`coupons.py` 券种目录 + 匹配，`--coupons` 列目录、
+`--coupon <type>` 按所选券判定适用 / 不适用 / 待确认，
+finding 并入报告与费用清单，`cost_breakdown` 带
+`coupon_type` 供 AI 判断换券还是改版：
+
+| 券种 id | 券 | 已知条件（2026-12 记录，待官网核对） |
+|---|---|---|
+| `osp` | OSP 免费打样券 | 1-6 层、EDA 原生设计 |
+| `enig` | 沉金免费打样券 | 2-4 层、EDA 原生、**不抵沉金工艺费**（适用也报黄灯自付） |
+| `general` | 通用券 | 上月付费消费门槛（记录 ≥¥20） |
+| `color_silkscreen` | 彩色丝印券 | 仅彩色丝印板 |
+| `lcsc` | 元器件券（LCSC） | 曾见 ¥15 券满 ¥16 可用 |
+| `smt` | SMT 贴片券 | 经济型准入红线另查 SMT-* |
+| `3d_print` | 3D 打印券 | 外壳/结构件，不抵 PCB |
+| `cnc` | CNC 券 | 机加工，不抵 PCB |
+| `event` | 活动券（桌面有灵） | PCB ¥20/¥50、元器件 ¥30/¥50、彩印 ¥50，须报名审核 |
+
+- 已知条件标注来源与日期（账号领券/活动页记录），
+  未逐条官网核对，`verified` 一律 False；额度/有效期/
+  叠加规则等未知条件只写待官网核对，不编造
+- 缺数据灰灯待确认（如 OSP 券缺 `eda_native` 标记），
+  已知条件不满足红灯「此券不适用」并给换券建议；
+  JSON 可选字段：`eda_native` / `prior_month_paid_cny` /
+  `order_amount_cny` / `color_silkscreen` /
+  `event_registered` / `print_model` / `cnc_model`
+- 新增 `tests/test_coupons.py`（11 个）；全套 263 个
+  测试通过（原 252 无一改动）
+
+## v0.27（社区运营计划 + 完整性检查设计，纯文档）
+
+- 新增 `docs/COMMUNITY_PLAN.md`：社区运营月计划——
+  四周节奏（冷启动/真实化证据/案例教程/提交冲刺）、
+  GitHub/X/立创社区渠道分工、评论与 issue 反馈闭环、
+  指标只记真实值不预填，红线含不刷 star、合成
+  口径不冒充真实、审核通过前不发社区帖
+- 新增 `docs/INTEGRITY_CHECKS.md`：电源/信号完整性
+  检查设计稿（PI-001~007 / SI-001~006 规划清单、
+  数据来源与灰灯降级、实现顺序），明确标注
+  **待实现**——未落地代码、阈值待核对，不宣称
+  已具备完整性检查能力
+- README 文档索引同步两条；无代码变更，
+  全套 252 个测试通过
+
+## v0.26（差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配）
 
 - 新增 `advanced.py`，CLI `--checks advanced` 五条规则：
   ADV-001 差分对（P/N 长度偏差 skew——可直接给或由

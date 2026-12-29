@@ -173,11 +173,14 @@ def _item(finding, category, prices, price_source):
     }
 
 
-def build_cost_breakdown(findings, bill=None) -> dict:
+def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
     """findings（check() 及各检查模块结果）-> cost_breakdown dict。
 
     bill 可选（billing.assess_smt 结果）：仅当其价格快照已
     官方核对时透传账单行价格，否则价格保持 unknown。
+    coupon_type 可选（v0.28 所选券种 id，如 osp/enig/general）：
+    原样带进结果，AI 据此知道这份清单是按哪种券判的；
+    未选券时为 None，不猜默认券种。
     """
     findings = [f for f in findings if isinstance(f, dict)] \
         if isinstance(findings, list) else []
@@ -219,6 +222,7 @@ def build_cost_breakdown(findings, bill=None) -> dict:
                        void_n, surcharge_n, circuit_problems,
                        price_verified)
     return {
+        "coupon_type": coupon_type,
         "free_possible": free_possible,
         "non_free_items": non_free,
         "unknown_items": unknown_items,
@@ -289,6 +293,9 @@ def format_cost_breakdown(breakdown: dict) -> str:
     verdict = {True: "🟢 可纯白嫖", False: "🔴 不能纯白嫖",
                None: "⚪ 能否纯白嫖待确认"}[free]
     lines = ["", "不能白嫖的部分", f"纯白嫖判定：{verdict}"]
+    if breakdown.get("coupon_type"):
+        lines.append(f"所选券种：{_safe(breakdown['coupon_type'])}"
+                     "（--coupons 看券种目录）")
     for i in breakdown.get("non_free_items") or []:
         lines.append(
             f"- [{_safe(i['rule_id'])}] {_safe(i['item'])}"

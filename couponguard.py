@@ -748,7 +748,15 @@ def ir_summary(ir: dict) -> str:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CouponGuard 免费打样工艺风险检查器")
-    ap.add_argument("input", help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引 / .epcb2 / .esch2 / .epru / .epro 工程包")
+    ap.add_argument("input", nargs="?", default=None,
+                    help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引 / .epcb2 / .esch2 / .epru / .epro 工程包")
+    ap.add_argument("--coupons", action="store_true",
+                    help="列嘉立创券种目录（OSP/沉金/通用/彩印/"
+                         "元器件/SMT/3D打印/CNC/活动券）后退出")
+    ap.add_argument("--coupon", default=None, metavar="TYPE",
+                    help="按所选券种判定适用/不适用/待确认"
+                         "（osp/enig/general/color_silkscreen/lcsc/"
+                         "smt/3d_print/cnc/event，--coupons 看目录）")
     ap.add_argument("--mode", choices=["smt_econ", "pcb_only"], default="smt_econ",
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
     ap.add_argument("--json", action="store_true",
@@ -791,6 +799,31 @@ def main(argv=None):
                          "layers/board_thickness_mm）；优先级 "
                          "CLI > 配置 > 输入文件/工程推断")
     args = ap.parse_args(argv)
+    if args.coupons:
+        try:
+            import coupons as _coupons
+        except ImportError:
+            print("找不到 coupons.py：--coupons 需要它与 "
+                  "couponguard.py 同目录", file=sys.stderr)
+            return 2
+        print(_coupons.format_catalog())
+        return 0
+    if not args.input:
+        ap.error("需要输入文件（或用 --coupons 列券种目录）")
+    coupon_type = None
+    if args.coupon:
+        try:
+            import coupons as _coupons
+        except ImportError:
+            print("找不到 coupons.py：--coupon 需要它与 "
+                  "couponguard.py 同目录", file=sys.stderr)
+            return 2
+        coupon_type = _coupons.resolve_coupon_type(args.coupon)
+        if coupon_type is None:
+            print(f"--coupon 不认识的券种：{args.coupon}"
+                  f"（可选 {', '.join(_coupons.coupon_ids())}，"
+                  "--coupons 看目录）", file=sys.stderr)
+            return 2
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
     invalid = [c for c in extra_checks
                if c not in ("erc", "power", "dfm", "trace", "panel",
@@ -933,6 +966,19 @@ def main(argv=None):
                 "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",
                 "item": "官方 DRC", "detail": f"官方 DRC 聚合异常（{exc}），待确认",
                 "advice": "核对官方结果后复检", "coupon_impact": "unknown"})
+    if coupon_type and not ruleset["error"]:
+        # 券种匹配（v0.28）：按所选券判定适用/不适用/待确认，
+        # finding 并入报告与费用清单（红=此券不适用）。
+        try:
+            results.append(_coupons.match_coupon(
+                board, coupon_type, findings=results))
+        except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
+            results.append({
+                "level": "unknown", "rule_id": "COUPON-MATCH-ERR",
+                "item": "券种匹配",
+                "detail": f"券种匹配异常（{exc}），适用性待确认",
+                "advice": "核对券种与下单参数后复检",
+                "coupon_impact": "unknown"})
     bill = None
     if args.bill or args.html:
         try:
@@ -946,7 +992,8 @@ def main(argv=None):
     # 结构化清单；价格未官方核对保持 unknown。
     try:
         import cost_breakdown as _cb
-        breakdown = _cb.build_cost_breakdown(results, bill=bill)
+        breakdown = _cb.build_cost_breakdown(
+            results, bill=bill, coupon_type=coupon_type)
     except ImportError:
         print("找不到 cost_breakdown.py：费用清单需要它与 "
               "couponguard.py 同目录", file=sys.stderr)
