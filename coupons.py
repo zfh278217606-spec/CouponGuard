@@ -1,5 +1,5 @@
 """CouponGuard 券种目录与匹配（v0.28 嘉立创，v0.30 捷配+到期，
-v0.38 嘉立创官网核对回填）。
+v0.38 嘉立创官网核对回填，v0.41 捷配官网核对回填）。
 
 嘉立创的券不止一种：OSP 券、沉金券、通用券、彩色丝印券、
 元器件（LCSC）券、SMT 券、3D 打印券、CNC 券、活动券各有
@@ -13,8 +13,10 @@ coupon_type，AI 拿着结论判断换券、改版还是接受付费。
   https://jlc.com/coupons 等页面逐条核对，核对到的条件
   ``verified`` 为 True 并带 ``source_url``/``verified_date``；
   彩色丝印券、CNC 券官网查不到现行券种，如实标注、
-  ``verified`` 保持 False；捷配/活动券仍为账号/活动记录
-  口径，未官网核对；
+  ``verified`` 保持 False；活动券仍为活动记录口径；
+- v0.41 起捷配三档已于 2026-12-29 在官网
+  https://jiepei.com/Activity/newfree.html 核对，
+  ``verified`` 为 True 并带 ``source_url``/``verified_date``；
 - 未核对到的条件（叠加规则、部分档位金额等）只写
   「待官网核对」，不编造金额/日期/链接；
 - 判定缺数据时报灰灯（unknown）待确认，绝不假绿；
@@ -23,7 +25,8 @@ coupon_type，AI 拿着结论判断换券、改版还是接受付费。
 """
 
 # 来源说明：嘉立创券种 2026-12-29 官网核对（jlc.com/coupons
-# 等页面）；活动券为活动页记录，捷配为账号记录，均待官网核对。
+# 等页面）；捷配三档 2026-12-29 官网核对
+# （jiepei.com/Activity/newfree.html）；活动券为活动页记录。
 _SRC_JLC = "2026-12-29 嘉立创官网核对"
 _SRC_JLC_URL = "https://jlc.com/coupons"
 _SRC_NOT_FOUND = ("2026-12-29 嘉立创官网（jlc.com/coupons 等）"
@@ -31,7 +34,8 @@ _SRC_NOT_FOUND = ("2026-12-29 嘉立创官网（jlc.com/coupons 等）"
 _SRC_ACCOUNT = "2026-12 实际账号领券记录整理，待官网当期页面核对"
 _SRC_EVENT = "2026-12-29 活动页记录整理，待官网当期页面核对"
 _SRC_UNKNOWN = "条件未核对，待官网当期页面核对"
-_SRC_JIEPEI = "2026-12-28 捷配账号注册/领券记录整理，待官网当期页面核对"
+_SRC_JIEPEI = "2026-12-29 捷配官网核对"
+_SRC_JIEPEI_URL = "https://jiepei.com/Activity/newfree.html"
 _JIEPEI_BANS = ("捷配禁用类目：开源/复刻板、键盘板、工艺品板、"
                 "洞洞板、无电气连接板，违规有撤券风险")
 
@@ -195,51 +199,62 @@ COUPON_CATALOG = [
         "name_zh": "捷配免费样板券 240 档",
         "aliases": ["捷配240", "jiepei240券", "捷配券", "240档"],
         "category": "pcb_jiepei",
-        "applies_to": "捷配 PCB 样板（1-2 层/铝基板）",
+        "applies_to": "捷配 PCB 样板（单双面/铝基板）",
         "known_conditions": [
-            "1-2 层/铝基板 5 片，样板费上限 ¥240 免除",
-            "每月可领 2 张，非企业会员每月可用 1 张，"
-            "领取与使用须同月",
-            "无板框尺寸/阻焊颜色/EDA 原生锁定（记录口径）",
+            "单双面/铝基板 5 片，样板费 ≤¥240 免除（官网核对）",
+            "每月可领 2 张，企业每月可用 2 张、非企业可用 1 张"
+            "（官网核对）",
+            "当月有效，领取与使用须同月（官网核对）",
+            "不支持拼版（官网核对）",
+            "板材不含铜基/高频/HDI/FPC/无卤（官网核对）",
             _JIEPEI_BANS,
         ],
-        "unknown_conditions": ["当期额度/有效期/超额计费方式待官网核对"],
-        "source": _SRC_JIEPEI, "source_date": "2026-12-28",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["超额计费方式/叠加规则待官网核对"],
+        "source": _SRC_JIEPEI, "source_date": "2026-12-29",
+        "source_url": _SRC_JIEPEI_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "jiepei400",
         "name_zh": "捷配免费样板券 400 档",
         "aliases": ["捷配400", "jiepei400券", "400档"],
         "category": "pcb_jiepei",
-        "applies_to": "捷配 PCB 样板（中档，层数上限待核对）",
+        "applies_to": "捷配 PCB 样板（四层，企业）",
         "known_conditions": [
-            "样板费上限 ¥400 免除（档位金额记录口径）",
-            "4 层档权益记录为企业会员专享，400 档与层数"
-            "对应关系待官网核对",
-            "领取与使用须同月（记录口径）",
+            "四层 3 片，样板费 ≤¥400 免除（官网核对）",
+            "企业会员专享（官网核对）",
+            "每月可领 2 张，企业每月可用 2 张、非企业可用 1 张"
+            "（官网核对）",
+            "当月有效，领取与使用须同月（官网核对）",
+            "不支持拼版（官网核对）",
+            "板材不含铜基/高频/HDI/FPC/无卤（官网核对）",
             _JIEPEI_BANS,
         ],
-        "unknown_conditions": [
-            "适用层数/片数/企业门槛/有效期待官网核对"],
-        "source": _SRC_JIEPEI, "source_date": "2026-12-28",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["超额计费方式/叠加规则待官网核对"],
+        "source": _SRC_JIEPEI, "source_date": "2026-12-29",
+        "source_url": _SRC_JIEPEI_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
     {
         "id": "jiepei600",
         "name_zh": "捷配免费样板券 600 档",
         "aliases": ["捷配600", "jiepei600券", "600档"],
         "category": "pcb_jiepei",
-        "applies_to": "捷配 PCB 样板（6 层）",
+        "applies_to": "捷配 PCB 样板（六层，企业）",
         "known_conditions": [
-            "6 层样板，样板费上限 ¥600 免除（档位记录口径）",
-            "6 层权益记录为企业会员专享，非企业用不了",
-            "领取与使用须同月（记录口径）",
+            "六层 3 片，样板费 ≤¥600 免除（官网核对）",
+            "企业会员专享，非企业用不了（官网核对）",
+            "每月可领 2 张，企业每月可用 2 张、非企业可用 1 张"
+            "（官网核对）",
+            "当月有效，领取与使用须同月（官网核对）",
+            "不支持拼版（官网核对）",
+            "板材不含铜基/高频/HDI/FPC/无卤（官网核对）",
             _JIEPEI_BANS,
         ],
-        "unknown_conditions": ["片数/企业认证口径/有效期待官网核对"],
-        "source": _SRC_JIEPEI, "source_date": "2026-12-28",
-        "verified": False, "expiry_date": None,
+        "unknown_conditions": ["超额计费方式/叠加规则待官网核对"],
+        "source": _SRC_JIEPEI, "source_date": "2026-12-29",
+        "source_url": _SRC_JIEPEI_URL, "verified_date": "2026-12-29",
+        "verified": True, "expiry_date": None,
     },
 ]
 
@@ -270,11 +285,13 @@ def get_coupon(coupon_type):
 
 def format_catalog() -> str:
     """--coupons 目录文本：券种/适用对象/已知与未知条件/来源。"""
-    lines = ["券种目录（CouponGuard v0.38，嘉立创+捷配）",
+    lines = ["券种目录（CouponGuard v0.41，嘉立创+捷配）",
              "嘉立创主要券种 2026-12-29 已官网核对"
-             "（https://jlc.com/coupons 等）；彩印/CNC 券"
-             "查不到现行，捷配/活动券为记录口径待核对。"
-             "下单前仍以当期页面与券面为准。", ""]
+             "（https://jlc.com/coupons 等）；捷配三档同日"
+             "已官网核对（https://jiepei.com/Activity/"
+             "newfree.html）；彩印/CNC 券查不到现行，活动券"
+             "为记录口径待核对。下单前仍以当期页面与券面为准。",
+             ""]
     for c in COUPON_CATALOG:
         lines.append(f"[{c['id']}] {c['name_zh']} — {c['applies_to']}")
         for cond in c["known_conditions"]:
@@ -455,7 +472,19 @@ def _banned_category(board):
     return None
 
 
-def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
+_JIEPEI_EXCLUDED_MATERIALS = {
+    "copper": "铜基", "copper_base": "铜基", "铜基": "铜基",
+    "high_frequency": "高频", "高频": "高频", "hdi": "HDI",
+    "fpc": "FPC", "halogen_free": "无卤", "无卤": "无卤",
+}
+
+
+def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
+                  qty_cap=5, exact_layers=None):
+    """捷配判定（v0.41 官网核对）：240 单双面/铝基 5 片≤¥240；
+    400 四层 3 片≤¥400 企业；600 六层 3 片≤¥600 企业；每月领
+    2、企业用 2/非企业用 1、当月有效、不支持拼版、禁用类目、
+    板材不含铜基/高频/HDI/FPC/无卤。"""
     name = coupon["name_zh"]
     banned = _banned_category(board)
     if banned:
@@ -466,20 +495,48 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
             "且违规有撤券风险",
             "换嘉立创券种，或改自研有电气连接的常规板",
             "voucher_void")
+    panel = board.get("panelization", board.get("panel"))
+    if panel is True or (isinstance(panel, dict) and panel) \
+            or board.get("is_panel") is True:
+        return _finding(
+            coupon, "red",
+            f"本板为拼版，{name}官网核对不支持拼版，此券不适用",
+            "拆成单板下单，或换嘉立创券种",
+            "voucher_void")
+    material = board.get("material", board.get("board_material"))
+    if isinstance(material, str):
+        excluded = _JIEPEI_EXCLUDED_MATERIALS.get(
+            material.strip().lower())
+        if excluded:
+            return _finding(
+                coupon, "red",
+                f"板材为{excluded}，{name}官网核对板材不含"
+                "铜基/高频/HDI/FPC/无卤，此券不适用",
+                "换普通板材，或换其他券种/接受付费",
+                "voucher_void")
     layers = _num(board, "layers")
+    if layers is not None and exact_layers is not None \
+            and layers != exact_layers:
+        return _finding(
+            coupon, "red",
+            f"{layers:g} 层与{name}官网核对适用层数 "
+            f"{exact_layers} 层不符，此券不适用",
+            "按层数选对应档位（240 单双面/400 四层/"
+            "600 六层），或换嘉立创券种",
+            "voucher_void")
     if layers is not None and layer_hi is not None \
             and layers > layer_hi:
         return _finding(
             coupon, "red",
-            f"{layers:g} 层超过{name}记录适用上限 {layer_hi} 层"
-            "（待官网核对），此券不适用",
+            f"{layers:g} 层超过{name}官网核对适用上限 "
+            f"{layer_hi} 层，此券不适用",
             "升更高档捷配券（400/600 档），或换嘉立创券种",
             "voucher_void")
     enterprise = board.get("enterprise")
     if enterprise_req and enterprise is False:
         return _finding(
             coupon, "red",
-            f"{name}记录为企业会员专享权益，当前标记非企业，"
+            f"{name}官网核对为企业会员专享权益，当前标记非企业，"
             "此券用不了",
             "完成企业认证后复检，或用 240 档/嘉立创券种",
             "voucher_void")
@@ -498,6 +555,23 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
             coupon, "unknown",
             f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
             "修正参数后复检", "unknown")
+    used = _num(board, "coupons_used_this_month",
+                "jiepei_used_this_month")
+    if used is not None and used < 0:
+        return _finding(
+            coupon, "unknown",
+            f"{name}本月已用张数为负，参数非法待确认",
+            "修正 coupons_used_this_month 后复检", "unknown")
+    if used is not None:
+        use_cap = 2 if enterprise is True else 1
+        if used >= use_cap:
+            return _finding(
+                coupon, "red",
+                f"本月已用 {used:g} 张，达官网核对上限"
+                f"（企业每月可用 2 张、非企业 1 张），此券"
+                "本月用不了",
+                "等下月领券，或换嘉立创券种",
+                "voucher_void")
     missing = []
     if layers is None:
         missing.append("层数（--layers）")
@@ -517,15 +591,17 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
         return _finding(
             coupon, "unknown",
             f"{name}适用性待确认：缺 {'、'.join(missing)}；"
-            f"记录上限 ¥{cap_cny:g}，禁用类目与同月领用规则"
-            "待官网核对",
+            f"官网核对上限 ¥{cap_cny:g}/{qty_cap} 片、当月"
+            "有效、不支持拼版",
             "补齐参数后复检，确认前不要当可用", "unknown")
     over = []
     if amount > cap_cny:
-        over.append(f"样板 ¥{amount:g} 超上限 ¥{cap_cny:g}，"
-                    "超出部分大概率自付（计费方式待官网核对）")
-    if coupon["id"] == "jiepei240" and qty is not None and qty > 5:
-        over.append(f"{qty:g} 片超记录 5 片范围，超出大概率自付")
+        over.append(f"样板 ¥{amount:g} 超官网核对上限 "
+                    f"¥{cap_cny:g}，超出部分大概率自付"
+                    "（计费方式待官网核对）")
+    if qty is not None and qty > qty_cap:
+        over.append(f"{qty:g} 片超官网核对 {qty_cap} 片范围，"
+                    "超出大概率自付")
     if over:
         return _finding(
             coupon, "yellow",
@@ -534,9 +610,9 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req):
             "surcharge")
     return _finding(
         coupon, "green",
-        f"{name}适用（{layers:g} 层、样板 ¥{amount:g} "
-        f"≤ ¥{cap_cny:g}）；领取与使用须同月、有效期与"
-        "当期规则待官网核对",
+        f"{name}适用（{layers:g} 层、{qty:g} 片、样板 "
+        f"¥{amount:g} ≤ ¥{cap_cny:g}，官网核对）；每月领 2、"
+        "企业用 2/非企业用 1、当月有效、不支持拼版",
         "下单前核对券面有效期与企业权益状态", "none")
 
 
@@ -760,11 +836,13 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
             "待官网核对",
             "按活动页要求提交后领取，下单前核对券面", "none")
     if cid == "jiepei240":
-        return _match_jiepei(board, coupon, 240, 2, False)
+        return _match_jiepei(board, coupon, 240, 2, False, qty_cap=5)
     if cid == "jiepei400":
-        return _match_jiepei(board, coupon, 400, 4, True)
+        return _match_jiepei(board, coupon, 400, 4, True,
+                             qty_cap=3, exact_layers=4)
     if cid == "jiepei600":
-        return _match_jiepei(board, coupon, 600, 6, True)
+        return _match_jiepei(board, coupon, 600, 6, True,
+                             qty_cap=3, exact_layers=6)
     return _finding(coupon, "unknown", "券种判定未实现，待确认",
                     "用 --coupons 查目录", "unknown")
 

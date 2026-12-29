@@ -284,10 +284,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（308 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
+全套自动化测试（316 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 308 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 316 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -450,12 +450,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.40 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.41 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.41（捷配券种官网核对回填）
+
+2026-12-29 在捷配官网
+（https://jiepei.com/Activity/newfree.html）核对三档并回填
+`coupons.py`，`verified=True` 带 `source_url`/`verified_date`：
+
+| 券种 id | 官网核对条件（2026-12-29） |
+|---|---|
+| `jiepei240` | 单双面/铝基 5 片、样板费 ≤¥240 |
+| `jiepei400` | 四层 3 片、样板费 ≤¥400，企业专享 |
+| `jiepei600` | 六层 3 片、样板费 ≤¥600，企业专享 |
+
+共同规则：每月领 2 张、企业每月可用 2 张/非企业 1 张、
+当月有效、**不支持拼版**、禁用开源复刻/键盘/工艺品/
+洞洞板/无电气连接板、板材不含铜基/高频/HDI/FPC/无卤。
+判定同步：400/600 层数不符红、超片数（5/3/3）黄、
+拼版（`panelization: true`）红、排除板材
+（`material`）红、本月已用达上限
+（`coupons_used_this_month`）红；超额计费/叠加仍待核对。
+新增 `tests/test_coupons_jiepei_verified.py`（8 个），
+旧测试预期随核对更新（verified、600 档 3 片、目录
+v0.41）；全套 316 个测试通过。
 
 ## v0.40（README 首屏重构 + 证据链索引，纯文档）
 
@@ -508,7 +531,7 @@ expiry 字段、MCP 版本号 0.39.0。
 | `3d_print` | 3D 打印券 | X 树脂、每月 1 张、模型 ≤100x100x50mm |
 | `cnc` | CNC 券 | **官网查不到现行**，以券包实际显示为准 |
 | `event` | 活动券（桌面有灵） | PCB ¥20/¥50、元器件 ¥30/¥50、彩印 ¥50，须报名审核（记录口径） |
-| `jiepei240/400/600` | 捷配样板券三档 | 记录口径待官网核对，禁用键盘/复刻/工艺品/洞洞板 |
+| `jiepei240/400/600` | 捷配样板券三档 | 官网核对见 v0.41 节（240 单双面铝基 5 片≤¥240、400 四层 3 片≤¥400 企业、600 六层 3 片≤¥600 企业） |
 
 - 判定同步：沉金 6 层由红改黄（工艺费 ¥50 入
   不能白嫖清单）；板框超 100x100mm 红、超免费
