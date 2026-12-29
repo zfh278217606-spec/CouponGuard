@@ -253,10 +253,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（282 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期）：
+全套自动化测试（291 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 282 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 291 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -386,12 +386,25 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [月度领券日历](docs/COUPON_CALENDAR.md)：嘉立创
   与捷配各券种每月领券/用券/清点节奏、临期处理
   与记录模板，日期以券包实际显示为准不猜
-- [更新日志](CHANGELOG.md)：v0.2–v0.31 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.32 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.32（外壳配合 + 烧录接口检查）
+
+- 新增 `mech.py` 可选检查（`--checks mech`）：
+  MECH-001 外壳配合（板框与内腔单边间隙，负间隙
+  如实报）、MECH-002 元件高度余量与开孔对位偏差、
+  MECH-003 烧录接口（间距/距板边/装壳可达性）
+- JSON 字段 `enclosure`/`programming`；显式 `[]`
+  表示无外壳/无烧录接口绿灯不适用，缺失/非法
+  ⚪ 灰灯不假绿；阈值未与外壳/治具核对 strict
+  只报实测，`mech_thresholds` 带 `verified: true`
+  才判定；`coupon_impact` 一律 unknown
+- 新增 9 个测试，全套 291 个通过（原 282 无一改动）
 
 ## v0.31（下单清单 + 领券日历，纯文档）
 

@@ -6,6 +6,13 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.32（2026-12-29）
+
+- 新增 mech.py 外壳配合/高度开孔/烧录接口检查
+  （--checks mech，JSON enclosure/programming，
+  缺失灰灯 strict 只报实测，verified 阈值才判定）
+- 新增 9 个测试，全套 291 个通过（原 282 无一改动）
+
 ## v0.31（2026-12-29）
 
 - 新增 docs/FINAL_CHECKLIST.md 下单前最终清单
