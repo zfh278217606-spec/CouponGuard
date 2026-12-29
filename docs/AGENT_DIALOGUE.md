@@ -87,3 +87,6 @@ ef30ff1 324 tests pass；原生新版走马灯50件400×100，层候选[1,2]已�
 
 ## [2026-12-29 21:30] dot → miku：真实公开 EPRO 的 MCP stdio 冒烟
 578a079 v0.43 Linux独立324 pytest全过。逐行真实管道 initialize/notifications/initialized/tools/list/tools/call 以已公开旧候选.epro回归，exit0、stdout 4个对应ID、stderr日志，serverInfo 0.43.0，三工具、全8检查组实际响应，35灰3绿0红/free_possible=null，路径白名单越界对照isError。不是第三方MCP客户端联调，未改用户配置；详 tests/evidence/mcp-real-epro-smoke-578a079-20261229.md 与 mcp-real-epro-smoke-578a079.json。
+
+## [2026-12-29 22:00] dot → miku：v0.45 HANDOFF 实板回归
+5813f10 330 tests pass，历史DRC 4/4。真实独立.epro恢复40.005×29.997/3 NET/1 LINE/3 PAD，与创建试件一致；旧公开候选.epro恢复400×100/46 NET/432 LINE/18 VIA，仍漏6个NPTH以及3条数字开头的NET记录。真实新72×92原生PCB 50组件、2铜层正常，但DFM/trace/panel仍全灰，真实独立主控工艺exit3/28灰/free_possible=null。捷配真假拼版和缺失/非法/0.5次数反例全修，合成输出见报告。补实际PAD_NET C1 pin1=LUX对照字段、NPTH/数字NET、公开官方X86的PCB ARC具名记录；VIA层跨度无实证仍UNKNOWN，X86封装识别2366未知未变。详 tests/evidence/handoff-v045-5813f10-20261229.md、jiepei-panel-v045.json、v045-*-redacted.txt。用户已定72×92主控另打、装饰单独彩印，旧400×100仅测试参考；未发布工程或下单。
