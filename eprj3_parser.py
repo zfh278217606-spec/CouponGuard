@@ -1,25 +1,37 @@
 #!/usr/bin/env python3
-"""CouponGuard .eprj3 离线解析器（v0.3 原型，纯标准库，零第三方依赖）。
+"""CouponGuard 工程离线解析器（纯标准库，零第三方依赖）。
 
-格式依据（官方文档，2026-12 查阅）：
-- .eprj3 是文件夹化工程：根目录 <工程名>.eprj3 索引，sch/<原理图>/<图页>.esch2、
-  pcb/<PCB名>.epcb2、panel/<面板名>.epan2。
-- 源码文件每行一条记录：{"type":...,"ticket":N,"id":...}||{内层字段}|，
-  外层是最终一致性框架，内层是图元字段。
-- 存储是追加日志：同 id 多行时 ticket 大者胜；删除一个图元是写一行空内层
-  （{"type":...,"id":...,"ticket":N}||）；DOCHEAD 行没有 id。
-- PCB 坐标/尺寸单位 mil，原理图坐标单位 0.01 inch（10 mil）。
+两代格式并存：
+- 旧 .eprj3 文件夹化工程（v0.3 原型）：根目录 <工程名>.eprj3 索引，
+  sch/<原理图>/<图页>.esch2、pcb/<PCB名>.epcb2、panel/<面板名>.epan2；
+  每行 {"type":...,"ticket":N,"id":...}||{内层字段}| 追加日志，
+  同 id ticket 大者胜、空内层为删除。PCB 单位 mil。
   规范：https://prodocs.lceda.cn/en/format/index/
+- dot 真机证据格式（嘉立创 EDA 专业版 V4.1.140，v0.11）：
+  .eprj2 为 SQLite（本版不解析，明确灰灯说明）；解包 .epro 为 ZIP
+  （含 project2.json、*.epru、*.epsb 二进制符号库——只读成员、
+  不落盘、只解析 .epru 与 project2.json）；.epru 为 JSON Lines，
+  首行 {"type":"DOCHEAD"}、次行 {"type":"CANVAS",...}，其后
+  记录为数组、首字段类型字符串，如
+  ["COMPONENT","e1",x,y,rotation,layer,0,null,0,0,0]、
+  ["ATTR",id,parentId,key,value,...]，另有 PAD/LINE/ARC/POLY/
+  TEXT/VIA/REGION/FILL/POUR/NET 等。图层 1=TopLayer、
+  2=BottomLayer、3=TopSilkscreen、7=BoardOutline、11=MultiLayer。
+  单位：证据称坐标单位 0.1 mil（0.00254mm），但板框 outline
+  范围 0..3937.01 对应 100x100mm，反推 1 单位=0.0254mm（1 mil），
+  两者差 10 倍。本版按板框实测范围换算（3937.01→100mm），
+  并在 BoardIR unknowns 标注该矛盾待 dot 复跑确认——若复跑
+  证明单位确为 0.1 mil，只改 EPRU_UNIT_MM 一处。
 
-诚实边界：本解析器只提取能确定的字段。板框按 BOARD_OUTLINE POLY 的
-中心线包围盒估算；层数只给候选值（模板可能预定义未用层、实际用层也可能
-漏算平面层），不冒充确定值；阻焊色/表面处理是下单选项、不在工程文件里；
-盘中孔需要几何分析，本版不判定。这些都进 BoardIR 的 unknowns，
-上层检查据此报灰灯，绝不给假绿灯。真实工程验证待 Xing 电脑上的
-真实 .eprj3 工程（本版只有合成 fixture 验证）。
+诚实边界：只提取能确定的字段。COMPONENT/ATTR 位置由证据确认；
+PAD/LINE/VIA/NET 的数组字段布局证据未给全，本版按候选布局
+尽量提取并标注 completeness=False，布局不识别的记录计数告警
+进灰灯，不编造。层数只给候选（实际用到的铜层代码），不冒充
+确定值；阻焊色/表面处理是下单选项、不在工程文件里；盘中孔
+需几何分析未判定。完整真实工程仍待 dot 复跑验证。
 """
-import json, math, re
-from pathlib import Path
+import io, json, math, re, zipfile
+from pathlib import Path, PurePosixPath
 
 MIL_TO_MM = 0.0254
 # v0.9 硬化上限：防大文件/超长行/海量文档吃内存。超限不崩溃，
@@ -30,6 +42,22 @@ MAX_LINES_PER_DOC = 2_000_000
 MAX_DOCS = 1000
 MAX_PATH_POINTS = 200_000
 DOC_SUFFIX_KIND = {".esch2": "sch", ".epcb2": "pcb", ".epan2": "panel"}
+# dot 真机证据（V4.1.140）：.epru 数组记录 + .epro ZIP 包
+EPRU_SUFFIX = ".epru"
+ARCHIVE_SUFFIXES = {".epro", ".epro2"}
+# 板框 0..3937.01 单位 = 100mm 反推；与「0.1 mil」表述差 10 倍，
+# 待 dot 复跑确认（见模块 docstring）。3937.01 * 0.0254 ≈ 100.0
+EPRU_UNIT_MM = 0.0254
+EPRU_LAYER_NAMES = {1: "TopLayer", 2: "BottomLayer",
+                    3: "TopSilkscreen", 7: "BoardOutline",
+                    11: "MultiLayer"}
+EPRU_COPPER_LAYERS = {1, 2}
+EPRU_BOARD_OUTLINE_LAYER = 7
+# .epro ZIP 安全上限：成员数 / 单成员与总解压大小（只读不落盘）
+MAX_ZIP_MEMBERS = 1000
+MAX_ZIP_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_ZIP_TOTAL_BYTES = 128 * 1024 * 1024
+MAX_EPRU_RECORD_FIELDS = 10000
 # ELayerCode: 1=顶层铜，11=板框层，15 起为内层（官方格式文档 ELayerCode 页）。
 # 底层铜的代码未在已查页面中确认，故铜层候选只统计能确认的 1 与内层段，
 # 并在 unknowns 里说明，不拿它当确定层数。
@@ -337,17 +365,713 @@ def _layer_candidates(docs):
             "copper_layer_codes_used": sorted(used_codes) or None}
 
 
+# ------------------------------------------------------- .epru 数组记录
+# dot 真机证据（V4.1.140）：.epru 为 JSON Lines，首行 DOCHEAD、
+# 次行 CANVAS，其后数组记录首字段为类型字符串。COMPONENT 与
+# ATTR 的字段位置已确认；PAD/LINE/VIA/NET 布局未给全，按候选
+# 布局尽量提取，识别不了计数告警（灰灯），不编造字段含义。
+
+def _is_num(val):
+    return isinstance(val, (int, float)) and not isinstance(val, bool) \
+        and math.isfinite(val)
+
+
+def _epru_mm(val):
+    """工程单位 -> mm。按板框 3937.01 单位=100mm 的实测范围换算
+    （1 单位=0.0254mm）；与证据「0.1 mil」表述差 10 倍，待复跑。"""
+    return round(float(val) * EPRU_UNIT_MM, 6) if _is_num(val) else None
+
+
+def _layer_code(val):
+    if _is_num(val) and float(val) == int(val) and 0 < int(val) <= 100:
+        return int(val)
+    return None
+
+
+def _layer_name(code):
+    return EPRU_LAYER_NAMES.get(code) if code is not None else None
+
+
+_NET_NAME_RE = re.compile(r"^[+A-Za-z_][A-Za-z0-9_+\-/]{0,63}$")
+_HEX_ID_RE = re.compile(r"^[0-9a-fA-F]{16,}$")
+_NON_NET_STRINGS = set(EPRU_LAYER_NAMES.values()) | {
+    "COMPONENT", "ATTR", "PAD", "LINE", "ARC", "POLY", "TEXT",
+    "VIA", "REGION", "FILL", "POUR", "NET", "DOCHEAD", "CANVAS"}
+
+
+def _net_candidate(val):
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    if not s or s in _NON_NET_STRINGS or _HEX_ID_RE.match(s) \
+            or not _NET_NAME_RE.match(s):
+        return None
+    return s
+
+
+def _dict_tail(fields):
+    for f in fields[1:]:
+        if isinstance(f, dict):
+            return f
+    return {}
+
+
+def parse_epru_lines(lines, source="", name="", kind_hint=None):
+    """解析 .epru JSON Lines（可迭代行），返回文档 dict。
+
+    坏行计数告警不崩溃；DOCHEAD/CANVAS 为 dict 行，其余应为
+    数组记录。kind 按记录类型推断（PAD/VIA/POUR 等 -> pcb，
+    PIN/WIRE 等 -> sch），kind_hint（文件名/成员路径）优先参考。
+    """
+    warnings, records, bad = [], [], 0
+    truncated = False
+    total_chars = 0
+    doc_type = title = None
+    canvas = None
+    saw_replacement = False
+    for i, line in enumerate(lines, 1):
+        if not isinstance(line, str):
+            line = str(line)
+        total_chars += len(line)
+        if i > MAX_LINES_PER_DOC or total_chars > MAX_FILE_BYTES:
+            truncated = True
+            _warn(warnings, source, i,
+                  f"文档超过解析上限（{MAX_FILE_BYTES // 1024 // 1024}MB/"
+                  f"{MAX_LINES_PER_DOC} 行），已截断，结论待确认")
+            break
+        s = line.strip().lstrip("﻿")
+        if not s:
+            continue
+        if len(line) > MAX_LINE_CHARS:
+            bad += 1
+            _warn(warnings, source, i,
+                  f"单行超过 {MAX_LINE_CHARS // 1024 // 1024}MB 上限，已跳过该行")
+            continue
+        if "�" in line:
+            saw_replacement = True
+        try:
+            obj = _loads(s)
+        except (ValueError, TypeError, RecursionError):
+            bad += 1
+            _warn(warnings, source, i, "JSON 解析失败，已跳过该行")
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("type"), str):
+            rtype = obj["type"].upper()
+            records.append({"type": rtype, "fields": [rtype],
+                            "dict": obj, "line_no": i})
+            if rtype == "DOCHEAD":
+                doc_type = obj.get("docType") or obj.get("doc_type") \
+                    or doc_type
+                title = obj.get("title") or title
+            elif rtype == "CANVAS":
+                canvas = {k: v for k, v in obj.items()
+                          if k != "type" and isinstance(
+                              v, (str, int, float, bool)) or v is None}
+            continue
+        if isinstance(obj, list) and obj and isinstance(obj[0], str):
+            if len(obj) > MAX_EPRU_RECORD_FIELDS:
+                bad += 1
+                _warn(warnings, source, i,
+                      f"数组记录字段超过 {MAX_EPRU_RECORD_FIELDS} 上限，"
+                      "已跳过该行")
+                continue
+            records.append({"type": obj[0].upper(), "fields": obj,
+                            "dict": None, "line_no": i})
+            continue
+        bad += 1
+        _warn(warnings, source, i,
+              "记录既非 DOCHEAD/CANVAS dict 行也非数组记录，已跳过")
+    if saw_replacement:
+        _warn(warnings, source, 0, "文件含无法按 UTF-8 解码的字节，已替换处理")
+
+    def counts(recs):
+        out = {}
+        for r in recs:
+            out[r["type"]] = out.get(r["type"], 0) + 1
+        return dict(sorted(out.items()))
+
+    types = {r["type"] for r in records}
+    hint = str(kind_hint or source).lower()
+    if types & {"PAD", "VIA", "POUR", "REGION", "FILL"} \
+            or "pcb" in hint:
+        kind = "pcb"
+    elif types & {"PIN", "WIRE", "NETLABEL", "PORT"} \
+            or "sch" in hint or "schematic" in hint:
+        kind = "sch"
+    else:
+        kind = "epru"
+    # 同 type+id 重复出现时提取按后写胜（快照/日志形态未确认，
+    # 计数如实报告，不静默丢弃）
+    seen, superseded = set(), 0
+    for r in records:
+        rid = r["fields"][1] if len(r["fields"]) > 1 else None
+        if isinstance(rid, (str, int)) and r["type"] not in (
+                "DOCHEAD", "CANVAS"):
+            key = (r["type"], str(rid))
+            if key in seen:
+                superseded += 1
+            seen.add(key)
+    return {
+        "path": str(source), "kind": kind, "name": name or Path(
+            str(source)).stem, "doc_type": doc_type, "title": title,
+        "format": "epru-array", "canvas": canvas,
+        "record_counts": counts(records),
+        "resolved_counts": counts(records),
+        "bad_lines": bad, "deleted_records": 0,
+        "superseded_records": superseded, "truncated": truncated,
+        "warnings": warnings, "_records": [], "_array_records": records,
+    }
+
+
+def parse_epru_bytes(data, source="", name="", kind_hint=None):
+    if len(data) > MAX_FILE_BYTES:
+        doc = parse_epru_lines([], source=source, name=name,
+                               kind_hint=kind_hint)
+        doc["truncated"] = True
+        _warn(doc["warnings"], source, 0,
+              f".epru 超过 {MAX_FILE_BYTES // 1024 // 1024}MB 上限，"
+              "已拒绝解析，结论待确认")
+        return doc
+    text = data.decode("utf-8-sig", errors="replace")
+    return parse_epru_lines(text.splitlines(), source=source, name=name,
+                            kind_hint=kind_hint)
+
+
+def parse_epru_file(path, root=None):
+    path = Path(path)
+    rel = str(path.relative_to(root)) if root and path.is_relative_to(root) \
+        else str(path)
+    warnings = []
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            doc = parse_epru_lines([], source=rel, name=path.stem)
+            doc["truncated"] = True
+            _warn(doc["warnings"], rel, 0,
+                  f".epru 超过 {MAX_FILE_BYTES // 1024 // 1024}MB 上限，"
+                  "已拒绝解析，结论待确认")
+            return doc
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            return parse_epru_lines(f, source=rel, name=path.stem,
+                                    kind_hint=str(path))
+    except OSError as e:
+        doc = parse_epru_lines([], source=rel, name=path.stem)
+        doc["truncated"] = True
+        _warn(doc["warnings"], rel, 0, f"文件读取失败：{e}")
+        return doc
+
+
+def _epru_resolved(doc):
+    """同 type+id 后写胜后的数组记录（DOCHEAD/CANVAS 全保留）。"""
+    by_key, order = {}, []
+    for r in doc.get("_array_records") or []:
+        rid = r["fields"][1] if len(r["fields"]) > 1 else None
+        if isinstance(rid, (str, int)) and r["type"] not in (
+                "DOCHEAD", "CANVAS"):
+            key = (r["type"], str(rid))
+            if key not in by_key:
+                order.append(key)
+            by_key[key] = r
+        else:
+            key = ("__line__", r["line_no"])
+            order.append(key)
+            by_key[key] = r
+    return [by_key[k] for k in order]
+
+
+def _epru_attr_map(doc):
+    """ATTR 数组记录：["ATTR", id, parentId, key, value, ...]。"""
+    out = {}
+    for r in _epru_resolved(doc):
+        f = r["fields"]
+        if r["type"] != "ATTR" or len(f) < 5:
+            continue
+        pid, key = f[2], f[3]
+        if pid is None or not isinstance(key, str):
+            continue
+        out.setdefault(str(pid), {})[key] = f[4]
+    return out
+
+
+def _epru_components(doc):
+    """COMPONENT：["COMPONENT", id, x, y, rotation, layer, ...]。"""
+    attrs_by_parent = _epru_attr_map(doc)
+    comps = []
+    for r in _epru_resolved(doc):
+        if r["type"] != "COMPONENT":
+            continue
+        f = r["fields"]
+        cid = f[1] if len(f) > 1 else None
+        attrs = attrs_by_parent.get(str(cid), {})
+        x = f[2] if len(f) > 2 and _is_num(f[2]) else None
+        y = f[3] if len(f) > 3 and _is_num(f[3]) else None
+        layer = _layer_code(f[5]) if len(f) > 5 else None
+        comps.append({
+            "id": cid, "document": doc["path"], "doc_kind": doc["kind"],
+            "designator": _first_attr(attrs, ["Designator"]),
+            "footprint": _first_attr(attrs, ["Footprint", "FootprintName"]),
+            "device_name": _first_attr(
+                attrs, ["DeviceName", "Name", "Manufacturer Part"]),
+            "value": _first_attr(attrs, ["Value"]),
+            "supplier_part": _first_attr(attrs, ["Supplier Part"]),
+            "manufacturer_part": _first_attr(attrs, ["Manufacturer Part"]),
+            "part_id": None,
+            "position": ([_epru_mm(x), _epru_mm(y)]
+                         if x is not None and y is not None else None),
+            "position_units": [x, y] if x is not None else None,
+            "rotation": f[4] if len(f) > 4 and _is_num(f[4]) else None,
+            "layer_code": layer, "layer": _layer_name(layer),
+            "attributes": attrs,
+        })
+    return comps
+
+
+def _candidate_net(fields, known_nets=()):
+    tail = _dict_tail(fields)
+    for key in ("net", "netName", "net_name", "network"):
+        cand = _net_candidate(tail.get(key))
+        if cand:
+            return cand
+    strings = [f for f in fields[2:] if isinstance(f, str)]
+    for s in strings:
+        if s.strip() in known_nets:
+            return s.strip()
+    for s in strings:
+        cand = _net_candidate(s)
+        if cand:
+            return cand
+    return None
+
+
+def _net_record_name(fields):
+    tail = _dict_tail(fields)
+    for key in ("name", "net", "netName", "net_name"):
+        cand = _net_candidate(tail.get(key))
+        if cand:
+            return cand
+    # 候选布局：["NET", id, name, ...] 或 ["NET", name, ...]
+    if len(fields) >= 3:
+        return _net_candidate(fields[2]) or _net_candidate(fields[1])
+    if len(fields) == 2:
+        return _net_candidate(fields[1])
+    return None
+
+
+def _parse_line_record(fields, known_nets=()):
+    """LINE 候选布局解析；识别不了返回 None（计数告警，不编造）。
+
+    A: ["LINE", id, net, layer, width, x1, y1, x2, y2, ...]
+    B: ["LINE", id, x1, y1, x2, y2, width, layer, net?, ...]
+    C: ["LINE", id, layer, net, width, x1, y1, x2, y2, ...]
+    D: dict 尾巴含 net/layer/width/start/end 等显式键。
+    坐标/线宽按 EPRU_UNIT_MM 换算（单位矛盾见模块 docstring）。
+    """
+    tail = _dict_tail(fields)
+    if tail:
+        def pt(*keys):
+            for k in keys:
+                v = tail.get(k)
+                if isinstance(v, (list, tuple)) and len(v) >= 2 \
+                        and _is_num(v[0]) and _is_num(v[1]):
+                    return float(v[0]), float(v[1])
+                if isinstance(v, dict) and _is_num(v.get("x")) \
+                        and _is_num(v.get("y")):
+                    return float(v["x"]), float(v["y"])
+            return None
+        p1 = pt("start", "p1", "from")
+        p2 = pt("end", "p2", "to")
+        if p1 is None and _is_num(tail.get("x1")) and _is_num(tail.get("y1")):
+            p1 = float(tail["x1"]), float(tail["y1"])
+        if p2 is None and _is_num(tail.get("x2")) and _is_num(tail.get("y2")):
+            p2 = float(tail["x2"]), float(tail["y2"])
+        if p1 and p2:
+            layer = _layer_code(tail.get("layer", tail.get("layerId")))
+            width = tail.get("width")
+            return {"net": _candidate_net(fields, known_nets),
+                    "layer_code": layer, "layer": _layer_name(layer),
+                    "width_mm": _epru_mm(width) if _is_num(width)
+                    and width > 0 else None,
+                    "width_units": width if _is_num(width) else None,
+                    "points": [[_epru_mm(p1[0]), _epru_mm(p1[1])],
+                               [_epru_mm(p2[0]), _epru_mm(p2[1])]],
+                    "points_units": [list(p1), list(p2)],
+                    "layout": "dict-tail"}
+        return None
+    f = fields
+    def nums(idxs):
+        return all(len(f) > i and _is_num(f[i]) for i in idxs)
+    # A / C：net 与 layer 在前两槽（顺序互换）
+    if len(f) >= 9 and nums((4, 5, 6, 7, 8)):
+        if (isinstance(f[2], str) or f[2] is None) \
+                and _layer_code(f[3]) is not None:
+            net, layer, layout = _net_candidate(f[2]), _layer_code(f[3]), "A"
+        elif _layer_code(f[2]) is not None \
+                and (isinstance(f[3], str) or f[3] is None):
+            layer, net, layout = _layer_code(f[2]), _net_candidate(f[3]), "C"
+        else:
+            net = layer = layout = None
+        if layout:
+            width = f[4]
+            return {"net": net or _candidate_net(f, known_nets),
+                    "layer_code": layer, "layer": _layer_name(layer),
+                    "width_mm": _epru_mm(width) if width > 0 else None,
+                    "width_units": width,
+                    "points": [[_epru_mm(f[5]), _epru_mm(f[6])],
+                               [_epru_mm(f[7]), _epru_mm(f[8])]],
+                    "points_units": [[f[5], f[6]], [f[7], f[8]]],
+                    "layout": layout}
+    # B：坐标在前
+    if len(f) >= 8 and nums((2, 3, 4, 5, 6)) \
+            and _layer_code(f[7]) is not None:
+        width = f[6]
+        return {"net": _candidate_net(f, known_nets),
+                "layer_code": _layer_code(f[7]),
+                "layer": _layer_name(_layer_code(f[7])),
+                "width_mm": _epru_mm(width) if width > 0 else None,
+                "width_units": width,
+                "points": [[_epru_mm(f[2]), _epru_mm(f[3])],
+                           [_epru_mm(f[4]), _epru_mm(f[5])]],
+                "points_units": [[f[2], f[3]], [f[4], f[5]]],
+                "layout": "B"}
+    return None
+
+
+def _parse_point_record(fields, known_nets=()):
+    """PAD/VIA 候选布局 -> {net, x_mm, y_mm, layer_code, ...} 或 None。
+
+    A: [type, id, net, x, y, layer, ...]
+    B: [type, id, x, y, layer, net?, ...]
+    C: [type, id, layer, net, x, y, ...]
+    D: dict 尾巴显式键。孔径/焊盘径只认 dict 显式键，不猜位置。
+    """
+    tail = _dict_tail(fields)
+    if tail:
+        x, y = tail.get("x"), tail.get("y")
+        if _is_num(x) and _is_num(y):
+            layer = _layer_code(tail.get("layer", tail.get("layerId")))
+            out = {"net": _candidate_net(fields, known_nets),
+                   "x_mm": _epru_mm(x), "y_mm": _epru_mm(y),
+                   "x_units": x, "y_units": y,
+                   "layer_code": layer, "layer": _layer_name(layer),
+                   "layout": "dict-tail"}
+            for src, dst in (("holeDiameter", "hole_diameter_mm"),
+                             ("drill", "hole_diameter_mm"),
+                             ("padDiameter", "pad_diameter_mm")):
+                if _is_num(tail.get(src)) and tail[src] > 0:
+                    out[dst] = _epru_mm(tail[src])
+            return out
+        return None
+    f = fields
+    def nums(idxs):
+        return all(len(f) > i and _is_num(f[i]) for i in idxs)
+    if len(f) >= 6 and (isinstance(f[2], str) or f[2] is None) \
+            and nums((3, 4)) and _layer_code(f[5]) is not None:
+        net, x, y, layer, layout = (_net_candidate(f[2]), f[3], f[4],
+                                    _layer_code(f[5]), "A")
+    elif len(f) >= 5 and nums((2, 3)) and _layer_code(f[4]) is not None:
+        x, y, layer, layout = f[2], f[3], _layer_code(f[4]), "B"
+        net = _candidate_net(f, known_nets)
+    elif len(f) >= 6 and _layer_code(f[2]) is not None \
+            and (isinstance(f[3], str) or f[3] is None) and nums((4, 5)):
+        layer, net, x, y, layout = (_layer_code(f[2]),
+                                    _net_candidate(f[3]), f[4], f[5], "C")
+    else:
+        return None
+    return {"net": net, "x_mm": _epru_mm(x), "y_mm": _epru_mm(y),
+            "x_units": x, "y_units": y, "layer_code": layer,
+            "layer": _layer_name(layer), "layout": layout}
+
+
+def _poly_points_units(fields):
+    """POLY 坐标点（工程单位）：嵌套点列或扁平数字序列尽量提取。"""
+    pts = []
+    for f in fields[2:]:
+        if isinstance(f, list):
+            if len(f) >= 2 and _is_num(f[0]) and _is_num(f[1]) \
+                    and not isinstance(f[0], list):
+                pts.append((float(f[0]), float(f[1])))
+            else:
+                for p in f:
+                    if isinstance(p, (list, tuple)) and len(p) >= 2 \
+                            and _is_num(p[0]) and _is_num(p[1]):
+                        pts.append((float(p[0]), float(p[1])))
+                    elif isinstance(p, dict) and _is_num(p.get("x")) \
+                            and _is_num(p.get("y")):
+                        pts.append((float(p["x"]), float(p["y"])))
+            if pts:
+                return pts
+    nums = [float(f) for f in fields[2:] if _is_num(f)]
+    # 扁平序列首个小整数可能是 layer，先剔除一个已知层代码
+    if nums and _layer_code(nums[0]) is not None and len(nums) % 2 == 1:
+        nums = nums[1:]
+    if len(nums) >= 4 and len(nums) % 2 == 0:
+        return list(zip(nums[0::2], nums[1::2]))
+    return pts
+
+
+def _extract_epru_bundle(docs, warnings):
+    """从 .epru 文档提取 components/nets/traces/pads/vias/板框/层。"""
+    epru_docs = [d for d in docs if d.get("format") == "epru-array"]
+    bundle = {"components": [], "nets": [], "traces": [], "pads": [],
+              "vias": [], "outline": None, "layer_codes_used": set(),
+              "copper_layer_codes_used": set(), "unextracted": {},
+              "has_pcb_doc": False, "pad_via_records": 0}
+    if not epru_docs:
+        return bundle
+    # 第一遍：NET 记录定已知网络名，供 PAD/LINE 候选匹配
+    known_nets = set()
+    net_map = {}
+    def note_net(name, source, doc_path):
+        if not name:
+            return
+        entry = net_map.setdefault(name, {
+            "name": name, "sources": set(), "documents": set(),
+            "pad_count": 0, "trace_count": 0})
+        entry["sources"].add(source)
+        entry["documents"].add(doc_path)
+    for doc in epru_docs:
+        for r in _epru_resolved(doc):
+            if r["type"] == "NET":
+                name = _net_record_name(r["fields"])
+                if name:
+                    known_nets.add(name)
+                    note_net(name, "NET", doc["path"])
+                else:
+                    bundle["unextracted"]["NET"] = \
+                        bundle["unextracted"].get("NET", 0) + 1
+    outline_pts = []
+    outline_source = None
+    for doc in epru_docs:
+        bundle["components"].extend(_epru_components(doc))
+        if doc["kind"] == "pcb":
+            bundle["has_pcb_doc"] = True
+        for r in _epru_resolved(doc):
+            f = r["fields"]
+            rid = f[1] if len(f) > 1 else None
+            if r["type"] == "COMPONENT":
+                layer = _layer_code(f[5]) if len(f) > 5 else None
+                if layer is not None:
+                    bundle["layer_codes_used"].add(layer)
+            elif r["type"] == "LINE":
+                parsed = _parse_line_record(f, known_nets)
+                if parsed is None:
+                    bundle["unextracted"]["LINE"] = \
+                        bundle["unextracted"].get("LINE", 0) + 1
+                    continue
+                if parsed["layer_code"] is not None:
+                    bundle["layer_codes_used"].add(parsed["layer_code"])
+                if parsed["layer_code"] == EPRU_BOARD_OUTLINE_LAYER:
+                    outline_pts.extend(
+                        tuple(p) for p in parsed["points_units"])
+                    outline_source = doc["path"]
+                    continue
+                if doc["kind"] != "pcb":
+                    continue
+                trace = {"id": rid, "document": doc["path"], **parsed}
+                bundle["traces"].append(trace)
+                if parsed["net"]:
+                    note_net(parsed["net"], "LINE", doc["path"])
+                    net_map[parsed["net"]]["trace_count"] += 1
+            elif r["type"] == "POLY":
+                layer = None
+                for cand in f[2:4]:
+                    layer = _layer_code(cand)
+                    if layer is not None:
+                        break
+                tail = _dict_tail(f)
+                if layer is None:
+                    layer = _layer_code(tail.get("layer",
+                                                 tail.get("layerId")))
+                if layer is not None:
+                    bundle["layer_codes_used"].add(layer)
+                if layer == EPRU_BOARD_OUTLINE_LAYER:
+                    pts = _poly_points_units(f)
+                    if pts:
+                        outline_pts.extend(pts)
+                        outline_source = doc["path"]
+                    else:
+                        bundle["unextracted"]["POLY"] = \
+                            bundle["unextracted"].get("POLY", 0) + 1
+            elif r["type"] in ("PAD", "VIA"):
+                bundle["pad_via_records"] += 1
+                parsed = _parse_point_record(f, known_nets)
+                if parsed is None:
+                    bundle["unextracted"][r["type"]] = \
+                        bundle["unextracted"].get(r["type"], 0) + 1
+                    continue
+                if parsed["layer_code"] is not None:
+                    bundle["layer_codes_used"].add(parsed["layer_code"])
+                entry = {"id": rid, "document": doc["path"], **parsed}
+                bundle["pads" if r["type"] == "PAD" else "vias"].append(
+                    entry)
+                if parsed["net"]:
+                    note_net(parsed["net"], r["type"], doc["path"])
+                    if r["type"] == "PAD":
+                        net_map[parsed["net"]]["pad_count"] += 1
+    bundle["copper_layer_codes_used"] = {
+        c for c in bundle["layer_codes_used"] if c in EPRU_COPPER_LAYERS}
+    if outline_pts:
+        xs = [p[0] for p in outline_pts]
+        ys = [p[1] for p in outline_pts]
+        w_units, h_units = max(xs) - min(xs), max(ys) - min(ys)
+        if w_units > 0 and h_units > 0:
+            bundle["outline"] = {
+                "width_mm": round(w_units * EPRU_UNIT_MM, 3),
+                "height_mm": round(h_units * EPRU_UNIT_MM, 3),
+                "width_units": w_units, "height_units": h_units,
+                "source_document": outline_source,
+                "method": "BoardOutline(layer 7) 线段/POLY 包围盒，"
+                          "工程单位按 3937.01 单位=100mm 换算"
+                          "（0.0254mm/单位，待 dot 复跑确认）"}
+    bundle["nets"] = [
+        {**e, "sources": sorted(e["sources"]),
+         "documents": sorted(e["documents"])}
+        for e in sorted(net_map.values(), key=lambda e: e["name"])]
+    for rtype, count in sorted(bundle["unextracted"].items()):
+        _warn(warnings, epru_docs[0]["path"], 0,
+              f"{count} 条 {rtype} 数组记录字段布局未识别，未提取，"
+              "相关结论待确认（待 dot 复跑给字段布局）")
+    return bundle
+
+
+# ------------------------------------------------------------- .epro ZIP
+def _zip_member_safe(name):
+    """ZIP 成员名安全校验：拒绝绝对路径/盘符/.. 穿越/空名/NUL。"""
+    if not name or "\x00" in name:
+        return None
+    normalized = name.replace("\\", "/")
+    if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+        return None
+    parts = PurePosixPath(normalized).parts
+    if not parts or any(p in ("..", "") for p in parts):
+        return None
+    return normalized
+
+
+def parse_epro_archive(path):
+    """安全读取 .epro/.epro2 ZIP 工程包（只读成员，绝不落盘）。
+
+    只解析 *.epru 与 project2.json；*.epsb 等二进制成员只计数。
+    返回 (project_name, docs, warnings, index_files, project_meta,
+    archive_info)。成员名穿越/超限/加密一律跳过并警告（灰灯）。
+    """
+    path = Path(path)
+    warnings, docs, index_files = [], [], []
+    project_meta = {}
+    archive_info = {"members": 0, "parsed_members": [],
+                    "skipped_members": 0, "member_extensions": {}}
+    try:
+        zf = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as e:
+        _warn(warnings, path, 0, f".epro 工程包无法打开：{e}")
+        return path.stem, docs, warnings, index_files, project_meta, \
+            archive_info
+    with zf:
+        infos = zf.infolist()
+        archive_info["members"] = len(infos)
+        if len(infos) > MAX_ZIP_MEMBERS:
+            _warn(warnings, path, 0,
+                  f"工程包成员 {len(infos)} 个超过 {MAX_ZIP_MEMBERS} "
+                  "上限，已截断，结论待确认")
+            infos = infos[:MAX_ZIP_MEMBERS]
+        total_uncompressed = sum(max(i.file_size, 0) for i in infos)
+        archive_info["total_uncompressed_bytes"] = total_uncompressed
+        if total_uncompressed > MAX_ZIP_TOTAL_BYTES:
+            _warn(warnings, path, 0,
+                  f"工程包解压总大小 {total_uncompressed} 字节超过 "
+                  f"{MAX_ZIP_TOTAL_BYTES // 1024 // 1024}MB 上限，"
+                  "已拒绝解析，结论待确认")
+            return path.stem, docs, warnings, index_files, \
+                project_meta, archive_info
+        seen_names = {}
+        for info in infos:
+            ext = PurePosixPath(info.filename).suffix.lower() or "(无扩展名)"
+            archive_info["member_extensions"][ext] = \
+                archive_info["member_extensions"].get(ext, 0) + 1
+            if info.is_dir():
+                continue
+            safe = _zip_member_safe(info.filename)
+            if safe is None:
+                archive_info["skipped_members"] += 1
+                _warn(warnings, path, 0,
+                      f"成员名不安全（疑似路径穿越），已拒绝："
+                      f"{info.filename[:200]!r}")
+                continue
+            base = PurePosixPath(safe).name.lower()
+            if not (base.endswith(EPRU_SUFFIX)
+                    or base == "project2.json"):
+                archive_info["skipped_members"] += 1
+                continue
+            if info.flag_bits & 0x1:
+                archive_info["skipped_members"] += 1
+                _warn(warnings, path, 0,
+                      f"成员已加密，无法解析，已跳过：{safe}")
+                continue
+            if info.file_size > MAX_ZIP_MEMBER_BYTES:
+                archive_info["skipped_members"] += 1
+                _warn(warnings, path, 0,
+                      f"成员 {safe} 解压大小超过 "
+                      f"{MAX_ZIP_MEMBER_BYTES // 1024 // 1024}MB 上限，"
+                      "已跳过，结论待确认")
+                continue
+            try:
+                with zf.open(info) as fh:
+                    data = fh.read(MAX_ZIP_MEMBER_BYTES + 1)
+            except (OSError, RuntimeError, zipfile.BadZipFile) as e:
+                archive_info["skipped_members"] += 1
+                _warn(warnings, path, 0, f"成员 {safe} 读取失败：{e}")
+                continue
+            if len(data) > MAX_ZIP_MEMBER_BYTES:
+                archive_info["skipped_members"] += 1
+                _warn(warnings, path, 0,
+                      f"成员 {safe} 实际解压超过上限，已跳过，结论待确认")
+                continue
+            archive_info["parsed_members"].append(safe)
+            if base == "project2.json":
+                index_files.append(safe)
+                try:
+                    meta = _loads(data.decode("utf-8-sig"))
+                except (ValueError, TypeError, RecursionError,
+                        UnicodeDecodeError):
+                    _warn(warnings, safe, 0,
+                          "project2.json 解析失败，工程元数据待确认")
+                    continue
+                if isinstance(meta, dict):
+                    for key in ("name", "title", "projectName",
+                                "project_name", "version"):
+                        if isinstance(meta.get(key), (str, int, float)):
+                            project_meta[key] = meta[key]
+                continue
+            seen_names[safe] = seen_names.get(safe, 0) + 1
+            display = safe if seen_names[safe] == 1 \
+                else f"{safe}#{seen_names[safe]}"
+            if seen_names[safe] > 1:
+                _warn(warnings, path, 0,
+                      f"成员名重复：{safe}（第 {seen_names[safe]} 份）")
+            docs.append(parse_epru_bytes(
+                data, source=display,
+                name=PurePosixPath(safe).stem, kind_hint=safe))
+        if not docs:
+            _warn(warnings, path, 0,
+                  "工程包内没找到可解析的 .epru 文档，"
+                  "无法提取板级参数，结论待确认")
+    name = str(project_meta.get("name") or project_meta.get("title")
+               or project_meta.get("projectName")
+               or project_meta.get("project_name") or path.stem)
+    return name, docs, warnings, index_files, project_meta, archive_info
+
+
 def discover_documents(path):
     """定位工程文档。返回 (project_name, root, index_files, doc_paths, warnings)。
 
     v0.9 路径穿越防护：目录输入时，解析后落在工程根目录之外的
     文档（符号链接指向外部）一律跳过并警告——工程包不该读到
     包外文件。用户显式指定的单个文档文件除外（那是他点名的）。
-    文档数超上限截断并警告。
+    文档数超上限截断并警告。v0.11 目录内 .epru 一并发现。
     """
     path = Path(path)
     warnings = []
-    if path.is_file() and path.suffix.lower() in DOC_SUFFIX_KIND:
+    if path.is_file() and (path.suffix.lower() in DOC_SUFFIX_KIND
+                           or path.suffix.lower() == EPRU_SUFFIX):
         return path.stem, path.parent, [], [path], warnings
     root = path.parent if path.is_file() else path
     root_resolved = root.resolve() if root.exists() else root
@@ -358,7 +1082,7 @@ def discover_documents(path):
         name = index[0].stem if index else root.name
     docs = []
     if root.is_dir():
-        for suffix in DOC_SUFFIX_KIND:
+        for suffix in list(DOC_SUFFIX_KIND) + [EPRU_SUFFIX]:
             docs.extend(sorted(root.rglob(f"*{suffix}")))
     docs = sorted(set(docs))
     contained = []
@@ -378,37 +1102,104 @@ def discover_documents(path):
               f"工程文档超过 {MAX_DOCS} 个上限，已截断，结论待确认")
         docs = docs[:MAX_DOCS]
     if not docs:
-        _warn(warnings, root, 0,
-              "工程目录下没找到 .esch2/.epcb2/.epan2 文档，无法提取板级参数")
-    if root.is_dir() and not index:
+        archives = []
+        if root.is_dir():
+            for suffix in ARCHIVE_SUFFIXES:
+                archives.extend(sorted(root.glob(f"*{suffix}")))
+        if archives:
+            _warn(warnings, root, 0,
+                  "工程目录下只有 .epro 工程包，请直接以工程包文件"
+                  "为输入（目录模式不自动展开压缩包）")
+        else:
+            _warn(warnings, root, 0,
+                  "工程目录下没找到 .esch2/.epcb2/.epan2/.epru 文档，"
+                  "无法提取板级参数")
+    if root.is_dir() and not index and not any(
+            d.suffix.lower() == EPRU_SUFFIX for d in docs):
         _warn(warnings, root, 0, "根目录没有 .eprj3 索引文件，按散文档目录处理")
     return name, root, [str(p.relative_to(root)) for p in index], docs, warnings
 
 
 def parse_project(path):
-    """解析 .eprj3 工程目录 / .eprj3 索引文件 / 单个文档，返回 BoardIR dict。"""
-    name, root, index_files, doc_paths, warnings = discover_documents(path)
-    docs = [parse_document(p, root=root) for p in doc_paths]
+    """解析工程并返回 BoardIR dict。
+
+    输入形态：.eprj3 工程目录 / .eprj3 索引 / 单个
+    .esch2/.epcb2/.epan2（旧日志格式）；单个 .epru 或
+    .epro/.epro2 ZIP 工程包（dot 真机证据格式，v0.11）；
+    .eprj2（SQLite）明确不解析并警告灰灯，不假装读懂。
+    """
+    path = Path(path)
+    suffix = path.suffix.lower()
+    project_meta, archive_info = {}, None
+    source_kind = "directory" if path.is_dir() else "file"
+    if path.is_file() and suffix in ARCHIVE_SUFFIXES:
+        name, docs, warnings, index_files, project_meta, archive_info = \
+            parse_epro_archive(path)
+        root = path.parent
+        source_kind = "epro-archive"
+    elif path.is_file() and suffix == ".eprj2":
+        name, root, index_files, docs = path.stem, path.parent, [], []
+        warnings = []
+        _warn(warnings, path, 0,
+              ".eprj2 为 SQLite 工程库，本版不解析；请在嘉立创 EDA "
+              "桌面端导出 .epro 工程包或 .eprj3 工程后复检，"
+              "结论待确认")
+        source_kind = "eprj2-sqlite-unsupported"
+    else:
+        name, root, index_files, doc_paths, warnings = \
+            discover_documents(path)
+        docs = []
+        for p in doc_paths:
+            if p.suffix.lower() == EPRU_SUFFIX:
+                docs.append(parse_epru_file(p, root=root))
+            else:
+                docs.append(parse_document(p, root=root))
+        if path.is_file() and suffix == EPRU_SUFFIX:
+            source_kind = "epru-file"
     for d in docs:
         warnings.extend(d["warnings"])
-    components = [c for d in docs for c in _extract_components(d)]
-    outline = _extract_outline(docs, warnings)
-    layers_cand = _layer_candidates(docs)
+    legacy_docs = [d for d in docs if d.get("format") != "epru-array"]
+    epru_docs = [d for d in docs if d.get("format") == "epru-array"]
+    bundle = _extract_epru_bundle(docs, warnings)
+    components = [c for d in legacy_docs for c in _extract_components(d)]
+    components.extend(bundle["components"])
+    outline = _extract_outline(legacy_docs, warnings) or bundle["outline"]
+    layers_cand = _layer_candidates(legacy_docs)
+    if epru_docs:
+        layers_cand["epru_layer_codes_used"] = \
+            sorted(bundle["layer_codes_used"]) or None
+        layers_cand["epru_copper_layer_codes_used"] = \
+            sorted(bundle["copper_layer_codes_used"]) or None
+        layers_cand["copper_layer_count_lower_bound"] = \
+            len(bundle["copper_layer_codes_used"]) or None
 
     unknowns = []
     if not outline:
         unknowns.append({"field": "board_size",
-                         "reason": "未找到可识别的 BOARD_OUTLINE 板框 POLY"})
+                         "reason": "未找到可识别的板框（BOARD_OUTLINE POLY "
+                                   "或 BoardOutline layer 7 线段）"})
     else:
         unknowns.append({"field": "board_size_precision",
-                         "reason": "板框为中心线包围盒估算，未扣线宽，临界尺寸需复核"})
+                         "reason": "板框为包围盒估算，未扣线宽，临界尺寸需复核"})
     unknowns.append({"field": "layers",
-                     "reason": "层数只有候选值（LAYER_PHYS 铜层数/实际用到的铜层代码），"
-                               "模板预定义层与平面层都可能让计数失真，未当确定值"})
+                     "reason": "层数只有候选值（LAYER_PHYS 铜层数/实际用到的"
+                               "铜层代码），模板预定义层与平面层都可能让"
+                               "计数失真，未当确定值"})
     unknowns.append({"field": "solder_mask",
                      "reason": "阻焊颜色是下单选项，不在工程文件里"})
     unknowns.append({"field": "surface_finish",
                      "reason": "表面处理是下单选项，不在工程文件里"})
+    if epru_docs:
+        unknowns.append({
+            "field": "epru_unit",
+            "reason": "坐标单位证据矛盾：称 0.1 mil（0.00254mm）但板框 "
+                      "3937.01 单位=100mm 反推 0.0254mm/单位；本版按"
+                      "板框范围换算，待 dot 复跑确认"})
+        unknowns.append({
+            "field": "epru_field_layout",
+            "reason": "PAD/LINE/VIA/NET 数组字段布局证据未给全，"
+                      "nets/traces/pads/vias 按候选布局提取，"
+                      "完整性未确认；pins 未提取"})
     bad_total = sum(d["bad_lines"] for d in docs)
     if bad_total or any(d.get("truncated") for d in docs) or warnings:
         unknowns.append({"field": "parse_completeness",
@@ -421,9 +1212,12 @@ def parse_project(path):
         "schema": "couponguard.board_ir/0.3-prototype",
         "project": {"name": name, "root": str(root),
                     "index_files": index_files,
-                    "source_kind": "directory" if Path(path).is_dir() else "file"},
+                    "source_kind": source_kind,
+                    "metadata": project_meta or None,
+                    "archive": archive_info},
         "documents": [{k: v for k, v in d.items()
-                       if k not in ("_records", "warnings")} for d in docs],
+                       if k not in ("_records", "_array_records",
+                                    "warnings")} for d in docs],
         "components": components,
         "board": {
             "width_mm": outline["width_mm"] if outline else None,
@@ -438,9 +1232,38 @@ def parse_project(path):
             "documents": len(docs), "components": len(components),
             "bad_lines": sum(d["bad_lines"] for d in docs),
             "truncated_documents": sum(1 for d in docs if d.get("truncated")),
-            "records_resolved": sum(sum(d["resolved_counts"].values()) for d in docs),
+            "records_resolved": sum(sum(d["resolved_counts"].values())
+                                    for d in docs),
+            "epru_documents": len(epru_docs),
+            "nets": len(bundle["nets"]),
+            "traces": len(bundle["traces"]),
+            "pads": len(bundle["pads"]), "vias": len(bundle["vias"]),
+            "unextracted_records": bundle["unextracted"],
         },
     }
+    if epru_docs:
+        # 只在真实提取过 .epru 时才带 nets/traces/pads/vias 键：
+        # 旧工程缺键保持灰灯语义，空列表不得冒充「查过没问题」。
+        # pads/vias 记录存在却一条没提取出来时不带键（灰灯），
+        # 避免 stub/DFM 把空锚点当全悬空或不适用。
+        ir["nets"] = bundle["nets"]
+        ir["nets_complete"] = False
+        ir["pins_complete"] = False
+        if bundle["has_pcb_doc"]:
+            ir["traces"] = bundle["traces"]
+            ir["traces_complete"] = not bundle["unextracted"].get("LINE")
+            if bundle["pads"] or not bundle["pad_via_records"]:
+                ir["pads"] = bundle["pads"]
+            if bundle["vias"] or not bundle["pad_via_records"]:
+                ir["vias"] = bundle["vias"]
+            ir["geometry_complete"] = not any(
+                bundle["unextracted"].get(t) for t in ("PAD", "VIA"))
+        ir["extraction_completeness"] = {
+            "nets": False, "pins": False,
+            "traces": ir.get("traces_complete"),
+            "geometry": ir.get("geometry_complete"),
+            "unextracted": bundle["unextracted"],
+        }
     return ir
 
 

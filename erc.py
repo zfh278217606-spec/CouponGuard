@@ -300,6 +300,12 @@ def check_i2c_pullup(ir):
             out.append(_finding("unknown", rid, f"{item} · {name}",
                                 "检出上拉电阻但阻值未知，无法确认是否合适",
                                 "补齐电阻阻值后复检"))
+        elif isinstance(ir, dict) and ir.get("pins_complete") is False:
+            # nets 已提取但 pins 未提取：分不清真没上拉还是没提取到
+            out.append(_finding("unknown", rid, f"{item} · {name}",
+                                f"{name} 未检出上拉，但引脚连接未提取完整，"
+                                "上拉待确认",
+                                "补齐 pins 提取后复检"))
         else:
             out.append(_finding("red", rid, f"{item} · {name}",
                                 f"{name} 未检出接电源网的上拉电阻，"
@@ -370,7 +376,13 @@ def check_power_short(ir):
                                 f"网络 {name} 上多个电源输出引脚电压不一致 "
                                 f"{sorted(pin_volts)}V，输出互顶",
                                 "只保留一个电源输出，或加均流/隔离"))
-    if not out:
+    if not out and isinstance(ir, dict) \
+            and ir.get("nets_complete") is False:
+        out.append(_finding("unknown", rid, item,
+                            f"已提取 {len(nets)} 个网络未检出短路，"
+                            "但网络提取不完整，结论待确认",
+                            "补齐 nets/pins 提取后复检"))
+    elif not out:
         out.append(_finding("green", rid, item,
                             f"{len(nets)} 个网络未检出电源-GND 或跨电压域直连"))
     return out

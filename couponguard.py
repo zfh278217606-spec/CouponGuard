@@ -34,6 +34,10 @@ v0.9：硬化。空元件/未检元件/非法层数颜色表面处理一律灰�
 规则文件错类型/过期整体灰灯退出码 2，空报告不得全绿；
 退出码：0 全绿或仅黄灯，1 有红灯，2 输入/规则错误，
 3 无红灯但有灰灯待确认（CI 不得把灰灯当通过）。
+v0.11：按 dot 真机证据（嘉立创 EDA 专业版 V4.1.140）修复：
+官方 DRC 嵌套分类树递归归一化；解析 .epru 数组记录与
+.epro ZIP 工程包（安全只读），提取元件/网络/走线/焊盘/过孔/
+板框/铜层候选，字段布局不确定处灰灯不编造。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -588,8 +592,15 @@ def ir_summary(ir: dict) -> str:
     else:
         lines.append("板框：⚪ 未提取到，待确认")
     cand = board["layers_candidate"]
-    lines.append(f"层数：⚪ 待确认（候选：LAYER_PHYS 铜层 {cand['layer_phys_copper_count']}，"
-                 f"实际用到的铜层代码 {cand['copper_layer_codes_used']}）")
+    lines.append(f"层数：⚪ 待确认（候选：LAYER_PHYS 铜层 "
+                 f"{cand.get('layer_phys_copper_count')}，实际用到的铜层代码 "
+                 f"{cand.get('copper_layer_codes_used') or cand.get('epru_copper_layer_codes_used')}）")
+    if "nets" in ir or "traces" in ir:
+        lines.append(f"网络 {len(ir.get('nets') or [])} 个，走线 "
+                     f"{len(ir.get('traces') or [])} 条，焊盘 "
+                     f"{len(ir.get('pads') or [])} 个，过孔 "
+                     f"{len(ir.get('vias') or [])} 个"
+                     "（.epru 候选布局提取，完整性待确认）")
     for u in ir["unknowns"]:
         lines.append(f"  ⚪ 待确认 {u['field']}：{u['reason']}")
     for w in ir["warnings"]:
@@ -599,12 +610,12 @@ def ir_summary(ir: dict) -> str:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CouponGuard 免费打样工艺风险检查器")
-    ap.add_argument("input", help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引文件 / .epcb2 / .esch2")
+    ap.add_argument("input", help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引 / .epcb2 / .esch2 / .epru / .epro 工程包")
     ap.add_argument("--mode", choices=["smt_econ", "pcb_only"], default="smt_econ",
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
     ap.add_argument("--json", action="store_true", help="同时输出机器可读 JSON")
     ap.add_argument("--dump-ir", action="store_true",
-                    help=".eprj3 输入时输出 BoardIR JSON")
+                    help="工程输入时输出 BoardIR JSON")
     ap.add_argument("--rules", default=None,
                     help="规则文件路径（默认 couponguard.py 同目录 rules.toml）")
     ap.add_argument("--checks", default="",
@@ -633,13 +644,14 @@ def main(argv=None):
 
     path = Path(args.input)
     is_project = path.is_dir() or path.suffix.lower() in (
-        ".eprj3", ".epcb2", ".esch2", ".epan2")
+        ".eprj3", ".epcb2", ".esch2", ".epan2",
+        ".epru", ".epro", ".epro2", ".eprj2")
     ir = None
     if is_project:
         try:
             import eprj3_parser
         except ImportError:
-            print("找不到 eprj3_parser.py：解析 .eprj3 需要它与 couponguard.py 同目录",
+            print("找不到 eprj3_parser.py：解析工程文件需要它与 couponguard.py 同目录",
                   file=sys.stderr)
             return 2
         ir = eprj3_parser.parse_project(path)
@@ -746,7 +758,7 @@ def main(argv=None):
         print(json.dumps(results, ensure_ascii=False, indent=2))
     if args.dump_ir:
         if ir is None:
-            print("--dump-ir 只对 .eprj3 工程输入有效", file=sys.stderr)
+            print("--dump-ir 只对工程输入有效", file=sys.stderr)
             return 2
         print("--- BoardIR JSON ---")
         print(json.dumps(ir, ensure_ascii=False, indent=2))

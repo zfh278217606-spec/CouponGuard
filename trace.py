@@ -301,6 +301,12 @@ def check_traces(ir, thresholds=None) -> list[dict]:
                          "无 traces 走线几何字段，走线质量待确认",
                          "解析器提取走线几何或用 JSON 补齐 traces 后复检",
                          reason=REASON_MISSING_TRACES, category="trace")]
+    if not traces and not bad and ir.get("traces_complete") is False:
+        return [_finding("unknown", "DFM-TRC-000", "走线质量",
+                         "走线提取不完整（字段布局未识别），"
+                         "不能确认无走线，待确认",
+                         "待字段布局确认后复检",
+                         reason=REASON_MISSING_TRACES, category="trace")]
     if not traces and not bad:
         return [_finding("green", rule_id, item, "无走线，本规则不适用",
                          category=cat)
@@ -327,6 +333,13 @@ def check_traces(ir, thresholds=None) -> list[dict]:
     findings.extend(_check_acute(traces))
     findings.extend(_check_stub(ir, traces, thresholds))
     findings.extend(_check_neck(traces))
+    if ir.get("traces_complete") is False:
+        findings.append(_finding(
+            "unknown", "DFM-TRC-000", "走线质量",
+            "走线提取不完整（部分 LINE 字段布局未识别），"
+            "以上结论只覆盖已提取走线，待确认",
+            "待字段布局确认后复检", reason=REASON_MISSING_TRACES,
+            category="trace"))
     return findings
 
 

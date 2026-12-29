@@ -437,4 +437,10 @@ def check_dfm(ir, thresholds=None) -> list[dict]:
     findings.extend(_check_annular(ir, thresholds))
     findings.extend(_check_mask_bridge(ir, thresholds))
     findings.extend(_check_fiducial(ir, thresholds))
+    if ir.get("geometry_complete") is False:
+        findings.append(_finding(
+            "unknown", "DFM-GEOMETRY-INCOMPLETE", "DFM 几何提取",
+            "焊盘/过孔几何提取不完整（字段布局未识别），"
+            "以上结论只覆盖已提取几何，待确认",
+            "待字段布局确认后复检", reason=REASON_MISSING_HOLE))
     return findings

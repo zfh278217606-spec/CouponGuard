@@ -1,27 +1,35 @@
-"""CouponGuard 官方 DRC 聚合桥（v0.8 骨架）。
+"""CouponGuard 官方 DRC 聚合桥（v0.8 骨架，v0.11 按真机证据修复）。
 
-定位：官方 DRC（嘉立创 EDA 桌面端 lceda-pro CLI）查电气/几何硬伤
-最准，CouponGuard 不复刻，只做聚合——把官方结果归一化成与自有
-规则同一套 Finding 结构（level/rule_id/item/detail/advice/
+定位：官方 DRC（嘉立创 EDA 桌面端）查电气/几何硬伤最准，
+CouponGuard 不复刻，只做聚合——把官方结果归一化成与自有规则
+同一套 Finding 结构（level/rule_id/item/detail/advice/
 coupon_impact），做中文归因，并与自有 Finding 去重（官方优先）。
 
-当前状态（重要）：lceda-pro 的 DRC 命令接口尚未实机确认，本模块
-不编造命令名。已实现：
+dot 真机证据（嘉立创 EDA 专业版 V4.1.140）：官方 DRC 经内部
+API eda.pcb_Drc.check(strict, userInterface, includeVerboseError)
+调用；无违规 passed=true、details=[]；有违规 passed=false，
+details 是嵌套分类树——顶层节点 {name, count, list}（如
+Clearance Error / Physical Error），叶子含 errorType /
+errorObjType(Track/Pad/Via) / errorInfo / globalIndex /
+pos{x,y} / objs。v0.11 的 normalize_official_findings 递归
+展开分类树逐叶子成 Finding，并校验 count 与实际叶子数，
+不一致附加灰灯；旧扁平形态（list / 含 findings|errors|
+results|violations 键的 dict / 单条 dict）保持兼容。
+
+当前状态（重要）：内部 API 的结果形态已实机确认，但从本工具
+进程内调用该 API 的通道尚未接通，本模块不编造命令名。已实现：
 - probe_lceda()：探测 lceda-pro 是否在 PATH，跑 --help 捕获摘要；
   找不到/超时/非零退出一律结构化返回不可用原因，不抛异常。
-- normalize_official_findings(raw)：容忍多种官方结果形态
-  （list / 含 findings|errors|results|violations 键的 dict /
-  单条 dict），归一化为 Finding，rule_id 前缀 OFFICIAL-，
-  source="official"；坐标/网络/元件字段有则带、无则不编造。
+- normalize_official_findings(raw)：上述归一化，rule_id 前缀
+  OFFICIAL-，source="official"；pos/globalIndex/errorObjType/
+  errorInfo/objs 原样保留，pos 单位未经证据确认不换算冒充 mm。
 - check_official_drc(ir_or_path, raw=None)：raw 提供时归一化；
-  未提供时无论探测结果如何都报 ⚪ 灰灯阻断绿灯——不可用说明
-  原因，可用则说明 DRC 命令接口待 dot 实机验证后接通。
+  未提供时无论探测结果如何都报 ⚪ 灰灯阻断绿灯。
 - dedupe_findings(findings)：按 类别+层+坐标量化 去重，
-  同键保留官方 Finding。
+  同键保留更严重者、同级官方优先。
 
-等 dot 在装有嘉立创 EDA 桌面端的电脑上实机确认 DRC 命令与
-结果格式后，再把真实调用接进 check_official_drc，届时灰灯
-换成真实官方结果；在此之前绝不假装跑过官方 DRC。
+等 dot 复跑确认调用通道后，再把真实调用接进
+check_official_drc；在此之前绝不假装跑过官方 DRC。
 """
 import math
 import re
@@ -36,6 +44,8 @@ CANDIDATE_NAMES = ("lceda-pro", "lceda_pro", "lcedapro", "lceda-pro.exe",
 REASON_UNAVAILABLE = "OFFICIAL_DRC_UNAVAILABLE"
 REASON_PENDING = "OFFICIAL_DRC_INTERFACE_UNVERIFIED"
 REASON_UNRECOGNIZED = "OFFICIAL_DRC_RESULT_UNRECOGNIZED"
+REASON_COUNT_MISMATCH = "OFFICIAL_DRC_COUNT_MISMATCH"
+REASON_PASSED_MISMATCH = "OFFICIAL_DRC_PASSED_MISMATCH"
 
 # 类别关键词 -> (rule_id 后缀, 中文归因, 修复建议)
 # 关键词同时匹配英文类别名与中文原文；未命中保留原文类别。
@@ -65,6 +75,11 @@ _CATEGORY_MAP = [
      "OVERLAP", "重叠/碰撞", "移开重叠对象"),
     (("outline", "board edge", "板框", "板边"),
      "BOARD-EDGE", "板框/板边问题", "对象内移远离板边"),
+    # dot 真机证据：Physical Error 为顶层分类名
+    (("physical", "物理"),
+     "PHYSICAL", "物理", "按官方 errorInfo 定位对象并修正后复检"),
+    (("connection", "connectivity", "连接"),
+     "CONNECTION", "连接", "按官方 errorInfo 核对连接后复检"),
 ]
 
 _LEVEL_MAP = {
@@ -82,7 +97,7 @@ _RESULT_KEYS = ("findings", "errors", "results", "violations", "items",
 
 def _finding(level, rule_id, item, detail, advice="", reason=None,
              category=None, layer=None, net=None, component=None,
-             x_mm=None, y_mm=None):
+             x_mm=None, y_mm=None, extra=None):
     f = {"level": level, "rule_id": rule_id, "item": item,
          "detail": detail, "advice": advice,
          "coupon_impact": "unknown" if level == "unknown" else "none",
@@ -98,7 +113,35 @@ def _finding(level, rule_id, item, detail, advice="", reason=None,
         f["x_mm"] = x_mm
     if y_mm is not None:
         f["y_mm"] = y_mm
+    if extra:
+        f.update(extra)
     return f
+
+
+def _sanitize(val, depth=0):
+    """官方 objs 等原样保留但限深/限长/限条数，且保证可 JSON 序列化；
+    非 JSON 形态降为截断字符串，不让报告渲染崩溃。"""
+    if val is None or isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return val if isinstance(val, int) or math.isfinite(val) else None
+    if isinstance(val, str):
+        return val[:500] + "…（已截断）" if len(val) > 500 else val
+    if depth >= 6:
+        return "…（嵌套过深已截断）"
+    if isinstance(val, (list, tuple)):
+        out = [_sanitize(v, depth + 1) for v in val[:50]]
+        if len(val) > 50:
+            out.append(f"…（共 {len(val)} 项已截断）")
+        return out
+    if isinstance(val, dict):
+        out = {}
+        for k, v in list(val.items())[:50]:
+            out[str(k)[:100]] = _sanitize(v, depth + 1)
+        if len(val) > 50:
+            out["…"] = f"共 {len(val)} 键已截断"
+        return out
+    return str(val)[:500]
 
 
 def _num(val):
@@ -183,6 +226,12 @@ def _categorize(raw_category):
 
 
 def _coords(entry):
+    """只认显式 mm 坐标（x_mm/y_mm 或 position 等容器里的 x_mm/y_mm）。
+
+    真机叶子的 pos{x,y} 单位未经证据确认，不在这里冒充 mm；
+    pos 原样保留在 Finding 的 pos 字段，detail 标注原始单位。
+    旧扁平演示形态的 x/y 按既有约定视为 mm（v0.8 兼容）。
+    """
     x = _num(_first(entry, "x_mm", "x"))
     y = _num(_first(entry, "y_mm", "y"))
     if x is None or y is None:
@@ -198,35 +247,93 @@ def _coords(entry):
     return x, y
 
 
-def _normalize_entry(entry):
+def _search_objs(objs, keys, depth=0):
+    """在 objs 里找显式键（net/designator 等），找到才用，不推测。"""
+    if depth > 6:
+        return None
+    if isinstance(objs, dict):
+        for k in keys:
+            if objs.get(k) not in (None, ""):
+                return objs[k]
+        for v in objs.values():
+            found = _search_objs(v, keys, depth + 1)
+            if found is not None:
+                return found
+    elif isinstance(objs, (list, tuple)):
+        for v in objs[:50]:
+            found = _search_objs(v, keys, depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
+def _normalize_entry(entry, category_path=()):
+    """单条叶子归一化。category_path 为嵌套分类树路径（真机形态），
+    分类优先取最内层分类名，其次叶子 errorType/旧扁平类别字段。"""
     if isinstance(entry, str):
         entry = {"message": entry}
     if not isinstance(entry, dict):
         return _finding("unknown", "OFFICIAL-UNKNOWN", "官方 DRC·未分类",
-                        f"官方结果条目形态无法识别：{entry!r}",
+                        f"官方结果条目形态无法识别：{str(entry)[:200]!r}",
                         "核对官方 DRC 结果格式后复检",
                         reason=REASON_UNRECOGNIZED, category="unknown")
-    raw_category = _first(entry, "category", "type", "rule", "code",
-                          "name", "kind")
+    raw_category = category_path[-1] if category_path else _first(
+        entry, "category", "type", "rule", "code", "name", "kind",
+        "errorType")
     suffix, zh, advice, category = _categorize(raw_category)
     level_raw = _text(_first(entry, "severity", "level", "status"))
     level = _LEVEL_MAP.get(level_raw.lower(), "red") if level_raw else "red"
     message = _text(_first(entry, "message", "detail", "description",
-                           "msg", "text"))
-    net = _text(_first(entry, "net", "net_name", "network"))
+                           "msg", "text", "errorInfo"))
+    objs = entry.get("objs")
+    net = _text(_first(entry, "net", "net_name", "network")
+                or _search_objs(objs, ("net", "netName", "net_name",
+                                       "network")))
     component = _text(_first(entry, "component", "designator", "ref",
-                             "refdes", "object"))
-    layer = _text(_first(entry, "layer", "layer_name"))
+                             "refdes", "object")
+                      or _search_objs(objs, ("designator", "component",
+                                             "ref", "refdes")))
+    layer = _text(_first(entry, "layer", "layer_name")
+                  or _search_objs(objs, ("layer", "layerName",
+                                         "layer_name")))
     x, y = _coords(entry)
+    # 真机叶子字段原样保留（限深限长且可 JSON 序列化）
+    extra = {}
+    if category_path:
+        extra["category_path"] = list(category_path)
+    for src_key, dst_key in (("errorType", "error_type"),
+                             ("errorObjType", "error_obj_type"),
+                             ("errorInfo", "error_info"),
+                             ("globalIndex", "global_index")):
+        if entry.get(src_key) is not None:
+            extra[dst_key] = _sanitize(entry[src_key])
+    pos = entry.get("pos")
+    pos_xy = None
+    if isinstance(pos, dict):
+        px, py = _num(pos.get("x")), _num(pos.get("y"))
+        extra["pos"] = _sanitize(pos)
+        if px is not None and py is not None:
+            pos_xy = (px, py)
+    elif pos is not None:
+        extra["pos"] = _sanitize(pos)
+    if objs is not None:
+        extra["objs"] = _sanitize(objs)
     parts = [message or zh]
+    if extra.get("error_obj_type"):
+        parts.append(f"对象类型 {extra['error_obj_type']}")
     if net:
         parts.append(f"网络 {net}")
     if component:
         parts.append(f"对象 {component}")
     if layer:
         parts.append(f"层 {layer}")
-    if x is not None and y is not None:
+    if pos_xy is not None:
+        parts.append(f"坐标 pos=({pos_xy[0]:g}, {pos_xy[1]:g})"
+                     "（官方原始单位，未换算）")
+    elif x is not None and y is not None:
         parts.append(f"坐标 ({x:g}, {y:g})mm")
+    if extra.get("global_index") is not None:
+        parts.append(f"globalIndex={extra['global_index']}")
     measured = _num(_first(entry, "measured_mm", "measured", "actual_mm"))
     required = _num(_first(entry, "required_mm", "required", "limit_mm"))
     if measured is not None:
@@ -236,47 +343,155 @@ def _normalize_entry(entry):
     return _finding(level, f"OFFICIAL-{suffix}", f"官方 DRC·{zh}",
                     "；".join(parts), advice, category=category,
                     layer=layer, net=net, component=component,
-                    x_mm=x, y_mm=y)
+                    x_mm=x, y_mm=y, extra=extra)
 
 
-def _extract_entries(raw):
-    """从多种形态里抽条目列表；返回 (entries, 是否识别)。"""
-    if isinstance(raw, list):
-        return raw, True
-    if isinstance(raw, dict):
-        for key in _RESULT_KEYS:
-            if isinstance(raw.get(key), list):
-                return raw[key], True
-        # 单条 dict（带类别/消息/严重度等任一特征键）
-        if any(k in raw for k in ("category", "type", "rule", "code",
-                                  "message", "severity", "level")):
-            return [raw], True
-    return [], False
+_MAX_TREE_DEPTH = 20
+_MAX_LEAVES = 10000
+_LEAF_KEYS = ("errorType", "errorObjType", "errorInfo", "globalIndex",
+              "category", "type", "rule", "code", "kind", "message",
+              "severity", "level", "status", "detail", "description",
+              "msg", "text")
+
+
+def _is_category_node(node):
+    """真机分类节点：{name, count, list} 且无叶子特征键。"""
+    return isinstance(node, dict) and isinstance(node.get("list"), list) \
+        and _text(node.get("name")) is not None \
+        and not any(k in node for k in
+                    ("errorType", "errorInfo", "globalIndex"))
+
+
+def _is_leaf(node):
+    return isinstance(node, str) or (
+        isinstance(node, dict) and any(k in node for k in _LEAF_KEYS))
+
+
+def _flatten_official(node, category_path, out, state, depth=0):
+    """递归展开官方结果，叶子逐条进 out。
+
+    返回 (recognized, leaf_count)：recognized 表示形态可识别
+    （含空分类/空 details）；count 与实际叶子数不一致、
+    passed 与 details 矛盾、超深/超量时附加灰灯 Finding，
+    绝不把对不上的账当没问题。state 记截断状态防重复告警。
+    """
+    if depth > _MAX_TREE_DEPTH:
+        if not state.get("depth_warned"):
+            state["depth_warned"] = True
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-TRUNCATED", "官方 DRC",
+                f"官方结果嵌套超过 {_MAX_TREE_DEPTH} 层，已截断，结论待确认",
+                "分批导出官方结果后复检", reason=REASON_UNRECOGNIZED,
+                category="drc"))
+        return True, 0
+    if isinstance(node, (list, tuple)):
+        recognized, leaves = True, 0
+        for child in node:
+            ok, n = _flatten_official(child, category_path, out, state,
+                                      depth + 1)
+            recognized = recognized and ok
+            leaves += n
+            if leaves > _MAX_LEAVES and not state.get("trunc_warned"):
+                state["trunc_warned"] = True
+                out.append(_finding(
+                    "unknown", "OFFICIAL-DRC-TRUNCATED", "官方 DRC",
+                    f"官方结果叶子超过 {_MAX_LEAVES} 条上限，"
+                    "已截断，结论待确认",
+                    "分批导出官方结果后复检",
+                    reason=REASON_UNRECOGNIZED, category="drc"))
+                break
+        return recognized, leaves
+    if not isinstance(node, dict):
+        out.append(_normalize_entry(node, category_path))
+        return False, 0
+    # 真机顶层：{passed, details}
+    if "details" in node or "passed" in node:
+        details = node.get("details")
+        passed = node.get("passed")
+        if details is None:
+            details = []
+        if not isinstance(details, (list, tuple, dict)):
+            out.append(_finding(
+                "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                "官方结果 details 形态无法识别，未能归一化",
+                "核对官方结果格式后复检",
+                reason=REASON_UNRECOGNIZED, category="unknown"))
+            return False, 0
+        recognized, leaves = _flatten_official(
+            details, category_path, out, state, depth + 1)
+        if passed is True and leaves:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
+                f"官方 passed=true 但 details 含 {leaves} 条叶子，"
+                "结果自相矛盾，结论待确认",
+                "重跑官方 DRC 并核对结果后复检",
+                reason=REASON_PASSED_MISMATCH, category="drc"))
+        elif passed is False and not leaves and recognized:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
+                "官方 passed=false 但 details 无叶子条目，"
+                "违规明细缺失，结论待确认",
+                "重跑官方 DRC 并导出完整 details 后复检",
+                reason=REASON_PASSED_MISMATCH, category="drc"))
+            return True, 0
+        return recognized, leaves
+    # 旧扁平容器：{findings|errors|results|...: [...]}
+    for key in _RESULT_KEYS:
+        if isinstance(node.get(key), (list, tuple)):
+            return _flatten_official(node[key], category_path, out,
+                                     state, depth + 1)
+    # 真机分类节点：{name, count, list}
+    if _is_category_node(node):
+        name = _text(node.get("name"))
+        path = category_path + (name,)
+        recognized, leaves = _flatten_official(
+            node["list"], path, out, state, depth + 1)
+        declared = _num(node.get("count"))
+        if declared is not None and declared != leaves:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-COUNT-MISMATCH", "官方 DRC",
+                f"分类 {' / '.join(path)} 声明 count={declared:g}，"
+                f"实际展开叶子 {leaves} 条，账对不上，结论待确认",
+                "重跑官方 DRC 并核对 details 后复检",
+                reason=REASON_COUNT_MISMATCH, category="drc",
+                extra={"category_path": list(path),
+                       "declared_count": declared,
+                       "actual_leaf_count": leaves}))
+        return recognized, leaves
+    if _is_leaf(node):
+        if state.get("leaf_total", 0) >= _MAX_LEAVES:
+            return True, 1
+        state["leaf_total"] = state.get("leaf_total", 0) + 1
+        out.append(_normalize_entry(node, category_path))
+        return True, 1
+    # 无法识别的 dict：灰灯，不当没问题
+    out.append(_finding(
+        "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+        "官方 DRC 结果形态无法识别，未能归一化",
+        "核对官方结果格式（passed/details 嵌套树或扁平 list）后复检",
+        reason=REASON_UNRECOGNIZED, category="unknown"))
+    return False, 0
 
 
 def normalize_official_findings(raw) -> list[dict]:
     """官方 DRC 结果归一化为 Finding 列表。
 
-    空结果（官方跑完无报错）返回一条绿灯；形态无法识别返回
-    灰灯，绝不把「没看懂」当「没问题」。
+    支持真机形态 {passed, details:[{name,count,list:[叶子]}]}
+    递归展开（2 分类 4 叶子得 4 条），兼容旧扁平形态。
+    空结果（官方跑完无报错）返回一条绿灯；形态无法识别 /
+    count 对不上 / passed 与 details 矛盾返回灰灯，
+    绝不把「没看懂」当「没问题」。
     """
-    entries, recognized = _extract_entries(raw)
-    if not recognized:
+    out, state = [], {}
+    recognized, _leaves = _flatten_official(raw, (), out, state)
+    if not out:
+        if recognized:
+            return [_finding("green", "OFFICIAL-DRC", "官方 DRC",
+                             "官方 DRC 无报错条目", category="drc")]
         return [_finding("unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
                          "官方 DRC 结果形态无法识别，未能归一化",
-                         "核对官方结果格式（list 或含 findings/errors/"
-                         "results 键的 dict）后复检",
+                         "核对官方结果格式后复检",
                          reason=REASON_UNRECOGNIZED, category="unknown")]
-    if not entries:
-        return [_finding("green", "OFFICIAL-DRC", "官方 DRC",
-                         "官方 DRC 无报错条目", category="drc")]
-    out = [_normalize_entry(e) for e in entries[:10000]]
-    if len(entries) > 10000:
-        out.append(_finding(
-            "unknown", "OFFICIAL-DRC-TRUNCATED", "官方 DRC",
-            f"官方结果 {len(entries)} 条超过归一化上限，已截断，结论待确认",
-            "分批导出官方结果后复检", reason=REASON_UNRECOGNIZED,
-            category="drc"))
     return out
 
 
@@ -285,9 +500,10 @@ def check_official_drc(ir_or_path=None, raw=None, probe_result=None
                        ) -> list[dict]:
     """官方 DRC 聚合入口。
 
-    raw 提供时直接归一化（演示/离线结果文件）；未提供时探测
-    lceda-pro：不可用灰灯说明原因，可用也灰灯——DRC 命令接口
-    未实机确认，不编造命令名，待 dot 实机验证后接通真实调用。
+    raw 提供时直接归一化（离线结果文件）；未提供时探测
+    lceda-pro：不可用灰灯说明原因，可用也灰灯——dot 真机证据
+    已确认内部 API eda.pcb_Drc.check 与嵌套树结果形态，但从
+    本工具调用该 API 的通道尚未接通，不编造命令名。
     ir_or_path 预留给接通后指定工程，当前不使用。
     """
     if raw is not None:
@@ -304,9 +520,11 @@ def check_official_drc(ir_or_path=None, raw=None, probe_result=None
     return [_finding(
         "unknown", "OFFICIAL-DRC-PENDING", "官方 DRC",
         f"未运行官方 DRC：已探测到 {probe.get('name')}"
-        f"（{probe.get('path')}），但 DRC 命令接口尚未实机确认，"
+        f"（{probe.get('path')}）；内部 API 与结果形态已由 dot "
+        "真机证据确认（V4.1.140），但本工具调用通道尚未接通，"
         "不编造命令名",
-        "待 dot 在嘉立创 EDA 桌面端实机验证 DRC 命令与结果格式后接通",
+        "待 dot 复跑确认调用通道后接通；期间可用 "
+        "--official-drc-json 喂官方结果 JSON 聚合",
         reason=REASON_PENDING, category="drc")]
 
 
@@ -329,10 +547,21 @@ def _dedupe_key(finding):
     if x is not None and y is not None:
         # 坐标量化到 0.01mm：同一位置的官方/自有报告视为同一问题
         return (category, layer, round(x * 100), round(y * 100))
-    # 无坐标时用 网络+对象 区分，避免把不同位置的同类问题误合并
+    # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
+    # 避免同分类同网络的不同叶子被误合并丢条
+    if finding.get("global_index") is not None:
+        return (category, layer, "globalIndex",
+                str(finding["global_index"]))
+    pos = finding.get("pos")
+    if isinstance(pos, dict) and _num(pos.get("x")) is not None \
+            and _num(pos.get("y")) is not None:
+        return (category, layer, "pos", _num(pos["x"]), _num(pos["y"]),
+                _text(finding.get("net")) or "")
+    # 无坐标时用 网络+对象+分类路径 区分，避免误合并
     return (category, layer, _text(finding.get("net")) or "",
             _text(finding.get("component")) or "",
-            str(finding.get("rule_id", "")))
+            str(finding.get("rule_id", "")),
+            "/".join(finding.get("category_path") or []))
 
 
 _SEVERITY_RANK = {"red": 3, "unknown": 2, "yellow": 1, "green": 0}

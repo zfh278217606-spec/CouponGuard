@@ -36,10 +36,14 @@
 python3 couponguard.py examples/bga-trap.json
 ```
 
-嘉立创 EDA 专业版 `.eprj3` 工程（v0.3 离线解析器原型，纯标准库零依赖）：
+嘉立创 EDA 专业版工程（纯标准库零依赖）：旧 `.eprj3` 文件夹工程，
+以及 dot 真机证据（V4.1.140）确认的 `.epru` 数组记录与
+`.epro` ZIP 工程包（v0.11，安全只读不落盘）：
 
 ```bash
-python3 couponguard.py <工程目录>            # 或 .eprj3 索引文件 / 单个 .epcb2 / .esch2
+python3 couponguard.py <工程目录>            # 或 .eprj3 索引 / 单个 .epcb2 / .esch2
+python3 couponguard.py board.epru            # .epru 数组记录文档
+python3 couponguard.py project.epro          # .epro 工程包（只解析 .epru + project2.json）
 python3 couponguard.py <工程目录> --dump-ir  # 附带输出 BoardIR JSON
 python3 couponguard.py <工程目录> --mode pcb_only
 ```
@@ -66,8 +70,9 @@ python3 couponguard.py board.json --checks erc   # JSON 可含 components/nets/p
 - 电源（`power.py`）：IPC-2221 线宽反解、走线压降（>5% 🔴、>3% 🟡）、
   去耦电容距离（>5mm 🟡）、BQ25640 的 VBUS/PMID/SW/BAT 路径与
   电感/电容/TS 存在性
-- 当前 `.eprj3` 解析器尚未提取 nets/pins/走线字段，工程输入启用
-  `--checks` 时相关规则报 ⚪ 灰灯并说明缺什么，绝不假绿；
+- `.epru`/`.epro` 输入已提取 nets/traces/pads/vias（候选布局，
+  完整性未确认，pins 未提取）；旧 `.eprj3` 输入仍无这些字段。
+  提取不完整时相关规则报 ⚪ 灰灯并说明缺什么，绝不假绿；
   I2C 地址与 BQ25640 外围要求待逐器件数据手册核对后定版
 
 DFM 几何检查（v0.7，默认不启用，`--checks dfm`）：
@@ -105,12 +110,17 @@ python3 couponguard.py board.json --official-drc-json drc.json  # 喂官方结�
   `segments` 逐段宽度）；缺 `traces` 字段整体 ⚪ 灰灯
 - 官方 DRC 桥（`drc_bridge.py`）：探测 `lceda-pro`（`--help`
   超时/非零退出结构化降级）、官方结果归一化为同一套 Finding
-  （`OFFICIAL-` 前缀、中文归因、坐标/网络/元件有则带无则
-  不编造）、与自有结果按类别+层+坐标量化去重（官方优先）
-- **当前限制**：`lceda-pro` 的 DRC 命令接口尚未实机确认，
-  `--official-drc` 如实报 ⚪「未运行官方 DRC」阻断绿灯，
-  不编造命令名；待在装有嘉立创 EDA 桌面端的电脑上实机
-  验证命令与结果格式后接通真实调用
+  （`OFFICIAL-` 前缀、中文归因）、与自有结果去重（官方优先）。
+  dot 真机证据（V4.1.140）：官方 DRC 经内部 API
+  `eda.pcb_Drc.check(strict, userInterface, includeVerboseError)`
+  调用，结果为 `{passed, details}` 嵌套分类树
+  （`{name, count, list}`，叶子含 errorType/errorObjType/
+  errorInfo/globalIndex/pos/objs）；v0.11 递归展开逐叶子
+  归一化并校验 count，`pos` 单位未确认不冒充 mm
+- **当前限制**：内部 API 与结果形态已实机确认，但从本工具
+  调用该 API 的通道尚未接通，`--official-drc` 如实报 ⚪
+  「未运行官方 DRC」阻断绿灯，不编造命令名；期间可用
+  `--official-drc-json` 喂官方结果 JSON 聚合
 
 HTML 报告与费用账单（v0.6，默认不启用）：
 
@@ -147,11 +157,15 @@ voucher_void > surcharge > unknown 消解；未决冲突该规则降 ⚪ 灰灯�
 经济型 SMT 公开规则整理，`source` 字段如实标注待与官网当期下单页
 逐条核对，不编造出处链接。
 
-解析器按官方格式规范读工程：`.eprj3` 是文件夹化工程（`sch/` 原理图、
-`pcb/` PCB、`panel/` 面板），源码每行一条
-`{"type":...,"ticket":N,"id":...}||{字段}|` 记录，追加日志式存储，
-同 id 按 ticket 大者归约、空内层为删除。坏行计数告警不崩溃。
-格式规范：<https://prodocs.lceda.cn/en/format/index/>；
+解析器读两代工程格式：旧 `.eprj3` 文件夹化工程（`sch/` 原理图、
+`pcb/` PCB、`panel/` 面板），每行一条
+`{"type":...,"ticket":N,"id":...}||{字段}|` 追加日志记录，
+同 id 按 ticket 大者归约、空内层为删除；dot 真机证据格式
+`.epru`（JSON Lines 数组记录，首字段类型字符串）与 `.epro`
+ZIP 工程包（含 `project2.json`/`*.epru`/`*.epsb`，只读成员、
+拒绝路径穿越与超限、只解析 `.epru` 与 `project2.json`，
+二进制符号库只计数）。`.eprj2`（SQLite）明确不解析并灰灯说明。
+坏行计数告警不崩溃。格式规范：<https://prodocs.lceda.cn/en/format/index/>；
 官方 CLI 文档：<https://prodocs.lceda.cn/cn/api/guide/cli.html>
 
 ### BoardIR
@@ -161,9 +175,13 @@ voucher_void > surcharge > unknown 消解；未决冲突该规则降 ⚪ 灰灯�
 
 - `project`：工程名、根目录、`.eprj3` 索引文件
 - `documents`：sch/pcb/panel 文档清单，含记录类型计数、坏行/删除/被覆盖行数
-- `components`：元件清单（位号、封装、器件名、全部 ATTR 属性、来源文档）
-- `board`：板框尺寸（BOARD_OUTLINE POLY 中心线包围盒，mil→mm 估算）、
-  层数候选值（LAYER_PHYS 铜层数 / 实际用到的铜层代码）
+- `components`：元件清单（位号、封装、器件名、全部 ATTR 属性、来源文档；
+  `.epru` 另含 Value/Supplier Part/Manufacturer Part/层）
+- `nets`/`traces`/`pads`/`vias`：仅 `.epru`/`.epro` 输入提取
+  （候选布局，带 `*_complete` 完整性标记；pins 未提取）
+- `board`：板框尺寸（旧格式 BOARD_OUTLINE POLY 包围盒 mil→mm；
+  `.epru` BoardOutline layer 7 线段包围盒）、层数候选值
+  （LAYER_PHYS 铜层数 / 实际用到的铜层代码）
 - `unknowns`：提取不到的字段及原因——层数确定值、阻焊色、表面处理
   （后两者是下单选项，不在工程文件里）、盘中孔（需几何分析，未判定）
 - `warnings` / `stats`：解析告警与统计
@@ -171,10 +189,12 @@ voucher_void > surcharge > unknown 消解；未决冲突该规则降 ⚪ 灰灯�
 元件的球距/引脚间距只认工程属性里显式写明的 pitch 值，不从封装名猜；
 封装从 Footprint 属性认已知封装 token（如 `R0402`、`BGA-36`）。
 
-> ⚠️ 当前解析器只有**合成 fixture**（`tests/fixtures/synthetic-demo/`，
-> 明确标注非真实导出）验证，**真实 `.eprj3` 工程验证待完成**：
-> 需要一份嘉立创 EDA 专业版真实导出的工程，核对板框 path 形状、
-> 层数计数、ATTR 键名等字段在真实文件中的实际形态。
+> ⚠️ 真实工程验证**部分完成**（dot 真机证据，V4.1.140）：
+> `.epru` 数组记录/COMPONENT/ATTR 位置/图层代码/板框范围与
+> 官方 DRC 嵌套树形态已确认并据此修复；但 PAD/LINE/VIA/NET
+> 字段布局、坐标单位（0.1 mil 表述与板框 3937.01 单位=100mm
+> 反推差 10 倍，本版按板框范围换算）与完整工程复跑仍待 dot
+> 确认。仓库内样本均为合成构造，明确标注非真实导出。
 
 ## 安装与复现
 
@@ -200,7 +220,7 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（151 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark）：
+全套自动化测试（166 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -218,8 +238,9 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [x] 走线质量检查（--checks trace：锐角/stub/缩颈）+ 官方 DRC 聚合桥骨架（--official-drc，命令接口未实机确认灰灯）
 - [x] v0.9 硬化：对抗审查逐项核实，假绿灯传播链修复 + 证明性测试（tests/test_hardening.py）
 - [x] 合成变异 benchmark（benchmark/，SEED 确定性，严格口径 GRAY 不算检出；合成口径不宣称真实检出率）
-- [ ] 真实 .eprj3 工程验证（待真实导出工程核对字段形态，含 nets/pins/走线提取）
-- [ ] 接入嘉立创 EDA CLI 真实 DRC 调用（待桌面端实机验证命令与结果格式）
+- [x] 真实工程格式/DRC 树部分验证（dot 真机证据 V4.1.140：.epru 数组记录、.epro 包结构、官方 DRC 嵌套树；v0.11 据此修复）
+- [ ] 完整真实工程复跑验证（待 dot 确认 PAD/LINE/VIA/NET 字段布局、坐标单位与 pins 提取）
+- [ ] 接入嘉立创 EDA 真实 DRC 调用（内部 API 与结果形态已确认，调用通道待接通）
 - [ ] 演示视频
 
 ## 安全与局限
@@ -234,11 +255,14 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - **阈值与价格待官方核对**：DFM 几何阈值、SMT/沉金价格、
   I2C 地址表等未经官网/数据手册逐项核对的，未核对项一律
   ⚪ 灰灯或「待确认」，不写成事实、不编造金额。
-- **真实工程验证待 dot**：解析器与 ERC/电源/走线检查目前
-  只在合成 fixture/合成 BoardIR 上验证，真实 `.eprj3`
-  工程的字段形态（nets/pins/走线几何、ATTR 键名、板框
-  path）待 dot 在嘉立创 EDA 桌面端实机验证后定版；在此
-  之前工程输入多为灰灯，属如实标注而非故障。
+- **真实工程部分验证**：dot 真机证据（V4.1.140）已确认
+  `.epru` 数组记录、COMPONENT/ATTR 位置、图层代码、板框
+  范围与官方 DRC 嵌套树；PAD/LINE/VIA/NET 字段布局、
+  坐标单位矛盾与 pins 提取仍待 dot 复跑定版。仓库样本
+  均为合成构造；提取不完整处灰灯，属如实标注而非故障。
+- **工程包安全**：`.epro` ZIP 只读成员不落盘，拒绝路径
+  穿越成员名，成员数/单成员/总解压大小有上限，只解析
+  `.epru` 与 `project2.json`。
 - **灰灯（⚪ unknown）含义**：数据缺失、字段无法解析、阈值
   未核对或规则冲突时报灰灯，表示「查不了/待确认」，绝不
   等于通过；退出码 `3`（无红有灰）时 CI/脚本不得放行。
@@ -258,6 +282,37 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [演示视频脚本](docs/VIDEO_SCRIPT.md)：9 镜约 2:50 分镜，
   场景→克隆复现→跑检查→定位 Finding→改一处复跑→异常镜头→
   完成情况与限制→话题结尾，命令均为仓库真实命令
+
+## v0.11（dot 真机证据修复：DRC 嵌套树 + .epru/.epro 解析）
+
+依据 dot 在嘉立创 EDA 专业版 V4.1.140 的真机证据修复
+（样本为按证据结构构造的合成数据，非真实导出）：
+
+- 官方 DRC 归一化支持真机形态 `{passed, details}` 嵌套
+  分类树递归展开（2 分类 4 叶子得 4 条），叶子保留
+  pos/globalIndex/errorObjType/errorInfo/objs，rule_id 为
+  `OFFICIAL-<分类>`（Clearance=间距、Physical=物理）；
+  count 与实际叶子数不一致、passed 与 details 矛盾时
+  附加 ⚪ 灰灯；旧扁平形态保持兼容；去重用 globalIndex/
+  原始 pos 区分叶子，不误合并
+- 解析器新增 `.epru` 数组记录（DOCHEAD/CANVAS + 数组行）：
+  COMPONENT/ATTR 关联位号/Value/Footprint/Supplier Part/
+  Manufacturer Part，NET/PAD 网络，LINE 走线（候选布局
+  尽量提取），PAD/VIA 坐标，BoardOutline（layer 7）板框
+  包围盒（3937.01 单位→100mm），实际用到的铜层候选；
+  布局不识别的记录计数告警灰灯，`nets/traces/pads/vias`
+  带完整性标记，pins 未提取如实标注
+- `.epro`/`.epro2` ZIP 工程包安全只读：拒绝路径穿越
+  成员名，成员数/单成员/总解压大小上限，只解析 `.epru`
+  与 `project2.json`，`.epsb` 二进制只计数，绝不落盘；
+  `.eprj2`（SQLite）明确不解析并灰灯说明
+- CLI/MCP 自动识别 `.epru`/`.epro`/`.epro2`/`.eprj2` 输入；
+  ERC/trace/DFM 消费完整性标记，提取不完整不假绿/假红
+- 单位矛盾如实标注：证据称坐标单位 0.1 mil，但板框
+  3937.01 单位=100mm 反推 0.0254mm/单位（差 10 倍），
+  本版按板框范围换算，待 dot 复跑确认
+- 新增 `tests/test_dot_evidence.py`（15 个）；全套 166 个
+  测试通过。完整真实工程仍待 dot 复跑验证
 
 ## v0.10（合成变异 benchmark + 安全与局限）
 

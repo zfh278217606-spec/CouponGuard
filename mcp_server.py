@@ -45,7 +45,7 @@ _TOOLS = [
                           "description": "板子参数：width_mm/height_mm/layers/"
                                          "solder_mask/surface_finish/components 等"},
                 "path": {"type": "string",
-                         "description": "板子参数 JSON 文件或 .eprj3 工程路径"},
+                         "description": "板子参数 JSON 文件或工程路径（.eprj3/.epru/.epro 等）"},
                 "mode": {"type": "string", "enum": ["smt_econ", "pcb_only"]},
                 "checks": {"type": "array", "items": {"type": "string",
                            "enum": ["erc", "power", "dfm", "trace"]}},
@@ -124,7 +124,8 @@ def _load_board_from_path(path_str, allowed_roots=None):
     if not path.exists():
         raise ValueError(f"路径不存在：{path_str}")
     if path.is_dir() or path.suffix.lower() in (
-            ".eprj3", ".epcb2", ".esch2", ".epan2"):
+            ".eprj3", ".epcb2", ".esch2", ".epan2",
+            ".epru", ".epro", ".epro2", ".eprj2"):
         import eprj3_parser
         ir = eprj3_parser.parse_project(path)
         return eprj3_parser.board_to_check_input(ir), ir
