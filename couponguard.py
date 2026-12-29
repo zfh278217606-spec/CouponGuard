@@ -757,7 +757,8 @@ def ir_summary(ir: dict) -> str:
             f"提取率：{rate:.1%}（已提取 "
             f"{stats.get('extraction_extracted_records')}/目标记录 "
             f"{stats.get('extraction_total_records')}；分母只含"
-            "元件/网络/走线/焊盘/过孔/板框/图层等目标记录，"
+            "元件/网络/走线/焊盘/过孔/弧线/引脚/板框/图层等"
+            "目标记录，未提取类型按 0/n 计，"
             "不含辅助记录）")
     for d in ir["documents"]:
         lines.append(f"  - [{safe_text(d['kind'])}] {safe_text(d['path'])}"

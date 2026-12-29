@@ -1280,6 +1280,11 @@ def _extract_epru_bundle(docs, warnings):
                     # 计入分母未提取，不虚高提取率。已识别的
                     # 非板框 POLY（铺铜等）非本版目标，不计。
                     note_extraction("POLY", False)
+            elif r["type"] == "ARC":
+                # ARC 布局未定版、本版不提取：按 0/n 进分母
+                # 并记未提取，不静默漏计（v0.48）。
+                note_extraction("ARC", False)
+                note_unextracted(doc, "ARC")
             elif r["type"] in ("PAD", "VIA"):
                 bundle["pad_via_records"] += 1
                 parsed = _parse_point_record(f, known_nets)
@@ -1575,9 +1580,13 @@ def discover_documents(path):
 def _extraction_stats(by_type):
     """汇总提取率：已提取/目标记录总数，分母 0 时 rate=None。
 
-    分母只含目标记录（COMPONENT/NET/LINE/PAD/VIA/板框
-    POLY/LAYER/LAYER_PHYS），辅助记录不进分母；口径随
-    stats 一并输出，免得把提取率误读成全文件解析率。
+    分母只含目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/
+    PAD_NET/板框 POLY/LAYER/LAYER_PHYS），辅助记录不进
+    分母；尚未提取的目标类型按 0/n 计入分母（v0.48，
+    dot v0.46 复验：native NET/LINE/PAD/VIA 曾漏计分母
+    虚高到 99.5%）。口径随 stats 一并输出；这是记录计数
+    口径，不等于字段完整性，更不等于 DRC/ERC 通过或
+    免费资格。
     """
     extracted = sum(e["extracted"] for e in by_type.values())
     total = sum(e["total"] for e in by_type.values())
@@ -1591,9 +1600,11 @@ def _extraction_stats(by_type):
                     if e["total"] else None}
             for rtype, e in sorted(by_type.items())},
         "extraction_denominator":
-            "目标记录（COMPONENT/NET/LINE/PAD/VIA/板框POLY/"
-            "LAYER/LAYER_PHYS），不含 DOCHEAD/CANVAS/ATTR/TEXT "
-            "等辅助记录",
+            "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/"
+            "板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，"
+            "未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/"
+            "TEXT 等辅助记录；记录计数口径，不等于字段完整性/"
+            "DRC/ERC/免费资格",
     }
 
 
@@ -1621,6 +1632,13 @@ def _legacy_extraction(docs):
                          or inner.get("layerId")
                          == BOARD_OUTLINE_LAYER_ID):
                 note("POLY", bool(_path_points(inner.get("path"))))
+            elif doc["kind"] == "pcb" and r["type"] in (
+                    "NET", "LINE", "PAD", "VIA", "ARC", "PAD_NET"):
+                # v0.48：native 旧日志格式的几何/网络/引脚记录
+                # 本版未提取进 IR，必须按 0/n 进分母（dot
+                # v0.46 复验：漏计曾把官方 X86 虚高到 99.5%，
+                # 合成对照 1/1 应为 1/5）。不提取 ≠ 不存在。
+                note(r["type"], False)
     return by_type
 
 

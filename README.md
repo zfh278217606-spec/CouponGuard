@@ -467,12 +467,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.47 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.48 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.48（dot v0.46 提取率复验修复：分母漏计）
+
+按 dot 2026-12-29 22:30 回报修复提取率分母口径：
+native 旧日志格式（.epcb2 等）的 NET/LINE/PAD/VIA
+本版未提取进 IR，此前未进分母，官方 X86 显示
+3430/3447=99.5% 但几何实际未提取；合成对照追加四类
+目标记录仍报 1/1=100%。
+
+- **未提取按 0/n 计**：native NET/LINE/PAD/VIA/ARC/
+  PAD_NET 与 .epru ARC（布局未定版）一律计入分母、
+  extracted=0，合成对照现为 1/5=20%。
+- **口径标注**：分母说明补 PAD_NET（只计 PCB 文档，
+  避免原理图重复计数）与「记录计数口径，不等于字段
+  完整性/DRC/ERC/免费资格」；CLI 摘要同步。
+- MCP serverInfo 版本同步 0.48.0。
+
+新增 tests/test_dot_regression_v048.py（3 个），全套
+342 个测试通过。真实工程新口径提取率（X86/72×92
+native、.epro PAD_NET 覆盖）待 dot 复跑回填，
+不预先宣称数值。
 
 ## v0.47（dot v0.45 实板复跑修复：数字网络名 + NPTH + PAD_NET pins）
 
