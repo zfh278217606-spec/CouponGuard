@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.25（2026-12-29）
+
+- 新增 silkscreen.py 丝印/阻焊开窗/极性朝向检查
+  （SILK-001~003），CLI --checks silkscreen；JSON 字段
+  silkscreen/solder_mask_openings/polarity，缺失灰灯、
+  阈值未核对 strict 灰灯只报实测，verified 阈值才判定
+- 全套 241 个测试通过（原 232 无一改动）
+
 ## v0.24（2026-12-29）
 
 - 新增 docs/COMMENT_REPLIES.md 评论回复话术、

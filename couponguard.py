@@ -56,6 +56,10 @@ v0.21：zipapp 离线打包（tools/build_zipapp.py 生成
 dist/couponguard.pyz，内嵌模块+rules.toml+demo 样本，
 --demo 四色灯冒烟）；load_rules 默认路径在归档内时读
 内嵌规则，显式坏 --rules 不偷换。
+v0.25：可选丝印/阻焊开窗/极性朝向检查（silkscreen.py，
+--checks silkscreen）：JSON 字段 silkscreen/
+solder_mask_openings/polarity，缺失灰灯，阈值未核对
+strict 灰灯只报实测，verified 阈值才判定。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -755,7 +759,9 @@ def main(argv=None):
                          "power（线宽/压降/去耦/BQ25640）、"
                          "dfm（盘中孔/环宽/阻焊桥/MARK，阈值未核对灰灯）、"
                          "trace（锐角/stub/缩颈）、"
-                         "panel（拼板/邮票孔/板边/定位孔，阈值未核对灰灯）；默认不启用")
+                         "panel（拼板/邮票孔/板边/定位孔，阈值未核对灰灯）、"
+                         "silkscreen（丝印/阻焊开窗/极性朝向，阈值未核对灰灯）；"
+                         "默认不启用")
     ap.add_argument("--official-drc", action="store_true",
                     help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
                          "命令接口未实机确认前报灰灯，不假绿")
@@ -782,10 +788,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
     invalid = [c for c in extra_checks
-               if c not in ("erc", "power", "dfm", "trace", "panel")]
+               if c not in ("erc", "power", "dfm", "trace", "panel",
+                            "silkscreen")]
     if invalid:
         print(f"--checks 不认识的检查：{', '.join(invalid)}"
-              "（可选 erc,power,dfm,trace,panel）", file=sys.stderr)
+              "（可选 erc,power,dfm,trace,panel,silkscreen）",
+              file=sys.stderr)
         return 2
 
     path = Path(args.input)

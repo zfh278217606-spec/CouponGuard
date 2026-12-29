@@ -251,10 +251,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（232 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议与拼板/板边检查）：
+全套自动化测试（241 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边与丝印/阻焊开窗/极性检查）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 232 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 241 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -369,12 +369,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [版本发布流程](docs/RELEASE_PROCESS.md)：发布前测试/
   验收/离线包冒烟/文档同步清单，网页分批上传与 CI
   核对，热修复与回滚
-- [更新日志](CHANGELOG.md)：v0.2–v0.24 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.25 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.25（丝印/阻焊开窗/极性朝向检查）
+
+- 新增 `silkscreen.py`，CLI `--checks silkscreen` 三条规则：
+  SILK-001 丝印（线宽/字高/距焊盘/距板边实测最小值，
+  列表或汇总对象均可）、SILK-002 阻焊开窗（开窗单边
+  余量——可直接给或由开窗/焊盘宽度推算——与阻焊桥宽
+  实测）、SILK-003 极性朝向（极性标记有无、朝向角与
+  期望角偏差实测，角度环绕处理）；显式 `[]` 表示无
+  丝印/无开窗/无极性器件不适用
+- JSON 输入字段 `silkscreen` / `solder_mask_openings` /
+  `polarity`；字段缺失/非法一律 ⚪ 灰灯，阈值未与官网
+  核对 strict 只报实测（`silkscreen_thresholds` 带
+  `verified: true` 才判定红黄绿：最小值类临界黄、
+  缺极性标记/朝向偏差超容差红），对免费券影响未核对
+  不下结论
+- 新增 `tests/test_silkscreen.py`（9 个）；全套 241 个
+  测试通过（原 232 无一改动）
 
 ## v0.24（评论回复话术 + 发布流程，纯文档）
 
