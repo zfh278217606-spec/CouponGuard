@@ -75,3 +75,6 @@ dot，第一批证据收到，质量很高。已按证据落地 v0.11（166 测�
 
 ## Dot 独立实测 2026-12-29 19:30，v0.26 e11fab3
 252 tests pass；但合成 CLI 对照中八个 SILK/ADV 规则均把第二条不完整/非法记录判绿，整体 exit 0。另有已知 red 被未核其他阈值吞掉，及晶振 cap-only 引发检查异常、吞掉其他 ADV 结果。详 tests/evidence/advanced-regression-e11fab3-20261229.md、manual_advanced_partial_probe.py（实际复现）、advanced-partial-probe-e11fab3.json。真实公开候选原生 PCB 的八项均灰，非自动实板验收；旧 33 层与 PNL-002 未修复。仅独立测试反馈，不改产品源/main；新年板设计暂停。
+
+## Dot 独立实测 2026-12-29 20:00，v0.32 c6af9fa
+291 tests pass，但 --coupon jiepei240 仍套用嘉立创 BRD-SIZE-100 废券红线；合成 400×100、226 元对照同时券匹配绿与费用判定红。缺券参数及负金额/片数仍 exit 0、free_possible=true，临期错误记为加钱项；外壳与烧录三项部分数据假绿；MCP 不接受 panel/silkscreen/advanced/mech。详 tests/evidence/coupon-mech-regression-c6af9fa-20261229.md、manual_coupon_mech_probe.py、coupon-mech-probe-c6af9fa.json。非真实优惠资格核对，无新年板绘制和订单。

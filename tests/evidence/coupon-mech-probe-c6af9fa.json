@@ -1,0 +1,261 @@
+{
+  "note": "Entirely synthetic inputs and logical demonstration, not verified coupon availability or actual hardware.",
+  "cli": {
+    "small_control": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "80x50mm 在免费券范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "green",
+          "rule_id": "COUPON-JIEPEI240",
+          "item": "券种匹配：捷配免费样板券 240 档",
+          "detail": "捷配免费样板券 240 档适用（2 层、样板 ¥200 ≤ ¥240）；领取与使用须同月、有效期与当期规则待官网核对",
+          "advice": "下单前核对券面有效期与企业权益状态",
+          "coupon_impact": "none"
+        }
+      ],
+      "free_possible": true,
+      "non_free_items": []
+    },
+    "large_jiepei": {
+      "exit": 1,
+      "findings": [
+        {
+          "level": "red",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "400x100mm 超过免费券 100x100mm 上限，券失效",
+          "advice": "缩小板框，或改用不限尺寸的大板渠道",
+          "coupon_impact": "voucher_void"
+        },
+        {
+          "level": "green",
+          "rule_id": "COUPON-JIEPEI240",
+          "item": "券种匹配：捷配免费样板券 240 档",
+          "detail": "捷配免费样板券 240 档适用（2 层、样板 ¥226 ≤ ¥240）；领取与使用须同月、有效期与当期规则待官网核对",
+          "advice": "下单前核对券面有效期与企业权益状态",
+          "coupon_impact": "none"
+        }
+      ],
+      "free_possible": false,
+      "non_free_items": [
+        {
+          "rule_id": "BRD-SIZE-100",
+          "category": "voucher_void"
+        }
+      ]
+    },
+    "missing_quantity_category_expiry": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "80x50mm 在免费券范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "green",
+          "rule_id": "COUPON-JIEPEI240",
+          "item": "券种匹配：捷配免费样板券 240 档",
+          "detail": "捷配免费样板券 240 档适用（2 层、样板 ¥200 ≤ ¥240）；领取与使用须同月、有效期与当期规则待官网核对",
+          "advice": "下单前核对券面有效期与企业权益状态",
+          "coupon_impact": "none"
+        }
+      ],
+      "free_possible": true,
+      "non_free_items": []
+    },
+    "invalid_negative_order": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "80x50mm 在免费券范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "green",
+          "rule_id": "COUPON-JIEPEI240",
+          "item": "券种匹配：捷配免费样板券 240 档",
+          "detail": "捷配免费样板券 240 档适用（2 层、样板 ¥-5 ≤ ¥240）；领取与使用须同月、有效期与当期规则待官网核对",
+          "advice": "下单前核对券面有效期与企业权益状态",
+          "coupon_impact": "none"
+        }
+      ],
+      "free_possible": true,
+      "non_free_items": []
+    },
+    "banned_invalid_expiry": {
+      "exit": 3,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "80x50mm 在免费券范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "COUPON-JIEPEI240",
+          "item": "券种匹配：捷配免费样板券 240 档",
+          "detail": "券到期日 'not a date' 不是 ISO 日期（YYYY-MM-DD），是否过期待确认",
+          "advice": "按券面有效期填 expiry_date 后复检",
+          "coupon_impact": "unknown"
+        }
+      ],
+      "free_possible": null,
+      "non_free_items": []
+    },
+    "mech_control": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "80x50mm 在免费券范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "green",
+          "rule_id": "MECH-001",
+          "item": "外壳配合",
+          "detail": "外壳配合实测：板框单边间隙最小 1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.0
+        },
+        {
+          "level": "green",
+          "rule_id": "MECH-002",
+          "item": "元件高度与开孔",
+          "detail": "高度/开孔实测：高度余量 3.5mm、开孔 1 处、对位偏差最大 0.2mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 3.5
+        },
+        {
+          "level": "green",
+          "rule_id": "MECH-003",
+          "item": "烧录接口",
+          "detail": "烧录接口实测：烧录接口 1 个、引脚间距最小 1.27mm、装壳可达 1 个；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.27
+        }
+      ],
+      "free_possible": true,
+      "non_free_items": []
+    },
+    "mech_partial": {
+      "exit": 0,
+      "findings": [
+        {
+          "level": "green",
+          "rule_id": "BRD-SIZE-100",
+          "item": "板框尺寸",
+          "detail": "80x50mm 在免费券范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "green",
+          "rule_id": "MECH-001",
+          "item": "外壳配合",
+          "detail": "外壳配合实测：板框单边间隙最小 1mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.0
+        },
+        {
+          "level": "green",
+          "rule_id": "MECH-002",
+          "item": "元件高度与开孔",
+          "detail": "高度/开孔实测：开孔 1 处、对位偏差最大 0.2mm；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 0.2
+        },
+        {
+          "level": "green",
+          "rule_id": "MECH-003",
+          "item": "烧录接口",
+          "detail": "烧录接口实测：烧录接口 2 个、引脚间距最小 1.27mm、装壳可达 1 个；已按核对阈值判定",
+          "advice": "",
+          "coupon_impact": "unknown",
+          "reason": null,
+          "measured_mm": 1.27
+        }
+      ],
+      "free_possible": true,
+      "non_free_items": []
+    }
+  },
+  "expiry_near": {
+    "level": "yellow",
+    "rule_id": "COUPON-JIEPEI240",
+    "item": "券种匹配：捷配免费样板券 240 档",
+    "detail": "捷配免费样板券 240 档适用（2 层、样板 ¥200 ≤ ¥240）；领取与使用须同月、有效期与当期规则待官网核对；券 2026-12-31 到期，仅剩 2 天，临期尽快下单",
+    "advice": "临期券优先安排下单，过期即失效",
+    "coupon_impact": "surcharge"
+  },
+  "mcp": {
+    "panel": {
+      "content": [
+        {
+          "type": "text",
+          "text": "checks 不认识的检查：['panel']（可选 erc,power,dfm,trace）"
+        }
+      ],
+      "isError": true
+    },
+    "silkscreen": {
+      "content": [
+        {
+          "type": "text",
+          "text": "checks 不认识的检查：['silkscreen']（可选 erc,power,dfm,trace）"
+        }
+      ],
+      "isError": true
+    },
+    "advanced": {
+      "content": [
+        {
+          "type": "text",
+          "text": "checks 不认识的检查：['advanced']（可选 erc,power,dfm,trace）"
+        }
+      ],
+      "isError": true
+    },
+    "mech": {
+      "content": [
+        {
+          "type": "text",
+          "text": "checks 不认识的检查：['mech']（可选 erc,power,dfm,trace）"
+        }
+      ],
+      "isError": true
+    }
+  }
+}
