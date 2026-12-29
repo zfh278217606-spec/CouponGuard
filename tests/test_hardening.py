@@ -222,14 +222,16 @@ def test_mil_to_mm_conversion():
 
 def test_no_zip_extraction_code():
     # v0.11 起 .epro 工程包用 zipfile 只读成员（不落盘）；
+    # v0.21 起 couponguard.py 用 zipfile 只读 zipapp 内嵌
+    # rules.toml 单一条目（带大小上限，不落盘）。
     # Zip Slip 防线：全仓无 extract/extractall 解压落盘 API，
-    # tarfile 仍禁用，zipfile 只允许出现在解析器且带安全校验
+    # tarfile 仍禁用，zipfile 只允许出现在这两处只读场景
     # （穿越/上限行为见 tests/test_dot_evidence.py）。
     for py in ROOT.glob("*.py"):
         src = py.read_text(encoding="utf-8")
         assert "tarfile" not in src, py.name
         assert ".extract(" not in src and "extractall" not in src, py.name
-        if py.name != "eprj3_parser.py":
+        if py.name not in ("eprj3_parser.py", "couponguard.py"):
             assert "zipfile" not in src, py.name
 
 
