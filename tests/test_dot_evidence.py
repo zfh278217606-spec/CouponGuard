@@ -188,9 +188,11 @@ def test_epru_synthetic_extraction(tmp_path):
     assert cand["epru_copper_layer_codes_used"] == [1, 2]
     assert cand["copper_layer_count_lower_bound"] == 2
     assert ir["board"]["layers"] is None  # 候选不冒充确定层数
-    # 单位矛盾与布局不确定如实标注
+    # 单位已定版 1 mil（v0.42 dot 实测），不再报单位待确认；
+    # 布局完整性仍如实标注
     fields = {u["field"] for u in ir["unknowns"]}
-    assert {"epru_unit", "epru_field_layout", "layers"} <= fields
+    assert "epru_unit" not in fields
+    assert {"epru_field_layout", "layers"} <= fields
     assert ir["pins_complete"] is False
     # 检查输入：R0805 封装可识别，板框绿灯
     board = eprj3_parser.board_to_check_input(ir)
