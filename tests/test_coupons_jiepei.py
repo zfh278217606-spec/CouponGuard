@@ -2,6 +2,8 @@
 
 v0.39 预期更新（dot 回归）：捷配判定须 quantity/board_category/
 expiry 齐全才判绿/黄，旧用例补齐字段，断言不变。
+v0.41 预期更新（官网核对）：三档 verified=True、来源
+2026-12-29；600 档官网核对 3 片，旧用例 quantity 5 改 3。
 """
 import datetime
 import json
@@ -21,9 +23,9 @@ def test_catalog_has_jiepei_tiers_with_source():
     for cid in ("jiepei240", "jiepei400", "jiepei600"):
         assert cid in ids
         c = coupons.get_coupon(cid)
-        assert c["verified"] is False
+        assert c["verified"] is True
         assert c["expiry_date"] is None
-        assert "2026-12-28" in c["source"] or c["source_date"] == "2026-12-28"
+        assert c["source_date"] == "2026-12-29"
         assert any("键盘" in k for k in c["known_conditions"])
 
 
@@ -61,7 +63,7 @@ def test_jiepei_banned_categories_red():
 
 
 def test_jiepei600_enterprise_gate():
-    base = {"layers": 6, "order_amount_cny": 500, "quantity": 5,
+    base = {"layers": 6, "order_amount_cny": 500, "quantity": 3,
             "board_category": "normal", "expiry_date": "2027-12-31"}
     assert coupons.match_coupon(
         dict(base, enterprise=False), "jiepei600")["level"] == "red"

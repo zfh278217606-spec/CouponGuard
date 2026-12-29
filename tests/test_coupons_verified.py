@@ -17,9 +17,10 @@ def test_verified_flags_and_source_url():
         assert c["verified"] is True, cid
         assert c["source_url"] == "https://jlc.com/coupons"
         assert c["verified_date"] == "2026-12-29"
-    for cid in ("color_silkscreen", "cnc", "event",
-                "jiepei240", "jiepei400", "jiepei600"):
+    for cid in ("color_silkscreen", "cnc", "event"):
         assert coupons.get_coupon(cid)["verified"] is False, cid
+    # v0.41 捷配三档已官网核对，verified=True（详见
+    # test_coupons_jiepei_verified.py）
 
 
 def test_not_found_coupons_labeled():
@@ -92,6 +93,6 @@ def test_catalog_shows_verified_and_url():
         code = couponguard.main(["--coupons"])
     assert code == 0
     out = buf.getvalue()
-    assert "v0.38" in out and "已官网核对" in out
+    assert "v0.41" in out and "已官网核对" in out
     assert "https://jlc.com/coupons" in out
     assert "查不到现行" in out
