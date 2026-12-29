@@ -20,6 +20,18 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 
 没有 git 时也可以直接下载仓库压缩包解压后运行，命令相同。
 
+不想克隆仓库时用单文件离线包（v0.21 zipapp，内嵌模块、
+`rules.toml` 与 demo 样本，仍需 Python 3.11+）：
+
+```bash
+python3 tools/build_zipapp.py            # 在仓库里构建 dist/couponguard.pyz（自带冒烟）
+python3 dist/couponguard.pyz --demo     # 绿/黄/红/灰四合成样本一条命令复现
+python3 dist/couponguard.pyz project.epro --checks erc,power
+```
+
+`.pyz` 拷到任何机器断网可跑；显式 `--rules` 指向不存在的
+文件仍如实报错退出码 2，不会偷换内嵌规则假绿。
+
 ## 第一次运行
 
 ```bash
@@ -206,6 +218,21 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
   不代表真实工程检出率。
 - 真实工程解析完整性：格式与 DRC 树已部分验证，字段布局与
   坐标单位仍在复跑定版，提取不完整处灰灯。
+
+## 演示包与隐私
+
+**演示包样本是真的吗？** `demo/` 与 `.pyz --demo` 的
+绿/黄/红/灰四样本全部合成构造、非真实工程导出，样本内
+带 `synthetic: true`，`manifest.json` 登记来源与 sha256；
+用途是评审/新用户一条命令复现四种结论与退出码
+（0/0/1/3），不代表真实工程检出率。评审现场断网/翻车
+保底见 [DEMO_FALLBACK.md](DEMO_FALLBACK.md)。
+
+**我的工程文件会被上传吗？** 不会。工程只在本机解析，
+无遥测、无账号、HTML 报告无外链，MCP 只走 stdio +
+路径白名单；逐项对照代码核实见 [PRIVACY.md](../PRIVACY.md)。
+反馈问题时也别贴完整工程，附脱敏的命令、退出码与
+报告原文即可（去掉账号、token、工程 UUID）。
 
 ## 反馈
 
