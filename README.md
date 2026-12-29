@@ -467,12 +467,37 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.48 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.49 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.49（dot v0.47/v0.48 复验修复：ATTR/NPTH/ARC 灰灯）
+
+按 dot 2026-12-29 23:00（2efd46a）与 23:30（bf9d276）
+两批回报修复：
+
+- **真实 ATTR 布局**：PCB `.epru` ATTR 下标 3=parent、
+  7=key、8=value（dot 独立关联 201/201 端点与官方网表
+  零差异），同文档关联位号，PAD_NET pins 位号不再全
+  null；pins_complete 仍 false，不假绿。
+- **NPTH 用途区分**：layer12 只认非镀铜孔候选，单列
+  `npth_holes`；安装孔须编号明确 MH*，普通 CUTOUT/
+  槽型/带 net 矛盾行用途 unknown，不冒充定位孔。
+- **PAD_NET 物理焊盘**：去重键含局部 pad id，同 pin
+  不同 pad id 不再压成一条，pins 带 `pad_id`。
+- **ARC 灰灯**：ARC 未提取时 traces_complete=false，
+  trace 检查报灰不报「无走线」三绿；已有红黄保留。
+- **未提取摘要同步**：unextracted_records 与
+  extraction_by_type 同口径（全部格式 total-extracted），
+  native 大量 0/n 时不再显示 {}。
+- MCP serverInfo 版本同步 0.49.0。
+
+新增 tests/test_dot_regression_v049.py（5 个），全套
+347 个测试通过。真实工程位号覆盖/NPTH 用途/ARC 灰灯
+待 dot 复跑回填，不预先宣称数值。
 
 ## v0.48（dot v0.46 提取率复验修复：分母漏计）
 

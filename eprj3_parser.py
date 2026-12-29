@@ -590,7 +590,8 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
             # PAD_NET: ["PAD_NET", component_id, pin_number, net, ...]
             # (dot v0.45 定版)；fields[1] 是元件 id 而非记录 id，
             # 按 type+id 去重会把同元件多引脚压成一条。
-            key = ("PAD_NET", str(rid), str(r["fields"][2]))
+            key = ("PAD_NET", str(rid), str(r["fields"][2]),
+                   str(r["fields"][4]) if len(r["fields"]) > 4 else "")
             if key in seen:
                 superseded += 1
             seen.add(key)
@@ -724,7 +725,8 @@ def _epru_resolved(doc):
         if r["type"] == "PAD_NET" and len(r["fields"]) > 2:
             # fields[1] 是元件 id、fields[2] 是引脚号（dot v0.45
             # 定版）；按 type+id 去重会把同元件多引脚压成一条。
-            key = ("PAD_NET", str(rid), str(r["fields"][2]))
+            key = ("PAD_NET", str(rid), str(r["fields"][2]),
+                   str(r["fields"][4]) if len(r["fields"]) > 4 else "")
             if key not in by_key:
                 order.append(key)
             by_key[key] = r
@@ -742,16 +744,29 @@ def _epru_resolved(doc):
 
 
 def _epru_attr_map(doc):
-    """ATTR 数组记录：["ATTR", id, parentId, key, value, ...]。"""
+    """ATTR 数组记录，两种布局（同文档关联，不跨文档猜 id）：
+
+    旧候选：["ATTR", id, parentId, key, value, ...]
+    真实 PCB（dot v0.47 实测，201/201 端点与官方网表零差异）：
+    ["ATTR", id, 0, parentId, 4, x, y, key, value, ...]
+    即下标 3=parent、7=key、8=value。真实形态以 f[2]/f[4]
+    为数字、f[5]/f[6] 为坐标数字、f[7] 为字符串 key 识别，
+    优先于旧候选，避免把 parent 当 key。
+    """
     out = {}
     for r in _epru_resolved(doc):
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
-        pid, key = f[2], f[3]
+        if len(f) >= 9 and _is_num(f[2]) and _is_num(f[4]) \
+                and _is_num(f[5]) and _is_num(f[6]) \
+                and isinstance(f[7], str):
+            pid, key, value = f[3], f[7], f[8]
+        else:
+            pid, key, value = f[2], f[3], f[4]
         if pid is None or not isinstance(key, str):
             continue
-        out.setdefault(str(pid), {})[key] = f[4]
+        out.setdefault(str(pid), {})[key] = value
     return out
 
 
@@ -992,16 +1007,28 @@ def _parse_point_record(fields, known_nets=()):
             if ell[1] == ell[2]:
                 out["pad_diameter_mm"] = _epru_mm(ell[1])
         if layer == 12:
-            # dot v0.45：layer12 + 空 net + ROUND 孔型 = NPTH 机械孔
-            # （MH1 236.2205mil=6mm、孔 125.9843mil=3.2mm，与
-            # Gerber NPTH 对照一致）；空 net 合法，不算未提取。
-            out["npth"] = True
-            out["plated"] = False
-            out["mounting_hole"] = True
+            # dot v0.47 复验：layer12 只证明非镀铜孔候选，不证明
+            # 安装用途。普通 CUTOUT/槽型未知/带 net 的矛盾行曾被
+            # 一律标 mounting_hole。现单列 NPTH：空 net + 明确
+            # ROUND/SLOT 孔型才认 npth/plated=false；安装孔须
+            # 编号明确为 MH*（MH1 原文与 Gerber NPTH 对照一致），
+            # 其余用途如实 unknown，不冒充定位孔。空 net 合法，
+            # 不算未提取。
             hole = f[9] if len(f) > 9 else None
-            if isinstance(hole, list) and len(hole) >= 3 \
-                    and str(hole[0]).upper() == "ROUND" \
-                    and _is_num(hole[1]) and hole[1] > 0:
+            hole_type = str(hole[0]).upper() if isinstance(
+                hole, list) and hole else None
+            is_npth = not out["net"] and hole_type in ("ROUND", "SLOT")
+            out["npth"] = bool(is_npth)
+            out["plated"] = False if is_npth else None
+            out["hole_type"] = hole_type
+            number = str(f[5]).strip().upper()
+            out["mounting_hole"] = bool(
+                is_npth and re.fullmatch(r"MH\d+", number))
+            out["hole_purpose"] = (
+                "mounting" if out["mounting_hole"] else "unknown")
+            if hole_type == "ROUND" and isinstance(hole, list) \
+                    and len(hole) >= 3 and _is_num(hole[1]) \
+                    and hole[1] > 0:
                 out["hole_diameter_mm"] = _epru_mm(hole[1])
         return out
     if rtype == "VIA" and len(f) >= 9 and _is_num(f[2]) \
@@ -1149,6 +1176,7 @@ def _extract_epru_bundle(docs, warnings):
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     bundle = {"components": [], "nets": [], "traces": [], "pads": [],
               "vias": [], "pins": [], "mounting_holes": [],
+              "npth_holes": [],
               "outline": None, "layer_codes_used": set(),
               "copper_layer_codes_used": set(), "unextracted": {},
               "unextracted_by_document": {}, "extraction": {},
@@ -1299,6 +1327,8 @@ def _extract_epru_bundle(docs, warnings):
                     entry)
                 if parsed.get("mounting_hole"):
                     bundle["mounting_holes"].append(entry)
+                if parsed.get("npth"):
+                    bundle["npth_holes"].append(entry)
                 if parsed["net"]:
                     note_net(parsed["net"], r["type"], doc["path"])
                     if r["type"] == "PAD":
@@ -1329,6 +1359,7 @@ def _extract_epru_bundle(docs, warnings):
                     "component_id": f[1],
                     "designator": designators.get(str(f[1])),
                     "pin": str(f[2]), "net": net,
+                    "pad_id": f[4] if len(f) > 4 else None,
                     "document": doc["path"], "layout": "real-epro"})
                 if net:
                     note_net(net, "PAD_NET", doc["path"])
@@ -1759,6 +1790,7 @@ def parse_project(path):
             "pads": len(bundle["pads"]), "vias": len(bundle["vias"]),
             "pins": len(bundle["pins"]),
             "mounting_holes": len(bundle["mounting_holes"]),
+            "npth_holes": len(bundle["npth_holes"]),
             "unextracted_records": bundle["unextracted"],
             "unextracted_by_document":
                 bundle.get("unextracted_by_document", {}),
@@ -1772,6 +1804,16 @@ def parse_project(path):
         merged["extracted"] += entry["extracted"]
         merged["total"] += entry["total"]
     ir["stats"].update(_extraction_stats(_by_type))
+    # v0.49（dot v0.48 复验）：unextracted_records 与
+    # extraction_by_type 同口径——全部格式目标记录的
+    # total-extracted。native 旧日志格式曾大量 0/n 但摘要
+    # 为 {}，{} 不得被读成零未提取。
+    ir["stats"]["unextracted_records"] = {
+        rtype: e["total"] - e["extracted"]
+        for rtype, e in sorted(_by_type.items())
+        if e["total"] > e["extracted"]}
+    ir["stats"]["unextracted_records_scope"] = \
+        "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
     if epru_docs:
         # 只在真实提取过 .epru 时才带 nets/traces/pads/vias 键：
         # 旧工程缺键保持灰灯语义，空列表不得冒充「查过没问题」。
@@ -1783,8 +1825,10 @@ def parse_project(path):
         if bundle["has_pcb_doc"]:
             ir["pins"] = bundle["pins"]
             ir["mounting_holes"] = bundle["mounting_holes"]
+            ir["npth_holes"] = bundle["npth_holes"]
             ir["traces"] = bundle["traces"]
-            ir["traces_complete"] = not bundle["unextracted"].get("LINE")
+            ir["traces_complete"] = not any(
+                bundle["unextracted"].get(t) for t in ("LINE", "ARC"))
             if bundle["pads"] or not bundle["pad_via_records"]:
                 ir["pads"] = bundle["pads"]
             if bundle["vias"] or not bundle["pad_via_records"]:
@@ -1795,7 +1839,7 @@ def parse_project(path):
             "nets": False, "pins": False,
             "traces": ir.get("traces_complete"),
             "geometry": ir.get("geometry_complete"),
-            "unextracted": bundle["unextracted"],
+            "unextracted": ir["stats"]["unextracted_records"],
         }
     return ir
 

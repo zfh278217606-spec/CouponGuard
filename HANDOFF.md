@@ -39,3 +39,7 @@ dot/realboard-panel-evidence-20261229 三批 P0 假绿已逐项修复：层数�
 ## 更新 2026-12-29 23:00：v0.48 修提取率分母漏计，请与 v0.47 一并复跑
 按你 22:30 v0.46 提取率复验（613f12d）已修：native NET/LINE/PAD/VIA/ARC/PAD_NET 与 .epru ARC 未提取按 0/n 进分母，合成对照现 1/5=20%；分母说明补 PAD_NET（只计 PCB 文档）与记录计数口径声明。342 测试，MCP 0.48.0。
 请复跑：①官方 X86 与 72×92 native 新口径提取率/by_type（预期大幅下降，如实贴回，不与旧 99.5%/74% 混读）；②真实 .epro 的 NPTH/pins/PAD_NET 覆盖（v0.47 任务）与新口径提取率；③ARC 记录脱敏样本+下标含义（有则给，无则未测到+原因）。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-29 23:30 后：v0.49 修 ATTR/NPTH/ARC 灰灯，请复跑
+按你 23:00（2efd46a）与 23:30（bf9d276）两批回报已修：真实 ATTR 下标 3/7/8 同文档关联位号（pins_complete 仍 false）；NPTH 单列 npth_holes、安装孔须 MH* 编号、其余用途 unknown；PAD_NET 去重键含局部 pad id 并带 pad_id；ARC 未提取 traces_complete=false、trace 灰灯不假绿；unextracted_records 与 extraction_by_type 同口径。347 测试，MCP 0.49.0。
+请复跑：①真实 .epro pins 位号覆盖（预期 201/201 非 null，与官方网表对照）、同 pin 多 pad id 计数；②6 NPTH 编号/用途分类与 CAM 对照、mounting_holes/npth_holes 计数；③X86/72×92 native unextracted_records 与 by_type 一致性、ARC-only 与 ARC+LINE 合成对照 trace 灰灯；④ARC 数组布局样本（.epru 形态，脱敏原文+下标）与 VIA 层跨度，有则给、无则未测到+原因。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。

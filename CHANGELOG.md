@@ -6,6 +6,20 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.49（2026-12-29）
+
+- dot v0.47/v0.48 复验修复：真实 PCB ATTR 布局
+  （下标 3=parent/7=key/8=value）同文档关联位号，
+  PAD_NET pins 位号不再全 null，pins_complete 仍 false
+- NPTH 单列 npth_holes，安装孔须编号 MH* 明确用途；
+  普通 CUTOUT/槽型/带 net 矛盾行用途 unknown
+- PAD_NET 去重键含局部 pad id，pins 带 pad_id
+- ARC 未提取置 traces_complete=false，trace 报灰
+  不报「无走线」假绿；unextracted_records 与
+  extraction_by_type 同口径同步，native 不再显示 {}
+- 新增 tests/test_dot_regression_v049.py（5 个），
+  全套 347 个测试通过；MCP 版本同步 0.49.0
+
 ## v0.48（2026-12-29）
 
 - dot v0.46 提取率复验修复：native 旧日志格式

@@ -336,7 +336,7 @@ def check_traces(ir, thresholds=None) -> list[dict]:
     if ir.get("traces_complete") is False:
         findings.append(_finding(
             "unknown", "DFM-TRC-000", "走线质量",
-            "走线提取不完整（部分 LINE 字段布局未识别），"
+            "走线提取不完整（部分 LINE/ARC 未提取，ARC 布局未定版），"
             "以上结论只覆盖已提取走线，待确认",
             "待字段布局确认后复检", reason=REASON_MISSING_TRACES,
             category="trace"))
