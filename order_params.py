@@ -1,0 +1,236 @@
+"""CouponGuard 下单参数（v0.13）。
+
+阻焊颜色/表面处理/层数/板厚是下单选项，不在工程文件里（层数至多
+能从工程推断候选）。本模块负责把它们显式收进来，禁止静默默认：
+
+优先级：CLI 参数 > --order-config TOML > 输入文件字段（JSON 输入）
+/ 工程推断（工程输入，仅层数有候选）。四项任一缺失都不猜默认值，
+由调用方报 ⚪ 灰灯（退出码 3），其余检查照常。
+
+每个参数的来源（溯源）随结果返回，进报告与 --json，评审/复检时
+能看出每个值是谁给的。层数与工程候选不一致时报冲突（黄/灰），
+但仍按高优先级值判定——下单参数以用户确认为准，冲突只提示核对。
+
+--order-config TOML 格式（顶层键或 [order] 表，二选一混写也认，
+同键冲突报错不猜）：
+
+    solder_mask = "black"
+    surface_finish = "OSP"
+    layers = 2
+    board_thickness_mm = 1.6
+
+未知键/错类型/非法值一律报错（调用方退出码 2），不静默忽略——
+拼错键名若被忽略，用户会以为参数已生效，是假绿灯的一种。
+"""
+import math
+from pathlib import Path
+
+# 字段 -> (中文名, CLI 参数名)
+FIELDS = {
+    "solder_mask": ("阻焊颜色", "--solder-mask"),
+    "surface_finish": ("表面处理", "--surface-finish"),
+    "layers": ("层数", "--layers"),
+    "board_thickness_mm": ("板厚", "--board-thickness"),
+}
+# TOML/JSON 里可接受的别名键 -> 标准字段
+_ALIASES = {"board_thickness": "board_thickness_mm",
+            "thickness_mm": "board_thickness_mm"}
+
+
+class OrderConfigError(ValueError):
+    """下单参数配置/取值非法，调用方应退出码 2。"""
+
+
+def _validate(field, val, source_desc):
+    """校验单个参数值，返回规范化值；非法抛 OrderConfigError。"""
+    label = FIELDS[field][0]
+    if field in ("solder_mask", "surface_finish"):
+        if not isinstance(val, str) or not val.strip():
+            raise OrderConfigError(
+                f"{source_desc} 的{label}必须是非空字符串：{val!r}")
+        return val.strip()
+    if field == "layers":
+        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+                or not math.isfinite(val) or val != int(val) \
+                or not 1 <= val <= 32:
+            raise OrderConfigError(
+                f"{source_desc} 的层数必须是 1-32 的整数：{val!r}")
+        return int(val)
+    # board_thickness_mm
+    if isinstance(val, bool) or not isinstance(val, (int, float)) \
+            or not math.isfinite(val) or not 0 < val <= 20:
+        raise OrderConfigError(
+            f"{source_desc} 的板厚必须是 0-20mm 的正数：{val!r}")
+    return float(val)
+
+
+def load_order_config(path):
+    """读 --order-config TOML，返回 {field: value}（已校验）。
+
+    文件缺失/损坏/未知键/错类型抛 OrderConfigError，不降级猜测。
+    """
+    p = Path(path)
+    try:
+        import tomllib
+    except ImportError:
+        raise OrderConfigError("当前 Python 无 tomllib（需 3.11+），"
+                               "无法读取下单参数配置")
+    try:
+        with open(p, "rb") as f:
+            data = tomllib.load(f)
+    except FileNotFoundError:
+        raise OrderConfigError(f"下单参数配置文件不存在：{p}")
+    except Exception as exc:
+        raise OrderConfigError(f"下单参数配置文件损坏或无法读取：{p}（{exc}）")
+    if not isinstance(data, dict):
+        raise OrderConfigError(f"下单参数配置 {p} 顶层必须是表")
+    merged = {}
+    for scope_name, scope in (("顶层", data), ("[order]", data.get("order"))):
+        if scope is None:
+            continue
+        if not isinstance(scope, dict):
+            raise OrderConfigError(f"下单参数配置 {p} 的 {scope_name} 不是表")
+        for key, val in scope.items():
+            if scope_name == "顶层" and key == "order":
+                continue
+            field = _ALIASES.get(key, key)
+            if field not in FIELDS:
+                raise OrderConfigError(
+                    f"下单参数配置 {p} 有未知键 {key!r}（可用："
+                    f"{', '.join(sorted(FIELDS))}），拒绝静默忽略")
+            if field in merged and merged[field] != val:
+                raise OrderConfigError(
+                    f"下单参数配置 {p} 中 {field} 在顶层与 [order] "
+                    "取值冲突，请只保留一处")
+            merged[field] = val
+    return {field: _validate(field, val, f"配置 {p}")
+            for field, val in merged.items()}
+
+
+def _project_layer_inference(ir):
+    """工程层数推断：返回 (exact, lower_bound)。
+
+    exact 只认 LAYER_PHYS 铜层计数（仍是候选，溯源标「工程推断」）；
+    实际用到的铜层代码数只是下界（内层平面可能没被任何对象引用），
+    不冒充确切层数，只用于冲突检测（下单层数小于下界必有问题）。
+    """
+    if not isinstance(ir, dict):
+        return None, None
+    cand = ((ir.get("board") or {}).get("layers_candidate") or {})
+    exact = cand.get("layer_phys_copper_count")
+    if not (isinstance(exact, int) and not isinstance(exact, bool)
+            and 1 <= exact <= 32):
+        exact = None
+    lower = cand.get("copper_layer_count_lower_bound")
+    if not (isinstance(lower, int) and not isinstance(lower, bool)
+            and lower >= 1):
+        codes = cand.get("epru_copper_layer_codes_used") \
+            or cand.get("copper_layer_codes_used")
+        lower = len(codes) if isinstance(codes, list) and codes else None
+    return exact, lower
+
+
+def resolve_order_params(board, cli=None, config=None, config_path=None,
+                         ir=None):
+    """合并下单参数，返回 (effective_board, provenance, findings)。
+
+    board：check() 输入 dict（JSON 原样或 board_to_check_input 结果）。
+    cli/config：{field: value}，None 值视为未提供。
+    provenance：{field: {"value": 值或 None, "source": 来源说明}}。
+    findings：一条 ORDER-PARAMS 溯源结论（齐全绿/推断黄/缺失灰）
+    + 可能的层数冲突条目。effective_board 是 board 的浅拷贝，
+    四字段写入胜出值（缺失写 None），原 board 不改。
+    CLI/config 取值非法抛 OrderConfigError。
+    """
+    cli = cli or {}
+    config = config or {}
+    for field, val in cli.items():
+        if val is not None:
+            cli[field] = _validate(field, val, f"CLI {FIELDS[field][1]}")
+    exact_layers, lower_layers = _project_layer_inference(ir)
+    effective = dict(board)
+    provenance, missing, inferred = {}, [], []
+    for field, (label, cli_name) in FIELDS.items():
+        if cli.get(field) is not None:
+            value, source = cli[field], f"CLI {cli_name}"
+        elif config.get(field) is not None:
+            value = config[field]
+            source = f"下单配置 {config_path}" if config_path else "下单配置"
+        elif field == "layers" and ir is not None and exact_layers:
+            value, source = exact_layers, "工程推断（LAYER_PHYS 铜层计数）"
+            inferred.append(field)
+        else:
+            raw = board.get(field)
+            if raw is None and field == "board_thickness_mm":
+                raw = board.get("thickness_mm")
+            if raw is not None and raw != "":
+                # 输入文件字段不做硬校验：非法值交给 check() 灰灯，
+                # 与 v0.9 脏数据降级语义一致；此处只记溯源。
+                value, source = raw, "输入文件"
+            else:
+                value, source = None, "缺失（未提供，不猜默认值）"
+                missing.append(field)
+        effective[field] = value
+        provenance[field] = {"value": value, "source": source}
+
+    def _desc(field):
+        p = provenance[field]
+        val = p["value"]
+        shown = f"{val:g}mm" if field == "board_thickness_mm" \
+            and isinstance(val, (int, float)) else \
+            f"{val}层" if field == "layers" and val is not None else \
+            str(val) if val is not None else "缺失"
+        return f"{FIELDS[field][0]}={shown}（{p['source']}）"
+
+    summary = "；".join(_desc(f) for f in FIELDS)
+    findings = []
+    if missing:
+        names = "、".join(FIELDS[f][0] for f in missing)
+        findings.append({
+            "level": "unknown", "rule_id": "ORDER-PARAMS",
+            "item": "下单参数",
+            "detail": f"下单参数缺失：{names}。{summary}。"
+                      "缺失项不猜默认值，相关结论待确认",
+            "advice": "用 --solder-mask/--surface-finish/--layers/"
+                      "--board-thickness 或 --order-config 补齐后复检",
+            "coupon_impact": "unknown", "provenance": provenance})
+    elif inferred:
+        findings.append({
+            "level": "yellow", "rule_id": "ORDER-PARAMS",
+            "item": "下单参数",
+            "detail": f"{summary}。层数为工程推断值，下单前请与"
+                      "下单页选项核对",
+            "advice": "确认层数后可用 --layers 显式指定",
+            "coupon_impact": "unknown", "provenance": provenance})
+    else:
+        findings.append({
+            "level": "green", "rule_id": "ORDER-PARAMS",
+            "item": "下单参数",
+            "detail": f"下单参数齐全：{summary}",
+            "advice": "", "coupon_impact": "none",
+            "provenance": provenance})
+
+    # 层数冲突：胜出值来自 CLI/配置/输入而与工程候选不一致时提示；
+    # 判定仍按胜出值（下单以用户确认为准），冲突不静默吞掉。
+    layers = provenance["layers"]["value"]
+    layers_src = provenance["layers"]["source"]
+    if isinstance(layers, int) and not layers_src.startswith("工程推断"):
+        if lower_layers and layers < lower_layers:
+            findings.append({
+                "level": "unknown", "rule_id": "ORDER-LAYERS-CONFLICT",
+                "item": "层数与工程不一致",
+                "detail": f"下单层数 {layers} 层（{layers_src}）小于工程"
+                          f"实际用到的铜层数下界 {lower_layers}，"
+                          "工程不可能装进该层数，待确认",
+                "advice": "核对工程层叠与下单层数后复检",
+                "coupon_impact": "unknown"})
+        elif exact_layers and layers != exact_layers:
+            findings.append({
+                "level": "yellow", "rule_id": "ORDER-LAYERS-CONFLICT",
+                "item": "层数与工程不一致",
+                "detail": f"下单层数 {layers} 层（{layers_src}）与工程推断"
+                          f" {exact_layers} 层（LAYER_PHYS 铜层计数）不一致，"
+                          "已按下单值判定",
+                "advice": "下单前核对层叠设置与下单选项是否一致",
+                "coupon_impact": "unknown"})
+    return effective, provenance, findings

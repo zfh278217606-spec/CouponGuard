@@ -48,6 +48,26 @@ python3 couponguard.py <工程目录> --dump-ir  # 附带输出 BoardIR JSON
 python3 couponguard.py <工程目录> --mode pcb_only
 ```
 
+下单参数（v0.13）：阻焊颜色/表面处理/层数/板厚是下单选项，
+不在工程文件里。显式传入，优先级 **CLI > --order-config TOML >
+输入文件字段/工程推断（仅层数）**；缺失报 ⚪ 灰灯（无红灯时
+退出码 3）、其余检查照常，**不猜默认值**（不默认绿板/OSP/1.6mm）。
+每个值的来源进报告「下单参数溯源」与 `--json` 的
+`ORDER-PARAMS.provenance`；下单层数与工程推断不一致报冲突
+（🟡，小于工程铜层下界 ⚪），判定仍按下单值。
+
+```bash
+python3 couponguard.py project.epro --solder-mask black \
+    --surface-finish OSP --layers 2 --board-thickness 1.6
+python3 couponguard.py project.epro --order-config examples/order-config.toml
+```
+
+盘中孔几何判定（v0.13，默认启用）：输入（工程 IR 或 JSON）带
+`pads`/`vias` 坐标+半径时圆心距判定——过孔完全落入焊盘 🔴
+废券级、部分重叠 🟡、相切不报；填孔状态（`filled` 字段）
+未知附加 ⚪ 灰灯；几何数据不全/提取不完整 ⚪ 灰灯不假绿。
+空间网格配对，避免焊盘×过孔两两 O(n²)。
+
 规则文件（v0.4 规则引擎 TOML 化）：阈值、文案、券影响分级外置在
 `rules.toml`，改规则不用改代码；解析用 Python 标准库 `tomllib`，
 零第三方依赖（需 Python 3.11+）。
@@ -183,7 +203,7 @@ ZIP 工程包（含 `project2.json`/`*.epru`/`*.epsb`，只读成员、
   `.epru` BoardOutline layer 7 线段包围盒）、层数候选值
   （LAYER_PHYS 铜层数 / 实际用到的铜层代码）
 - `unknowns`：提取不到的字段及原因——层数确定值、阻焊色、表面处理
-  （后两者是下单选项，不在工程文件里）、盘中孔（需几何分析，未判定）
+  （后两者是下单选项，不在工程文件里）、盘中孔（v0.13 起按 pads/vias 几何判定，数据不全灰灯）
 - `warnings` / `stats`：解析告警与统计
 
 元件的球距/引脚间距只认工程属性里显式写明的 pitch 值，不从封装名猜；
@@ -220,7 +240,7 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（166 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复）：
+全套自动化测试（183 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定）：
 
 ```bash
 python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运行 tests/ 下 test_ 函数
@@ -291,6 +311,32 @@ python3 -m pytest tests -q   # 预期全部通过；无 pytest 时可逐个运�
 - [演示视频脚本](docs/VIDEO_SCRIPT.md)：9 镜约 2:50 分镜，
   场景→克隆复现→跑检查→定位 Finding→改一处复跑→异常镜头→
   完成情况与限制→话题结尾，命令均为仓库真实命令
+
+## v0.13（下单参数输入 + 盘中孔几何判定）
+
+- 新增 `order_params.py`：`--solder-mask`/`--surface-finish`/
+  `--layers`/`--board-thickness` 与 `--order-config` TOML
+  （顶层键或 `[order]` 表，示例 `examples/order-config.toml`）；
+  优先级 CLI > 配置 > 输入文件字段/工程推断（层数只认
+  LAYER_PHYS 铜层计数，铜层代码数只是下界不冒充确切层数）
+- **禁止静默默认**：四项任一缺失报 ⚪ `ORDER-PARAMS` 灰灯
+  （无红灯退出码 3），其余检查照常；配置未知键/错类型/
+  非法值退出码 2 不静默忽略；参数溯源（值+来源）进报告
+  与 `--json`；层数与工程不一致报 `ORDER-LAYERS-CONFLICT`
+  （🟡，小于铜层下界 ⚪），判定仍按下单值；层数为工程
+  推断时 🟡 提示核对
+- 新增 `via_in_pad.py`：IR/JSON 带 `pads`/`vias` 坐标+半径
+  时圆心距判定盘中孔——完全落入（d+r≤R）🔴 废券级、
+  部分重叠 🟡、相切不报、图层不一致不配对（MultiLayer
+  贯穿）；填孔状态未知附加 ⚪ `PCB-VIA-IN-PAD-FILL`，
+  已填孔仍报盘中孔（填孔本身是特殊工艺）；数据不全/
+  `geometry_complete=false` ⚪ 灰灯，已检出重叠照常报；
+  均匀空间网格配对避 O(n²)，与暴力两两结果一致有测试
+- 几何判定替代「盘中孔状态无法确认」占位灰灯；用户自报
+  `via_in_pad=true` 红灯保留不被几何洗白；无几何输入
+  保持原语义。示例 JSON 补显式 `board_thickness_mm`
+- 新增 `tests/test_order_via.py`（17 个）；全套 183 个
+  测试通过（原 166 无一改动）
 
 ## v0.12（文档落地：FAQ + 阈值溯源 + 提交倒计时）
 

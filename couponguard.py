@@ -38,6 +38,12 @@ v0.11：按 dot 真机证据（嘉立创 EDA 专业版 V4.1.140）修复：
 官方 DRC 嵌套分类树递归归一化；解析 .epru 数组记录与
 .epro ZIP 工程包（安全只读），提取元件/网络/走线/焊盘/过孔/
 板框/铜层候选，字段布局不确定处灰灯不编造。
+v0.13：下单参数显式输入（order_params.py：--solder-mask/
+--surface-finish/--layers/--board-thickness 与 --order-config
+TOML，优先级 CLI>配置>输入文件/工程推断，缺失灰灯退出码 3
+不猜默认值，溯源进报告，层数冲突黄/灰）+ 盘中孔几何判定
+（via_in_pad.py：pads/vias 圆心距判定完全落入/部分重叠，
+空间网格避 O(n²)，填孔未知灰灯，数据不全灰灯不假绿）。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -569,6 +575,21 @@ def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) 
         if isinstance(board, dict) else "未命名板"
     lines = [f"CouponGuard 报告 — {board_name}（规则 {rules_version}）",
              f"结论：{icon[worst]} {verdict}", ""]
+    provenance = board.get("_order_provenance") \
+        if isinstance(board, dict) else None
+    if isinstance(provenance, dict) and provenance:
+        labels = {"solder_mask": "阻焊颜色", "surface_finish": "表面处理",
+                   "layers": "层数", "board_thickness_mm": "板厚"}
+        parts = []
+        for field, label in labels.items():
+            entry = provenance.get(field) or {}
+            val = entry.get("value")
+            shown = "缺失" if val is None else \
+                f"{val:g}mm" if field == "board_thickness_mm" \
+                and isinstance(val, (int, float)) else str(val)
+            parts.append(f"{label}={shown}（{entry.get('source', '?')}）")
+        lines.append("下单参数溯源：" + "；".join(parts))
+        lines.append("")
     for r in results:
         lines.append(f"{icon[r['level']]} [{r.get('rule_id', '')}] "
                      f"{r.get('item', '')}：{r.get('detail', '')}")
@@ -633,6 +654,19 @@ def main(argv=None):
                     help="把报告另存为单文件离线 HTML（内嵌 CSS、无外链）")
     ap.add_argument("--bill", action="store_true",
                     help="报告后附 SMT 三态准入与费用账单（价格待确认不编造）")
+    ap.add_argument("--solder-mask", default=None, metavar="COLOR",
+                    help="下单阻焊颜色（如 black/green/黑色）；下单选项"
+                         "不在工程文件里，缺失报灰灯不猜默认值")
+    ap.add_argument("--surface-finish", default=None, metavar="FINISH",
+                    help="下单表面处理（如 OSP/ENIG/沉金）；缺失报灰灯")
+    ap.add_argument("--layers", type=int, default=None, metavar="N",
+                    help="下单层数（正整数）；与工程推断不一致报冲突")
+    ap.add_argument("--board-thickness", type=float, default=None,
+                    metavar="MM", help="下单板厚（mm，如 1.6）；缺失报灰灯")
+    ap.add_argument("--order-config", default=None, metavar="PATH",
+                    help="下单参数 TOML（solder_mask/surface_finish/"
+                         "layers/board_thickness_mm）；优先级 "
+                         "CLI > 配置 > 输入文件/工程推断")
     args = ap.parse_args(argv)
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
     invalid = [c for c in extra_checks
@@ -671,10 +705,53 @@ def main(argv=None):
         if not isinstance(board, dict):
             print("板子参数 JSON 顶层必须是对象", file=sys.stderr)
             return 2
+    # 下单参数：CLI > --order-config > 输入文件/工程推断，缺失灰灯
+    # 不猜默认值（v0.13，order_params.py）。配置/取值非法退出码 2。
+    try:
+        import order_params
+    except ImportError:
+        print("找不到 order_params.py：下单参数需要它与 couponguard.py 同目录",
+              file=sys.stderr)
+        return 2
+    try:
+        config = order_params.load_order_config(args.order_config) \
+            if args.order_config else {}
+        board, provenance, order_findings = \
+            order_params.resolve_order_params(
+                board,
+                cli={"solder_mask": args.solder_mask,
+                     "surface_finish": args.surface_finish,
+                     "layers": args.layers,
+                     "board_thickness_mm": args.board_thickness},
+                config=config, config_path=args.order_config, ir=ir)
+    except order_params.OrderConfigError as exc:
+        print(f"下单参数错误：{exc}", file=sys.stderr)
+        return 2
+    board["_order_provenance"] = provenance
     ruleset = load_rules(args.rules)
     if ruleset["error"]:
         print(f"规则文件错误：{ruleset['error']}", file=sys.stderr)
     results = check(board, mode=args.mode, rules=ruleset)
+    if not ruleset["error"]:
+        results = order_findings + results
+        # 盘中孔几何判定（v0.13）：IR/JSON 带 pads/vias 时圆心距判定，
+        # 替代「状态无法确认」占位灰灯；无几何输入保持原语义。
+        try:
+            import via_in_pad
+            geometry = via_in_pad.check_via_in_pad(
+                ir if ir is not None else board)
+            results = via_in_pad.merge_via_findings(results, geometry)
+        except ImportError:
+            print("找不到 via_in_pad.py：盘中孔几何判定需要它与 "
+                  "couponguard.py 同目录", file=sys.stderr)
+            return 2
+        except Exception as exc:  # 几何判定异常降灰灯，不崩不假绿
+            results.append({
+                "level": "unknown", "rule_id": "PCB-VIA-IN-PAD",
+                "item": "盘中孔（几何判定）",
+                "detail": f"盘中孔几何判定异常（{exc}），结论待确认",
+                "advice": "修复 pads/vias 数据后复检",
+                "coupon_impact": "unknown"})
     if ir is not None and not ruleset["error"]:
         parse_finding = eprj3_parser.parse_warning_finding(ir)
         if parse_finding:
