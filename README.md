@@ -251,10 +251,10 @@ python3 dist/couponguard.pyz project.epro --checks erc,power
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（220 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单与 zipapp 离线打包）：
+全套自动化测试（223 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包与参数级改板建议）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 220 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 223 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -358,12 +358,34 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   底板为真实案例来源，双活动分工与表述边界
 - [评审现场演示预案](docs/DEMO_FALLBACK.md)：断网/翻车
   三级保底、出发前检查、常见翻车应对，合成样本如实标注
-- [更新日志](CHANGELOG.md)：v0.2–v0.21 逐版条目
+- [计价器核价 SOP](docs/PRICE_CHECK_SOP.md)：AI 拿
+  non_free_items 去官网计价器核差价/整单价的步骤、
+  截图存档、异常处置与提示词模板，价格不估算
+- [里程碑 M1 检查表](docs/M1_CHECKLIST.md)：2027-01-11
+  验收清单（功能/CI/官网核对/展示），证据留空待填
+- [更新日志](CHANGELOG.md)：v0.2–v0.22 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.22（参数级改板建议 + 核价 SOP + M1 检查表）
+
+- `cost_breakdown` 每项新增 `fix_detail`：`target_param`
+  （改哪个参数）/`suggested`（改到什么范围）/
+  `side_effects`（副作用）/`recheck_command`（复检命令）；
+  已知规则参数级映射，未知规则如实回退 fix_hint，
+  不保证改完必免费（以复检与下单页为准）；CLI 报告
+  「不能白嫖的部分」同步显示参数级一行
+- 新增 `docs/PRICE_CHECK_SOP.md`：AI 拿 non_free_items
+  去嘉立创官网计价器核差价/整单价的 SOP（填参/截图/
+  回填/异常处置/提示词模板），价格核不到写未核到、
+  禁止估算；计价器字段【待核对】
+- 新增 `docs/M1_CHECKLIST.md`：2027-01-11 里程碑验收
+  检查表，证据留空、三档判定、未达标处置
+- 新增 `tests/test_fix_detail.py`（3 个）；全套 223 个
+  测试通过
 
 ## v0.21（zipapp 离线打包 + 评审现场预案）
 

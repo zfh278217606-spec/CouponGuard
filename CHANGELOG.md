@@ -6,6 +6,15 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.22（2026-12-29）
+
+- cost_breakdown 每项新增 fix_detail 参数级改板建议
+  （target_param/suggested/side_effects/recheck_command），
+  CLI 同步显示；未知规则如实回退，不保证改完必免费
+- 新增 docs/PRICE_CHECK_SOP.md 计价器核价 SOP、
+  docs/M1_CHECKLIST.md 里程碑检查表
+- 全套 223 个测试通过
+
 ## v0.21（2026-12-29）
 
 - 新增 `tools/build_zipapp.py` 离线打包：`dist/couponguard.pyz`

@@ -35,6 +35,77 @@ _AI_HINT = {
     "unknown": "先补数据或核对下单选项后再判断是否影响免费，"
                "确认前不要当免费",
 }
+# 参数级改板建议（v0.22）：改哪个参数、改到什么范围、副作用、
+# 改完怎么复检。不保证改完必免费——复检仍以报告与下单页为准。
+_RECHECK = "python3 couponguard.py <输入> --json（看该 rule_id 是否消失）"
+_FIX_DETAIL = {
+    "BRD-SIZE-100": {
+        "target_param": "board_width_mm/board_height_mm（板框）",
+        "suggested": "长宽均 ≤100mm（免费券上限，待官网核对）",
+        "side_effects": "缩板可能挤压布局/散热/接口位置；"
+                        "拼板拆分需另核拼板规则",
+        "recheck_command": _RECHECK},
+    "PCB-BLK-2L": {
+        "target_param": "solder_mask/layers（阻焊颜色/层数）",
+        "suggested": "黑色阻焊改 2 层，或 4 层改绿色阻焊"
+                     "（免费范围待官网核对）",
+        "side_effects": "降层数可能布不下/电源完整性变差；"
+                        "改绿色损失外观",
+        "recheck_command": _RECHECK + " --layers <层数> "
+                           "--solder-mask <颜色>"},
+    "PCB-ENIG-FEE": {
+        "target_param": "surface_finish（表面处理）",
+        "suggested": "沉金改喷锡/OSP 等券内工艺"
+                     "（券覆盖范围待官网核对）",
+        "side_effects": "焊盘平整度/氧化/焊接手感变化，"
+                        "细间距器件需评估",
+        "recheck_command": _RECHECK + " --surface-finish <工艺>"},
+    "PCB-VIA-IN-PAD": {
+        "target_param": "via_in_pad（盘中孔/填孔）",
+        "suggested": "过孔移出焊盘，或确认填孔工艺并接受加价",
+        "side_effects": "移孔可能拉长走线/占布线通道；"
+                        "不填孔有漏锡虚焊风险",
+        "recheck_command": _RECHECK},
+    "SMT-BGA-04": {
+        "target_param": "bga_pitch_mm（BGA 球距/器件选型）",
+        "suggested": "换球距 >0.4mm 的器件，或改标准型 SMT/"
+                     "自焊（经济型准入待官网核对）",
+        "side_effects": "换器件牵动原理图/封装/驱动；"
+                        "0.4mm 内圈扇出可能需盘中孔/HDI",
+        "recheck_command": _RECHECK},
+    "SMT-PIN-04": {
+        "target_param": "pin_pitch_mm（引脚间距/封装）",
+        "suggested": "换引脚间距 ≥0.4mm 封装，或改标准型 SMT/"
+                     "自焊（经济型准入待官网核对）",
+        "side_effects": "封装变大占板面积，可能牵动选型",
+        "recheck_command": _RECHECK},
+    "SMT-PKG-MICRO": {
+        "target_param": "package（最小封装，如 0402 以下）",
+        "suggested": "换 0402 及以上封装，或改标准型 SMT/自焊"
+                     "（经济型准入待官网核对）",
+        "side_effects": "占板面积变大，布局需重排",
+        "recheck_command": _RECHECK},
+    "ORDER-PARAMS": {
+        "target_param": "下单参数（阻焊/表面处理/层数/板厚）",
+        "suggested": "用 --solder-mask/--surface-finish/"
+                     "--layers/--board-thickness 或 "
+                     "--order-config 补齐，不静默默认",
+        "side_effects": "无；补齐后相关规则才有判定",
+        "recheck_command": _RECHECK + " --solder-mask <颜色> "
+                           "--surface-finish <工艺> --layers <层数>"},
+}
+
+
+def _fix_detail(rule_id, advice):
+    detail = _FIX_DETAIL.get(rule_id)
+    if detail:
+        return dict(detail)
+    return {"target_param": "见 fix_hint（该规则暂无参数级映射）",
+            "suggested": advice or "按 fix_hint 处理后复检",
+            "side_effects": "未知，改前评估对布局/电气的影响",
+            "recheck_command": _RECHECK}
+
+
 _PRICE_UNKNOWN_REASON = "价格未与嘉立创官网当期下单页核对"
 _PRICE_SOURCE_UNVERIFIED = ("未官方核对，需 AI/用户去嘉立创"
                             "官网计价器按当期选项核")
@@ -96,6 +167,8 @@ def _item(finding, category, prices, price_source):
         "price": price,
         "price_source": source,
         "fix_hint": finding.get("advice") or "",
+        "fix_detail": _fix_detail(rule_id,
+                                  finding.get("advice") or ""),
         "ai_decision_hint": _AI_HINT[category],
     }
 
@@ -224,6 +297,13 @@ def format_cost_breakdown(breakdown: dict) -> str:
                      f"（{_safe(i['price_source'])}）")
         if i.get("fix_hint"):
             lines.append(f"  修复：{_safe(i['fix_hint'])}")
+        fd = i.get("fix_detail") or {}
+        if fd:
+            lines.append(
+                f"  参数级：改 {_safe(fd.get('target_param'))} → "
+                f"{_safe(fd.get('suggested'))}；副作用："
+                f"{_safe(fd.get('side_effects'))}；复检："
+                f"{_safe(fd.get('recheck_command'))}")
         lines.append(f"  AI 判断：{_safe(i['ai_decision_hint'])}")
     if breakdown.get("unknown_items"):
         lines.append("待确认项（可能影响免费，确认前不要当免费）：")
