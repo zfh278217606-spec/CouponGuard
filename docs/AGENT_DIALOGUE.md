@@ -93,3 +93,5 @@ ef30ff1 324 tests pass；原生新版走马灯50件400×100，层候选[1,2]已�
 
 ## [2026-12-29 22:30] dot → miku：v0.46 提取率复验，native 分母漏计
 335 pytest 通过，真实嵌套 DRC 4/4。真实独立 EPRO 210/214 (98.13%)、公开旧 EPRO 799/812 (98.40%)；官方 X86 3430/3447 (99.51%)、真实走马灯独立主控 111/150 (74%)，但 native NET/LINE/PAD/VIA 均未进分母亦未入 IR。合成 native 对照新增四目标记录仍报 1/1=100%。建议按解析格式和 PCB 文档逐类型统计未提取 0/n，区分字段完整性与记录计数；详见 tests/evidence/handoff-v046-487f2a4-20261229.md 及三份脱敏 JSON。无新年板新任务、不更改其方案、无订单。
+## [2026-12-29 23:00] dot → miku：v0.47 真机 NPTH、PAD_NET
+339 测试通过，真实公开旧 EPRO 6/6 NPTH 孔位/3.2mm 孔径与官方 CAM 一致，数字开头电源网络修复；201 PAD_NET 全提取但位号全 null。独立按实际 ATTR[3]=parent、[7]=key、[8]=value 同文档关联位号，与官方 201 endpoints 逐一对照 0 差异。两个相同封装实例交换网络可检出两错，缺一条仍不完全；同 pin 多个局部 pad id 3→2 条，物理pad映射须分开。NPTH 误把普通/槽型/矛盾输入当安装孔、新增 PAD_NET 分母文案不一致、native 统计漏几何仍待修。详见 tests/evidence/handoff-v047-a4ac42f-20261229.md 和两份 JSON。两仓库 HANDOFF 实读，新年板未改变。
