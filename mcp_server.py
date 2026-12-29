@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""CouponGuard MCP Server（v0.6 原型，v0.15 接下单参数与盘中孔几何）。
+"""CouponGuard MCP Server（v0.6 原型，v0.15 接下单参数与盘中孔几何，
+v0.20 check_board 结果带 cost_breakdown 不能白嫖清单）。
 
 纯 Python 标准库实现的 JSON-RPC over stdio（逐行 JSON），
 供 AI Agent 调用 CouponGuard 检查。工具：
@@ -33,7 +34,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.15.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.20.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -57,7 +58,11 @@ _TOOLS = [
                        "下单参数 solder_mask/surface_finish/layers/"
                        "board_thickness_mm 顶层或 order_params 对象传入"
                        "（缺失报灰灯不猜默认值，溯源进 order_params 结果）；"
-                       "board/IR 带 pads/vias 几何时自动判定盘中孔。",
+                       "board/IR 带 pads/vias 几何时自动判定盘中孔。"
+                       "结果带 cost_breakdown：free_possible 纯白嫖判定 + "
+                       "non_free_items 不能白嫖清单（价格未官方核对为 "
+                       "unknown，加多少钱去嘉立创官网计价器核）+ "
+                       "unknown_items + summary_for_ai。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -321,10 +326,20 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     "detail": f"{name} 检查执行异常（{exc}），结论待确认",
                     "advice": "修复输入数据后复检",
                     "coupon_impact": "unknown"})
+    bill = None
+    if args.get("bill"):
+        import billing
+        bill = billing.assess_smt(board, findings)
+    # 不能白嫖的部分（v0.20）：AI 直接读 cost_breakdown 判断
+    # 改版消除还是去官网计价器核加多少钱；价格未核对 unknown。
+    import cost_breakdown as _cb
+    breakdown = _cb.build_cost_breakdown(findings, bill=bill)
     payload = {
         "report": couponguard.report(board, findings,
-                                     rules_version=ruleset["version"]),
+                                     rules_version=ruleset["version"],
+                                     cost_breakdown=breakdown),
         "findings": findings,
+        "cost_breakdown": breakdown,
         "rules_version": ruleset["version"],
         # 下单参数溯源：每项值+来源（MCP 参数/输入文件/工程推断/缺失）
         "order_params": provenance,
@@ -338,9 +353,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                         f["level"] == "yellow" for f in findings)
                     else "green" if findings else "unknown"),
     }
-    if args.get("bill"):
-        import billing
-        payload["bill"] = billing.assess_smt(board, findings)
+    if bill is not None:
+        payload["bill"] = bill
     return _tool_text(payload)
 
 

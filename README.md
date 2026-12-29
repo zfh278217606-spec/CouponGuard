@@ -52,7 +52,7 @@ python3 couponguard.py <工程目录> --mode pcb_only
 不在工程文件里。显式传入，优先级 **CLI > --order-config TOML >
 输入文件字段/工程推断（仅层数）**；缺失报 ⚪ 灰灯（无红灯时
 退出码 3）、其余检查照常，**不猜默认值**（不默认绿板/OSP/1.6mm）。
-每个值的来源进报告「下单参数溯源」与 `--json` 的
+每个值的来源进报告「下单参数溯源」与 `--json` 的 `findings` 里
 `ORDER-PARAMS.provenance`；下单层数与工程推断不一致报冲突
 （🟡，小于工程铜层下界 ⚪），判定仍按下单值。
 
@@ -243,10 +243,10 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（208 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审与 demo 演示包）：
+全套自动化测试（217 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包与不能白嫖清单）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 208 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 217 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -348,12 +348,45 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   确认话术/红线自查，审核通过前不发社区帖
 - [与副屏联动叙事](docs/CROSS_PROMO.md)：ESP32-P4 副屏
   底板为真实案例来源，双活动分工与表述边界
-- [更新日志](CHANGELOG.md)：v0.2–v0.19 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.20 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.20（不能白嫖的部分结构化）
+
+项目就两部分，互不洗白：
+
+1. **纯白嫖判定**（打样费用）：免费券会不会失效、经济型
+   SMT 接不接、哪些项要自付。不能纯白嫖时把「不能白嫖
+   的部分」逐项列准，交给 AI 判断改版消除还是接受付费、
+   去嘉立创官网计价器核要加多少钱。
+2. **电路通**（电气正确性）：ERC（I2C 地址/上拉/电源短路/
+   悬空）、电源静态校核（线宽/压降/去耦）、走线质量与
+   官方 DRC 聚合。电路红灯不算不能白嫖，费用全绿也不
+   等于电路通，两边结论分别看。
+
+- 新增 `cost_breakdown.py`：`build_cost_breakdown(findings,
+  bill=None)` 输出 `free_possible`（`True` 可纯白嫖 /
+  `False` 不能 / `None` 待确认，灰灯绝不假绿）、
+  `non_free_items`（废券级 `voucher_void` + 加钱项
+  `surcharge`，逐项 `rule_id/item/reason/category/price/
+  price_source/fix_hint/ai_decision_hint`）、
+  `unknown_items`（可能影响免费的待确认项）、
+  `summary_for_ai`（中文一句话）与计数/`next_step_for_ai`
+- **价格纪律**：未与嘉立创官网当期下单页核对的价格一律
+  `price={"kind": "unknown", ...}`，不编造金额、不拿 0
+  冒充免费；只有 `--bill` 价格快照 `verified` 且未过期
+  时才透传账单行金额/区间。加多少钱由 AI/用户拿
+  `non_free_items` 去官网计价器按当期选项核
+- CLI 报告新增「不能白嫖的部分」节；`--json` 改为对象
+  `{findings, cost_breakdown}`（旧版裸 findings 列表，
+  `demo/run_demo.py` 已适配两种）；MCP `check_board` 结果
+  同步带 `cost_breakdown`；HTML 报告同步该节
+- 新增 `tests/test_cost_breakdown.py`（9 个）；全套
+  217 个测试通过（原 208 无一改动）
 
 ## v0.19（隐私说明 + 立项跟进 + 副屏联动）
 

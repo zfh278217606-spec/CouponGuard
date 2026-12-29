@@ -1,10 +1,11 @@
 """CouponGuard 单文件 HTML 报告（v0.6）。
 
-render_html(findings, bill=None, meta=None) -> str：离线单文件，
-内嵌 CSS、无任何外链（无 http/https、无 src/href 外部资源），
-所有动态文本经 html.escape 转义防注入。含红黄绿灰计数卡、
-Finding 明细表、费用账单表（传 bill 时）、灰灯待确认清单
-（缺什么/如何补）、打印样式。
+render_html(findings, bill=None, meta=None, cost_breakdown=None)
+-> str：离线单文件，内嵌 CSS、无任何外链（无 http/https、
+无 src/href 外部资源），所有动态文本经 html.escape 转义防
+注入。含红黄绿灰计数卡、Finding 明细表、「不能白嫖的部分」
+节（v0.20，传 cost_breakdown 时）、费用账单表（传 bill 时）、
+灰灯待确认清单（缺什么/如何补）、打印样式。
 """
 import html, math
 
@@ -81,7 +82,8 @@ def _verdict(counts):
     return "🟢 在免费范围内，可放心下单"
 
 
-def render_html(findings, bill=None, meta=None) -> str:
+def render_html(findings, bill=None, meta=None,
+                cost_breakdown=None) -> str:
     findings = [f for f in findings if isinstance(f, dict)] \
         if isinstance(findings, list) else []
     meta = meta if isinstance(meta, dict) else {}
@@ -126,6 +128,37 @@ def render_html(findings, bill=None, meta=None) -> str:
             f"<td>{_esc(f.get('advice'))}</td>"
             "</tr>")
     parts.append("</tbody></table>")
+
+    if isinstance(cost_breakdown, dict):
+        # 不能白嫖的部分（v0.20）：与 CLI 报告/--json/MCP 同口径，
+        # 价格未官方核对保持待确认，不编造金额。
+        free = cost_breakdown.get("free_possible")
+        verdict = {True: "🟢 可纯白嫖", False: "🔴 不能纯白嫖",
+                   None: "⚪ 能否纯白嫖待确认"}.get(free, "⚪ 待确认")
+        cat_zh = {"voucher_void": "废券级", "surcharge": "加钱项",
+                  "unknown": "待确认"}
+        parts.append("<h2>不能白嫖的部分</h2>")
+        parts.append(f'<p class="verdict">纯白嫖判定：{_esc(verdict)}</p>')
+        items = [i for i in cost_breakdown.get("non_free_items") or []
+                 if isinstance(i, dict)]
+        if items:
+            parts.append("<table><thead><tr><th>类别</th><th>规则</th>"
+                         "<th>项目/原因</th><th>价格</th><th>修复</th>"
+                         "</tr></thead><tbody>")
+            for i in items:
+                parts.append(
+                    "<tr>"
+                    f"<td>{_esc(cat_zh.get(i.get('category'), '待确认'))}</td>"
+                    f"<td><code>{_esc(i.get('rule_id'))}</code></td>"
+                    f"<td>{_esc(i.get('item'))}：{_esc(i.get('reason'))}</td>"
+                    f"<td>{_esc(_price_text(i.get('price')))}"
+                    f"<br>{_esc(i.get('price_source'))}</td>"
+                    f"<td>{_esc(i.get('fix_hint'))}</td>"
+                    "</tr>")
+            parts.append("</tbody></table>")
+        if cost_breakdown.get("summary_for_ai"):
+            parts.append(f"<p>给 AI 的一句话："
+                         f"{_esc(cost_breakdown['summary_for_ai'])}</p>")
 
     if isinstance(bill, dict) and bill.get("lines"):
         parts.append("<h2>费用账单</h2>")

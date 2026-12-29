@@ -44,6 +44,14 @@ TOML，优先级 CLI>配置>输入文件/工程推断，缺失灰灯退出码 3
 不猜默认值，溯源进报告，层数冲突黄/灰）+ 盘中孔几何判定
 （via_in_pad.py：pads/vias 圆心距判定完全落入/部分重叠，
 空间网格避 O(n²)，填孔未知灰灯，数据不全灰灯不假绿）。
+v0.20：不能白嫖的部分结构化（cost_breakdown.py）：报告新增
+「不能白嫖的部分」节，--json 改为 {findings, cost_breakdown}
+对象，MCP check_board 同步带 cost_breakdown——free_possible
+（True/False/None）+ non_free_items（废券级/加钱项逐项价格
+与 AI 判断提示）+ unknown_items + summary_for_ai。价格未
+官方核对保持 unknown 不编造金额，加多少钱由 AI/用户拿清单
+去嘉立创官网计价器核。项目两部分：纯白嫖判定（费用）+
+电路通（ERC/电源/官方 DRC 聚合），互不洗白。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -595,7 +603,12 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     return out
 
 
-def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) -> str:
+def report(board: dict, results: list[dict],
+           rules_version: str = RULE_VERSION,
+           cost_breakdown: dict = None) -> str:
+    """中文报告：结论 + 下单参数溯源 + findings 明细 +
+    「不能白嫖的部分」节（v0.20，cost_breakdown 未传时
+    按 results 现算，价格 unknown 不编造）。"""
     icon = {"red": "🔴", "yellow": "🟡", "green": "🟢", "unknown": "⚪"}
     results = [r if isinstance(r, dict) and r.get("level") in icon
                else {"level": "unknown", "rule_id": "INVALID-FINDING",
@@ -639,6 +652,17 @@ def report(board: dict, results: list[dict], rules_version: str = RULE_VERSION) 
                      f"{safe_text(r.get('detail', ''))}")
         if r.get("advice"):
             lines.append(f"   建议：{safe_text(r['advice'])}")
+    # 不能白嫖的部分（v0.20）：纯白嫖判定 + 废券/加钱清单 +
+    # 待确认项 + 给 AI 的一句话。模块缺失时如实灰灯说明，
+    # 不静默省略让调用方误以为可免费。
+    try:
+        import cost_breakdown as _cb
+        breakdown = cost_breakdown if isinstance(
+            cost_breakdown, dict) else _cb.build_cost_breakdown(results)
+        lines.append(_cb.format_cost_breakdown(breakdown))
+    except ImportError:
+        lines.append("\n不能白嫖的部分\n纯白嫖判定：⚪ 待确认"
+                     "（找不到 cost_breakdown.py，费用清单未生成）")
     return "\n".join(lines)
 
 
@@ -682,7 +706,9 @@ def main(argv=None):
     ap.add_argument("input", help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引 / .epcb2 / .esch2 / .epru / .epro 工程包")
     ap.add_argument("--mode", choices=["smt_econ", "pcb_only"], default="smt_econ",
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
-    ap.add_argument("--json", action="store_true", help="同时输出机器可读 JSON")
+    ap.add_argument("--json", action="store_true",
+                    help="同时输出机器可读 JSON 对象 "
+                         "{findings, cost_breakdown}（v0.20）")
     ap.add_argument("--dump-ir", action="store_true",
                     help="工程输入时输出 BoardIR JSON")
     ap.add_argument("--rules", default=None,
@@ -856,7 +882,6 @@ def main(argv=None):
                 "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",
                 "item": "官方 DRC", "detail": f"官方 DRC 聚合异常（{exc}），待确认",
                 "advice": "核对官方结果后复检", "coupon_impact": "unknown"})
-    print(report(board, results, rules_version=ruleset["version"]))
     bill = None
     if args.bill or args.html:
         try:
@@ -866,8 +891,19 @@ def main(argv=None):
                   file=sys.stderr)
             return 2
         bill = billing.assess_smt(board, results)
-        if args.bill:
-            print(billing.format_bill(bill))
+    # 不能白嫖的部分（v0.20）：报告节 / --json / MCP 同一份
+    # 结构化清单；价格未官方核对保持 unknown。
+    try:
+        import cost_breakdown as _cb
+        breakdown = _cb.build_cost_breakdown(results, bill=bill)
+    except ImportError:
+        print("找不到 cost_breakdown.py：费用清单需要它与 "
+              "couponguard.py 同目录", file=sys.stderr)
+        return 2
+    print(report(board, results, rules_version=ruleset["version"],
+                 cost_breakdown=breakdown))
+    if args.bill:
+        print(billing.format_bill(bill))
     if args.html:
         try:
             import html_report
@@ -876,7 +912,7 @@ def main(argv=None):
                   file=sys.stderr)
             return 2
         html_text = html_report.render_html(
-            results, bill=bill,
+            results, bill=bill, cost_breakdown=breakdown,
             meta={"name": board.get("name"),
                   "rules_version": ruleset["version"]})
         try:
@@ -886,7 +922,11 @@ def main(argv=None):
             return 2
         print(f"HTML 报告已写入：{safe_text(args.html)}")
     if args.json:
-        print(json.dumps(results, ensure_ascii=False, indent=2)
+        # v0.20：--json 输出对象 {findings, cost_breakdown}，
+        # 不再是裸 findings 列表（demo/run_demo.py 已适配）。
+        print(json.dumps({"findings": results,
+                          "cost_breakdown": breakdown},
+                         ensure_ascii=False, indent=2)
               .encode("utf-8", "replace").decode("utf-8"))
     if args.dump_ir:
         if ir is None:

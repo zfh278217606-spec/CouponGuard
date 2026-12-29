@@ -6,6 +6,19 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.20（2026-12-29）
+
+- 新增 `cost_breakdown.py`「不能白嫖的部分」：纯白嫖判定
+  `free_possible`（True/False/None）+ `non_free_items`
+  （废券级/加钱项逐项价格与 AI 判断提示）+
+  `unknown_items` + `summary_for_ai`；价格未官方核对
+  保持 unknown 不编造，加多少钱去嘉立创官网计价器核
+- CLI 报告/HTML 新增该节，`--json` 改对象
+  `{findings, cost_breakdown}`，MCP `check_board` 同步字段
+- 项目两部分定版：纯白嫖判定（费用）+ 电路通
+  （ERC/电源/官方 DRC 聚合），互不洗白
+- 全套 217 个测试通过（原 208 无一改动）
+
 ## v0.19（2026-12-29）
 
 - 新增 `PRIVACY.md`（本地处理不上传无遥测，逐项对照
