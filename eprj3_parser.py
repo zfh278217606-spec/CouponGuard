@@ -1525,16 +1525,32 @@ def _parse_point_record(fields, known_nets=()):
             plated = None
         offset_known = len(f) > 14 and nums((12, 13, 14)) \
             and _is_num(f[8])
-        sentinel = (hole_type == "ROUND" and layer in (1, 2)
-                    and plated is not True
+        # v0.60（dot 2026-12-30 09:30 P0）：哨兵必须
+        # plated is False 才认无孔。旧 `plated is not True`
+        # 把 plated=None/2（缺失/非法）也吞成 SMD 无孔，
+        # geometry_complete 假完整；plated=true+null 孔
+        # 同样是声明矛盾。字段未知一律保灰，不假绿。
+        sentinel_shape = (hole_type == "ROUND" and layer in (1, 2)
                     and isinstance(hole, list) and len(hole) >= 3
                     and _is_num(hole[1]) and _is_num(hole[2])
                     and abs(hole[1] - 0.03937) < 1e-5
                     and abs(hole[2] - 0.03937) < 1e-5)
+        sentinel = sentinel_shape and plated is False
         hole_present = hole_type in ("ROUND", "SLOT") \
             and not sentinel
         geometry_valid, geometry_issue = True, None
-        if sentinel or (hole is None and layer in (1, 2)):
+        if sentinel:
+            hole_present = False
+        elif sentinel_shape:
+            geometry_valid = False
+            geometry_issue = ("SMD 哨兵尺寸但 plated 非 0"
+                              "（缺失/非法/镀孔声明矛盾），"
+                              "无孔未确认")
+            hole_present = False
+        elif hole is None:
+            geometry_valid = False
+            geometry_issue = ("孔数组为 null/缺失，与 plated "
+                              "声明无法互证，无孔未确认")
             hole_present = False
         elif hole_type == "ROUND":
             if isinstance(hole, list) and len(hole) >= 3 \
@@ -1584,6 +1600,8 @@ def _parse_point_record(fields, known_nets=()):
             out["hole_issue"] = "plated=0 非镀却带网络名，矛盾不归类"
         elif hole_present and plated is None:
             out["hole_issue"] = "plated 位缺失/非法，镀孔非镀孔未确认"
+        elif classification_unknown and geometry_issue:
+            out["hole_issue"] = geometry_issue
         out["geometry_valid"] = geometry_valid
         if geometry_issue:
             out["geometry_issue"] = geometry_issue
@@ -1919,7 +1937,7 @@ def _extract_epru_bundle(docs, warnings):
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     bundle = {"components": [], "nets": [], "traces": [], "pads": [],
               "vias": [], "pins": [], "mounting_holes": [],
-              "npth_holes": [],
+              "npth_holes": [], "npth_declared_holes": [],
               "outline": None, "layer_codes_used": set(),
               "copper_layer_codes_used": set(), "unextracted": {},
               "unextracted_by_document": {}, "extraction": {},
@@ -2130,7 +2148,15 @@ def _extract_epru_bundle(docs, warnings):
                 if parsed.get("mounting_hole"):
                     bundle["mounting_holes"].append(entry)
                 if parsed.get("npth"):
-                    bundle["npth_holes"].append(entry)
+                    # v0.60（dot 09:30 P0）：声明非镀与确认
+                    # 物理钻孔分开。npth_declared_holes 是
+                    # 全部 plated=0 声明（含几何无效候选），
+                    # npth_holes 只收 geometry_valid 的确认
+                    # 孔，可与 CAM 钻表对等比较；无效孔不
+                    # 混进确认计数。
+                    bundle["npth_declared_holes"].append(entry)
+                    if parsed.get("geometry_valid"):
+                        bundle["npth_holes"].append(entry)
                 if r["type"] == "PAD" and parsed.get(
                         "hole_classification_unknown"):
                     bundle["pad_hole_unknown"] += 1
@@ -2638,7 +2664,7 @@ def parse_project(path):
                       "或非法、非镀带网、未知孔型、尺寸/偏移"
                       "无效），geometry_complete=false，"
                       "镀孔非镀孔待确认，不按 layer12 猜 NPTH"})
-    _invalid_holes = [h for h in bundle["npth_holes"]
+    _invalid_holes = [h for h in bundle["npth_declared_holes"]
                       if not h.get("geometry_valid")]
     if _invalid_holes:
         unknowns.append({
@@ -2697,8 +2723,10 @@ def parse_project(path):
             "pad_net_duplicate_rows": native["duplicate_rows"],
             "mounting_holes": len(bundle["mounting_holes"]),
             "npth_holes": len(bundle["npth_holes"]),
+            "npth_declared": len(bundle["npth_declared_holes"]),
+            "npth_valid": len(bundle["npth_holes"]),
             "npth_invalid_geometry": sum(
-                1 for h in bundle["npth_holes"]
+                1 for h in bundle["npth_declared_holes"]
                 if not h.get("geometry_valid")),
             "arc_traces": bundle["arc_traces"],
             "via_span_unknown": bundle["via_span_unknown"],
@@ -2747,6 +2775,8 @@ def parse_project(path):
             ir["pins"] = bundle["pins"]
             ir["mounting_holes"] = bundle["mounting_holes"]
             ir["npth_holes"] = bundle["npth_holes"]
+            ir["npth_declared_holes"] = \
+                bundle["npth_declared_holes"]
             ir["traces"] = bundle["traces"]
             ir["traces_complete"] = not any(
                 bundle["unextracted"].get(t) for t in ("LINE", "ARC"))

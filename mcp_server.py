@@ -38,14 +38,14 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.58.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.60.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
 # board dict/输入文件内的未知值仍按原语义灰灯待确认（向后兼容）。
 _MASK_ENUM = ["green", "black", "red", "blue", "yellow", "white",
               "purple", "matte black", "matte green",
-              "绿", "绿色", "黑", "黑色", "哑光黑", "红", "红色",
+              "绿", "绿色", "黑", "黑色", "哑光黑", "哑黑", "哑黑色", "红", "红色",
               "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"]
 _FINISH_ENUM = ["OSP", "ENIG", "HASL", "ENEPIG",
                 "沉金", "化金", "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"]

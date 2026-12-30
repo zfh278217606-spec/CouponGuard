@@ -372,7 +372,7 @@ def _norm_bool(val):
 # 不把拼写错误/未知工艺当免费绿灯。黑系含哑光黑。
 _KNOWN_MASK_COLORS = {"green", "black", "red", "blue", "yellow", "white",
                       "purple", "matte black", "matte green",
-                      "绿", "绿色", "黑", "黑色", "哑光黑", "红", "红色",
+                      "绿", "绿色", "黑", "黑色", "哑光黑", "哑黑", "哑黑色", "红", "红色",
                       "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"}
 _KNOWN_FINISHES = {"OSP", "ENIG", "HASL", "ENEPIG", "沉金", "化金",
                    "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"}

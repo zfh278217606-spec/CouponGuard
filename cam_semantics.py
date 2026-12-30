@@ -75,7 +75,7 @@ def _kinds_compatible(a, b):
     return {a, b} == {"pth", "pth_via"}
 
 
-def summarize_drill_files(files):
+def summarize_drill_files(files, expected_unique_holes=None):
     """汇总多个钻孔文件的独立孔数（子集文件不重复计）。
 
     files: [{"name": str, "kind": "pth"|"pth_via"|"npth",
@@ -89,6 +89,15 @@ def summarize_drill_files(files):
     complete（有冲突/无效/未知种类时 False，灰灯）。
     冲突孔仍各计一条并标 complete=False，不替用户裁决
     哪个是对的。
+
+    v0.60（dot 2026-12-30 09:30 P0）：complete 只是
+    模块内部归并语义，不是 CAM 全覆盖通过。另给
+    coverage_complete（须传 expected_unique_holes 独立
+    预期孔数且与 unique_holes 相等才 True；未传预期
+    一律 False，未覆盖不假绿）与 geometry_complete
+    （complete 且 coverage_complete）。同 XY/孔径先
+    span=null 再两个不同已知 span 时，累计已知 span
+    判冲突，不被空跨度吞掉。
     """
     result = {
         "unique_holes": 0,
@@ -98,11 +107,13 @@ def summarize_drill_files(files):
         "invalid_rows": 0,
         "unknown_kind_files": 0,
         "complete": True,
+        "coverage_complete": False,
+        "geometry_complete": False,
     }
     if not isinstance(files, (list, tuple)):
         result["complete"] = False
         return result
-    accepted = []  # (kind, x, y, dia, span)
+    accepted = []  # [kind, x, y, dia, {已知 span 集合}]
     for entry in files:
         if not isinstance(entry, dict):
             result["complete"] = False
@@ -125,16 +136,19 @@ def summarize_drill_files(files):
             x, y, dia, span = parsed
             merged = False
             conflict = False
-            for (akind, ax, ay, adia, aspan) in accepted:
+            for acc in accepted:
+                akind, ax, ay, adia, aspans = acc
                 if abs(ax - x) > DRILL_TOL_MM or \
                         abs(ay - y) > DRILL_TOL_MM:
                     continue
                 same_dia = abs(adia - dia) <= DRILL_TOL_MM
-                span_ok = aspan is None or span is None \
-                    or aspan == span
+                span_ok = span is None or not aspans \
+                    or span in aspans
                 if same_dia and span_ok and \
                         _kinds_compatible(akind, kind):
                     merged = True
+                    if span is not None:
+                        acc[4].add(span)
                     break
                 # 同位置但孔径/种类/跨度不一致：不粗暴去重，
                 # 也不裁决，计冲突并灰灯。
@@ -145,8 +159,17 @@ def summarize_drill_files(files):
             if conflict:
                 result["conflicts"] += 1
                 result["complete"] = False
-            accepted.append((kind, x, y, dia, span))
+            accepted.append([kind, x, y, dia,
+                             {span} if span is not None
+                             else set()])
     result["unique_holes"] = len(accepted)
+    result["coverage_complete"] = bool(
+        isinstance(expected_unique_holes, int)
+        and not isinstance(expected_unique_holes, bool)
+        and expected_unique_holes >= 0
+        and expected_unique_holes == result["unique_holes"])
+    result["geometry_complete"] = bool(
+        result["complete"] and result["coverage_complete"])
     return result
 
 
@@ -163,6 +186,14 @@ def classify_flying_probe(rows, declared_nets, native_pins):
     差异脚名列表）、conflicting_rows（同脚多行除 PIN_NO
     外还有字段不同）、complete（有冲突/字段缺失时
     False）。
+
+    v0.60（dot 2026-12-30 09:30 P0）：同网脚也必须
+    坐标吻合（旧版同网直接 continue，错位/缺坐标仍
+    complete）；原生脚在飞针里整脚缺失计 missing_pins
+    并 complete=False；另给 coverage_complete（飞针脚
+    集合与原生脚集合双向相等）与 geometry_complete
+    （complete 且 coverage_complete）。complete 只是
+    内部归并语义，未覆盖不假绿。
     """
     result = {
         "unique_pins": 0,
@@ -170,7 +201,11 @@ def classify_flying_probe(rows, declared_nets, native_pins):
         "net_aliases": 0,
         "net_mismatches": [],
         "conflicting_rows": 0,
+        "missing_pins": [],
+        "coord_mismatches": [],
         "complete": True,
+        "coverage_complete": False,
+        "geometry_complete": False,
     }
     if not isinstance(rows, (list, tuple)) \
             or not isinstance(native_pins, dict):
@@ -205,13 +240,16 @@ def classify_flying_probe(rows, declared_nets, native_pins):
             continue
         probe_net = row.get("net") or ""
         native_net = native.get("net") or ""
-        if probe_net == native_net:
-            continue
         coords_match = all(
             _finite_number(row.get(k))
             and _finite_number(native.get(k))
             and abs(row[k] - native[k]) <= PROBE_COORD_TOL_MIL
             for k in ("x_mil", "y_mil"))
+        if probe_net == native_net:
+            if not coords_match:
+                result["coord_mismatches"].append(name)
+                result["complete"] = False
+            continue
         if _NET_ALIAS_RE.match(probe_net) \
                 and probe_net not in declared \
                 and native_net == "" \
@@ -222,4 +260,13 @@ def classify_flying_probe(rows, declared_nets, native_pins):
         else:
             result["net_mismatches"].append(name)
     result["net_mismatches"].sort()
+    result["coord_mismatches"].sort()
+    result["missing_pins"] = sorted(
+        set(native_pins) - set(by_pin))
+    if result["missing_pins"]:
+        result["complete"] = False
+    result["coverage_complete"] = bool(
+        set(by_pin) == set(native_pins))
+    result["geometry_complete"] = bool(
+        result["complete"] and result["coverage_complete"])
     return result

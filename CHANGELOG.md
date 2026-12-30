@@ -6,6 +6,41 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.60（2026-12-30）
+
+- dot 09:30 v0.55 独立回归（c6f4653）新增 P0/P1 修复：
+  SMD 哨兵必须 plated is False 才认无孔，plated=None/2
+  与 plated=true+null 孔一律 hole_classification_unknown
+  灰灯、geometry_complete=false，不再字段未知假完整
+- NPTH 声明/确认分列：npth_declared_holes（全部 plated=0
+  声明）与 npth_holes（仅 geometry_valid 确认孔，可与
+  CAM 对等）；stats 新增 npth_declared/npth_valid，
+  无效孔不混确认计数
+- CAM 语义：钻孔累计已知 span，span=null 不吞后续两种
+  冲突 span；summarize_drill_files 新增
+  coverage_complete（须传 expected_unique_holes）与
+  geometry_complete；飞针同网脚坐标必查、整脚缺失计
+  missing_pins，coverage/geometry 双门，未覆盖不假绿
+- P1 哑黑/哑黑色别名恢复（CLI 已知颜色表 + MCP 枚举
+  同口径）；新增 tests/test_dot_regression_v060.py
+  （6 例），全套 441 测试通过；MCP 0.60.0
+
+## v0.59（2026-12-30）
+
+- 小红书队列 P1-7+P1-9 落地（并入 `--checks power`）：
+  PWR-LDO-001 LDO 功耗/压差（关键词识别、弱候选灰；
+  P=(Vin-Vout)×Iout 估算，电压声明/网络名推断封顶黄，
+  Iout 声明或 loads/负载元件求和、无来源灰；超声明
+  上限红、≥1W 通用提示黄建议换 DC-DC，dropout
+  未核对只黄）、PWR-LDO-002 输入/输出电容存在性
+  （缺失黄）、PWR-LDO-003 散热铜皮（POUR 未提取灰）；
+  PWR-VOLT-001 器件耐压（voltage_rating 等属性 vs
+  网络电压，红/余量黄/缺失灰，降额 1.25× 配置提示）、
+  PWR-VOLT-002 反激环路静态查不了灰灯
+- 新增 tests/test_ldo_voltage_v059.py（14 例），空 IR
+  power 期望 4→9，benchmark 基线不变（无 LDO/耐压
+  候选绿灯不适用），全套 435 测试通过；MCP 0.59.0
+
 ## v0.58（2026-12-30）
 
 - 小红书队列 P0-6+P1-8 落地：ERC-DIFF-001 差分对
