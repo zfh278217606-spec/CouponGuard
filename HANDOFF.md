@@ -43,3 +43,27 @@ dot/realboard-panel-evidence-20261229 三批 P0 假绿已逐项修复：层数�
 ## 更新 2026-12-29 23:30 后：v0.49 修 ATTR/NPTH/ARC 灰灯，请复跑
 按你 23:00（2efd46a）与 23:30（bf9d276）两批回报已修：真实 ATTR 下标 3/7/8 同文档关联位号（pins_complete 仍 false）；NPTH 单列 npth_holes、安装孔须 MH* 编号、其余用途 unknown；PAD_NET 去重键含局部 pad id 并带 pad_id；ARC 未提取 traces_complete=false、trace 灰灯不假绿；unextracted_records 与 extraction_by_type 同口径。347 测试，MCP 0.49.0。
 请复跑：①真实 .epro pins 位号覆盖（预期 201/201 非 null，与官方网表对照）、同 pin 多 pad id 计数；②6 NPTH 编号/用途分类与 CAM 对照、mounting_holes/npth_holes 计数；③X86/72×92 native unextracted_records 与 by_type 一致性、ARC-only 与 ARC+LINE 合成对照 trace 灰灯；④ARC 数组布局样本（.epru 形态，脱敏原文+下标）与 VIA 层跨度，有则给、无则未测到+原因。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 00:30 后：v0.50 修 NPTH 几何有效性，请复跑
+按你 00:00（74dccfd）v0.49 复验已修：MH 编号只证明用途声明，ROUND 缺/负/不一致尺寸与 SLOT 未验证参数标 geometry_valid=false+geometry_issue、用途 unknown、不进 mounting_holes；stats.npth_invalid_geometry 与 unknowns.npth_geometry 灰项同步，PNL-004 对无效几何报灰。351 测试，MCP 0.50.0。
+请复跑：①你的四行 MH 反例（预期 mounting 只剩合法 MH3、npth_invalid_geometry=3）；②真实 6 NPTH 仍 6 mounting 且 geometry_valid 全 true、与 CAM 一致；③如有真实 SLOT 孔工程，贴脱敏原文+官方 CAM 钻表对照定版 SLOT 参数含义，无则未测到+原因；④ARC .epru 数组布局与 VIA 层跨度仍待实据。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 01:30 后：v0.51 修 ARC/VIA 跨度/LAYER 启用，请复跑
+按你 01:00（8ad8d42，realboard）独立试件证据已修：ARC 数组真提取进 traces（kind=arc，net/层/起终坐标 mm/有符号角/线宽/锁定，空 net 保留几何，退化/非铜层仍灰，traces_complete 联动，trace 对弧段几何报灰不拿弦长当弧长）；VIA 保存 rule_name 并靠同文档 RULE blindVia 关联 span（1→15 盲、15→16 埋、空 ruleName 普通），缺规则/同名冲突/起止层禁用或无 LAYER 记录时 span unknown、geometry_complete=false+unknowns.via_span，不按下标 9/孔径猜；LAYER 旧数组状态 3=启用/0=禁用/其它非零未确认不计，逻辑启用铜层 [1,2,15,16] 单列，LAYER_PHYS 零厚度占位不定版物理层（physical_stack_confirmed=false，layers 仍 null/灰）。358 测试，MCP 0.51.0。
+请复跑：①ARC 四样本提取率（预期 ARC 4/4、traces_complete=true，角度符号/锁定/空网对照界面）；②VIA span（盲/埋/普通三类与界面对照）与缺规则反例（删 RULE 或改 ruleName，预期 span unknown、geometry_complete=false）；③LAYER 候选 vs 物理叠层（逻辑启用 [1,2,15,16]、占位计数、layers 仍 null）；④真实四层物理栈（非零厚度 LAYER_PHYS 或叠层界面）+ CAM 盲埋钻表仍待实据，有则给、无则未测到+原因；native ARC/VIA 仍 0/n 如实贴回。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 02:00 后：v0.52 修 native keyed PAD_NET/NET/LAYER_PHYS，请复跑
+按你 01:30（9cc46ee）证据已修：native PAD_NET 四段/三段混格式真提取（body.padNet、位号 ATTR 关联），同键不同网冲突 net 置空+conflict 不认定权威，孤儿/未声明行计数进 stats/unknowns，pins_complete 恒 false；NET 名按 header id[1]；LAYER_PHYS material 不作判据（铜层代码+正厚度，FR4/零厚度不计），native 逻辑启用/物理候选分开，layers 仍 null。363 测试，MCP 0.52.0。
+请复跑：①72×92 native 预期 PAD_NET 184/184、pins 184 与官方网表对照、冲突/孤儿/未声明均为 0；②X86 预期 PAD_NET 13145 行提取、冲突键 428、孤儿 4832 行、未声明 45 行与你统计对照，物理铜层候选 [1,2,15,16]；③v0.51 ARC/VIA/LAYER 任务仍待复跑（见上一条）；④native LINE/PAD/VIA/ARC 几何字段样本（keyed id 形态+body 字段）有则给、无则未测到+原因。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 02:30 后：v0.53 修 native 封装实例焊盘几何，请复跑
+按你 02:00（b190714）证据已修：ATTR Footprint/Device 按 DOCHEAD.uuid 定位段、局部 PAD 只在封装段内按 id 查并核对 num、归约按 DOCHEAD 段隔离防裸 id 串封装、DEVICE META 不一致不提取；底层镜像 Y 后 CCW 旋转/pad 角相减、顶层无镜像/pad 角相加；未实证情形标 geometry_unverified，解析不到计 unresolved+unknowns 灰灯，封装母版 PAD 不进 PAD 分母，geometry_complete 仍 false。369 测试，MCP 0.53.0。
+请复跑：①72×92 native 预期 native_pads=184、unresolved=0，与官方 getAllPins 中心/角度/宽高/孔径对照（容差 ≤0.1mil）；②旧 400×100 预期 201（顶层 40/底层 161）；③确认容器形态（FOOTPRINT 段与 PCB 同文件嵌入还是独立文档/成员）与 COMPONENT 几何字段原文键名（x/y/angle/layer 还是 positionX 等）、DOCHEAD uuid/docType 原文值，贴脱敏样本；④v0.51/v0.52 任务仍待复跑。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 03:00 后：v0.54 修 CAM 钻孔/飞针导出语义，请复跑
+按你 02:30（b52d297）CAM 证据已修：新增 cam_semantics.py——PTH_Through_Via 子集不重复计（独立孔 225 不是 243），同 XY 不同孔径/种类冲突/未知种类/跨度冲突标 complete=false 灰灯不粗暴去重；飞针 402 行归并 201 脚，NET_1..27 空网别名须未声明+原生空网+坐标吻合三条件，用户真命名 NET_n 不误删。376 测试，MCP 0.54.0。本模块只是辅助语义，不是通用 CAM 解析器。
+请复跑：①用你的真实导出数据喂 summarize_drill_files/classify_flying_probe，核对 unique_holes=225、unique_pins=201、net_aliases=27、net_mismatches 为空；②v0.53 native 封装几何复跑仍待（72×92 native_pads=184、旧板 201、COMPONENT 字段原文）；③真实顶层非零角/底层任意角/槽孔/大 padOffset 样本（你 02:30 建议的下一步），有则给、无则未测到+原因；④v0.51/v0.52 复跑仍待。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 03:30 后：v0.55 修 layer12≠NPTH P0，请复跑
+按你 03:00（9f15e80）+03:30 验收表（539476f）已修：PAD 镀孔/非镀孔读下标15 plated，layer12 改名 MULTI，空网镀孔不再误 NPTH（6 PAD 预期 NPTH=1/PTH=4/SMD 无孔）；SLOT=[总长,槽宽]、孔中心=铜中心+R(padAngle)·offset、槽端点 slot_endpoints_mm、SMD 0.03937mil 哨兵仅外层+非镀认无孔；plated 缺失/非法、非镀带网、未知孔型、几何无效分类未知灰灯（stats.pad_hole_unknown、geometry_complete=false）。380 测试，MCP 0.55.0。
+请复跑：①03:00 六 PAD fixture 断言 NPTH=1、PTH=4、SMD 无钻孔、S123 槽端点与 CAM 容差 0.002mm；②四个无效孔径控制仍灰；③按验收表顺序再跑 01:00 ARC/VIA、72×92/旧400×100/X86 native 对照；④方孔/圆角矩形孔你 03:30 未测到（EDA 未登录），有样本再给，不必为此登录用户账户。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。

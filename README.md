@@ -467,12 +467,171 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.49 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.55 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.55（dot P0：layer12≠NPTH，plated 位定版）
+
+按 dot 2026-12-30 03:00（9f15e80）真机反例修复：
+layer12 是 MULTI 多层，空网镀孔曾被误判 NPTH
+（6 独立 PAD 真值 NPTH=1，v0.49 报 5）。现 PAD
+镀孔/非镀孔读下标 15 plated 位；旧数组
+SLOT=[总长,槽宽]（CAM 刀径=槽宽）；孔中心按
+铜中心+R(padAngle)·offset 计算并输出槽 G85 端点；
+SMD 无孔哨兵 ROUND 0.03937mil 仅外层+非镀认无孔。
+plated 缺失/非法、非镀带网、未知孔型、几何无效
+一律分类未知灰灯，`geometry_complete=false`，
+不按 layer 猜 NPTH。新增 v055 回归 4 个（含 S123
+CAM 端点对照），全套 380 测试，MCP 0.55.0。
+
+## v0.54（dot CAM 钻孔/飞针导出语义）
+
+按 dot 2026-12-30 02:30（b52d297，realboard 分支）
+官方 CAM 实测修复计数陷阱：
+
+- **钻孔子集语义**：`Drill_PTH_Through_Via.DRL` 的
+  18 条 via 完整是 `Drill_PTH_Through.DRL` 219 孔的
+  子集，独立钻孔 225（219+6 NPTH）不是 243。新增
+  `cam_semantics.summarize_drill_files`：只在同位置+
+  同孔径（容差 0.002mm）+种类兼容+层跨度不冲突时
+  合并；同 XY 不同孔径、镀孔/非镀孔同位置、未知
+  种类文件、无效行一律不粗暴去重，标
+  `complete=false` 灰灯，不替用户裁决。
+- **飞针重复与空网别名**：`FlyingProbeTesting.json`
+  402 行=201 脚×2（仅 PIN_NO 不同），归并为唯一脚，
+  不冒充 402 个物理焊盘或双面接触；27 个空网脚的
+  `NET_1..27` 只在「未在声明 NET 中+原生空网+坐标
+  吻合」三条件全成立时判导出器别名，用户真命名
+  `NET_n` 或坐标不吻合按真实差异报。
+- 本模块是 CAM 辅助语义，不是通用 Gerber/Excellon
+  解析器，不改变真实设计网表。
+- MCP serverInfo 版本同步 0.54.0。
+
+新增 tests/test_dot_regression_v054.py（7 个），全套
+376 个测试通过。盲/埋孔 CAM 钻表与槽孔样本仍待
+dot 实据，不预先宣称。
+
+## v0.53（dot native 封装实例焊盘几何定版）
+
+按 dot 2026-12-30 02:00（b190714，realboard 分支）
+真实工程证据修复：
+
+- **封装实例 join**：ATTR `Footprint`/`Device` 值
+  指向 FOOTPRINT/DEVICE 的 DOCHEAD.uuid，局部 PAD
+  只在指定封装段内按 id 查并核对 body.num 与引脚号
+  （72×92 真板 184/184；21 种封装 110 个（封装,id）
+  只有 59 个裸 id、26 个跨封装复用，裸 id 去重会
+  串封装）。记录归约改为按 DOCHEAD 段隔离；
+  DEVICE META 的 Footprint 声明与实例引用不一致
+  时不提取并计数。封装母版 PAD 不是板上物理焊盘，
+  不进提取率 PAD 分母。
+- **变换定版**：底层先镜像 Y 再逆时针旋转，
+  pad 角=(元件角−padAngle) mod 360，184/184 中心
+  误差 ≤0.1mil（不镜像仅 124/184、最大 700mil，
+  约 17.8mm）；顶层无镜像、pad 角=(元件角+
+  padAngle) mod 360，旧 400×100 顶层 40/40（全
+  0°）、底层 161/161 验证。宽高/ROUND 孔径/plated
+  一并提取（mil→mm）。
+- **灰灯边界**：顶层非零角、底层非 0/90/270°、
+  specialPad、非 ROUND 孔、padOffset 超实测
+  0.01mil 标 `geometry_unverified`；找不到封装段/
+  局部 PAD、num 不一致、COMPONENT 几何字段缺失
+  计 `native_pad_geometry_unresolved` + unknowns
+  灰项，不猜坐标。`geometry_complete` 仍 false
+  （native LINE/VIA/ARC 未提取）。
+- MCP serverInfo 版本同步 0.53.0。
+
+新增 tests/test_dot_regression_v053.py（6 个），全套
+369 个测试通过。COMPONENT 几何字段名与 FOOTPRINT
+段容器形态待 dot 复跑确认，不预先宣称真实提取率。
+
+## v0.52（dot native keyed 记录定版：PAD_NET/NET/LAYER_PHYS）
+
+按 dot 2026-12-30 01:30（9cc46ee，realboard 分支）
+真实 .epcb2 证据修复：
+
+- **native PAD_NET 真提取**：四段 header id
+  `["PAD_NET",元件id,引脚号,局部padId]` 与三段 id +
+  body.padId 混格式都支持，网络在 body.padNet，
+  位号同文档 ATTR 关联（72×92 真板独立 join
+  184/184 与官方网表零差，产品此前 0/184）。
+  同物理键同网合并保留行计数；同键不同网为迁移
+  冲突（X86 428 键），不按 ticket/行序认定权威，
+  pin net 置空 + conflict 标记；父组件找不到
+  （4832 行）与 net 未声明（45 行）计数进
+  stats/unknowns，pins_complete 恒 false 灰灯。
+- **native NET**：网络名在 header id[1]
+  `["NET",网络名]`，数字开头/空名/含 +$ 均按
+  实际键提取，不靠字母正则猜；非 keyed 形态仍
+  0/n 进分母。
+- **LAYER_PHYS material 不作判据**：层号在
+  header id[1]，铜层代码 + 正厚度计物理铜层
+  候选（X86 内层 material 为空字符串、外层为
+  描述文本，旧 material=COPPER 判据漏计）；
+  FR4 介质与零厚度占位不计。native 逻辑启用
+  （LAYER use=true）与物理铜层候选分开报告，
+  physical_stack_confirmed=false、layers 仍
+  null/灰，厚度原始值单位待校准不换算。
+- MCP serverInfo 版本同步 0.52.0。
+
+新增 tests/test_dot_regression_v052.py（5 个），全套
+363 个测试通过。native LINE/PAD/VIA/ARC 几何仍
+0/n，X86 冲突键权威行待官方网表对照，不预先宣称。
+
+## v0.51（dot 独立试件定版：ARC/VIA 跨度/LAYER 启用）
+
+按 dot 2026-12-30 01:00（8ad8d42，realboard 分支）
+独立试件证据修复（嘉立创 EDA 4.1.140，非生产板）：
+
+- **ARC 真提取**：数组下标 3=net（可空）/4=铜层/
+  5–8 起终坐标/9=有符号角（正逆时针）/10=线宽 mil/
+  11=锁定，坐标线宽 1 mil=0.0254mm；四样本
+  （+90/-90/空网内层 45/锁定 120）进 traces
+  （kind=arc），traces_complete 随 LINE+ARC 联动；
+  退化/非铜层 ARC 仍未提取灰灯。trace 检查对弧段
+  几何报灰，不把端点弦长当弧长。
+- **VIA 跨度**：下标 4=ruleName（普通通孔空串），
+  跨度靠同文档 RULE blindVia 按 name 关联
+  staLayerId/endLayerId（1→15 盲、15→16 埋）；
+  下标 9 普通/盲/埋均为 0 不作判据。缺规则/同名
+  冲突/起止层禁用或无 LAYER 记录时 span unknown、
+  geometry_complete=false + unknowns 灰项，
+  修此前 ruleName 丢失却假完整。
+- **LAYER 逻辑启用 vs 物理叠层**：旧数组下标
+  4=启用状态（3=启用、0=禁用、其它非零未确认
+  不计），逻辑启用铜层 [1,2,15,16] 单列；
+  LAYER_PHYS 零厚度占位不定版物理层，
+  physical_stack_confirmed=false、layers 仍
+  null/灰，不宣称物理 4 层生产验证。
+- MCP serverInfo 版本同步 0.51.0。
+
+新增 tests/test_dot_regression_v051.py（7 个），全套
+358 个测试通过。native ARC/VIA 仍 0/n、真实四层
+物理栈与 CAM 盲埋钻表待 dot 实据，不预先宣称。
+
+## v0.50（dot v0.49 复验修复：NPTH 几何有效性）
+
+按 dot 2026-12-30 00:00（74dccfd）回报修复：v0.49
+四项实测通过（201/201 位号与官方网表零差、6 NPTH 与
+CAM 一致、unextracted 与 by_type 一致、ARC 灰灯），
+新反例为 MH 圆孔缺/负尺寸及槽零宽仍标安装孔。
+
+- **用途与几何分开**：MH* 编号只证明用途声明；
+  ROUND 两尺寸均为正有限数且相等才
+  geometry_valid=true，SLOT 参数含义未经真实 CAM
+  验证一律未验证，不猜宽/长。
+- 几何无效/未验证孔标 geometry_valid=false +
+  geometry_issue，用途 unknown，不进 mounting_holes；
+  stats 计 npth_invalid_geometry，unknowns 加
+  npth_geometry 灰项，PNL-004 对其报灰。
+- MCP serverInfo 版本同步 0.50.0。
+
+新增 tests/test_dot_regression_v050.py（4 个），全套
+351 个测试通过。真实 SLOT 孔 CAM 对照待 dot 复跑。
 
 ## v0.49（dot v0.47/v0.48 复验修复：ATTR/NPTH/ARC 灰灯）
 
