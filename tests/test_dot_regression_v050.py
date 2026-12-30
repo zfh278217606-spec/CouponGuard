@@ -63,7 +63,11 @@ def test_bundle_counts_and_unknowns(tmp_path):
             json.dumps(x) for x in
             [{"type": "DOCHEAD", "docType": "PCB"}] + ROWS))
     ir = eprj3_parser.parse_project(path)
-    assert len(ir["npth_holes"]) == 4
+    # v0.60 语义：声明 4、确认有效 1（无效不混确认计数）
+    assert len(ir["npth_declared_holes"]) == 4
+    assert len(ir["npth_holes"]) == 1
+    assert ir["stats"]["npth_declared"] == 4
+    assert ir["stats"]["npth_valid"] == 1
     assert [h["id"] for h in ir["mounting_holes"]] == ["h3"]
     assert ir["stats"]["npth_invalid_geometry"] == 3
     assert any(u["field"] == "npth_geometry" for u in ir["unknowns"])

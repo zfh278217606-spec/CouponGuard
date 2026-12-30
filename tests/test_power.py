@@ -65,7 +65,7 @@ def test_drop_invalid_inputs_unknown():
 
 def test_empty_ir_all_unknown():
     findings = power.check_power({})
-    assert len(findings) == 4
+    assert len(findings) == 9  # v0.59 +LDO 3 +耐压 2
     assert all(f["level"] == "unknown" for f in findings)
 
 
