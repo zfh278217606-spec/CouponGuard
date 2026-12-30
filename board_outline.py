@@ -65,6 +65,19 @@ _COORD_LIMIT = 10 ** 15
 # 两两枚举曾 O(n²)；扫描线预筛 + 超预算降灰，不给
 # 未查完自交的宽高候选冒充完整判定。
 _PAIR_BUDGET = 2_000_000
+_MAX_POINTS = 1_000_000
+
+
+def _norm_key(key):
+    """键名归一：NFKC 全角转半角 + 去零宽/BOM + 小写。
+    全角键（ｘ/ｕｎｉｔ/ｐｏｉｎｔｓ）曾被静默忽略，
+    与半角键冲突时绕过冲突判定给候选（v0.78）。"""
+    if not isinstance(key, str):
+        return None
+    text = unicodedata.normalize("NFKC", key)
+    text = "".join(ch for ch in text
+                   if ch not in "\u200b\u200c\u200d\ufeff")
+    return text.strip().lower()
 
 
 def _safe_num(val):
@@ -79,8 +92,9 @@ def _safe_num(val):
 def _field_values(obj, keys):
     lowered = {}
     for key, raw in obj.items():
-        if isinstance(key, str):
-            lowered.setdefault(key.lower(), []).append(raw)
+        norm = _norm_key(key)
+        if norm is not None:
+            lowered.setdefault(norm, []).append(raw)
     out = []
     for key in keys:
         for raw in lowered.get(key, []):
@@ -108,6 +122,22 @@ def _has_arc_marker(obj):
                 .strip().lower() in ("arc", "curve", "圆弧", "弧线"):
             return True
     return False
+
+
+def _arc_flag(val):
+    """has_arc 标记判定：True/1/真值字符串为弧线；
+    False/0/假值字符串/缺失为无；其余非空形态按弧线
+    待确认（has_arc="true" 曾被吞、照常给候选，v0.78）。"""
+    if val is None or val is False:
+        return False
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        return val != 0
+    if isinstance(val, str):
+        text = unicodedata.normalize("NFKC", val).strip().lower()
+        if text in ("", "false", "no", "0", "否", "无"):
+            return False
+        return True
+    return True
 
 
 def _point(raw):
@@ -196,14 +226,14 @@ def _self_intersects(points):
             i, j = seg[2], other[2]
             if abs(i - j) == 1 or {i, j} == {0, n - 1}:
                 continue
-            checks += 1
-            if checks > _PAIR_BUDGET:
-                return None
             if max(min(seg[0][1], seg[1][1]),
                    min(other[0][1], other[1][1])) \
                     > min(max(seg[0][1], seg[1][1]),
                           max(other[0][1], other[1][1])):
                 continue
+            checks += 1
+            if checks > _PAIR_BUDGET:
+                return None
             if _segments_touch(seg[0], seg[1],
                                other[0], other[1]):
                 return True
@@ -236,6 +266,37 @@ def dims_conflict(cand_w, cand_h, declared_w, declared_h):
     return True
 
 
+def _compress_collinear(points):
+    """去掉共线中间顶点（细分直边）：几何不变，自交
+    审查不再对同一条直边上的万级细分点两两枚举
+    （2 万点细分矩形曾超预算降灰 2.9s，v0.78）。"""
+    pts = list(points)
+    changed = True
+    while changed and len(pts) > 3:
+        changed = False
+        out = []
+        n = len(pts)
+        for i in range(n):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % n]
+            v1 = (b[0] - a[0], b[1] - a[1])
+            v2 = (c[0] - b[0], c[1] - b[1])
+            if v1[0] * v2[1] - v1[1] * v2[0] == 0 \
+                    and v1[0] * v2[0] + v1[1] * v2[1] > 0:
+                changed = True
+                continue
+            out.append(b)
+        pts = out
+    return pts
+
+
+def _canon(val):
+    if isinstance(val, (list, tuple)):
+        return [_canon(v) for v in val]
+    if isinstance(val, dict):
+        return {_norm_key(k): _canon(v) for k, v in val.items()}
+    return val
+
+
 def candidate_from_geometry(data):
     """从板框点列防御计算宽高候选。
 
@@ -247,19 +308,31 @@ def candidate_from_geometry(data):
     reasons = []
     if not isinstance(data, dict):
         data, reasons = {}, ["geometry_not_object"]
-    complete = data.get("geometry_complete")
-    if complete is not True:
+    # 顶层键归一收集：全角键与半角键同口径，多值冲突
+    # 不取先到者（v0.78 全角键曾绕过冲突判定）
+    fields = {}
+    for key, raw in data.items():
+        norm = _norm_key(key)
+        if norm is not None:
+            fields.setdefault(norm, []).append(raw)
+    complete_values = [v for v in fields.get("geometry_complete", [])
+                       if v is not None]
+    complete = complete_values[0] if complete_values else None
+    if len({repr(v) for v in complete_values}) > 1:
+        reasons.append("malformed_geometry_complete")
+        complete = None
+    elif complete is not True:
         reasons.append(
             "geometry_completeness_unverified"
             if complete is None or isinstance(complete, bool)
             else "malformed_geometry_complete")
     unit_values = []
     for key in ("coordinate_unit", "unit"):
-        raw = data.get(key)
-        if raw is None or (isinstance(raw, str)
-                           and not raw.strip()):
-            continue
-        unit_values.append(normalize_unit(raw))
+        for raw in fields.get(key, []):
+            if raw is None or (isinstance(raw, str)
+                               and not raw.strip()):
+                continue
+            unit_values.append(normalize_unit(raw))
     unit = unit_values[0] if unit_values else None
     if not unit_values:
         reasons.append("missing_coordinate_unit")
@@ -271,15 +344,19 @@ def candidate_from_geometry(data):
         # 按错单位换算（与 via_in_pad v0.76 同纪律）
         reasons.append("coordinate_unit_conflict")
         unit = None
-    if _has_arc_marker(data) or data.get("has_arc") is True \
-            or data.get("has_arcs") is True:
+    if _has_arc_marker(data) or any(
+            _arc_flag(v) for key in ("has_arc", "has_arcs")
+            for v in fields.get(key, [])):
         reasons.append("arc_segment_unverified")
     raw_points = None
     for key in _POINTS_KEYS:
-        if key in data and data[key] is not None:
-            if raw_points is not None and data[key] != raw_points:
+        for val in fields.get(key, []):
+            if val is None:
+                continue
+            if raw_points is not None \
+                    and _canon(val) != _canon(raw_points):
                 reasons.append("conflicting_points_source")
-            raw_points = data[key]
+            raw_points = val
     points = []
     point_count = 0
     if isinstance(raw_points, str):
@@ -291,6 +368,11 @@ def candidate_from_geometry(data):
             reasons.append("malformed_points")
     elif not isinstance(raw_points, (list, tuple)):
         reasons.append("points_missing")
+    elif len(raw_points) > _MAX_POINTS:
+        # 万级以上点列先设界：不逐点解析百万级输入
+        # 拖死审查（板框顶点远低于此量级）
+        point_count = len(raw_points)
+        reasons.append("too_many_points")
     else:
         point_count = len(raw_points)
         for raw in raw_points:
@@ -317,9 +399,18 @@ def candidate_from_geometry(data):
             ys = [p[1] for p in pts]
             width = max(xs) - min(xs)
             height = max(ys) - min(ys)
-            area2 = sum(pts[i][0] * pts[(i + 1) % len(pts)][1]
-                        - pts[(i + 1) % len(pts)][0] * pts[i][1]
-                        for i in range(len(pts)))
+            # 平移到包围盒原点再算面积/自交：坐标带大
+            # 偏移（1e12/1e14）时鞋带公式灾难性抵消，
+            # 曾把 100x50 矩形面积算成 2.2e12 或误判
+            # 退化（v0.78）
+            min_x, min_y = min(xs), min(ys)
+            local = _compress_collinear(
+                [(x - min_x, y - min_y) for x, y in pts])
+            area2 = sum(local[i][0]
+                        * local[(i + 1) % len(local)][1]
+                        - local[(i + 1) % len(local)][0]
+                        * local[i][1]
+                        for i in range(len(local)))
             if width <= 0 or height <= 0:
                 reasons.append("degenerate_outline")
             elif width > _MAX_DIM_MM or height > _MAX_DIM_MM:
@@ -327,7 +418,7 @@ def candidate_from_geometry(data):
             else:
                 # 自交先于面积退化判定：对称蝴蝶形面积为 0，
                 # 报自交比报退化更准确（两者都恒 unknown）
-                intersects = _self_intersects(pts)
+                intersects = _self_intersects(local)
                 if intersects is None:
                     reasons.append(
                         "self_intersection_budget_exceeded")
@@ -346,16 +437,24 @@ def candidate_from_geometry(data):
                         area_mm2 = round(abs(area2) / 2, 6)
                         perimeter_mm = round(sum(
                             math.hypot(
-                                pts[(i + 1) % len(pts)][0]
-                                - pts[i][0],
-                                pts[(i + 1) % len(pts)][1]
-                                - pts[i][1])
-                            for i in range(len(pts))), 6)
-                        bbox = {"min_x_mm": round(min(xs), 6),
+                                local[(i + 1) % len(local)][0]
+                                - local[i][0],
+                                local[(i + 1) % len(local)][1]
+                                - local[i][1])
+                            for i in range(len(local))), 6)
+                        if area_mm2 <= 0 or perimeter_mm <= 0:
+                            # 亚微米板面积四舍五入成 0.0
+                            # 不报自洽复核不过的候选
+                            reasons.append("outline_out_of_range")
+                            width_mm = height_mm = None
+                            area_mm2 = perimeter_mm = None
+                        if width_mm is not None:
+                            bbox = {
+                                "min_x_mm": round(min(xs), 6),
                                 "min_y_mm": round(min(ys), 6),
                                 "max_x_mm": round(max(xs), 6),
                                 "max_y_mm": round(max(ys), 6)}
-                        point_count = len(pts)
+                            point_count = len(pts)
     status = "candidate" if width_mm is not None else "unknown"
     if status != "candidate":
         width_mm = height_mm = area_mm2 = perimeter_mm = None
@@ -407,8 +506,16 @@ def _validated_candidate(candidate):
         return None
     perimeter = _safe_num(candidate.get("perimeter_mm"))
     diag = math.hypot(width, height)
-    if perimeter is None or perimeter <= 0 \
+    # 周长下界：闭合多边形 x/y 总变差各 >=2宽/2高，
+    # 周长 >= sqrt(2)*(宽+高)；伪造 0.001mm 周长曾
+    # 复核通过静默放行（v0.78）。三角形面积 <= 包围
+    # 盒一半，同理设界。
+    if perimeter is None \
+            or perimeter < math.sqrt(2) * (width + height) \
+            * (1 - 1e-6) - 1e-6 \
             or perimeter > count * diag:
+        return None
+    if count == 3 and area > width * height / 2 * (1 + 1e-6):
         return None
     bbox = candidate.get("bbox")
     if not isinstance(bbox, dict):

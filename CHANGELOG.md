@@ -6,6 +6,31 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.78（2026-12-30）
+
+- 对抗硬化第七轮：专打 v0.77 board_outline、组合
+  检查组+券、性能大输入，只修真实复现
+  （合成探针逐项实证，非真实工程证据）
+- 板框候选：大偏移坐标鞋带公式抵消（面积 2.2e12/
+  误判退化）改平移原点计算；全角键归一，冲突不
+  再被静默忽略；has_arc 真值字符串/1 恒灰；
+  亚微米面积四舍五入 0.0 不报候选；伪造候选
+  周长下界 sqrt(2)*(宽+高)、三角形面积上界
+  包围盒一半
+- 性能：共线细分点压缩后自交审查（2 万点细分
+  矩形曾超预算降灰 2.9s，现正常候选）；点数
+  超 100 万灰灯不逐点解析
+- 组合参数：CLI --coupon-expiry 无 --coupon、
+  --coupons 与输入/券/检查组并传明确报错退出 2；
+  MCP 未知顶层键、coupon_expiry 无 coupon、
+  board+path 同传 isError；MCP coupon_expiry
+  入 schema 并真正生效，与板内到期日冲突灰灯
+  不覆盖（CLI 同改双字段口径）
+- 新增 tests/test_adversarial_v078.py 9 例
+  （合成样本）；版本同步 0.78.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），dist pyz+sha256 重建；全套 629 测试
+
 ## v0.77（2026-12-30）
 
 - 板框尺寸几何候选防御：`board_outline.candidate_from_geometry`

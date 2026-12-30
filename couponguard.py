@@ -97,7 +97,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.77.0"
+__version__ = "0.78.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1100,6 +1100,20 @@ def main(argv=None):
     args.mode = _norm_text(args.mode).strip().lower()
     if args.mode not in ("smt_econ", "pcb_only"):
         ap.error("--mode 非法（可选 smt_econ/pcb_only）")
+    # v0.78：组合参数不静默忽略——--coupon-expiry 无
+    # --coupon 曾被吞（用户以为查了到期其实没查）；
+    # --coupons 与输入/券/检查组并传曾只列目录退出 0，
+    # 脚本会把目录当检查通过。明确报错退出码 2。
+    if args.coupon_expiry and not args.coupon:
+        print("--coupon-expiry 需与 --coupon 一起用"
+              "（单独传不会做到期判定）", file=sys.stderr)
+        return 2
+    if args.coupons and (args.input or args.coupon
+                         or args.checks.strip()):
+        print("--coupons 只列券种目录，不能与输入文件/"
+              "--coupon/--checks 并传（要检查请去掉 --coupons）",
+              file=sys.stderr)
+        return 2
     if args.coupons:
         try:
             import coupons as _coupons
@@ -1296,7 +1310,7 @@ def main(argv=None):
         try:
             _board = dict(board) if isinstance(board, dict) else {}
             if args.coupon_expiry:
-                _board["expiry_date"] = args.coupon_expiry
+                _board["coupon_expiry_date"] = args.coupon_expiry
             results.append(_coupons.match_coupon(
                 _board, coupon_type, findings=results))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿

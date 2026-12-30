@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.77.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.78.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -98,6 +98,11 @@ _TOOLS = [
                                           "中文名/别名（如 沉金券）；"
                                           "与 CLI --coupon 同口径，"
                                           "不认识的券种 isError"},
+                "coupon_expiry": {"type": "string",
+                                  "description": "所选券到期日 YYYY-MM-DD"
+                                                 "（须与 coupon 一起传，"
+                                                 "与 CLI --coupon-expiry"
+                                                 " 同口径）"},
                 "solder_mask": {"type": "string",
                                 "enum": _MASK_ENUM,
                                 "description": "下单阻焊颜色（下单选项，不在工程文件里）"},
@@ -299,6 +304,23 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     # 券种（v0.29，与 CLI --coupon 同口径）：id/中文名/别名解析，
     # 不认识的券种明确报错（CLI 退出码 2，MCP isError），不静默
     # 忽略假绿；未传 coupon 则不做券种匹配，coupon_type 为 None。
+    # v0.78：顶层未知键明确报错（拼错 checks/coupon
+    # 曾静默忽略=假绿，与 order_params 未知键同纪律）；
+    # coupon_expiry 无 coupon 同样不静默吞。
+    _known = {"board", "path", "mode", "checks", "bill",
+              "coupon", "coupon_expiry", "order_params",
+              *_ORDER_FIELDS}
+    _unknown = [k for k in args if k not in _known]
+    if _unknown:
+        return _tool_text(
+            f"check_board 有未知参数 {_safe_repr(_unknown)}"
+            f"（可用：{', '.join(sorted(_known))}），"
+            "拒绝静默忽略", is_error=True)
+    if args.get("coupon_expiry") is not None \
+            and args.get("coupon") is None:
+        return _tool_text(
+            "coupon_expiry 需与 coupon 一起传"
+            "（单独传不会做到期判定）", is_error=True)
     coupon_type = None
     if args.get("coupon") is not None:
         try:
@@ -314,6 +336,11 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                 f"（可选 {', '.join(_coupons.coupon_ids())}，"
                 "中文名/别名亦可）", is_error=True)
     board, ir = None, None
+    if isinstance(args.get("board"), dict) \
+            and isinstance(args.get("path"), str) and args["path"]:
+        return _tool_text(
+            "board 与 path 二选一（同时传曾静默只用 board，"
+            "path 被忽略）", is_error=True)
     if isinstance(args.get("board"), dict):
         board = args["board"]
     elif isinstance(args.get("path"), str) and args["path"]:
@@ -409,8 +436,11 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         # 适用/不适用/待确认，finding 并入报告与费用清单
         # （红=此券不适用，SMT 券借 SMT-* 红线判定）。
         try:
+            _board = dict(board)
+            if args.get("coupon_expiry") is not None:
+                _board["coupon_expiry_date"] = args["coupon_expiry"]
             findings.append(_coupons.match_coupon(
-                board, coupon_type, findings=findings))
+                _board, coupon_type, findings=findings))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
             findings.append({
                 "level": "unknown", "rule_id": "COUPON-MATCH-ERR",
