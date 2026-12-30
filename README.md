@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（707 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚候选防御与多轮对抗硬化）：
+全套自动化测试（719 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量候选防御与多轮对抗硬化）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 707 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 719 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -537,12 +537,36 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.86 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.87 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.87（下单数量候选防御）
+
+属性/订单记录新增下单数量**候选**层
+（`quantity.py` `candidate_from_geometry`）：只有显式
+声明 `source_complete=True`、至少一条记录明确自认
+下单数量（属性键 `order_quantity`/下单数量/片数、
+记录名含 order quantity/下单数量、ATTR 数组
+key/value）并给出可识别正整数、且全部来源一致才给
+候选；`5`/`5片`/`5 pcs` 全角归一。完整性不明、无
+明确下单数量来源（元件/库存等通用 `quantity`/`count`
+不冒充）、数值未知/否定式/荒谬（0/负数/小数/区间/
+约数/超大整数）、多来源冲突、模板/禁用/隐藏等矛盾
+标记一律 `unknown` 灰灯不给数值、不挑子集。候选恒
+`candidate_only=True`、`feeds_coupon=False`，**永不直接
+喂券判定**（不产生红灯/废券结论，券只按声明
+`quantity`）：与声明冲突报黄灯提示核对、一致不另报、
+无声明报灰灯；伪造候选自洽复核不过灰灯，双来源
+（预计算+来源现算）不一致灰灯。JSON 板参可带
+`quantity_geometry` 或预计算 `quantity_candidate`；
+解析器 IR 附候选旁证但不进判定输入。下单数量属性键
+未逐字段定版，**待 dot 真机样本**，不宣称真实下单
+数量检出率。新增 12 测试（合成样本），全套 719
+测试，MCP 0.87.0。
 
 ## v0.86（对抗硬化第十一轮：板厚候选 + 组合入口）
 

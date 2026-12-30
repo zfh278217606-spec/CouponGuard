@@ -125,6 +125,11 @@ v0.85：板厚候选防御（board_thickness.py）：从层叠/
 v0.86：对抗硬化第十一轮。板厚候选待定/未知类否定身份/
 矛盾语义键变体/否定记录并存被藏/层叠已删除模板层求和
 灰灯；嵌套层叠字段计入总预算，组合检查组+券回归断言。
+v0.87：下单数量候选防御（quantity.py）：从属性/订单
+记录防御提取下单数量候选，正整数片数归一，仅显式完整
+来源 + 明确下单数量证据 + 多来源一致时给数值，冲突/
+荒谬/不明恒 unknown 灰灯；候选只作旁证永不喂券判定，
+与声明 quantity 冲突报黄灯，待 dot 真机定版。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -132,7 +137,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.86.0"
+__version__ = "0.87.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -875,6 +880,66 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "detail": "板厚候选模块不可用/异常，"
                           "候选待确认，不喂券判定",
                 "advice": "声明 board_thickness_mm 后复检",
+                "coupon_impact": "unknown"}
+        if finding is not None:
+            add(finding["level"], finding["rule_id"],
+                finding["item"], finding["detail"],
+                finding["advice"], finding["coupon_impact"])
+
+    if "quantity_candidate" in board \
+            or "quantity_geometry" in board:
+        # v0.87：下单数量候选只作旁证——unknown/无声明
+        # 灰灯、与声明 quantity 冲突黄灯、一致不另报；
+        # 候选永不产生红灯、不喂券判定（券/样板限量
+        # 只按显式声明的 quantity/pieces）。
+        try:
+            import quantity as _qty_mod
+            has_candidate = "quantity_candidate" in board
+            has_geometry = "quantity_geometry" in board
+            candidate = board.get("quantity_candidate")
+            declared = board.get("quantity") \
+                if "quantity" in board \
+                else board.get("pieces")
+            if has_candidate and has_geometry:
+                # 双来源并存不静默取预计算候选藏冲突
+                computed = _qty_mod.candidate_from_geometry(
+                    board.get("quantity_geometry"))
+
+                def _key(c):
+                    if not isinstance(c, dict) \
+                            or c.get("status") != "candidate":
+                        return None
+                    return (c.get("quantity"),
+                            c.get("source_count"))
+                if _key(candidate) is None \
+                        or _key(candidate) != _key(computed):
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "BRD-QUANTITY-CANDIDATE",
+                        "item": "下单数量候选",
+                        "detail": "预计算候选与来源现算候选"
+                                  "不一致/待确认，双来源冲突"
+                                  "待核对，候选不喂券判定",
+                        "advice": "只保留一处候选来源后复检",
+                        "coupon_impact": "unknown"}
+                else:
+                    finding = _qty_mod.candidate_finding(
+                        candidate, declared)
+            else:
+                if not has_candidate:
+                    candidate = \
+                        _qty_mod.candidate_from_geometry(
+                            board.get("quantity_geometry"))
+                finding = _qty_mod.candidate_finding(
+                    candidate, declared)
+        except Exception:
+            finding = {
+                "level": "unknown",
+                "rule_id": "BRD-QUANTITY-CANDIDATE",
+                "item": "下单数量候选",
+                "detail": "下单数量候选模块不可用/异常，"
+                          "候选待确认，不喂券判定",
+                "advice": "声明 quantity 后复检",
                 "coupon_impact": "unknown"}
         if finding is not None:
             add(finding["level"], finding["rule_id"],

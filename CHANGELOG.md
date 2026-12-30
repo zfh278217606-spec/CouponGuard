@@ -6,6 +6,33 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.87（2026-12-30）
+
+- 下单数量候选防御：新增 `quantity.py`，
+  `candidate_from_geometry` 从属性/订单记录防御提取
+  下单数量候选，仅显式 source_complete=True + 明确
+  下单数量证据（order_quantity/下单数量/片数键、
+  order quantity/下单数量记录名、ATTR 数组
+  key/value）+ 多来源一致才给正整数；5/5片/5 pcs
+  全角归一
+- 完整性不明、无明确来源（元件/库存通用
+  quantity/count 不冒充）、未知/否定式/荒谬数值
+  （0/负数/小数/区间/约数/超大整数）、多来源冲突、
+  模板/禁用/隐藏等矛盾标记一律 unknown 灰灯不给
+  数值、不挑子集；字段总预算超限灰灯
+- 候选恒 candidate_only=True、feeds_coupon=False，
+  永不喂券判定（券只按声明 quantity）：与声明冲突
+  黄灯、一致不另报、无声明灰灯；伪造候选自洽复核、
+  双来源不一致灰灯。JSON 板参 quantity_geometry /
+  quantity_candidate 接入 check，解析器 IR 附候选
+  旁证不进判定输入。下单数量属性键未逐字段定版，
+  待 dot 真机样本，不宣称真实检出率
+- 新增 tests/test_quantity_v087.py 12 例
+  （合成样本）；版本同步 0.87.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），README 测试数同步 719，dist
+  pyz+sha256 重建；全套 719 测试
+
 ## v0.86（2026-12-30）
 
 - 对抗硬化第十一轮（只修真实复现）：板厚候选待定/
