@@ -537,12 +537,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.64 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.65 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.65（真实样本 Benchmark 骨架：登记/校验/指标）
+
+新增 `benchmark/real_samples.py`：真实样本登记表结构
+（样本名/来源/来源类别/脱敏状态/预登记标注问题清单/
+预期最严重灯色）、登记校验（缺标注、标注条目缺
+rule_id/预期灯色、未脱敏一律拒绝计入指标，不静默当
+干净样本）、真实指标计算（Recall/Precision/GRAY 占比/
+解析成功率/最严重灯色一致率，附分母与 Wilson 95%CI，
+严格口径 GRAY 不算检出），与合成变异指标严格隔离、
+分开呈现，禁止合并。脚本入口
+`python3 -m benchmark.real_samples`（可 `--registry`
+读登记表 JSON、`--out-md` 写 Markdown 登记表+指标、
+`--json` 输出指标）。**真实样本尚未接入**（待 dot
+复跑与副屏底板工程），登记表为空，当前如实输出
+「真实样本 0，指标未建立」，不预填、不编造真实
+检出率。新增 10 测试，全套 489 测试，MCP 0.65.0。
 
 ## v0.64（官方 CLI 只读桥接骨架：--official-cli）
 

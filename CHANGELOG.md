@@ -6,6 +6,27 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.65（2026-12-30）
+
+- 真实样本 Benchmark 骨架：新增 benchmark/real_samples.py
+  ——登记表结构（样本名/来源/来源类别/脱敏状态/预登记
+  标注问题清单/预期最严重灯色，口径见
+  docs/REAL_BENCHMARK.md）、登记校验（缺标注、标注条目
+  缺 rule_id/预期灯色/说明、空标注未注明无已知问题、
+  未脱敏 pending、sample_id 重复一律拒绝计入指标）、
+  真实指标计算（Recall/Precision/GRAY 占比/解析成功率/
+  最严重灯色一致率，附分母与 Wilson 95%CI，严格口径
+  GRAY 不算检出，未运行样本不计分）；与合成变异指标
+  严格隔离、分开呈现，禁止合并成总检出率
+- 脚本入口 python3 -m benchmark.real_samples：--registry
+  读登记表 JSON、--out-md 生成 Markdown 登记表+指标表、
+  --json 输出指标；真实样本尚未接入（待 dot 复跑与
+  副屏底板工程），登记表为空，如实输出「真实样本 0，
+  指标未建立」，比例分母为 0 报无样本，不编造数字
+- 新增 tests/test_real_benchmark_v065.py（10 例），
+  全套 489 测试通过；MCP 0.65.0；
+  dist/couponguard.pyz + sha256 重建
+
 ## v0.64（2026-12-30）
 
 - 官方 CLI 只读桥接骨架：新增 cli_bridge.py 与 CLI

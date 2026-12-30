@@ -84,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.64.0"
+__version__ = "0.65.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
