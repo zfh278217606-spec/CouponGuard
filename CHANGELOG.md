@@ -6,6 +6,29 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.84（2026-12-30）
+
+- 对抗硬化第十轮（只修真实复现）：表面处理候选
+  否定式身份变体（没有表面处理/表面处理不存在/
+  SurfaceFinishNone/Free/Off、AntiSurfaceFinish 等）
+  曾冒充给候选，现灰灯（无铅不误伤）；矛盾语义键
+  变体（has_surface_finish/finish_exists=False、
+  finish_disabled/no_surface_finish/deprecated/
+  inactive=True，顶层 deprecated/cancelled/void 等）
+  曾照常给候选，现灰灯
+- 身份同时自认丝印/阻焊与表面处理带明确
+  surface_finish 键曾绕过矛盾检查，现灰灯；明确
+  处理旁无 key 归属 value 已知异值曾藏冲突，现
+  冲突灰灯（key=color 的 value 不算证据）
+- 组合检查组+券合法组合可用、形态畸形明确
+  isError；字段总预算超限灰灯快速返回、万级
+  正常记录候选不变（回归断言）
+- 新增 tests/test_adversarial_v084.py 8 例
+  （合成样本）；版本同步 0.84.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），README 测试数同步 687，dist
+  pyz+sha256 重建；全套 687 测试
+
 ## v0.83（2026-12-30）
 
 - 表面处理候选防御：新增 `surface_finish.py`，

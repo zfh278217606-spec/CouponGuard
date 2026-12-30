@@ -113,6 +113,9 @@ v0.83：表面处理候选防御（surface_finish.py）：从属性/
 给出，冲突/否定/不明恒 unknown 灰灯；候选只作旁证
 永不喂券判定，与声明 surface_finish 冲突报黄灯，
 待 dot 真机定版。README 全套测试数自查修正。
+v0.84：对抗硬化第十轮。表面处理候选否定式身份变体/
+矛盾语义键变体/丝印身份带明确键冒充/explicit+value
+冲突被藏灰灯；组合检查组+券与性能设界回归断言。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -120,7 +123,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.83.0"
+__version__ = "0.84.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

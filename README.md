@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（679 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理候选防御与多轮对抗硬化）：
+全套自动化测试（687 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理候选防御与多轮对抗硬化）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 679 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 687 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -537,12 +537,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.83 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.84 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.84（对抗硬化第十轮：表面处理候选 + 组合入口）
+
+换一批边界专打 v0.83 表面处理候选、组合检查组+券与
+性能大输入，只修真实复现：否定式身份变体（没有表面
+处理/表面处理不存在/SurfaceFinishNone/Free/Off、
+AntiSurfaceFinish 等含表面处理子串）曾冒充表面处理
+给候选，现身份否定一律灰灯（无铅是处理选项不误伤）；
+矛盾语义键变体（has_surface_finish/finish_exists=False、
+finish_disabled/no_surface_finish/deprecated/inactive
+=True，顶层 deprecated/cancelled/void 等）曾照常给
+候选，现灰灯，非矛盾方向不误伤；身份同时自认丝印/
+阻焊与表面处理、带明确 `surface_finish` 键曾绕过
+矛盾检查，现灰灯（仅丝印名挂表面处理属性不误伤）；
+明确处理旁无 key 归属的 `value` 已知异值曾被静默
+忽略藏冲突，现冲突灰灯（value 带 key=color 归属
+不算表面处理证据）。组合检查组+券合法组合仍可用、
+形态畸形（checks 非数组、coupon 非字符串/未知券）
+明确 isError 不静默忽略；字段总预算超限灰灯快速
+返回、万级正常记录候选不变。新增 8 测试（合成
+样本），全套 687 测试，MCP 0.84.0。
 
 ## v0.83（表面处理候选防御 + README 自查修正）
 

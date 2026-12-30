@@ -55,15 +55,26 @@ _VALUE_KEYS = ("value", "attr_value", "val")
 _TEMPLATE_KEYS = ("template", "is_template", "placeholder",
                   "is_placeholder")
 _TRUE_IS_BAD_KEYS = ("disabled", "hidden", "removed",
-                     "deleted")
+                     "deleted", "finish_disabled",
+                     "surface_finish_disabled",
+                     "finish_removed",
+                     "surface_finish_removed",
+                     "no_surface_finish", "without_finish",
+                     "finish_none", "deprecated",
+                     "obsolete", "archived", "inactive")
 _FALSE_IS_BAD_KEYS = ("visible", "present", "exists",
                       "active", "enabled", "use",
                       "is_surface_finish", "is_finish",
                       "finish_present",
-                      "surface_finish_present")
+                      "surface_finish_present",
+                      "has_surface_finish", "finish_exists",
+                      "surface_finish_exists")
 _TOP_BAD_KEYS = ("template", "is_template", "placeholder",
                  "is_placeholder", "incomplete", "partial",
-                 "disabled", "hidden", "removed", "deleted")
+                 "disabled", "hidden", "removed", "deleted",
+                 "deprecated", "obsolete", "archived",
+                 "inactive", "cancelled", "canceled",
+                 "void", "invalid")
 
 # 归一别名 -> 规范处理。有铅/无铅/泛称喷锡是不同下单
 # 选项，不合并；镀金（电金）与沉金也不合并。
@@ -194,12 +205,22 @@ def _identity_negated(text):
                        and "表面处理" not in compact
                        and "表面工艺" not in compact):
         return False
-    if any(m in compact for m in ("removed", "deleted",
-                                  "删除", "已删", "非",
-                                  "无表面处理")):
+    # 无铅是处理选项不是否定，先剔除再查「无」
+    zh = compact.replace("无铅", "")
+    if any(m in zh for m in ("removed", "deleted", "none",
+                             "absent", "disabled",
+                             "cancelled", "canceled",
+                             "invalid", "deprecated",
+                             "删除", "已删", "非", "没有",
+                             "不存在", "取消", "未做",
+                             "未定", "无")):
         return True
-    return compact.startswith(("not", "non", "no", "never",
-                               "without"))
+    if compact.startswith(("not", "non", "no", "never",
+                           "without", "anti", "former")):
+        return True
+    # SurfaceFinishFree/Off/NA 等后缀否定（v0.84 探针）
+    return bool(re.search(
+        r"surfacefinish(free|off|na)$", compact))
 
 
 def _is_finish_identity(text):
@@ -278,13 +299,14 @@ def _entry_finishes(entry, reasons):
     if any(_identity_negated(v) for v in identity_texts):
         reasons.append("contradictory_finish_fields")
         return None
-    if is_finish_record and not has_finish_key and any(
+    if is_finish_record and any(
             marker in (_compact(v) or "")
             for v in identity_texts
             for marker in ("silk", "丝印", "soldermask",
                            "阻焊")):
-        # 身份同时自认丝印/阻焊与表面处理、靠通用
-        # finish 给值：丝印/阻焊记录不能冒充表面处理
+        # 身份同时自认丝印/阻焊与表面处理（带明确
+        # surface_finish 键也不例外，v0.84 探针）：
+        # 丝印/阻焊记录不能冒充表面处理
         reasons.append("contradictory_finish_fields")
         return None
 
@@ -330,11 +352,16 @@ def _entry_finishes(entry, reasons):
             reasons.append("surface_finish_missing")
             return None
         raw_vals.extend(extra)
-    elif has_generic:
-        # 已有明确处理时，通用 finish 已知异值曾被
-        # 静默忽略藏冲突（v0.82 通用色同类）；未知
-        # 展示值不作证据不误报
-        known = {normalize_finish(v) for v in generic_vals}
+    elif has_generic or (has_value and not has_key):
+        # 已有明确处理时，通用 finish / 无 key 归属的
+        # value 已知异值曾被静默忽略藏冲突（v0.82
+        # 通用色同类，value 为 v0.84 探针）；未知
+        # 展示值不作证据不误报。value 带 key 归属
+        # （如 key=color）时不算表面处理证据
+        side_vals = list(generic_vals)
+        if has_value and not has_key:
+            side_vals.extend(value_vals)
+        known = {normalize_finish(v) for v in side_vals}
         known.discard(None)
         explicit = {normalize_finish(v) for v in raw_vals}
         explicit.discard(None)
