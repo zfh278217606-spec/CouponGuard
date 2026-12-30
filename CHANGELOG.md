@@ -6,6 +6,27 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.66（2026-12-30）
+
+- 对抗硬化第二轮（组合条件/顺序依赖/重复输入/HTML
+  注入/退出码聚合/MCP 畸形参数/性能大输入）：修
+  5 处真实复现假绿——表面处理中文「沉金/化金」漏报
+  沉金工艺费（couponguard.py 别名判定、coupons.py
+  `_finish` 补化金）；元件型号只写 `type` 字段时
+  power/erc 身份文本识别不到（LDO/I2C「未检出」绿，
+  补 type）；嘉立创 OSP/沉金券负片数/0 片/非整数/
+  bool 片数、负板框、非法层数绿灯适用（补参数门禁，
+  与捷配路径同口径）；`check(mode=写错)` 静默跳过
+  经济型 SMT 检查（现 INPUT-ERR 灰灯）；同一 I2C
+  元件重复行与自己报同址冲突（条目去重，不同位号
+  同址仍报）
+- 新增 tests/test_adversarial_v066.py 9 例（含 HTML
+  注入转义、退出码 1/3 聚合、MCP 畸形参数拒绝、
+  2 万元件/2 千 ESP32 性能不超时回归断言）
+- 版本同步 0.66.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），dist pyz+sha256 重建；
+  全套 498 测试
+
 ## v0.65（2026-12-30）
 
 - 真实样本 Benchmark 骨架：新增 benchmark/real_samples.py

@@ -84,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.65.0"
+__version__ = "0.66.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -455,6 +455,15 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     rule_map = ruleset["rules"]
     conflicts = ruleset.get("conflicts") or {}
     out = []
+    if mode not in ("smt_econ", "pcb_only"):
+        # v0.66 对抗：mode 写错曾静默跳过 SMT 检查全绿
+        out.append({"level": "unknown", "rule_id": "INPUT-ERR",
+                    "item": "检查模式",
+                    "detail": f"mode={mode!r} 不认识（可选 smt_econ/"
+                              "pcb_only），经济型 SMT 检查未执行，"
+                              "结论待确认",
+                    "advice": "改对 mode 后复检",
+                    "coupon_impact": "unknown"})
 
     def add(level, rule_id, item, detail, advice="", impact="none"):
         out.append({"level": level, "rule_id": rule_id, "item": item,
@@ -546,7 +555,10 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 "规则阈值类型非法，表面处理费用待确认",
                 "修复 rules.toml 后复检", "unknown")
-        elif finish and finish == enig:
+        elif finish and (finish == enig
+                         or finish_raw.strip() in ("沉金", "化金")):
+            # v0.66 对抗：沉金/化金是 ENIG 中文名，曾只认英文
+            # 漏报工艺费假绿
             add(r["severity"], "PCB-ENIG-FEE", r["title"],
                 _fmt(r["message_zh"],
                      "沉金券不覆盖沉金工艺费，需自付（随面积/层数浮动，以当期下单页为准）",

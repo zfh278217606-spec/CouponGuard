@@ -55,6 +55,7 @@ def _comp_name(c):
 def _comp_part(c):
     attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
     parts = [c.get("device_name"), c.get("part"), c.get("mpn"), c.get("name"),
+             c.get("type"),
              attrs.get("DeviceName"), attrs.get("Name"), attrs.get("MPN"),
              attrs.get("Value")]
     return " ".join(str(p) for p in parts if p).upper()
@@ -158,6 +159,15 @@ def check_i2c_address(ir):
                          "（须 0x00-0x7F），地址冲突待确认",
                          "核对地址写法后复检")]
     entries = _i2c_entries(ir)
+    # v0.66 对抗：同一元件重复行曾与自己报同址冲突；
+    # 位号唯一，完全相同的条目只算一个
+    seen, deduped = set(), []
+    for e in entries:
+        key = (e[0], e[1], frozenset(e[2]), e[3], e[4])
+        if key not in seen:
+            seen.add(key)
+            deduped.append(e)
+    entries = deduped
     if len(entries) > 2000:
         return [_finding("unknown", rid, item,
                          f"I2C 器件 {len(entries)} 个超过检查上限，待确认",
@@ -530,7 +540,7 @@ def _comp_text(c):
     attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
     parts = [c.get("designator"), c.get("device_name"), c.get("part"),
              c.get("mpn"), c.get("name"), c.get("footprint"),
-             c.get("package")]
+             c.get("package"), c.get("type")]
     parts += list(attrs.values())
     return " ".join(str(x) for x in parts if x).upper()
 

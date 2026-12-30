@@ -537,12 +537,24 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.65 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.66 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.66（对抗硬化第二轮：组合/顺序/重复/注入）
+
+自构造边界输入猎杀假绿，修 5 处真实复现：表面处理
+写中文「沉金/化金」曾漏报沉金工艺费假绿（只认英文
+ENIG）；元件型号只写在 `type` 字段时 LDO/I2C 识别
+不到报「未检出」绿；嘉立创 OSP/沉金券负片数/0 片/
+非整数片数、负板框曾绿灯适用；`check(mode=写错)`
+曾静默跳过经济型 SMT 检查全绿（现灰灯 INPUT-ERR）；
+同一 I2C 元件重复行曾与自己报同址冲突。另加 HTML
+注入转义、退出码聚合、MCP 畸形参数、大输入性能
+回归断言。新增 9 测试，全套 498 测试，MCP 0.66.0。
 
 ## v0.65（真实样本 Benchmark 骨架：登记/校验/指标）
 

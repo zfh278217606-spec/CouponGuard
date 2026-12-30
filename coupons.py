@@ -324,7 +324,7 @@ def _finish(board):
     if not isinstance(v, str) or not v.strip():
         return None
     v = v.strip().upper()
-    if v in ("ENIG", "沉金"):
+    if v in ("ENIG", "沉金", "化金"):
         return "ENIG"
     if v in ("OSP",):
         return "OSP"
@@ -392,6 +392,23 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             "缩小板框到 100x100mm 内，或换捷配/通用券/接受付费",
             "voucher_void")
     qty = _num(board, "quantity", "pieces")
+    # v0.66 对抗：负片数/0 片/非整数片数、负板框曾假绿适用
+    # （捷配路径 v0.39 已有此门禁，嘉立创路径漏了）
+    invalid = []
+    if qty is not None and (qty <= 0 or qty != int(qty)):
+        invalid.append("片数非法")
+    if qty is None and ("quantity" in board or "pieces" in board):
+        invalid.append("片数非法")  # bool/字符串等非数值
+    if (width is not None and width <= 0) \
+            or (height is not None and height <= 0):
+        invalid.append("板框尺寸非法")
+    if layers is not None and (layers <= 0 or layers != int(layers)):
+        invalid.append("层数非法")
+    if invalid:
+        return _finding(
+            coupon, "unknown",
+            f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
+            "修正参数后复检", "unknown")
     if qty is not None and layers is not None:
         sample_cap = 20 if layers <= 2 else 10
         if qty > sample_cap:

@@ -340,7 +340,7 @@ def _comp_text(c):
     attrs = c.get("attributes") if isinstance(c.get("attributes"), dict) else {}
     parts = [c.get("designator"), c.get("device_name"), c.get("part"),
              c.get("mpn"), c.get("name"), c.get("footprint"),
-             c.get("package"), c.get("value")]
+             c.get("package"), c.get("value"), c.get("type")]
     parts += list(attrs.values())
     return " ".join(str(x) for x in parts if x).upper()
 
