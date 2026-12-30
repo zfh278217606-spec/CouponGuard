@@ -65,7 +65,8 @@ def test_pad_net_same_pin_distinct_pad_ids_kept(tmp_path):
 def _pad(number, net, hole):
     return ["PAD", f"id-{number}", 0, net, 12, number,
             236.2205, 236.2205, 0, hole,
-            ["ELLIPSE", 125.9843, 125.9843], []]
+            ["ELLIPSE", 125.9843, 125.9843], [],
+            0, 0, 0, 0, 0]
 
 
 def test_npth_purpose_not_assumed():
@@ -86,7 +87,8 @@ def test_npth_purpose_not_assumed():
     # 矛盾行：layer12 带 net 且无孔型，不认 NPTH/安装孔
     bad = eprj3_parser._parse_point_record(_pad("X1", "GND", None), set())
     assert bad["npth"] is False and bad["mounting_hole"] is False
-    assert bad["plated"] is None
+    assert bad["plated"] is False  # v0.55: f15 定版
+    assert bad["hole_present"] is False
 
 
 def test_arc_only_traces_gray_not_green(tmp_path):
