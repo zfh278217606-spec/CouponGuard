@@ -292,6 +292,45 @@ python3 dist/couponguard.pyz --demo    # 内嵌绿/黄/红/灰四合成样本
 python3 dist/couponguard.pyz project.epro --checks erc,power
 ```
 
+## 一键安装（v0.63）
+
+不想克隆仓库的兄弟，一条命令装单文件版（前提：本机已有
+Python 3.11+，脚本只检查、不代装；零第三方依赖）：
+
+```powershell
+# Windows PowerShell（普通窗口即可，不需要管理员）
+irm https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install.ps1 | iex
+```
+
+```bash
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install.sh | sh
+```
+
+脚本做什么、边界在哪，说清楚再装：
+
+- 从 GitHub raw 下载单文件 `couponguard.pyz` 到用户目录
+  （Windows `%LOCALAPPDATA%\CouponGuard\`，macOS/Linux
+  `~/.local/share/couponguard/`），**不需要管理员权限**。
+- 同名 `.sha256` 校验文件可得时校验完整性，校验不过直接
+  放弃；拿不到校验文件会明说「本次未校验」，不假装验过。
+- 下载后先跑 `--demo` 四色灯自检，**自检通过才替换旧版**；
+  下载失败/校验失败/自检失败都中文报错并保留旧版，不会
+  装一半假装成功。发布包未就绪（404）时同样明确报错，
+  并给出克隆兜底命令。
+- 生成 `couponguard` 启动脚本；Windows 只把安装目录加入
+  **当前用户** PATH（不改系统 PATH，新窗口生效），
+  macOS/Linux 不改 shell 配置，`~/.local/bin` 不在 PATH
+  时会提示你自己加。
+- 装完验证：`couponguard --version` 应输出工具版本与规则
+  版本；查板子：`couponguard 你的工程.epro`。
+- 卸载：删掉安装目录与启动脚本（Windows 再从用户 PATH
+  移除该目录），不留别的东西。
+- 如实标注：`install.sh` 已在本地以 `file://` 全流程实测
+  （下载→校验→自检→启动脚本）；`install.ps1` 与之同构，
+  **尚未在真实 Windows 上实测**，装不上请开 Issue 附输出。
+  不放心管道执行脚本的，直接克隆仓库跑源码，功能完全一致。
+
 ## 测试案例
 
 | 案例 | 运行命令 | 预期结果 |
@@ -363,6 +402,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - **benchmark 口径**：`benchmark/` 的检出率是合成变异样本
   实测（缺陷按已知规则形态注入），只验证逻辑自洽，
   不宣称真实工程检出率；真实工程结果表为空表待填。
+
+## 维护承诺
+
+个人参赛项目，先说清能承诺什么、不能承诺什么：
+
+- **规则跟官网走**：券种/工艺规则以嘉立创、捷配官网当期
+  页面为准；发现官网改规则或自己核对错了，修正并在
+  CHANGELOG 写明来源与日期，不悄悄改判定。未核对的阈值/
+  价格继续灰灯待确认，**灰灯不假绿**这条不因赶进度破例。
+- **赛后继续维护**：比赛（2027-02-12 提交截止）结束后
+  仓库保留、继续修假绿与规则保鲜，因为作者自己每次打板
+  都要用；维护节奏与降级归档条件见
+  [docs/MAINTENANCE.md](docs/MAINTENANCE.md)。
+- **版本策略**：0.x 阶段小步快跑，每版挂真实证据（真机
+  回归/官网核对/对抗猎杀）才发；工具版本（`--version`）、
+  MCP serverInfo 版本、README/CHANGELOG 版本节三处同步；
+  规则版本单独以日期标注（`--version` 一并输出）。破坏性
+  变更（退出码语义、JSON 结构、灯色口径）在 CHANGELOG
+  明说，不静默变更。
+- **诚实边界**：个人项目无 SLA，不承诺响应时限、不承诺
+  检出所有问题、不替代官方 DRC 与下单审核；误报/漏报请
+  用 Issue 模板附 rule_id 与可核验对照证据，能复现就修，
+  修不了的在 EVIDENCE.md 如实标注状态。
 
 ## 文档
 
@@ -475,12 +537,25 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.62 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.63 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.63（一键上手：--version + 安装脚本 + 维护承诺）
+
+CLI 新增 `--version`（工具版本+规则版本）；新增
+`install.sh` / `install.ps1` 一键安装单文件 pyz 到用户
+目录（无管理员、sha256 可得时校验、--demo 自检通过才
+替换旧版、失败中文报错保留旧版）；构建同步产出
+`couponguard.pyz.sha256`；README 新增「一键安装」与
+「维护承诺」节。实测抓修一处：安装临时文件名不带 .pyz
+时内嵌 rules.toml 认不出、--demo 全灰——归档识别改认
+内容不认后缀。install.sh 本地 file:// 全流程实测通过，
+install.ps1 未在真实 Windows 实测（如实标注）。新增
+4 测试，全套 470 测试，MCP 0.63.0。
 
 ## v0.62（对抗硬化：畸形输入猎杀假绿）
 

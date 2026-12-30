@@ -6,6 +6,31 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.63（2026-12-30）
+
+- 一键上手：CLI 新增 `--version`（输出工具版本 0.63.0 +
+  规则版本）；新增 install.sh（macOS/Linux）与
+  install.ps1（Windows）——从 GitHub raw 下载单文件
+  dist/couponguard.pyz 到用户目录，无管理员权限
+  （Windows 只加当前用户 PATH、不改系统 PATH；
+  macOS/Linux 不改 shell 配置），同名 .sha256 校验文件
+  可得时校验完整性、拿不到明说未校验，--demo 四色灯
+  自检通过才替换旧版，下载/校验/自检失败中文报错并
+  保留旧版，生成 couponguard 启动脚本；Python 3.11+
+  前提只检查不代装
+- tools/build_zipapp.py 构建同步产出
+  couponguard.pyz.sha256 校验文件
+- 实测抓修：安装临时文件名不带 .pyz 后缀时，内嵌
+  rules.toml 靠后缀识别归档失败、--demo 全灰退出码 2；
+  _embedded_rules_bytes 改为认内容（zipfile.is_zipfile）
+  不认后缀，安装脚本临时文件亦带 .pyz 双保险
+- README 新增「一键安装」节（命令、边界、卸载、
+  install.ps1 未在真实 Windows 实测如实标注）与
+  「维护承诺」节（规则跟官网、赛后继续维护、版本
+  策略、个人项目无 SLA 诚实边界）
+- 新增 tests/test_install_v063.py（4 例），
+  全套 470 测试通过；MCP 0.63.0
+
 ## v0.62（2026-12-30）
 
 - 对抗硬化（自构造畸形/边界输入猎杀，只修真实复现）：

@@ -67,6 +67,10 @@ JSON 字段 diff_pairs/crystal/thermal/esd/test_points，
 v0.32：可选外壳配合/烧录接口检查（mech.py，
 --checks mech）：JSON 字段 enclosure/programming，
 缺失灰灯，阈值未核对 strict 灰灯只报实测。
+v0.63：一键上手。--version 输出工具版本+规则版本；
+install.sh / install.ps1 从 GitHub raw 下载单文件
+couponguard.pyz 到用户目录（无管理员权限，sha256
+校验文件可得时校验，--demo 自检通过才替换旧版）。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -74,6 +78,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
+__version__ = "0.63.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -216,10 +221,13 @@ def _embedded_rules_bytes():
     条目缺失返回 None，调用方照旧报规则缺失灰灯，不假绿。
     """
     here = Path(__file__)
+    import zipfile
     for parent in here.parents:
-        if parent.suffix.lower() in (".pyz", ".zip") and parent.is_file():
+        # v0.63：不认后缀只认内容——一键安装下载到临时文件名
+        # （不带 .pyz）时自检曾因认不出归档而全灰。普通目录
+        # 环境下 parents 全是目录、is_file() 为假，不会误触发。
+        if parent.is_file() and zipfile.is_zipfile(parent):
             try:
-                import zipfile
                 with zipfile.ZipFile(parent) as zf:
                     info = zf.getinfo("rules.toml")
                     if info.file_size > MAX_TOML_BYTES:
@@ -801,6 +809,10 @@ def ir_summary(ir: dict) -> str:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CouponGuard 免费打样工艺风险检查器")
+    ap.add_argument("--version", action="version",
+                    version=f"CouponGuard {__version__}"
+                            f"（规则 {RULE_VERSION}）",
+                    help="输出工具版本与规则版本后退出")
     ap.add_argument("input", nargs="?", default=None,
                     help="板子参数 JSON，或 .eprj3 工程目录 / .eprj3 索引 / .epcb2 / .esch2 / .epru / .epro 工程包")
     ap.add_argument("--coupons", action="store_true",
