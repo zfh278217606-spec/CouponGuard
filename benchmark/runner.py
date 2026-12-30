@@ -101,6 +101,7 @@ def enrich_positive(board):
                         "segments": [{"width_mm": 0.3},
                                      {"width_mm": 0.3}]}]
     board["pads"] = [{"x_mm": 0, "y_mm": 0}, {"x_mm": 15, "y_mm": 5}]
+    board["net_classes"] = []  # v0.57：已提取无网络类，基线全绿
     return board
 
 
