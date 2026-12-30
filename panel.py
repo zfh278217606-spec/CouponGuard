@@ -227,6 +227,9 @@ def _check_stamp(ir, state, panel, thresholds):
             reason=REASON_MISSING_STAMP)]
     diameters, pitches, counts, invalid = [], [], [], bad
     for entry in entries:
+        if entry.get("geometry_valid") is False:
+            invalid += 1
+            continue
         d = _pos(_first(entry, "diameter_mm", "hole_diameter_mm"))
         p = _pos(_first(entry, "pitch_mm", "spacing_mm"))
         c = _count(entry.get("count"))

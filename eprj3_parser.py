@@ -28,7 +28,11 @@
 诚实边界：只提取能确定的字段。COMPONENT/ATTR 位置由证据确认；
 PAD/LINE/VIA/POLY 真实数组布局已按 dot 证据定版（v0.45，
 index 见各 _parse_* 的 real-epro 分支），旧候选布局保留兼容；
-ARC/pins/VIA 层跨度等未定版部分不编造，布局不识别的记录
+ARC 数组布局、VIA ruleName+RULE blindVia 跨度、LAYER 旧数组
+启用状态（3=启用/0=禁用）已按 dot 2026-12-30 01:00 独立试件
+证据定版（v0.51）；native 具名记录 ARC/VIA 仍 0/n 不提取，
+LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
+分开报告。pins 完整性等未定版部分不编造，布局不识别的记录
 计数告警进灰灯。层数只给候选（实际用到的铜层代码），不冒充
 确定值；阻焊色/表面处理是下单选项、不在工程文件里。
 完整真实工程提取率仍待 dot 复跑验证。
@@ -53,9 +57,10 @@ EPRU_UNIT_MM = 0.0254
 EPRU_LAYER_NAMES = {1: "TopLayer", 2: "BottomLayer",
                     3: "TopSilkscreen", 7: "BoardOutline",
                     11: "MultiLayer",
-                    # 12 为 dot v0.45 实测 NPTH 机械孔所在层码，
-                    # 官方层名未核，不冒充官方命名。
-                    12: "NPTHLayer(dot实测)"}
+                    # 12 为 dot 2026-12-30 03:00 真机定版
+                    # EPCB_LayerId.MULTI（多层），不等于 NPTH：
+                    # 镀孔/非镀孔看 PAD 下标 15 plated 位。
+                    12: "MULTI(多层,dot实测)"}
 # 内层铜代码段与旧格式一致（15 起）；11 为 MultiLayer/板框
 # POLY，不计铜层下界。隐藏但启用的内层仍计（见 LAYER 处理）。
 EPRU_COPPER_LAYERS = {1, 2} | set(range(15, 47))
@@ -157,20 +162,29 @@ def _ticket_key(rec):
 def resolve_records(records):
     """最终一致性归约：同 id 按 ticket 大者胜，删除行移除该 id。
 
-    判优键是「文档 + 归一化 id」，type 不参与（官方规范）。DOCHEAD 等
-    无 id 记录各自保留。ticket 相同官方按 DOCHEAD client 字典序判优，
-    同一文件内 client 相同，这里退化为后写行胜。
+    判优键是「文档段 + 归一化 id」，type 不参与（官方规范）。
+    v0.53（dot 02:00）：同一文件可嵌入多个 DOCHEAD 文档段
+    （PCB/FOOTPRINT/DEVICE），FOOTPRINT 局部 PAD id 跨封装
+    复用（72×92 实测 110 个（封装,id）只有 59 个裸 id），
+    归约必须按 DOCHEAD 段隔离，否则局部 PAD 互相覆盖。
+    DOCHEAD 等无 id 记录各自保留。ticket 相同官方按
+    DOCHEAD client 字典序判优，同一文件内 client 相同，
+    这里退化为后写行胜。
     返回 (resolved_list, superseded_count, deleted_count)。
     """
     by_id, no_id = {}, []
     superseded = deleted = 0
+    segment = 0
     for rec in records:
+        if rec.get("type") == "DOCHEAD":
+            segment += 1
         rid = rec.get("id")
         if rid is None:
             if not rec["deleted"]:
                 no_id.append(rec)
             continue
-        key = json.dumps(rid, ensure_ascii=False, sort_keys=True)
+        key = (segment, json.dumps(rid, ensure_ascii=False,
+                                    sort_keys=True))
         cur = by_id.get(key)
         if cur is not None:
             superseded += 1
@@ -251,16 +265,18 @@ def parse_document(path, root=None):
             out[r["type"]] = out.get(r["type"], 0) + 1
         return dict(sorted(out.items()))
 
-    doc_type = title = None
+    doc_type = title = doc_uuid = None
     for r in resolved:
         if r["type"] == "DOCHEAD" and r["inner"]:
             doc_type = r["inner"].get("docType") or doc_type
+            doc_uuid = r["inner"].get("uuid") or doc_uuid
         if r["type"] == "META" and r["inner"]:
             title = r["inner"].get("title") or title
     rel = str(path.relative_to(root)) if root and path.is_relative_to(root) else str(path)
     return {
         "path": rel, "kind": DOC_SUFFIX_KIND.get(path.suffix.lower(), "other"),
         "name": path.stem, "doc_type": doc_type, "title": title,
+        "uuid": doc_uuid,
         "record_counts": counts(records), "resolved_counts": counts(resolved),
         "bad_lines": bad, "deleted_records": deleted,
         "superseded_records": superseded, "truncated": truncated,
@@ -370,8 +386,35 @@ def _extract_outline(docs, warnings):
     return None
 
 
+def _native_keyed_id(rec):
+    """native 复合 id：header id 是 JSON 数组字符串（dot 01:30
+    定版），如 ["PAD_NET",元件id,引脚号,局部padId]、
+    ["NET",网络名]、["LAYER_PHYS",层号]。形态不符返回 None，
+    不把复合 id 当普通 id 猜。"""
+    rid = rec.get("id")
+    if not isinstance(rid, str) or not rid.startswith("["):
+        return None
+    try:
+        key = _loads(rid)
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if isinstance(key, list) and key and key[0] == rec.get("type"):
+        return key
+    return None
+
+
+def _native_layer_code(rec, inner):
+    key = _native_keyed_id(rec)
+    if key and len(key) >= 2 and isinstance(key[1], int) \
+            and not isinstance(key[1], bool):
+        return key[1]
+    lid = inner.get("layerId")
+    return lid if isinstance(lid, int) \
+        and not isinstance(lid, bool) else None
+
+
 def _layer_candidates(docs):
-    phys_copper, used_codes = 0, set()
+    phys_codes, phys_anon, used_codes = set(), 0, set()
     for doc in docs:
         if doc["kind"] != "pcb":
             continue
@@ -379,12 +422,25 @@ def _layer_candidates(docs):
             inner = r["inner"] or {}
             disabled = any(inner.get(k) is False
                            for k in ("use", "used", "enabled"))
-            if r["type"] == "LAYER_PHYS" \
-                    and str(inner.get("material", "")).upper() == "COPPER" \
-                    and not disabled:
-                # v0.39 dot 回归：禁用模板层 use:false 不计入层数
-                phys_copper += 1
-            lid = inner.get("layerId")
+            if r["type"] == "LAYER_PHYS" and not disabled:
+                # v0.52 dot 01:30：material 不是判据（X86 外层
+                # "Outer layer thickness 1oz"、内层空字符串）；
+                # 铜层代码 + 正厚度（或旧 material=COPPER 兼容）
+                # 才计物理铜层候选，零厚度占位不计。禁用模板层
+                # use:false 不计（v0.39）。
+                code = _native_layer_code(r, inner)
+                thick = inner.get("thickness")
+                mat = str(inner.get("material", "")).upper()
+                if mat == "COPPER" or (_is_num(thick) and thick > 0
+                        and code in COPPER_LAYER_CODES_KNOWN
+                        and "FR4" not in mat.replace("-", "")):
+                    if code is not None:
+                        phys_codes.add(code)
+                    else:
+                        phys_anon += 1
+            lid = _native_layer_code(r, inner) \
+                if r["type"] in ("LAYER", "LAYER_PHYS") \
+                else inner.get("layerId")
             # v0.42 dot 复跑：LAYER 模板 use:false 同样不计入
             # used_codes（v0.39 只过滤了 LAYER_PHYS）；隐藏但
             # 启用的内层（visible/show:false、use 未禁用）仍算，
@@ -394,8 +450,396 @@ def _layer_candidates(docs):
             if isinstance(lid, int) and not isinstance(lid, bool) \
                     and lid in COPPER_LAYER_CODES_KNOWN:
                 used_codes.add(lid)
-    return {"layer_phys_copper_count": phys_copper or None,
+    return {"layer_phys_copper_count":
+            (len(phys_codes) + phys_anon) or None,
+            "layer_phys_copper_codes": sorted(phys_codes) or None,
             "copper_layer_codes_used": sorted(used_codes) or None}
+
+
+def _doc_segments(doc):
+    """按 DOCHEAD 把 legacy 文档拆段（v0.53，dot 02:00）。
+
+    每段 {uuid, doc_type, path, records}；首个 DOCHEAD 之前
+    的记录自成一段（uuid/doc_type 为 None）。FOOTPRINT/
+    DEVICE 段靠 DOCHEAD.uuid 被 ATTR Footprint/Device 值
+    引用，局部 PAD 只在所属封装段内按 id 查，禁止裸 id
+    跨封装查找/去重（实测 26 个裸 id 跨封装复用）。
+    """
+    segments = []
+    current = {"uuid": None, "doc_type": None,
+               "path": doc["path"], "records": []}
+    segments.append(current)
+    for r in doc.get("_records") or []:
+        if r["type"] == "DOCHEAD":
+            inner = r.get("inner") or {}
+            current = {"uuid": inner.get("uuid"),
+                       "doc_type": inner.get("docType"),
+                       "path": doc["path"], "records": []}
+            segments.append(current)
+        current["records"].append(r)
+    return [s for s in segments if s["records"]]
+
+
+def _segment_is_pcb(segment):
+    """段是否按 PCB 处理：docType 缺失按旧行为处理（单文档
+    工程无 DOCHEAD 时不丢记录），明确非 PCB（FOOTPRINT/
+    DEVICE 等）不进 PCB 的 NET/PAD_NET/LAYER 计数。"""
+    dt = segment.get("doc_type")
+    return dt is None or str(dt).upper() == "PCB"
+
+
+def _native_pad_geometry(comp_inner, local):
+    """FOOTPRINT 局部 PAD -> 板上全局几何（dot 02:00 定版）。
+
+    底层（layer 2）：先镜像 Y 再 CCW 旋转，
+    (dx,dy)=R_CCW(angle)·(u,-v)，pad 角=(angle-β) mod 360，
+    72×92 真板 184/184 中心误差 ≤0.1mil（不镜像仅
+    124/184、最大 700mil）。顶层（layer 1）无镜像
+    (dx,dy)=R_CCW(angle)·(u,v)，pad 角=(angle+β) mod 360，
+    旧 400×100 顶层 40/40（全 0°）验证；顶层非零角、
+    底层非 0/90/270°、specialPad、非 ROUND 孔、大
+    padOffset 均未实证，标 unverified 标记不假绿。
+    字段缺失/层不是 1/2 返回 (None, 原因)，不猜默认值。
+    坐标/尺寸单位 mil（1mil=0.0254mm，dot 定版）。
+    """
+    def num(*vals):
+        for v in vals:
+            if _is_num(v):
+                return float(v)
+        return None
+
+    x = num(comp_inner.get("x"), comp_inner.get("positionX"))
+    y = num(comp_inner.get("y"), comp_inner.get("positionY"))
+    angle = num(comp_inner.get("angle"),
+                comp_inner.get("rotation"))
+    layer = comp_inner.get("layerId", comp_inner.get("layer"))
+    if not (isinstance(layer, int) and not isinstance(layer, bool)):
+        layer = int(layer) if _is_num(layer) \
+            and float(layer) == int(layer) else None
+    u, v = num(local.get("centerX")), num(local.get("centerY"))
+    beta = num(local.get("padAngle"))
+    if None in (x, y, angle, u, v, beta) or layer not in (1, 2):
+        return None, "component/pad 几何字段缺失或层不是 1/2"
+    flags = []
+    if layer == 2:
+        uu, vv = u, -v
+        pad_angle = (angle - beta) % 360
+        if angle % 360 not in (0.0, 90.0, 270.0):
+            flags.append("bottom_angle_unverified")
+    else:
+        uu, vv = u, v
+        pad_angle = (angle + beta) % 360
+        if angle % 360 != 0.0:
+            flags.append("top_nonzero_angle_unverified")
+    rad = math.radians(angle)
+    dx = uu * math.cos(rad) - vv * math.sin(rad)
+    dy = uu * math.sin(rad) + vv * math.cos(rad)
+    # 0/90/270° 时浮点残差归零，避免 -0.0/1e-13 进报告
+    dx = round(dx, 6) + 0.0
+    dy = round(dy, 6) + 0.0
+    default = local.get("defaultPad") \
+        if isinstance(local.get("defaultPad"), dict) else {}
+    hole = local.get("hole") \
+        if isinstance(local.get("hole"), dict) else {}
+    shape = default.get("padType")
+    hole_type = hole.get("holeType")
+    if local.get("specialPad"):
+        flags.append("special_pad_unverified")
+    if hole_type is not None \
+            and str(hole_type).upper() != "ROUND":
+        flags.append("hole_type_unverified")
+    offsets = [abs(float(local[k])) for k in
+               ("padOffsetX", "padOffsetY") if _is_num(local.get(k))]
+    if offsets and max(offsets) > 0.01:
+        # 实测最大 offset 0.01mil，变换公式未定版
+        flags.append("pad_offset_unverified")
+    out = {
+        "x_mil": round(x + dx, 6), "y_mil": round(y + dy, 6),
+        "x_mm": round((x + dx) * MIL_TO_MM, 6),
+        "y_mm": round((y + dy) * MIL_TO_MM, 6),
+        "angle": pad_angle, "layer_code": layer,
+        "layer": _layer_name(layer),
+        "shape": shape if isinstance(shape, str) else None,
+        "hole_type": hole_type if isinstance(hole_type, str)
+        else None,
+        "plated": local.get("plated")
+        if isinstance(local.get("plated"), bool) else None,
+        "layout": "native-footprint-instance",
+        "geometry_unverified": flags,
+    }
+    for src, dst in (("width", "pad_width_mm"),
+                     ("height", "pad_height_mm")):
+        if _is_num(default.get(src)) and default[src] > 0:
+            out[dst] = round(float(default[src]) * MIL_TO_MM, 6)
+    if str(hole_type).upper() == "ROUND" \
+            and _is_num(hole.get("width")) \
+            and _is_num(hole.get("height")) \
+            and hole["width"] > 0 \
+            and hole["width"] == hole["height"]:
+        out["hole_diameter_mm"] = round(
+            float(hole["width"]) * MIL_TO_MM, 6)
+    return out, None
+
+
+def _extract_native_bundle(docs):
+    """native 旧日志格式 PCB 文档的 keyed 记录真提取（v0.52，
+    dot 2026-12-30 01:30 / 9cc46ee 实板证据）：
+
+    - NET header id ["NET",网络名]（名可数字开头/空/含 +$，
+      不靠字母正则猜；body 不是 netName）；
+    - PAD_NET 四段 id ["PAD_NET",元件id,引脚号,局部padId]
+      或三段 id + body.padId，网络在 body.padNet（72×92
+      真板 184/184 与官方网表零差；X86 混格式 6618 三段 +
+      6527 四段）。同物理键同网合并保留行计数；同键不同网
+      是迁移冲突（X86 428 键），不按 ticket/行序擅自认定
+      权威——pin net 置 None + conflict 标记灰灯；父组件
+      找不到（X86 4832 行）与 net 未声明（45 行）计数标记，
+      不给出虚假完整网表，pins_complete 恒 false；
+    - LAYER use=true 的铜层为逻辑启用；LAYER_PHYS 层号在
+      header id[1]，material 不作判据（见 _layer_candidates）；
+    - FOOTPRINT 局部 PAD 实例几何（v0.53，dot 02:00 /
+      b190714）：ATTR Footprint 值指向 FOOTPRINT
+      DOCHEAD.uuid、Device 值指向 DEVICE 段（META
+      attributes.Footprint 独立核对，不一致不提取）；
+      局部 PAD 只在指定封装段内按 id 查并核对 body.num，
+      变换见 _native_pad_geometry（底层镜像 Y 后旋转，
+      184/184 ≤0.1mil；顶层无镜像 40/40 全 0°）。找不到
+      封装段/局部 PAD、num 对不上、几何字段缺失一律
+      unresolved 计数灰灯，物理焊盘按（实例,局部 pad）
+      识别，不用裸 id 去重。
+    非 keyed 形态的 NET/PAD_NET/LAYER 仍按未提取 0/n 进
+    分母（v0.48 口径不变）。"""
+    bundle = {"pins": [], "pads": [], "nets": [], "extraction": {},
+              "has_pcb_doc": False, "conflicts": 0,
+              "orphan_rows": 0, "undeclared_rows": 0,
+              "duplicate_rows": 0, "empty_net_pins": 0,
+              "pad_geometry_unresolved": 0,
+              "pad_geometry_unverified": 0,
+              "device_footprint_mismatch": 0,
+              "logical_enabled_copper_layers": set(),
+              "physical_copper_codes": set(),
+              "layer_phys_placeholder_count": 0}
+
+    def note(rtype, extracted):
+        entry = bundle["extraction"].setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        entry["total"] += 1
+        if extracted:
+            entry["extracted"] += 1
+
+    net_map = {}
+
+    def note_net(name, source, doc_path):
+        if not name:
+            return
+        entry = net_map.setdefault(name, {
+            "name": name, "sources": set(), "documents": set(),
+            "pad_count": 0, "trace_count": 0, "pin_count": 0})
+        entry["sources"].add(source)
+        entry["documents"].add(doc_path)
+
+    # 全部 legacy 文档的 DOCHEAD 段索引（FOOTPRINT/DEVICE
+    # 段可能与 PCB 同文件嵌入，也可能独立文档）；同 uuid
+    # 多段视为冲突，引用它的 pin 几何不提取（灰灯）。
+    segment_by_uuid = {}
+    duplicate_uuids = set()
+    for any_doc in docs:
+        for segment in _doc_segments(any_doc):
+            uuid = segment.get("uuid")
+            if not isinstance(uuid, str) or not uuid:
+                continue
+            if uuid in segment_by_uuid:
+                duplicate_uuids.add(uuid)
+            else:
+                segment_by_uuid[uuid] = segment
+
+    for doc in docs:
+        if doc["kind"] != "pcb":
+            continue
+        records = [r for segment in _doc_segments(doc)
+                   if _segment_is_pcb(segment)
+                   for r in segment["records"]]
+        if not records:
+            continue
+        bundle["has_pcb_doc"] = True
+        comp_inner = {str(r.get("id")): (r.get("inner") or {})
+                      for r in records
+                      if r["type"] == "COMPONENT"
+                      and r.get("id") is not None}
+        comp_ids = set(comp_inner)
+        attrs_by_parent = _attr_map({"_records": records})
+        designators = {}
+        for pid, attrs in attrs_by_parent.items():
+            des = _first_attr(attrs, ["Designator"])
+            if des:
+                designators[pid] = des
+        declared = set()
+        for r in records:
+            if r["type"] != "NET":
+                continue
+            key = _native_keyed_id(r)
+            ok = bool(key) and len(key) >= 2 \
+                and isinstance(key[1], str)
+            note("NET", ok)
+            if ok:
+                declared.add(key[1].strip())
+                note_net(key[1].strip(), "NET", doc["path"])
+        groups = {}
+        for r in records:
+            inner = r["inner"] or {}
+            if r["type"] in ("LAYER", "LAYER_PHYS"):
+                code = _native_layer_code(r, inner)
+                note(r["type"], code is not None)
+                if code is None or code not in COPPER_LAYER_CODES_KNOWN:
+                    continue
+                disabled = any(inner.get(k) is False
+                               for k in ("use", "used", "enabled"))
+                if r["type"] == "LAYER":
+                    if inner.get("use") is True and not disabled:
+                        bundle["logical_enabled_copper_layers"].add(code)
+                elif not disabled:
+                    thick = inner.get("thickness")
+                    mat = str(inner.get("material", "")).upper()
+                    if mat == "COPPER" or (_is_num(thick)
+                            and thick > 0
+                            and "FR4" not in mat.replace("-", "")):
+                        bundle["physical_copper_codes"].add(code)
+                    elif "thickness" in inner:
+                        bundle["layer_phys_placeholder_count"] += 1
+                continue
+            if r["type"] != "PAD_NET":
+                continue
+            key = _native_keyed_id(r)
+            pad_id = None
+            if key and len(key) >= 4:
+                pad_id = key[3]
+            elif key and len(key) == 3:
+                pad_id = inner.get("padId")
+            ok = bool(key) and len(key) in (3, 4) \
+                and key[1] is not None and pad_id is not None \
+                and "padNet" in inner \
+                and (isinstance(inner["padNet"], str)
+                     or inner["padNet"] is None)
+            note("PAD_NET", ok)
+            if not ok:
+                continue
+            comp_id, pin = str(key[1]), str(key[2])
+            raw_net = inner["padNet"]
+            net = raw_net.strip() if isinstance(raw_net, str) \
+                and raw_net.strip() else None
+            if comp_id not in comp_ids:
+                bundle["orphan_rows"] += 1
+            if net and declared and net not in declared:
+                bundle["undeclared_rows"] += 1
+            groups.setdefault((comp_id, pin, str(pad_id)), []).append(
+                {"net": net, "pad_id": pad_id})
+        for (comp_id, pin, _pad_key), rows in sorted(groups.items()):
+            nets = {row["net"] for row in rows}
+            bundle["duplicate_rows"] += len(rows) - 1
+            entry = {
+                "component_id": comp_id,
+                "designator": designators.get(comp_id),
+                "pin": pin, "pad_id": rows[0]["pad_id"],
+                "document": doc["path"], "layout": "native-keyed",
+                "source_rows": len(rows),
+                "orphan_component": comp_id not in comp_ids}
+            if len(nets) > 1:
+                # 迁移冲突：不认定任一行为权威，灰灯待官方
+                # 网表对照（dot：四段 ticket 较新也不擅自放行）
+                bundle["conflicts"] += 1
+                entry.update({"net": None, "conflict": True,
+                              "conflict_nets": sorted(
+                                  n for n in nets if n)})
+            else:
+                net = rows[0]["net"]
+                entry["net"] = net
+                if net is None:
+                    bundle["empty_net_pins"] += 1
+                else:
+                    note_net(net, "PAD_NET", doc["path"])
+                    net_map[net]["pin_count"] += 1
+            bundle["pins"].append(entry)
+            # v0.53 封装实例焊盘几何 join（dot 02:00）
+            attrs = attrs_by_parent.get(comp_id, {})
+            footprint_uuid = attrs.get("Footprint")
+            device_uuid = attrs.get("Device")
+            geometry, reason = None, None
+            if comp_id not in comp_inner:
+                reason = "父组件找不到"
+            elif not isinstance(footprint_uuid, str) \
+                    or not footprint_uuid:
+                reason = "ATTR Footprint 引用缺失"
+            elif footprint_uuid in duplicate_uuids:
+                reason = "FOOTPRINT uuid 多段冲突"
+            else:
+                segment = segment_by_uuid.get(footprint_uuid)
+                if segment is None:
+                    reason = "FOOTPRINT 段找不到"
+                else:
+                    local = next(
+                        (r.get("inner") or {}
+                         for r in segment["records"]
+                         if r["type"] == "PAD"
+                         and str(r.get("id"))
+                         == str(entry["pad_id"])), None)
+                    if local is None:
+                        reason = "封装段内局部 PAD 找不到"
+                    elif str(local.get("num")) != pin:
+                        reason = "局部 PAD num 与引脚号不一致"
+                    else:
+                        # DEVICE META 独立核对：段存在且声明
+                        # 了 Footprint 却不一致时不提取
+                        device_seg = segment_by_uuid.get(
+                            device_uuid) \
+                            if isinstance(device_uuid, str) else None
+                        declared_fp = None
+                        if device_seg is not None:
+                            for r in device_seg["records"]:
+                                if r["type"] != "META":
+                                    continue
+                                meta_attrs = (r.get("inner")
+                                              or {}).get(
+                                                  "attributes")
+                                if isinstance(meta_attrs, dict):
+                                    declared_fp = meta_attrs.get(
+                                        "Footprint")
+                        if declared_fp is not None \
+                                and declared_fp != footprint_uuid:
+                            bundle[
+                                "device_footprint_mismatch"] += 1
+                            reason = "DEVICE META Footprint 不一致"
+                        else:
+                            geometry, reason = \
+                                _native_pad_geometry(
+                                    comp_inner[comp_id], local)
+            if geometry is None:
+                bundle["pad_geometry_unresolved"] += 1
+                entry["pad_geometry"] = "unresolved"
+                entry["pad_geometry_reason"] = reason
+            else:
+                entry["pad_geometry"] = "extracted"
+                entry["x_mm"] = geometry["x_mm"]
+                entry["y_mm"] = geometry["y_mm"]
+                if geometry["geometry_unverified"]:
+                    bundle["pad_geometry_unverified"] += 1
+                bundle["pads"].append({
+                    **geometry,
+                    "net": entry.get("net"),
+                    "number": pin,
+                    "designator": entry.get("designator"),
+                    "component_id": comp_id,
+                    "pad_id": entry["pad_id"],
+                    "footprint_uuid": footprint_uuid,
+                    "document": doc["path"],
+                    "conflict": bool(entry.get("conflict")),
+                })
+                if entry.get("net") in net_map:
+                    net_map[entry["net"]]["pad_count"] += 1
+    bundle["nets"] = [
+        {**e, "sources": sorted(e["sources"]),
+         "documents": sorted(e["documents"])}
+        for e in sorted(net_map.values(), key=lambda e: e["name"])]
+    return bundle
 
 
 # ------------------------------------------------------- .epru 数组记录
@@ -946,6 +1390,55 @@ def _parse_line_record(fields, known_nets=()):
     return None
 
 
+def _parse_arc_record(fields):
+    """ARC 数组记录 -> trace dict（kind="arc"）或 None。
+
+    dot 2026-12-30 01:00 独立试件定版（嘉立创 EDA 4.1.140）：
+    ["ARC", id, 0, net, layer, x1, y1, x2, y2, angle_deg,
+     width_mil, locked]，下标 3=net（可空，空 net 保留几何）、
+    4=铜层 ID、5/6 起点、7/8 终点、9=有符号角（度，正为
+    逆时针）、10=线宽 mil、11=锁定 0/1；坐标/线宽
+    1 mil=0.0254mm。样本含 +90/-90/空网内层 45/锁定 120。
+
+    只认这一定版形态：非铜层、线宽非正、角为 0 或 |角|>360、
+    起终点重合但非整圆、锁定非 0/1 等退化/未确认形态返回
+    None（上层计未提取灰灯），不把端点弦长冒充弧长——本结构
+    不提供 length 字段，下游 trace 检查对弧段另行报灰。
+    角度浮点容差：整圆判 |角| 与 360 差 <1e-6。
+    """
+    f = fields
+    if len(f) < 12 or not _is_num(f[2]) \
+            or not (isinstance(f[3], str) or f[3] is None) \
+            or not all(_is_num(f[i]) for i in range(5, 11)):
+        return None
+    layer = _known_layer_code(f[4])
+    if layer is None or layer not in EPRU_COPPER_LAYERS:
+        return None
+    angle, width = float(f[9]), f[10]
+    if width <= 0 or angle == 0 or abs(angle) > 360.0 + 1e-6:
+        return None
+    locked_raw = f[11]
+    if isinstance(locked_raw, bool):
+        locked = locked_raw
+    elif _is_num(locked_raw) and locked_raw in (0, 1):
+        locked = bool(locked_raw)
+    else:
+        return None
+    if (f[5], f[6]) == (f[7], f[8]) \
+            and abs(abs(angle) - 360.0) > 1e-6:
+        return None  # 起终重合又非整圆：几何退化，未确认
+    net = f[3].strip() if isinstance(f[3], str) \
+        and f[3].strip() else None
+    return {"kind": "arc", "net": net,
+            "layer_code": layer, "layer": _layer_name(layer),
+            "width_mm": _epru_mm(width), "width_units": width,
+            "points": [[_epru_mm(f[5]), _epru_mm(f[6])],
+                       [_epru_mm(f[7]), _epru_mm(f[8])]],
+            "points_units": [[f[5], f[6]], [f[7], f[8]]],
+            "angle_deg": angle, "locked": locked,
+            "layout": "real-epro"}
+
+
 def _parse_point_record(fields, known_nets=()):
     """PAD/VIA 候选布局 -> {net, x_mm, y_mm, layer_code, ...} 或 None。
 
@@ -980,8 +1473,11 @@ def _parse_point_record(fields, known_nets=()):
     # R（dot 真实 .epro 定版，v0.45）：
     # PAD ["PAD", id, 0, net, layer, number, x, y, angle,
     #      shape, ["ELLIPSE", w, h], ...]
-    # VIA ["VIA", id, 0, net, "", x, y, hole_d, via_d, ...]
-    # （VIA 层跨度未定版，layer_code 如实 None，不冒充多层）
+    # VIA ["VIA", id, 0, net, ruleName, x, y, hole_d, via_d, ...]
+    # （v0.51 dot 定版：index4=ruleName，普通通孔为空串；
+    # 跨度靠同文档 RULE blindVia 按 name 关联，见 bundle
+    # 预扫描 _blind_via_rules/_resolve_via_span。index9 普通/
+    # 盲/埋均为 0，不能据此判通孔。layer_code 如实 None）
     if rtype == "PAD" and len(f) >= 8 and _is_num(f[2]) \
             and (isinstance(f[3], str) or f[3] is None) \
             and (_known_layer_code(f[4]) is not None or f[4] == 12) \
@@ -1006,35 +1502,144 @@ def _parse_point_record(fields, known_nets=()):
             out["pad_height_mm"] = _epru_mm(ell[2])
             if ell[1] == ell[2]:
                 out["pad_diameter_mm"] = _epru_mm(ell[1])
-        if layer == 12:
-            # dot v0.47 复验：layer12 只证明非镀铜孔候选，不证明
-            # 安装用途。普通 CUTOUT/槽型未知/带 net 的矛盾行曾被
-            # 一律标 mounting_hole。现单列 NPTH：空 net + 明确
-            # ROUND/SLOT 孔型才认 npth/plated=false；安装孔须
-            # 编号明确为 MH*（MH1 原文与 Gerber NPTH 对照一致），
-            # 其余用途如实 unknown，不冒充定位孔。空 net 合法，
-            # 不算未提取。
-            hole = f[9] if len(f) > 9 else None
-            hole_type = str(hole[0]).upper() if isinstance(
-                hole, list) and hole else None
-            is_npth = not out["net"] and hole_type in ("ROUND", "SLOT")
-            out["npth"] = bool(is_npth)
-            out["plated"] = False if is_npth else None
-            out["hole_type"] = hole_type
-            number = str(f[5]).strip().upper()
-            out["mounting_hole"] = bool(
-                is_npth and re.fullmatch(r"MH\d+", number))
-            out["hole_purpose"] = (
-                "mounting" if out["mounting_hole"] else "unknown")
-            if hole_type == "ROUND" and isinstance(hole, list) \
-                    and len(hole) >= 3 and _is_num(hole[1]) \
-                    and hole[1] > 0:
+        # v0.55（dot 2026-12-30 03:00 P0 真机反例）：layer12
+        # 是 MULTI 多层，不等于 NPTH——空网镀孔曾被误判
+        # NPTH（6 PAD 中 4 个镀孔全错、NPTH 5 而真值 1）。
+        # 定版字段：下标 9 孔数组、12/13 孔相对铜中心偏移
+        # (mil)、14 相对孔角、15 plated（1 镀/0 非镀）、
+        # 16 padType。旧数组 SLOT=[总长,槽宽]（与 API
+        # [槽宽,总长] 相反，CAM 刀径=槽宽）；SMD 无孔旧数组
+        # 为 ROUND 0.03937mil 哨兵（外层+非镀才认无孔，
+        # 不推断所有极小孔径无孔）。plated 缺失/非法、非镀
+        # 带网、未知孔型、几何无效一律分类未知灰灯，
+        # 不按 layer/空网猜 NPTH。
+        hole = f[9] if len(f) > 9 else None
+        hole_type = str(hole[0]).upper() if isinstance(
+            hole, list) and hole else None
+        plated_raw = f[15] if len(f) > 15 else None
+        if isinstance(plated_raw, bool):
+            plated = plated_raw
+        elif _is_num(plated_raw) and plated_raw in (0, 1):
+            plated = bool(plated_raw)
+        else:
+            plated = None
+        offset_known = len(f) > 14 and nums((12, 13, 14)) \
+            and _is_num(f[8])
+        sentinel = (hole_type == "ROUND" and layer in (1, 2)
+                    and plated is not True
+                    and isinstance(hole, list) and len(hole) >= 3
+                    and _is_num(hole[1]) and _is_num(hole[2])
+                    and abs(hole[1] - 0.03937) < 1e-5
+                    and abs(hole[2] - 0.03937) < 1e-5)
+        hole_present = hole_type in ("ROUND", "SLOT") \
+            and not sentinel
+        geometry_valid, geometry_issue = True, None
+        if sentinel or (hole is None and layer in (1, 2)):
+            hole_present = False
+        elif hole_type == "ROUND":
+            if isinstance(hole, list) and len(hole) >= 3 \
+                    and _is_num(hole[1]) and _is_num(hole[2]) \
+                    and hole[1] > 0 and hole[2] > 0 \
+                    and hole[1] == hole[2]:
                 out["hole_diameter_mm"] = _epru_mm(hole[1])
+            else:
+                geometry_valid = False
+                geometry_issue = "ROUND 孔径缺失/非正/两尺寸不一致"
+        elif hole_type == "SLOT":
+            # 旧数组 [SLOT, 总长, 槽宽]（dot CAM 定版）
+            if isinstance(hole, list) and len(hole) >= 3 \
+                    and _is_num(hole[1]) and _is_num(hole[2]) \
+                    and hole[1] >= hole[2] > 0:
+                out["slot_length_mm"] = _epru_mm(hole[1])
+                out["slot_width_mm"] = _epru_mm(hole[2])
+            else:
+                geometry_valid = False
+                geometry_issue = "SLOT 总长/槽宽缺失/非正/总长小于槽宽"
+        else:
+            geometry_valid = False
+            geometry_issue = "孔型缺失/未识别（方孔等未实证）"
+            hole_present = hole_type is not None
+        if hole_present and not offset_known:
+            geometry_valid = False
+            geometry_issue = (geometry_issue or
+                              "孔偏移/相对角字段缺失，孔中心未确认")
+        conflict = bool(plated is False and out["net"]
+                        and hole_present)
+        is_npth = bool(plated is False and hole_present
+                       and hole_type in ("ROUND", "SLOT")
+                       and not conflict)
+        out["npth"] = is_npth
+        out["pth"] = bool(plated is True and hole_present
+                          and hole_type in ("ROUND", "SLOT"))
+        out["plated"] = plated
+        out["hole_type"] = hole_type
+        out["hole_present"] = bool(hole_present)
+        if sentinel:
+            out["no_hole_sentinel"] = True
+        classification_unknown = bool(
+            conflict or not geometry_valid
+            or (hole_present and plated is None))
+        out["hole_classification_unknown"] = classification_unknown
+        if conflict:
+            out["hole_issue"] = "plated=0 非镀却带网络名，矛盾不归类"
+        elif hole_present and plated is None:
+            out["hole_issue"] = "plated 位缺失/非法，镀孔非镀孔未确认"
+        out["geometry_valid"] = geometry_valid
+        if geometry_issue:
+            out["geometry_issue"] = geometry_issue
+        if hole_present and offset_known:
+            # 孔中心=铜中心+R_CCW(padAngle)·offset（mil）
+            rad = math.radians(float(f[8]))
+            hx = f[6] + math.cos(rad) * f[12] \
+                - math.sin(rad) * f[13]
+            hy = f[7] + math.sin(rad) * f[12] \
+                + math.cos(rad) * f[13]
+            out["hole_x_mm"] = _epru_mm(hx)
+            out["hole_y_mm"] = _epru_mm(hy)
+            out["hole_offset_units"] = [f[12], f[13]]
+            out["hole_relative_angle"] = f[14]
+            if hole_type == "SLOT" and geometry_valid:
+                # G85 刀具中心线端点：孔中心 ± (总长-槽宽)/2
+                # 沿 padAngle+relativeAngle 方向
+                theta = math.radians(float(f[8]) + float(f[14]))
+                half = (hole[1] - hole[2]) / 2.0
+                out["slot_endpoints_mm"] = [
+                    [_epru_mm(hx - half * math.cos(theta)),
+                     _epru_mm(hy - half * math.sin(theta))],
+                    [_epru_mm(hx + half * math.cos(theta)),
+                     _epru_mm(hy + half * math.sin(theta))]]
+        number = str(f[5]).strip().upper()
+        out["mounting_hole"] = bool(
+            is_npth and geometry_valid
+            and re.fullmatch(r"MH\d+", number))
+        out["hole_purpose"] = (
+            "mounting" if out["mounting_hole"] else "unknown")
         return out
     if rtype == "VIA" and len(f) >= 9 and _is_num(f[2]) \
             and (isinstance(f[3], str) or f[3] is None) \
             and (isinstance(f[4], str) or f[4] is None) \
             and nums((5, 6, 7, 8)) and f[7] > 0 and f[8] > 0:
+        # v0.51：ruleName 空串=普通通孔声明；非空须同文档
+        # RULE blindVia 关联才有跨度，此处先占位 unknown，
+        # 由 bundle 预扫描结果在 _resolve_via_span 定版，
+        # 关联不到绝不按 index9/孔径猜（灰灯）。
+        rule_name = f[4].strip() if isinstance(f[4], str) \
+            and f[4].strip() else None
+        if rule_name is None:
+            via_span = {"declared": "through", "via_kind": "through",
+                        "rule_name": None,
+                        "start_layer_code": None,
+                        "end_layer_code": None,
+                        "span_unknown": False,
+                        "source": "rule_name_empty"}
+        else:
+            via_span = {"declared": "blind_via_rule",
+                        "via_kind": "unknown",
+                        "rule_name": rule_name,
+                        "start_layer_code": None,
+                        "end_layer_code": None,
+                        "span_unknown": True,
+                        "source": "pending_rule_lookup"}
         return {"net": f[3].strip() if isinstance(f[3], str)
                 and f[3].strip() else None,
                 "x_mm": _epru_mm(f[5]), "y_mm": _epru_mm(f[6]),
@@ -1044,6 +1649,7 @@ def _parse_point_record(fields, known_nets=()):
                 "diameter_mm": _epru_mm(f[7]),
                 "diameter_units": f[7],
                 "pad_diameter_mm": _epru_mm(f[8]),
+                "rule_name": rule_name, "via_span": via_span,
                 "layout": "real-epro"}
     # E：父对象 + 网络 + 坐标 + 层
     # [type, id, parentId, net, x, y, layer, ...]
@@ -1149,7 +1755,8 @@ def _layer_record_code(fields):
     只认显式形态：dict 尾巴的 layerId/layer + use/used/enabled，
     或字段中第一个已知铜层代码。禁用只看 use/used/enabled
     为 False；visible/show 为 False 是隐藏，启用内层仍算。
-    返回 (code|None, disabled)。
+    返回 (code|None, disabled)。旧数组形态见
+    _parse_layer_record（v0.51 dot 定版）。
     """
     tail = _dict_tail(fields)
     disabled = any(tail.get(k) is False
@@ -1162,6 +1769,142 @@ def _layer_record_code(fields):
                 break
             code = None
     return code, disabled
+
+
+def _parse_layer_record(fields):
+    """LAYER/LAYER_PHYS 记录 -> dict 或 None（v0.51 dot 定版）。
+
+    旧数组形态（嘉立创 EDA 4.1.140 独立试件）：
+    - LAYER ["LAYER", 1, "TOP", "Top Layer", 3, ...]：
+      下标 1=层 ID、2=类型、3=名称、4=启用状态，
+      3=启用确认、0=禁用（真机确认 0 vs 3）；其它非零
+      值未覆盖，标 status="unconfirmed" 不计入确认候选，
+      不一刀切当启用。
+    - LAYER_PHYS ["LAYER_PHYS", 15, "", 0, 0, 0, 0]：
+      下标 1=层 ID，其后为零厚度占位——不是物理叠层
+      定版，placeholder=True，绝不计物理层数。
+    dict 尾巴形态（旧候选）沿用 _layer_record_code 口径：
+    use/used/enabled 为 False 才禁用，其余视为启用确认
+    （v0.42 已定版口径，不回退）。
+    返回 {code, status: enabled|disabled|unconfirmed,
+    placeholder, layout}；识别不了返回 None。
+    """
+    f = fields
+    rtype = str(f[0]).upper() if f else ""
+    if rtype == "LAYER" and len(f) >= 5 and _is_num(f[1]) \
+            and isinstance(f[2], str) and isinstance(f[3], str) \
+            and _is_num(f[4]):
+        code = _layer_code(f[1])
+        if code is None:
+            return None
+        status = ("enabled" if f[4] == 3 else
+                  "disabled" if f[4] == 0 else "unconfirmed")
+        return {"code": code, "status": status,
+                "placeholder": False, "layout": "real-epro",
+                "layer_type": f[2], "name": f[3],
+                "status_raw": f[4]}
+    if rtype == "LAYER_PHYS" and len(f) >= 3 and _is_num(f[1]) \
+            and isinstance(f[2], str):
+        code = _layer_code(f[1])
+        if code is None:
+            return None
+        rest = [v for v in f[3:] if _is_num(v)]
+        placeholder = bool(rest) and all(v == 0 for v in rest)
+        # 旧数组 LAYER_PHYS 物理语义未定版：零厚度是占位，
+        # 非零数值含义同样未确认，一律 unconfirmed 不计层。
+        return {"code": code, "status": "unconfirmed",
+                "placeholder": placeholder, "layout": "real-epro"}
+    code, disabled = _layer_record_code(f)
+    if code is None:
+        return None
+    return {"code": code,
+            "status": "disabled" if disabled else "enabled",
+            "placeholder": False, "layout": "candidate"}
+
+
+def _blind_via_rules(doc):
+    """同文档 RULE blindVia 规则：{name: {(sta, end), ...}}。
+
+    dot 定版形态：["RULE", "4", "blindVia", 1,
+    {"blinds": {"content": [{"name": "CG_TOP_INNER1",
+    "staLayerId": 1, "endLayerId": 15}, ...]}}]。
+    同名多条不同起止层原样保留集合，上层判冲突灰灯，
+    不擅自取一。形态不符的 RULE 记录忽略（不猜）。
+    """
+    rules = {}
+    for r in _epru_resolved(doc):
+        f = r["fields"]
+        if r["type"] != "RULE" or len(f) < 5 \
+                or f[2] != "blindVia" or not isinstance(f[4], dict):
+            continue
+        blinds = f[4].get("blinds")
+        content = blinds.get("content") \
+            if isinstance(blinds, dict) else None
+        if not isinstance(content, list):
+            continue
+        for item in content:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name")
+            sta = _layer_code(item.get("staLayerId"))
+            end = _layer_code(item.get("endLayerId"))
+            if isinstance(name, str) and name.strip() \
+                    and sta is not None and end is not None:
+                rules.setdefault(name.strip(), set()).add((sta, end))
+    return rules
+
+
+def _resolve_via_span(via, rules, enabled_copper, known_copper):
+    """按同文档 RULE 关联定版 VIA 跨度（原地改 via_span）。
+
+    ruleName 非空但规则缺名/同名冲突（多组起止层）/起止层
+    非铜层/起止相同/起止层在同文档 LAYER 中禁用、状态
+    未确认或无记录 -> span_unknown=True 灰灯，绝不按
+    index9 或孔径猜。定版后 via_kind 依外层（1/2）与
+    内层（15+）之分标 declared blind/buried：1->15 盲、
+    15->16 埋；1->2 等拿不准形态只报 span 不猜类型。
+    返回 span 是否 unknown。
+    """
+    span = via.get("via_span")
+    if not isinstance(span, dict) or not span.get("span_unknown"):
+        return False
+    name = span.get("rule_name")
+    pairs = rules.get(name) if name else None
+    issue = None
+    if not pairs:
+        issue = "同文档 RULE blindVia 无此规则名"
+    elif len(pairs) > 1:
+        issue = "同名 blindVia 规则起止层冲突"
+    else:
+        (sta, end), = pairs
+        if sta == end or sta not in EPRU_COPPER_LAYERS \
+                or end not in EPRU_COPPER_LAYERS:
+            issue = "规则起止层非铜层或起止相同"
+        elif sta not in enabled_copper or end not in enabled_copper:
+            missing = [c for c in (sta, end)
+                       if c not in enabled_copper]
+            issue = ("规则起止层 " + "/".join(map(str, missing))
+                     + (" 在同文档 LAYER 中禁用/状态未确认"
+                        if any(c in known_copper for c in missing)
+                        else " 在同文档无 LAYER 记录"))
+        else:
+            outer = {1, 2}
+            if (sta in outer) != (end in outer):
+                kind = "blind"
+            elif sta not in outer and end not in outer:
+                kind = "buried"
+            else:
+                kind = "unknown"  # 1->2 形态不猜类型
+            span.update({"via_kind": kind,
+                         "start_layer_code": sta,
+                         "end_layer_code": end,
+                         "span_unknown": False,
+                         "source": "rule_blind_via"})
+            return False
+    span.update({"via_kind": "unknown", "span_unknown": True,
+                 "source": "rule_lookup_failed",
+                 "span_issue": issue})
+    return True
 
 
 def _extract_epru_bundle(docs, warnings):
@@ -1180,7 +1923,14 @@ def _extract_epru_bundle(docs, warnings):
               "outline": None, "layer_codes_used": set(),
               "copper_layer_codes_used": set(), "unextracted": {},
               "unextracted_by_document": {}, "extraction": {},
-              "has_pcb_doc": False, "pad_via_records": 0}
+              "has_pcb_doc": False, "pad_via_records": 0,
+              # v0.51：逻辑启用铜层（LAYER 状态确认）与物理
+              # 叠层分开；占位/状态未确认/span 未知均灰灯计数
+              "logical_enabled_copper_layers": set(),
+              "layer_phys_placeholder_count": 0,
+              "layer_status_unconfirmed": 0,
+              "via_span_unknown": 0, "arc_traces": 0,
+              "pad_hole_unknown": 0}
     if not epru_docs:
         return bundle
 
@@ -1242,6 +1992,22 @@ def _extract_epru_bundle(docs, warnings):
                 entry["extracted"] += len(comps)
         if not is_pcb:
             continue
+        # v0.51 预扫描：VIA 跨度靠同文档 RULE blindVia 关联，
+        # 且起止层须同文档 LAYER 启用确认；记录顺序不定，
+        # 先扫一遍再进主循环定版 span。
+        blind_rules = _blind_via_rules(doc)
+        doc_enabled_copper, doc_known_copper = set(), set()
+        for r in _epru_resolved(doc):
+            if r["type"] != "LAYER":
+                continue
+            parsed_layer = _parse_layer_record(r["fields"])
+            if parsed_layer and parsed_layer["code"] \
+                    in EPRU_COPPER_LAYERS:
+                doc_known_copper.add(parsed_layer["code"])
+                if parsed_layer["status"] == "enabled":
+                    doc_enabled_copper.add(parsed_layer["code"])
+                else:
+                    doc_enabled_copper.discard(parsed_layer["code"])
         outline_pts = []
         for r in _epru_resolved(doc):
             f = r["fields"]
@@ -1251,12 +2017,31 @@ def _extract_epru_bundle(docs, warnings):
                 if layer is not None:
                     bundle["layer_codes_used"].add(layer)
             elif r["type"] in ("LAYER", "LAYER_PHYS"):
-                code, disabled = _layer_record_code(f)
-                note_extraction(r["type"], code is not None)
+                parsed_layer = _parse_layer_record(f)
+                note_extraction(r["type"], parsed_layer is not None)
+                if parsed_layer is None:
+                    note_unextracted(doc, r["type"])
+                    continue
+                code = parsed_layer["code"]
+                if parsed_layer["placeholder"]:
+                    # LAYER_PHYS 零厚度占位：识别但不定版
+                    # 物理层，不进 layer_codes_used/物理计数
+                    bundle["layer_phys_placeholder_count"] += 1
+                    continue
+                if parsed_layer["status"] == "unconfirmed":
+                    # 状态非 3/0（或 LAYER_PHYS 旧数组）：
+                    # 未确认不计入候选，灰灯计数（v0.51）
+                    bundle["layer_status_unconfirmed"] += 1
+                    continue
                 # 禁用模板层不计；隐藏但启用（visible:false）
-                # 的内层仍计入层数下界。
-                if code is not None and not disabled:
+                # 的内层仍计入层数下界。逻辑启用铜层单列，
+                # 与物理叠层分开报告（v0.51）。
+                if parsed_layer["status"] == "enabled":
                     bundle["layer_codes_used"].add(code)
+                    if r["type"] == "LAYER" \
+                            and code in EPRU_COPPER_LAYERS:
+                        bundle["logical_enabled_copper_layers"].add(
+                            code)
             elif r["type"] == "LINE":
                 parsed = _parse_line_record(f, known_nets)
                 note_extraction("LINE", parsed is not None)
@@ -1309,10 +2094,21 @@ def _extract_epru_bundle(docs, warnings):
                     # 非板框 POLY（铺铜等）非本版目标，不计。
                     note_extraction("POLY", False)
             elif r["type"] == "ARC":
-                # ARC 布局未定版、本版不提取：按 0/n 进分母
-                # 并记未提取，不静默漏计（v0.48）。
-                note_extraction("ARC", False)
-                note_unextracted(doc, "ARC")
+                # v0.51 dot 定版布局真提取进 traces（kind=arc）；
+                # 退化/非定版形态仍按未提取进分母灰灯（v0.48
+                # 口径不变），traces_complete 随之联动。
+                parsed = _parse_arc_record(f)
+                note_extraction("ARC", parsed is not None)
+                if parsed is None:
+                    note_unextracted(doc, "ARC")
+                    continue
+                bundle["layer_codes_used"].add(parsed["layer_code"])
+                bundle["traces"].append(
+                    {"id": rid, "document": doc["path"], **parsed})
+                bundle["arc_traces"] += 1
+                if parsed["net"]:
+                    note_net(parsed["net"], "ARC", doc["path"])
+                    net_map[parsed["net"]]["trace_count"] += 1
             elif r["type"] in ("PAD", "VIA"):
                 bundle["pad_via_records"] += 1
                 parsed = _parse_point_record(f, known_nets)
@@ -1322,6 +2118,12 @@ def _extract_epru_bundle(docs, warnings):
                     continue
                 if parsed["layer_code"] is not None:
                     bundle["layer_codes_used"].add(parsed["layer_code"])
+                if r["type"] == "VIA" and _resolve_via_span(
+                        parsed, blind_rules, doc_enabled_copper,
+                        doc_known_copper):
+                    # 跨度关联不到：几何已提取但完整性降级，
+                    # geometry_complete=false + unknowns 灰项
+                    bundle["via_span_unknown"] += 1
                 entry = {"id": rid, "document": doc["path"], **parsed}
                 bundle["pads" if r["type"] == "PAD" else "vias"].append(
                     entry)
@@ -1329,6 +2131,9 @@ def _extract_epru_bundle(docs, warnings):
                     bundle["mounting_holes"].append(entry)
                 if parsed.get("npth"):
                     bundle["npth_holes"].append(entry)
+                if r["type"] == "PAD" and parsed.get(
+                        "hole_classification_unknown"):
+                    bundle["pad_hole_unknown"] += 1
                 if parsed["net"]:
                     note_net(parsed["net"], r["type"], doc["path"])
                     if r["type"] == "PAD":
@@ -1650,25 +2455,30 @@ def _legacy_extraction(docs):
             entry["extracted"] += 1
 
     for doc in docs:
-        for r in doc.get("_records") or []:
+        # v0.53：PCB 文件内嵌的 FOOTPRINT/DEVICE 段是封装
+        # 母版，局部 PAD 不是板上物理焊盘，不进 PAD 分母
+        # （物理焊盘由实例 join 提取，见 native bundle）；
+        # docType 缺失的段按旧口径计数，不静默缩小分母。
+        doc_records = [
+            r for segment in _doc_segments(doc)
+            if doc["kind"] != "pcb" or _segment_is_pcb(segment)
+            for r in segment["records"]]
+        for r in doc_records:
             inner = r.get("inner") or {}
             if r["type"] == "COMPONENT":
                 note("COMPONENT", True)
-            elif doc["kind"] == "pcb" \
-                    and r["type"] in ("LAYER", "LAYER_PHYS"):
-                note(r["type"], isinstance(inner.get("layerId"), int)
-                     and not isinstance(inner.get("layerId"), bool))
             elif doc["kind"] == "pcb" and r["type"] == "POLY" \
                     and (inner.get("polyType") == "BOARD_OUTLINE"
                          or inner.get("layerId")
                          == BOARD_OUTLINE_LAYER_ID):
                 note("POLY", bool(_path_points(inner.get("path"))))
             elif doc["kind"] == "pcb" and r["type"] in (
-                    "NET", "LINE", "PAD", "VIA", "ARC", "PAD_NET"):
-                # v0.48：native 旧日志格式的几何/网络/引脚记录
-                # 本版未提取进 IR，必须按 0/n 进分母（dot
-                # v0.46 复验：漏计曾把官方 X86 虚高到 99.5%，
-                # 合成对照 1/1 应为 1/5）。不提取 ≠ 不存在。
+                    "LINE", "PAD", "VIA", "ARC"):
+                # v0.48：native 几何记录本版未提取进 IR，必须
+                # 按 0/n 进分母（dot v0.46 复验：漏计曾把官方
+                # X86 虚高到 99.5%）。不提取 ≠ 不存在。
+                # NET/PAD_NET/LAYER/LAYER_PHYS 自 v0.52 由
+                # _extract_native_bundle 按 keyed 形态计数。
                 note(r["type"], False)
     return by_type
 
@@ -1714,10 +2524,22 @@ def parse_project(path):
     legacy_docs = [d for d in docs if d.get("format") != "epru-array"]
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     bundle = _extract_epru_bundle(docs, warnings)
+    native = _extract_native_bundle(legacy_docs)
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
     outline = _extract_outline(legacy_docs, warnings) or bundle["outline"]
     layers_cand = _layer_candidates(legacy_docs)
+    if native["has_pcb_doc"]:
+        # v0.52：native 逻辑启用/物理铜层候选分开报告，
+        # material 不作判据；物理叠层仍未定版（厚度原始值
+        # 单位待校准，dot 01:30），layers 仍 null/灰。
+        layers_cand["native_logical_enabled_copper_layers"] = \
+            sorted(native["logical_enabled_copper_layers"]) or None
+        layers_cand["native_physical_copper_codes"] = \
+            sorted(native["physical_copper_codes"]) or None
+        layers_cand["native_layer_phys_placeholder_count"] = \
+            native["layer_phys_placeholder_count"]
+        layers_cand["physical_stack_confirmed"] = False
     if epru_docs:
         layers_cand["epru_layer_codes_used"] = \
             sorted(bundle["layer_codes_used"]) or None
@@ -1725,6 +2547,14 @@ def parse_project(path):
             sorted(bundle["copper_layer_codes_used"]) or None
         layers_cand["copper_layer_count_lower_bound"] = \
             len(bundle["copper_layer_codes_used"]) or None
+        # v0.51：逻辑启用铜层（LAYER 状态=3 确认）与物理
+        # 叠层分开；LAYER_PHYS 零厚度占位不定版物理层，
+        # 逻辑 4 层不得宣称为物理 4 层生产验证。
+        layers_cand["epru_logical_enabled_copper_layers"] = \
+            sorted(bundle["logical_enabled_copper_layers"]) or None
+        layers_cand["epru_layer_phys_placeholder_count"] = \
+            bundle["layer_phys_placeholder_count"]
+        layers_cand["physical_stack_confirmed"] = False
 
     unknowns = []
     if not outline:
@@ -1735,9 +2565,10 @@ def parse_project(path):
         unknowns.append({"field": "board_size_precision",
                          "reason": "板框为包围盒估算，未扣线宽，临界尺寸需复核"})
     unknowns.append({"field": "layers",
-                     "reason": "层数只有候选值（LAYER_PHYS 铜层数/实际用到的"
-                               "铜层代码），模板预定义层与平面层都可能让"
-                               "计数失真，未当确定值"})
+                     "reason": "层数只有候选值（逻辑启用铜层/实际用到的"
+                               "铜层代码），物理叠层未定版（LAYER_PHYS "
+                               "零厚度占位不计），模板预定义层与平面层"
+                               "都可能让计数失真，未当确定值"})
     unknowns.append({"field": "solder_mask",
                      "reason": "阻焊颜色是下单选项，不在工程文件里"})
     unknowns.append({"field": "surface_finish",
@@ -1747,14 +2578,75 @@ def parse_project(path):
         # 字段布局完整性仍如实灰灯。
         unknowns.append({
             "field": "epru_field_layout",
-            "reason": "PAD/LINE/VIA/POLY/PAD_NET 真实数组布局已按 "
-                      "dot 证据定版提取（v0.45/v0.47），但 ARC/VIA "
-                      "层跨度等未定版，pins 完整性未确认"})
+            "reason": "PAD/LINE/VIA/POLY/PAD_NET/ARC 数组布局、"
+                      "VIA ruleName+RULE 跨度、LAYER 启用状态已按 "
+                      "dot 证据定版提取（v0.45/v0.47/v0.51），但 "
+                      "native 具名 ARC/VIA 仍未提取、物理叠层未"
+                      "定版、pins 完整性未确认"})
+        if bundle["via_span_unknown"]:
+            unknowns.append({
+                "field": "via_span",
+                "reason": f"{bundle['via_span_unknown']} 个 VIA "
+                          "ruleName 非空但跨度关联不到（规则缺名/"
+                          "冲突/起止层禁用或无 LAYER 记录），"
+                          "span unknown，geometry_complete=false，"
+                          "盲埋孔工艺待确认"})
+        if bundle["layer_status_unconfirmed"] \
+                or bundle["layer_phys_placeholder_count"]:
+            unknowns.append({
+                "field": "layer_stack",
+                "reason": "逻辑启用铜层已按 LAYER 状态确认，"
+                          "但 LAYER_PHYS 为零厚度占位/状态未确认"
+                          f"（占位 {bundle['layer_phys_placeholder_count']} 条、"
+                          f"状态未确认 {bundle['layer_status_unconfirmed']} 条），"
+                          "物理叠层未定版，逻辑层数不等于物理层数"})
+    if native["conflicts"] or native["orphan_rows"] \
+            or native["undeclared_rows"]:
+        unknowns.append({
+            "field": "native_pad_net",
+            "reason": "native PAD_NET 迁移冲突键 "
+                      f"{native['conflicts']} 个（同物理键不同网，"
+                      "未认定权威行）、父组件找不到 "
+                      f"{native['orphan_rows']} 行、net 未声明 "
+                      f"{native['undeclared_rows']} 行；pins 不完整，"
+                      "不得当完整网表绿灯，待官方网表对照"})
+    if native["pad_geometry_unresolved"] \
+            or native["pad_geometry_unverified"] \
+            or native["device_footprint_mismatch"]:
+        unknowns.append({
+            "field": "native_pad_geometry",
+            "reason": "native 封装实例焊盘几何未解析 "
+                      f"{native['pad_geometry_unresolved']} 个"
+                      "（封装段/局部 PAD 找不到、num 不一致或"
+                      "几何字段缺失）、变换未实证 "
+                      f"{native['pad_geometry_unverified']} 个"
+                      "（顶层非零角/底层任意角/specialPad/"
+                      "非 ROUND 孔/大 offset）、DEVICE 与 "
+                      "Footprint 引用不一致 "
+                      f"{native['device_footprint_mismatch']} 个；"
+                      "相关焊盘坐标待确认，不当完整几何绿灯"})
     bad_total = sum(d["bad_lines"] for d in docs)
     if bad_total or any(d.get("truncated") for d in docs) or warnings:
         unknowns.append({"field": "parse_completeness",
                          "reason": f"解析有 {bad_total} 行坏行/"
                                    f"{len(warnings)} 条警告，提取可能不完整"})
+    if bundle["pad_hole_unknown"]:
+        unknowns.append({
+            "field": "pad_hole",
+            "reason": f"{bundle['pad_hole_unknown']} 个 PAD 孔"
+                      "分类未知/矛盾/几何无效（plated 位缺失"
+                      "或非法、非镀带网、未知孔型、尺寸/偏移"
+                      "无效），geometry_complete=false，"
+                      "镀孔非镀孔待确认，不按 layer12 猜 NPTH"})
+    _invalid_holes = [h for h in bundle["npth_holes"]
+                      if not h.get("geometry_valid")]
+    if _invalid_holes:
+        unknowns.append({
+            "field": "npth_geometry",
+            "reason": f"{len(_invalid_holes)} 个 NPTH 孔几何无效/"
+                      "未验证（缺尺寸/非正/SLOT 参数未定版），"
+                      "已标 geometry_valid=false 且不计入 "
+                      "mounting_holes，孔位/装配待确认"})
     unknowns.append({"field": "via_in_pad",
                      "reason": "盘中孔由 via_in_pad.py 按 pads/vias 坐标+半径几何判定；半径/字段布局未定版时灰灯"})
 
@@ -1785,12 +2677,36 @@ def parse_project(path):
             "records_resolved": sum(sum(d["resolved_counts"].values())
                                     for d in docs),
             "epru_documents": len(epru_docs),
-            "nets": len(bundle["nets"]),
+            "nets": len({n["name"] for n in bundle["nets"]}
+                        | {n["name"] for n in native["nets"]}),
             "traces": len(bundle["traces"]),
-            "pads": len(bundle["pads"]), "vias": len(bundle["vias"]),
-            "pins": len(bundle["pins"]),
+            "pads": len(bundle["pads"]) + len(native["pads"]),
+            "native_pads": len(native["pads"]),
+            "native_pad_geometry_unresolved":
+                native["pad_geometry_unresolved"],
+            "native_pad_geometry_unverified":
+                native["pad_geometry_unverified"],
+            "device_footprint_mismatch":
+                native["device_footprint_mismatch"],
+            "vias": len(bundle["vias"]),
+            "pins": len(bundle["pins"]) + len(native["pins"]),
+            "native_pins": len(native["pins"]),
+            "pad_net_conflicts": native["conflicts"],
+            "pad_net_orphan_rows": native["orphan_rows"],
+            "pad_net_undeclared_net_rows": native["undeclared_rows"],
+            "pad_net_duplicate_rows": native["duplicate_rows"],
             "mounting_holes": len(bundle["mounting_holes"]),
             "npth_holes": len(bundle["npth_holes"]),
+            "npth_invalid_geometry": sum(
+                1 for h in bundle["npth_holes"]
+                if not h.get("geometry_valid")),
+            "arc_traces": bundle["arc_traces"],
+            "via_span_unknown": bundle["via_span_unknown"],
+            "pad_hole_unknown": bundle["pad_hole_unknown"],
+            "layer_phys_placeholder_count":
+                bundle["layer_phys_placeholder_count"],
+            "layer_status_unconfirmed":
+                bundle["layer_status_unconfirmed"],
             "unextracted_records": bundle["unextracted"],
             "unextracted_by_document":
                 bundle.get("unextracted_by_document", {}),
@@ -1799,6 +2715,11 @@ def parse_project(path):
     _by_type = {k: dict(v)
                 for k, v in bundle.get("extraction", {}).items()}
     for rtype, entry in _legacy_extraction(legacy_docs).items():
+        merged = _by_type.setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        merged["extracted"] += entry["extracted"]
+        merged["total"] += entry["total"]
+    for rtype, entry in native["extraction"].items():
         merged = _by_type.setdefault(
             rtype, {"extracted": 0, "total": 0})
         merged["extracted"] += entry["extracted"]
@@ -1834,11 +2755,39 @@ def parse_project(path):
             if bundle["vias"] or not bundle["pad_via_records"]:
                 ir["vias"] = bundle["vias"]
             ir["geometry_complete"] = not any(
-                bundle["unextracted"].get(t) for t in ("PAD", "VIA"))
+                bundle["unextracted"].get(t) for t in ("PAD", "VIA")) \
+                and not bundle["via_span_unknown"] \
+                and not bundle["pad_hole_unknown"]
         ir["extraction_completeness"] = {
             "nets": False, "pins": False,
             "traces": ir.get("traces_complete"),
             "geometry": ir.get("geometry_complete"),
+            "unextracted": ir["stats"]["unextracted_records"],
+        }
+        if native["pins"]:
+            ir["pins"] = list(ir.get("pins") or []) + native["pins"]
+        if native["pads"]:
+            ir["pads"] = list(ir.get("pads") or []) + native["pads"]
+            if native["pad_geometry_unresolved"]:
+                ir["geometry_complete"] = False
+    elif native["has_pcb_doc"]:
+        # v0.52：native keyed NET/PAD_NET 真提取后带键，
+        # 但完整性恒 false（冲突/孤儿/未声明可能存在，
+        # 且 native 几何仍未提取），不假绿。
+        ir["nets"] = native["nets"]
+        ir["nets_complete"] = False
+        ir["pins"] = native["pins"]
+        ir["pins_complete"] = False
+        # v0.53：封装实例焊盘几何提取到才带 pads 键；
+        # 一个都没解析出来不带键（灰灯），不拿空列表
+        # 冒充查过。geometry_complete 恒 false：native
+        # LINE/VIA/ARC 仍未提取、未解析焊盘可能存在。
+        if native["pads"]:
+            ir["pads"] = native["pads"]
+        ir["geometry_complete"] = False
+        ir["extraction_completeness"] = {
+            "nets": False, "pins": False,
+            "traces": None, "geometry": False,
             "unextracted": ir["stats"]["unextracted_records"],
         }
     return ir
