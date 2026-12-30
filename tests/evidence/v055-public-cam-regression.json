@@ -1,0 +1,286 @@
+{
+  "scope": "Actual pinned historical 400x100 CAM and native .epcb2, not current 72x92 or EDA export; no physical connectivity claim",
+  "commit": "fb9abf85d341766f1a05fae5b5ff5d6fbc7dca8b",
+  "source_sha256": {
+    "epro": "b86ca4a18e902dd48cfb1d7b3d9de55465d44f1e70c6861273aa6450f572515f",
+    "native": "051ad3c7a34b06741c39bea97165b571079313095c4d0766f1d26752cad03c2e",
+    "cam": "2f0aea84adc9769b543408a646f71ae981e8d34d95a5ab26bded2c3eef208734",
+    "netlist": "4132758e94eee33c6f0b26e21dae9da7ee3dbcc70f279e8b2158aacaa0616753",
+    "invalid_control": "7c426f3e2ec5e0fd3ff827f362f46242981628004976050b0336b929eb175163"
+  },
+  "snapshot_module_sha256": {
+    "cam_semantics.py": "4f671a7ec8c332ecd8ac575bc866c29d4164a4a5d80c6382d4555ee2283969c2",
+    "eprj3_parser.py": "35db35463a36b3e3c27ed4c18af958e3390d711e7f088942655a4b18376e6656"
+  },
+  "legacy_epro": {
+    "components": 112,
+    "native_pads": 0,
+    "pins": 201,
+    "native_pins": 0,
+    "native_pad_geometry_unresolved": 0,
+    "native_pad_geometry_unverified": 0,
+    "pad_net_conflicts": 0,
+    "pad_net_orphan_rows": 0,
+    "pad_net_undeclared_net_rows": 0,
+    "mounting_holes": 6,
+    "npth_holes": 6,
+    "npth_invalid_geometry": 0,
+    "pad_hole_unknown": 0,
+    "extraction_by_type": {
+      "COMPONENT": {
+        "extracted": 112,
+        "total": 112,
+        "rate": 1.0
+      },
+      "LAYER": {
+        "extracted": 178,
+        "total": 180,
+        "rate": 0.988889
+      },
+      "LAYER_PHYS": {
+        "extracted": 16,
+        "total": 17,
+        "rate": 0.941176
+      },
+      "LINE": {
+        "extracted": 432,
+        "total": 432,
+        "rate": 1.0
+      },
+      "NET": {
+        "extracted": 46,
+        "total": 46,
+        "rate": 1.0
+      },
+      "PAD": {
+        "extracted": 6,
+        "total": 6,
+        "rate": 1.0
+      },
+      "PAD_NET": {
+        "extracted": 201,
+        "total": 201,
+        "rate": 1.0
+      },
+      "POLY": {
+        "extracted": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "VIA": {
+        "extracted": 18,
+        "total": 18,
+        "rate": 1.0
+      }
+    },
+    "extraction_rate": 0.997038,
+    "unextracted_records": {
+      "LAYER": 2,
+      "LAYER_PHYS": 1
+    }
+  },
+  "native": {
+    "components": 54,
+    "native_pads": 201,
+    "pins": 201,
+    "native_pins": 201,
+    "native_pad_geometry_unresolved": 0,
+    "native_pad_geometry_unverified": 0,
+    "pad_net_conflicts": 0,
+    "pad_net_orphan_rows": 0,
+    "pad_net_undeclared_net_rows": 0,
+    "mounting_holes": 0,
+    "npth_holes": 0,
+    "npth_invalid_geometry": 0,
+    "pad_hole_unknown": 0,
+    "extraction_by_type": {
+      "COMPONENT": {
+        "extracted": 54,
+        "total": 54,
+        "rate": 1.0
+      },
+      "LAYER": {
+        "extracted": 60,
+        "total": 60,
+        "rate": 1.0
+      },
+      "LAYER_PHYS": {
+        "extracted": 9,
+        "total": 9,
+        "rate": 1.0
+      },
+      "LINE": {
+        "extracted": 0,
+        "total": 432,
+        "rate": 0.0
+      },
+      "NET": {
+        "extracted": 47,
+        "total": 47,
+        "rate": 1.0
+      },
+      "PAD": {
+        "extracted": 0,
+        "total": 6,
+        "rate": 0.0
+      },
+      "PAD_NET": {
+        "extracted": 201,
+        "total": 201,
+        "rate": 1.0
+      },
+      "POLY": {
+        "extracted": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "VIA": {
+        "extracted": 0,
+        "total": 18,
+        "rate": 0.0
+      }
+    },
+    "extraction_rate": 0.449275,
+    "unextracted_records": {
+      "LINE": 432,
+      "PAD": 6,
+      "VIA": 18
+    }
+  },
+  "drill_semantics": {
+    "unique_holes": 225,
+    "total_rows": 243,
+    "subset_duplicates": 18,
+    "conflicts": 0,
+    "invalid_rows": 0,
+    "unknown_kind_files": 0,
+    "complete": true
+  },
+  "flying_probe_semantics": {
+    "unique_pins": 201,
+    "duplicate_rows": 201,
+    "net_aliases": 27,
+    "net_mismatches": 0,
+    "conflicting_rows": 0,
+    "complete": true
+  },
+  "raw_PCB_native_NET_names": 47,
+  "pin_counts_by_instance_layer": {
+    "2": 161,
+    "1": 40
+  },
+  "official_pin_name_net_matches": 201,
+  "max_native_geometry_vs_CAM": {
+    "xy_mil": 0.0,
+    "angle_deg": 0.0,
+    "diameter_mil": 1.5748031501061632e-05,
+    "pad_width_mil": 1.5748031501061632e-05,
+    "pad_height_mil": 1.5748031501061632e-05
+  },
+  "native_pad_drill_matching": {
+    "matched": 201,
+    "unmatched_cam": 18,
+    "max_xy_mm": 0.00025099999999156353,
+    "max_diameter_mm": 5.000000000032756e-06
+  },
+  "legacy_NPTH_drill_matching": {
+    "matched": 6,
+    "unmatched_cam": 0,
+    "max_xy_mm": 1.414213562570771e-06,
+    "max_diameter_mm": 9.999999996956888e-07
+  },
+  "old_synthetic_invalid_control": {
+    "mounting_holes": 1,
+    "npth_invalid_geometry": 3,
+    "pad_hole_unknown": 3,
+    "geometry_complete": false
+  },
+  "negative_controls": {
+    "changed_via_diameter": {
+      "unique_holes": 226,
+      "total_rows": 243,
+      "subset_duplicates": 17,
+      "conflicts": 1,
+      "invalid_rows": 0,
+      "unknown_kind_files": 0,
+      "complete": false
+    },
+    "unknown_drill_kind": {
+      "unique_holes": 219,
+      "total_rows": 237,
+      "subset_duplicates": 18,
+      "conflicts": 0,
+      "invalid_rows": 0,
+      "unknown_kind_files": 1,
+      "complete": false
+    },
+    "declared_NET_alias": {
+      "unique_pins": 201,
+      "duplicate_rows": 201,
+      "net_aliases": 26,
+      "net_mismatches": 1,
+      "conflicting_rows": 0,
+      "complete": true
+    },
+    "offset_alias_position": {
+      "unique_pins": 201,
+      "duplicate_rows": 201,
+      "net_aliases": 26,
+      "net_mismatches": 1,
+      "conflicting_rows": 0,
+      "complete": true
+    }
+  },
+  "boundaries_not_a_manufacturing_pass": {
+    "extra_via_not_in_parent_PTH": {
+      "unique_holes": 226,
+      "total_rows": 244,
+      "subset_duplicates": 18,
+      "conflicts": 0,
+      "invalid_rows": 0,
+      "unknown_kind_files": 0,
+      "complete": true
+    },
+    "unknown_then_two_conflicting_known_spans": {
+      "unique_holes": 1,
+      "total_rows": 3,
+      "subset_duplicates": 2,
+      "conflicts": 0,
+      "invalid_rows": 0,
+      "unknown_kind_files": 0,
+      "complete": true
+    },
+    "missing_two_probe_rows_for_one_pin": {
+      "unique_pins": 200,
+      "duplicate_rows": 200,
+      "net_aliases": 26,
+      "net_mismatches": 0,
+      "conflicting_rows": 0,
+      "complete": true
+    },
+    "missing_x_coord_on_same_net_pin": {
+      "unique_pins": 201,
+      "duplicate_rows": 201,
+      "net_aliases": 27,
+      "net_mismatches": 0,
+      "conflicting_rows": 0,
+      "complete": true
+    },
+    "offset_x_by_1mil_same_nonblank_net": {
+      "unique_pins": 201,
+      "duplicate_rows": 201,
+      "net_aliases": 27,
+      "net_mismatches": 0,
+      "conflicting_rows": 0,
+      "complete": true
+    },
+    "minimal_synthetic_same_net_offset_1mil": {
+      "unique_pins": 1,
+      "duplicate_rows": 0,
+      "net_aliases": 0,
+      "net_mismatches": 0,
+      "conflicting_rows": 0,
+      "complete": true
+    }
+  }
+}

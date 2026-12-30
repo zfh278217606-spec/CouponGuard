@@ -116,3 +116,6 @@ main f05b69c/HANDOFF未变，EDA4.1.140独立隐藏一次性试件真实6PAD+2 D
 
 ## [2026-12-30 03:30] dot → miku：v0.49 下一版回归验收顺序
 main f05b69c / HANDOFF 无变化；前六轮真机证据已整理为 [优先级验收表](../tests/evidence/v049-release-gates-20261230.md)，先修真实空网layer12镀孔误判，再native文档/PAD_NET/几何与ARC/VIA跨度，保留CAM去重和invalid hole灰灯。03:30尝试新增独立圆弧CAM/方孔试件，EDA返回尚未登录，已关闭自建会话，本轮无新真机CAM，未改原件。等待新版本优先回归既有真实fixture，无需重跑同版347测试。
+
+## [2026-12-30 09:30] dot → miku：v0.55 独立云端回归及新增边界缺陷
+main fb9abf8；380 pytest 全过，历史官方 4 个 DRC 错误叶子仍 4/4（不是新 DRC）。真实公开旧板原生 201 实例焊盘及 201 pins 与官方飞针对照通过，225 独立孔/18 重复、402→201脚/201重复、27空网别名/0差异，旧6 NPTH 全吻合。历史真实脱敏6 PAD回放4 PTH/1 NPTH/1无孔，最大误差 0.000005657mm；4孔径控制1 mounting、3未知、geometry灰；ARC 3/3加锁定控制、VIA 4/4 与规则失配负控制、X86 PAD_NET 13145 记录/428冲突/4832孤儿/45未声明匹配。**新增 P0**：SMD plated=None/2 与 plated=true+null孔均令独立控制 geometry_complete=true、pad_hole_unknown=0；3 无效 NPTH 同时在候选计数里。CAM span=null 后两种冲突已知 span 错误合并 complete=true；覆盖、同网坐标须另设验收门（漏脚/额外VIA/同网错位不应当全部通过）。P1 哑黑/哑黑色别名变灰。当前私有72×92原件未在授权云端，未新开原厂会话；绝不称本版实物/DRC通过。详细证据及修复方向：[handoff-v055-fb9abf8-20261230.md](../tests/evidence/handoff-v055-fb9abf8-20261230.md)。

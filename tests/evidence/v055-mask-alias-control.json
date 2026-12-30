@@ -1,0 +1,330 @@
+[
+  {
+    "version": "0.49",
+    "mask": "哑黑",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=哑黑（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "哑黑",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑黑 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    ]
+  },
+  {
+    "version": "0.49",
+    "mask": "哑黑色",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=哑黑色（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "哑黑色",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑黑色 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    ]
+  },
+  {
+    "version": "0.49",
+    "mask": "哑光黑",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=哑光黑（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "哑光黑",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑光黑 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    ]
+  },
+  {
+    "version": "0.49",
+    "mask": "matte black",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=matte black（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "matte black",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "matte black / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    ]
+  },
+  {
+    "version": "0.55",
+    "mask": "哑黑",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=哑黑（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "哑黑",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "阻焊颜色 哑黑 不在已知颜色表内，免费范围待确认",
+        "advice": "核对下单选项颜色写法后复检",
+        "coupon_impact": "unknown"
+      }
+    ]
+  },
+  {
+    "version": "0.55",
+    "mask": "哑黑色",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=哑黑色（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "哑黑色",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "unknown",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "阻焊颜色 哑黑色 不在已知颜色表内，免费范围待确认",
+        "advice": "核对下单选项颜色写法后复检",
+        "coupon_impact": "unknown"
+      }
+    ]
+  },
+  {
+    "version": "0.55",
+    "mask": "哑光黑",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=哑光黑（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "哑光黑",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑光黑 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    ]
+  },
+  {
+    "version": "0.55",
+    "mask": "matte black",
+    "rc": 3,
+    "color_findings": [
+      {
+        "level": "green",
+        "rule_id": "ORDER-PARAMS",
+        "item": "下单参数",
+        "detail": "下单参数齐全：阻焊颜色=matte black（CLI --solder-mask）；表面处理=OSP（输入文件）；层数=2层（输入文件）；板厚=1.6mm（输入文件）",
+        "advice": "",
+        "coupon_impact": "none",
+        "provenance": {
+          "solder_mask": {
+            "value": "matte black",
+            "source": "CLI --solder-mask"
+          },
+          "surface_finish": {
+            "value": "OSP",
+            "source": "输入文件"
+          },
+          "layers": {
+            "value": 2,
+            "source": "输入文件"
+          },
+          "board_thickness_mm": {
+            "value": 1.6,
+            "source": "输入文件"
+          }
+        }
+      },
+      {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "matte black / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    ]
+  }
+]

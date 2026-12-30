@@ -1,0 +1,305 @@
+{
+  "pad_source": {
+    "type": "historical true EDA/CAM sanitized records replay, not original project",
+    "sha256": "0e2783da5f5e8c92f04024ada407b0e0931fb8bf9e8290d142e826b942cdfbe4"
+  },
+  "six_pads": [
+    {
+      "pth": true,
+      "npth": false,
+      "plated": true,
+      "hole_present": true,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": 1.016,
+      "slot_width_mm": null,
+      "hole_x_mm": 6.6548,
+      "hole_y_mm": 6.1722,
+      "slot_endpoints_mm": null,
+      "cam_error_mm": 0.0,
+      "tool_diameter_error_mm": 0.0,
+      "plating_agrees": true,
+      "name": "R0"
+    },
+    {
+      "pth": true,
+      "npth": false,
+      "plated": true,
+      "hole_present": true,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": 1.016,
+      "slot_width_mm": null,
+      "hole_x_mm": 16.860427,
+      "hole_y_mm": 6.391436,
+      "slot_endpoints_mm": null,
+      "cam_error_mm": 5.0000000001659824e-06,
+      "tool_diameter_error_mm": 0.0,
+      "plating_agrees": true,
+      "name": "R37"
+    },
+    {
+      "pth": true,
+      "npth": false,
+      "plated": true,
+      "hole_present": true,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": 0.635,
+      "hole_x_mm": 27.020427,
+      "hole_y_mm": 6.391436,
+      "slot_endpoints_mm": [
+        [
+          26.46258,
+          5.971068
+        ],
+        [
+          27.578274,
+          6.811804
+        ]
+      ],
+      "cam_error_mm": 5.656854250283084e-06,
+      "tool_diameter_error_mm": 0.0,
+      "plating_agrees": true,
+      "name": "S37"
+    },
+    {
+      "pth": true,
+      "npth": false,
+      "plated": true,
+      "hole_present": true,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": 0.762,
+      "hole_x_mm": 36.656273,
+      "hole_y_mm": 5.964606,
+      "slot_endpoints_mm": [
+        [
+          37.302486,
+          5.560808
+        ],
+        [
+          36.010061,
+          6.368405
+        ]
+      ],
+      "cam_error_mm": 5.099019512912026e-06,
+      "tool_diameter_error_mm": 0.0,
+      "plating_agrees": true,
+      "name": "S123"
+    },
+    {
+      "pth": false,
+      "npth": true,
+      "plated": false,
+      "hole_present": true,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": 0.889,
+      "hole_x_mm": 46.99,
+      "hole_y_mm": 6.35,
+      "slot_endpoints_mm": [
+        [
+          46.214284,
+          6.067662
+        ],
+        [
+          47.765716,
+          6.632338
+        ]
+      ],
+      "cam_error_mm": 4.472135958802329e-06,
+      "tool_diameter_error_mm": 0.0,
+      "plating_agrees": true,
+      "name": "NP"
+    },
+    {
+      "pth": false,
+      "npth": false,
+      "plated": false,
+      "hole_present": false,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": null,
+      "hole_x_mm": null,
+      "hole_y_mm": null,
+      "slot_endpoints_mm": null,
+      "name": "SMD"
+    }
+  ],
+  "historical_invalid_diameter": {
+    "source_sha256": "7c426f3e2ec5e0fd3ff827f362f46242981628004976050b0336b929eb175163",
+    "summary": {
+      "mounting_holes": 1,
+      "npth_holes": 4,
+      "geometry_complete": false,
+      "pad_hole_unknown": 3,
+      "extraction": {
+        "PAD": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "unknowns": [
+        {
+          "field": "board_size",
+          "reason": "未找到可识别的板框（BOARD_OUTLINE POLY 或 BoardOutline POLY layer 11/7）"
+        },
+        {
+          "field": "layers",
+          "reason": "层数只有候选值（逻辑启用铜层/实际用到的铜层代码），物理叠层未定版（LAYER_PHYS 零厚度占位不计），模板预定义层与平面层都可能让计数失真，未当确定值"
+        },
+        {
+          "field": "solder_mask",
+          "reason": "阻焊颜色是下单选项，不在工程文件里"
+        },
+        {
+          "field": "surface_finish",
+          "reason": "表面处理是下单选项，不在工程文件里"
+        },
+        {
+          "field": "epru_field_layout",
+          "reason": "PAD/LINE/VIA/POLY/PAD_NET/ARC 数组布局、VIA ruleName+RULE 跨度、LAYER 启用状态已按 dot 证据定版提取（v0.45/v0.47/v0.51），但 native 具名 ARC/VIA 仍未提取、物理叠层未定版、pins 完整性未确认"
+        },
+        {
+          "field": "pad_hole",
+          "reason": "3 个 PAD 孔分类未知/矛盾/几何无效（plated 位缺失或非法、非镀带网、未知孔型、尺寸/偏移无效），geometry_complete=false，镀孔非镀孔待确认，不按 layer12 猜 NPTH"
+        },
+        {
+          "field": "npth_geometry",
+          "reason": "3 个 NPTH 孔几何无效/未验证（缺尺寸/非正/SLOT 参数未定版），已标 geometry_valid=false 且不计入 mounting_holes，孔位/装配待确认"
+        },
+        {
+          "field": "via_in_pad",
+          "reason": "盘中孔由 via_in_pad.py 按 pads/vias 坐标+半径几何判定；半径/字段布局未定版时灰灯"
+        }
+      ]
+    },
+    "pads": [
+      {
+        "id": "h1",
+        "pth": false,
+        "npth": true,
+        "plated": false,
+        "hole_present": true,
+        "hole_classification_unknown": true,
+        "geometry_valid": false,
+        "mounting_hole": false,
+        "hole_diameter_mm": null,
+        "slot_width_mm": null,
+        "hole_x_mm": 2.54,
+        "hole_y_mm": 2.54,
+        "slot_endpoints_mm": null
+      },
+      {
+        "id": "h2",
+        "pth": false,
+        "npth": true,
+        "plated": false,
+        "hole_present": true,
+        "hole_classification_unknown": true,
+        "geometry_valid": false,
+        "mounting_hole": false,
+        "hole_diameter_mm": null,
+        "slot_width_mm": null,
+        "hole_x_mm": 5.08,
+        "hole_y_mm": 2.54,
+        "slot_endpoints_mm": null
+      },
+      {
+        "id": "h3",
+        "pth": false,
+        "npth": true,
+        "plated": false,
+        "hole_present": true,
+        "hole_classification_unknown": false,
+        "geometry_valid": true,
+        "mounting_hole": true,
+        "hole_diameter_mm": 3.200001,
+        "slot_width_mm": null,
+        "hole_x_mm": 7.62,
+        "hole_y_mm": 2.54,
+        "slot_endpoints_mm": null
+      },
+      {
+        "id": "h4",
+        "pth": false,
+        "npth": true,
+        "plated": false,
+        "hole_present": true,
+        "hole_classification_unknown": true,
+        "geometry_valid": false,
+        "mounting_hole": false,
+        "hole_diameter_mm": null,
+        "slot_width_mm": null,
+        "hole_x_mm": 10.16,
+        "hole_y_mm": 2.54,
+        "slot_endpoints_mm": null
+      }
+    ]
+  },
+  "synthetic_smd_mutations": [
+    {
+      "label": "plated_none",
+      "pth": false,
+      "npth": false,
+      "plated": null,
+      "hole_present": false,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": null,
+      "hole_x_mm": null,
+      "hole_y_mm": null,
+      "slot_endpoints_mm": null,
+      "bundle_geometry_complete": true,
+      "bundle_pad_hole_unknown": 0
+    },
+    {
+      "label": "plated_illegal",
+      "pth": false,
+      "npth": false,
+      "plated": null,
+      "hole_present": false,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": null,
+      "hole_x_mm": null,
+      "hole_y_mm": null,
+      "slot_endpoints_mm": null,
+      "bundle_geometry_complete": true,
+      "bundle_pad_hole_unknown": 0
+    },
+    {
+      "label": "plated_true_nullhole",
+      "pth": false,
+      "npth": false,
+      "plated": true,
+      "hole_present": false,
+      "hole_classification_unknown": false,
+      "geometry_valid": true,
+      "mounting_hole": false,
+      "hole_diameter_mm": null,
+      "slot_width_mm": null,
+      "hole_x_mm": null,
+      "hole_y_mm": null,
+      "slot_endpoints_mm": null,
+      "bundle_geometry_complete": true,
+      "bundle_pad_hole_unknown": 0
+    }
+  ]
+}

@@ -1,0 +1,425 @@
+{
+  "scope": "Dot cloud Linux; unchanged legacy and official public sample identities; no live official EDA, Windows, new task, or release manufacturing verdict",
+  "commit": "fb9abf85d341766f1a05fae5b5ff5d6fbc7dca8b",
+  "baseline": "f05b69c383b194bbf3c93d84c08e9587386aaa00",
+  "mcp_version": "0.55.0",
+  "pytest": {
+    "count": 380,
+    "passed": 380,
+    "failed": 0,
+    "rc": 0,
+    "seconds": 7.59
+  },
+  "recorded_drc": {
+    "historical_public_capture": true,
+    "actual_new_eda_invocation": false,
+    "raw_leaf_count": 4,
+    "normalized_leaf_count": 4,
+    "passed": true
+  },
+  "cli": [
+    {
+      "input": "old_epro",
+      "sha256": "b86ca4a18e902dd48cfb1d7b3d9de55465d44f1e70c6861273aa6450f572515f",
+      "rc": 3,
+      "valid": true,
+      "finding_counts": {
+        "green": 5,
+        "unknown": 891,
+        "yellow": 27
+      },
+      "extraction": {
+        "rate": 0.997038,
+        "extracted_records": 1010,
+        "total_records": 1013,
+        "by_type": {
+          "COMPONENT": {
+            "extracted": 112,
+            "total": 112,
+            "rate": 1.0
+          },
+          "LAYER": {
+            "extracted": 178,
+            "total": 180,
+            "rate": 0.988889
+          },
+          "LAYER_PHYS": {
+            "extracted": 16,
+            "total": 17,
+            "rate": 0.941176
+          },
+          "LINE": {
+            "extracted": 432,
+            "total": 432,
+            "rate": 1.0
+          },
+          "NET": {
+            "extracted": 46,
+            "total": 46,
+            "rate": 1.0
+          },
+          "PAD": {
+            "extracted": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "PAD_NET": {
+            "extracted": 201,
+            "total": 201,
+            "rate": 1.0
+          },
+          "POLY": {
+            "extracted": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "VIA": {
+            "extracted": 18,
+            "total": 18,
+            "rate": 1.0
+          }
+        },
+        "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+      }
+    },
+    {
+      "input": "old_native",
+      "sha256": "051ad3c7a34b06741c39bea97165b571079313095c4d0766f1d26752cad03c2e",
+      "rc": 3,
+      "valid": true,
+      "finding_counts": {
+        "green": 3,
+        "unknown": 33,
+        "yellow": 27
+      },
+      "extraction": {
+        "rate": 0.449275,
+        "extracted_records": 372,
+        "total_records": 828,
+        "by_type": {
+          "COMPONENT": {
+            "extracted": 54,
+            "total": 54,
+            "rate": 1.0
+          },
+          "LAYER": {
+            "extracted": 60,
+            "total": 60,
+            "rate": 1.0
+          },
+          "LAYER_PHYS": {
+            "extracted": 9,
+            "total": 9,
+            "rate": 1.0
+          },
+          "LINE": {
+            "extracted": 0,
+            "total": 432,
+            "rate": 0.0
+          },
+          "NET": {
+            "extracted": 47,
+            "total": 47,
+            "rate": 1.0
+          },
+          "PAD": {
+            "extracted": 0,
+            "total": 6,
+            "rate": 0.0
+          },
+          "PAD_NET": {
+            "extracted": 201,
+            "total": 201,
+            "rate": 1.0
+          },
+          "POLY": {
+            "extracted": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "VIA": {
+            "extracted": 0,
+            "total": 18,
+            "rate": 0.0
+          }
+        },
+        "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+      }
+    },
+    {
+      "input": "official_x86_native",
+      "sha256": "9abe04a1c69404883698c2c743ec58fa5d64f05d12e667b0e1381b68d831c101",
+      "rc": 1,
+      "valid": true,
+      "finding_counts": {
+        "unknown": 37,
+        "red": 1,
+        "green": 2,
+        "yellow": 1937
+      },
+      "extraction": {
+        "rate": 0.271817,
+        "extracted_records": 15739,
+        "total_records": 57903,
+        "by_type": {
+          "ARC": {
+            "extracted": 0,
+            "total": 8,
+            "rate": 0.0
+          },
+          "COMPONENT": {
+            "extracted": 1066,
+            "total": 1066,
+            "rate": 1.0
+          },
+          "LAYER": {
+            "extracted": 117,
+            "total": 117,
+            "rate": 1.0
+          },
+          "LAYER_PHYS": {
+            "extracted": 17,
+            "total": 17,
+            "rate": 1.0
+          },
+          "LINE": {
+            "extracted": 0,
+            "total": 37614,
+            "rate": 0.0
+          },
+          "NET": {
+            "extracted": 1393,
+            "total": 1393,
+            "rate": 1.0
+          },
+          "PAD_NET": {
+            "extracted": 13145,
+            "total": 13145,
+            "rate": 1.0
+          },
+          "POLY": {
+            "extracted": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "VIA": {
+            "extracted": 0,
+            "total": 4542,
+            "rate": 0.0
+          }
+        },
+        "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+      }
+    }
+  ],
+  "x86_red_comparison": {
+    "v049_rc": 1,
+    "v055_rc": 1,
+    "same_rules_and_details": true,
+    "old": [
+      {
+        "level": "red",
+        "rule_id": "BRD-SIZE-100",
+        "item": "板框尺寸",
+        "detail": "398.221x404.317mm 超过免费券 100x100mm 上限，券失效",
+        "advice": "缩小板框，或改用不限尺寸的大板渠道",
+        "coupon_impact": "voucher_void"
+      }
+    ],
+    "new": [
+      {
+        "level": "red",
+        "rule_id": "BRD-SIZE-100",
+        "item": "板框尺寸",
+        "detail": "398.221x404.317mm 超过免费券 100x100mm 上限，券失效",
+        "advice": "缩小板框，或改用不限尺寸的大板渠道",
+        "coupon_impact": "voucher_void"
+      }
+    ],
+    "old_extraction": {
+      "rate": 0.022797,
+      "extracted_records": 1331,
+      "total_records": 58385,
+      "by_type": {
+        "ARC": {
+          "extracted": 0,
+          "total": 8,
+          "rate": 0.0
+        },
+        "COMPONENT": {
+          "extracted": 1066,
+          "total": 1066,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 264,
+          "total": 264,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 0,
+          "total": 17,
+          "rate": 0.0
+        },
+        "LINE": {
+          "extracted": 0,
+          "total": 37614,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 0,
+          "total": 1393,
+          "rate": 0.0
+        },
+        "PAD": {
+          "extracted": 0,
+          "total": 335,
+          "rate": 0.0
+        },
+        "PAD_NET": {
+          "extracted": 0,
+          "total": 13145,
+          "rate": 0.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 0,
+          "total": 4542,
+          "rate": 0.0
+        }
+      },
+      "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+    }
+  },
+  "mask_alias_regression": [
+    {
+      "version": "0.49",
+      "value": "哑黑",
+      "rc": 3,
+      "rule": {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑黑 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    },
+    {
+      "version": "0.49",
+      "value": "哑黑色",
+      "rc": 3,
+      "rule": {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑黑色 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    },
+    {
+      "version": "0.49",
+      "value": "哑光黑",
+      "rc": 3,
+      "rule": {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑光黑 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    },
+    {
+      "version": "0.49",
+      "value": "matte black",
+      "rc": 3,
+      "rule": {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "matte black / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    },
+    {
+      "version": "0.55",
+      "value": "哑黑",
+      "rc": 3,
+      "rule": {
+        "level": "unknown",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "阻焊颜色 哑黑 不在已知颜色表内，免费范围待确认",
+        "advice": "核对下单选项颜色写法后复检",
+        "coupon_impact": "unknown"
+      }
+    },
+    {
+      "version": "0.55",
+      "value": "哑黑色",
+      "rc": 3,
+      "rule": {
+        "level": "unknown",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "阻焊颜色 哑黑色 不在已知颜色表内，免费范围待确认",
+        "advice": "核对下单选项颜色写法后复检",
+        "coupon_impact": "unknown"
+      }
+    },
+    {
+      "version": "0.55",
+      "value": "哑光黑",
+      "rc": 3,
+      "rule": {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "哑光黑 / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    },
+    {
+      "version": "0.55",
+      "value": "matte black",
+      "rc": 3,
+      "rule": {
+        "level": "green",
+        "rule_id": "PCB-BLK-2L",
+        "item": "阻焊颜色",
+        "detail": "matte black / 2 层在免费范围内",
+        "advice": "",
+        "coupon_impact": "none"
+      }
+    }
+  ],
+  "runner_fix": {
+    "problem": "whole stdout JSON decode fails because human-readable ir_summary precedes report JSON; old and new same CLI contract; --dump-ir was not used",
+    "resolution": "accept pure JSON or a single complete trailing findings JSON object; reject ambiguity and junk; preserve initial failure and results; resume, do not repeat suite",
+    "checked": [
+      "literal pure JSON",
+      "summary and JSON",
+      "missing",
+      "ambiguous",
+      "trailing junk",
+      "all three real output files",
+      "synthetic positive end-to-end",
+      "completed receipt prevents repeat"
+    ]
+  },
+  "local_only_not_rerun": [
+    "PadShape0300 original and independent hole/slot CAM",
+    "arcspan-plus-span original and paired CAM",
+    "72x92 live controller original native & matching exports",
+    "new independent .epro and live EDA/official DRC"
+  ],
+  "review_pending": true
+}

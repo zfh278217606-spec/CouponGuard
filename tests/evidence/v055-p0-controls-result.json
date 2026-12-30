@@ -1,0 +1,39 @@
+{
+  "scope": "synthetic controls, not physical/EDA DRC",
+  "p0_controls_pass": false,
+  "results": {
+    "missing_plated": {
+      "geometry_complete": true,
+      "pad_hole_unknown": 0,
+      "pass": false
+    },
+    "invalid_plated": {
+      "geometry_complete": true,
+      "pad_hole_unknown": 0,
+      "pass": false
+    },
+    "plated_nullhole": {
+      "geometry_complete": true,
+      "pad_hole_unknown": 0,
+      "pass": false
+    },
+    "conflicting_known_spans_after_unknown": {
+      "unique_holes": 1,
+      "total_rows": 3,
+      "subset_duplicates": 2,
+      "conflicts": 0,
+      "invalid_rows": 0,
+      "unknown_kind_files": 0,
+      "complete": true,
+      "pass": false
+    },
+    "same_net_offset_boundary": {
+      "unique_pins": 1,
+      "duplicate_rows": 0,
+      "net_aliases": 0,
+      "net_mismatches": [],
+      "conflicting_rows": 0,
+      "complete": true
+    }
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "commit": "fb9abf85d341766f1a05fae5b5ff5d6fbc7dca8b",
+  "mcp_version": "{\"name\": \"couponguard\", \"version\": \"0.55.0\"}",
+  "pytest": "380 passed in first attempt",
+  "recorded_drc_only": {
+    "raw_leaves": 4,
+    "normalized": 4
+  },
+  "cli": [
+    {
+      "input": "old_epro",
+      "sha256": "b86ca4a18e902dd48cfb1d7b3d9de55465d44f1e70c6861273aa6450f572515f",
+      "rc": 3,
+      "valid": true,
+      "finding_counts": {
+        "green": 5,
+        "unknown": 891,
+        "yellow": 27
+      },
+      "extraction": {
+        "rate": 0.997038,
+        "extracted_records": 1010,
+        "total_records": 1013,
+        "by_type": {
+          "COMPONENT": {
+            "extracted": 112,
+            "total": 112,
+            "rate": 1.0
+          },
+          "LAYER": {
+            "extracted": 178,
+            "total": 180,
+            "rate": 0.988889
+          },
+          "LAYER_PHYS": {
+            "extracted": 16,
+            "total": 17,
+            "rate": 0.941176
+          },
+          "LINE": {
+            "extracted": 432,
+            "total": 432,
+            "rate": 1.0
+          },
+          "NET": {
+            "extracted": 46,
+            "total": 46,
+            "rate": 1.0
+          },
+          "PAD": {
+            "extracted": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "PAD_NET": {
+            "extracted": 201,
+            "total": 201,
+            "rate": 1.0
+          },
+          "POLY": {
+            "extracted": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "VIA": {
+            "extracted": 18,
+            "total": 18,
+            "rate": 1.0
+          }
+        },
+        "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+      }
+    },
+    {
+      "input": "old_native",
+      "sha256": "051ad3c7a34b06741c39bea97165b571079313095c4d0766f1d26752cad03c2e",
+      "rc": 3,
+      "valid": true,
+      "finding_counts": {
+        "green": 3,
+        "unknown": 33,
+        "yellow": 27
+      },
+      "extraction": {
+        "rate": 0.449275,
+        "extracted_records": 372,
+        "total_records": 828,
+        "by_type": {
+          "COMPONENT": {
+            "extracted": 54,
+            "total": 54,
+            "rate": 1.0
+          },
+          "LAYER": {
+            "extracted": 60,
+            "total": 60,
+            "rate": 1.0
+          },
+          "LAYER_PHYS": {
+            "extracted": 9,
+            "total": 9,
+            "rate": 1.0
+          },
+          "LINE": {
+            "extracted": 0,
+            "total": 432,
+            "rate": 0.0
+          },
+          "NET": {
+            "extracted": 47,
+            "total": 47,
+            "rate": 1.0
+          },
+          "PAD": {
+            "extracted": 0,
+            "total": 6,
+            "rate": 0.0
+          },
+          "PAD_NET": {
+            "extracted": 201,
+            "total": 201,
+            "rate": 1.0
+          },
+          "POLY": {
+            "extracted": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "VIA": {
+            "extracted": 0,
+            "total": 18,
+            "rate": 0.0
+          }
+        },
+        "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+      }
+    },
+    {
+      "input": "official_x86_native",
+      "sha256": "9abe04a1c69404883698c2c743ec58fa5d64f05d12e667b0e1381b68d831c101",
+      "rc": 1,
+      "valid": true,
+      "finding_counts": {
+        "unknown": 37,
+        "red": 1,
+        "green": 2,
+        "yellow": 1937
+      },
+      "extraction": {
+        "rate": 0.271817,
+        "extracted_records": 15739,
+        "total_records": 57903,
+        "by_type": {
+          "ARC": {
+            "extracted": 0,
+            "total": 8,
+            "rate": 0.0
+          },
+          "COMPONENT": {
+            "extracted": 1066,
+            "total": 1066,
+            "rate": 1.0
+          },
+          "LAYER": {
+            "extracted": 117,
+            "total": 117,
+            "rate": 1.0
+          },
+          "LAYER_PHYS": {
+            "extracted": 17,
+            "total": 17,
+            "rate": 1.0
+          },
+          "LINE": {
+            "extracted": 0,
+            "total": 37614,
+            "rate": 0.0
+          },
+          "NET": {
+            "extracted": 1393,
+            "total": 1393,
+            "rate": 1.0
+          },
+          "PAD_NET": {
+            "extracted": 13145,
+            "total": 13145,
+            "rate": 1.0
+          },
+          "POLY": {
+            "extracted": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "VIA": {
+            "extracted": 0,
+            "total": 4542,
+            "rate": 0.0
+          }
+        },
+        "denominator": "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数口径，不等于字段完整性/DRC/ERC/免费资格"
+      }
+    }
+  ],
+  "review_pending": true,
+  "status": "evidence-collected-needs-review",
+  "initial_runner_failure": "CLI --json carries human-readable summary; first raw output preserved; no repeat suite",
+  "local_only_not_rerun": [
+    "PadShape0300 original and independent hole/slot CAM",
+    "arcspan-plus-span original and paired CAM",
+    "72x92 live controller original native & matching exports",
+    "new independent .epro and live EDA/official DRC"
+  ]
+}

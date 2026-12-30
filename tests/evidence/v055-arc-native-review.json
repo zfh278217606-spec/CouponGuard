@@ -1,0 +1,973 @@
+{
+  "archive_sha256": "fae9bc8521826075e7c0c50b18644be5cd8cb435199a0247353982ce7a9bac1d",
+  "actual_rows_replay_not_project": {
+    "trace_count": 3,
+    "trace_records": [
+      {
+        "kind": "arc",
+        "net": "CG_ARC_POS",
+        "layer_code": 1,
+        "angle_deg": 90.00000000000006,
+        "width_units": 10,
+        "points_units": [
+          [
+            100,
+            100
+          ],
+          [
+            300,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": "CG_ARC_NEG",
+        "layer_code": 2,
+        "angle_deg": -89.99999999999999,
+        "width_units": 12,
+        "points_units": [
+          [
+            500,
+            100
+          ],
+          [
+            700,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": null,
+        "layer_code": 15,
+        "angle_deg": 45.0,
+        "width_units": 8,
+        "points_units": [
+          [
+            100,
+            400
+          ],
+          [
+            300,
+            520
+          ]
+        ],
+        "locked": false
+      }
+    ],
+    "vias": [
+      {
+        "net": "CG_VIA_TH",
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": null,
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": "CG_BLIND",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "blind",
+          "rule_name": "CG_TOP_INNER1",
+          "start_layer_code": 1,
+          "end_layer_code": 15,
+          "span_unknown": false,
+          "source": "rule_blind_via"
+        }
+      },
+      {
+        "net": "CG_BURIED",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "buried",
+          "rule_name": "CG_INNER1_INNER2",
+          "start_layer_code": 15,
+          "end_layer_code": 16,
+          "span_unknown": false,
+          "source": "rule_blind_via"
+        }
+      }
+    ],
+    "board": {
+      "width_mm": null,
+      "height_mm": null,
+      "outline": null,
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": null,
+        "layer_phys_copper_codes": null,
+        "copper_layer_codes_used": null,
+        "epru_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_copper_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "copper_layer_count_lower_bound": 4,
+        "epru_logical_enabled_copper_layers": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_layer_phys_placeholder_count": 2,
+        "physical_stack_confirmed": false
+      },
+      "solder_mask": null,
+      "surface_finish": null,
+      "via_in_pad": null
+    },
+    "flags": {
+      "geometry_complete": true,
+      "pins_complete": false,
+      "nets_complete": false,
+      "traces_complete": true
+    },
+    "stats": {
+      "native_pads": 0,
+      "native_pad_geometry_unresolved": 0,
+      "native_pad_geometry_unverified": 0,
+      "device_footprint_mismatch": 0,
+      "native_pins": 0,
+      "pad_net_conflicts": 0,
+      "pad_net_orphan_rows": 0,
+      "pad_net_undeclared_net_rows": 0,
+      "pad_net_duplicate_rows": 0,
+      "arc_traces": 3,
+      "via_span_unknown": 0,
+      "pad_hole_unknown": 0,
+      "layer_phys_placeholder_count": 2,
+      "layer_status_unconfirmed": 2,
+      "unextracted_records": {
+        "LAYER_PHYS": 1
+      },
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 3,
+          "total": 3,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 5,
+          "total": 5,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 4,
+          "total": 5,
+          "rate": 0.8
+        },
+        "VIA": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "unextracted_records_scope": "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
+    },
+    "trace_findings": [
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-002",
+        "detail": "发现 6 个悬空弧端点（如 CG_ARC_POS (2.54, 2.54)mm），弧段长度不以端点弦长冒充，stub 待确认"
+      },
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-000",
+        "detail": "3 条 ARC 弧段已提取，但弧段几何质量（锐角/缩颈/弧长）未覆盖检查，待确认"
+      }
+    ]
+  },
+  "lock_replay_not_project": {
+    "trace_count": 4,
+    "trace_records": [
+      {
+        "kind": "arc",
+        "net": "CG_ARC_POS",
+        "layer_code": 1,
+        "angle_deg": 90.00000000000006,
+        "width_units": 10,
+        "points_units": [
+          [
+            100,
+            100
+          ],
+          [
+            300,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": "CG_ARC_NEG",
+        "layer_code": 2,
+        "angle_deg": -89.99999999999999,
+        "width_units": 12,
+        "points_units": [
+          [
+            500,
+            100
+          ],
+          [
+            700,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": null,
+        "layer_code": 15,
+        "angle_deg": 45.0,
+        "width_units": 8,
+        "points_units": [
+          [
+            100,
+            400
+          ],
+          [
+            300,
+            520
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": "CG_ARC_LOCK",
+        "layer_code": 16,
+        "angle_deg": 119.99999999999994,
+        "width_units": 14,
+        "points_units": [
+          [
+            300,
+            800
+          ],
+          [
+            500,
+            920
+          ]
+        ],
+        "locked": true
+      }
+    ],
+    "vias": [
+      {
+        "net": "CG_VIA_TH",
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": null,
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": "CG_BLIND",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "blind",
+          "rule_name": "CG_TOP_INNER1",
+          "start_layer_code": 1,
+          "end_layer_code": 15,
+          "span_unknown": false,
+          "source": "rule_blind_via"
+        }
+      },
+      {
+        "net": "CG_BURIED",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "buried",
+          "rule_name": "CG_INNER1_INNER2",
+          "start_layer_code": 15,
+          "end_layer_code": 16,
+          "span_unknown": false,
+          "source": "rule_blind_via"
+        }
+      }
+    ],
+    "board": {
+      "width_mm": null,
+      "height_mm": null,
+      "outline": null,
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": null,
+        "layer_phys_copper_codes": null,
+        "copper_layer_codes_used": null,
+        "epru_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_copper_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "copper_layer_count_lower_bound": 4,
+        "epru_logical_enabled_copper_layers": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_layer_phys_placeholder_count": 2,
+        "physical_stack_confirmed": false
+      },
+      "solder_mask": null,
+      "surface_finish": null,
+      "via_in_pad": null
+    },
+    "flags": {
+      "geometry_complete": true,
+      "pins_complete": false,
+      "nets_complete": false,
+      "traces_complete": true
+    },
+    "stats": {
+      "native_pads": 0,
+      "native_pad_geometry_unresolved": 0,
+      "native_pad_geometry_unverified": 0,
+      "device_footprint_mismatch": 0,
+      "native_pins": 0,
+      "pad_net_conflicts": 0,
+      "pad_net_orphan_rows": 0,
+      "pad_net_undeclared_net_rows": 0,
+      "pad_net_duplicate_rows": 0,
+      "arc_traces": 4,
+      "via_span_unknown": 0,
+      "pad_hole_unknown": 0,
+      "layer_phys_placeholder_count": 2,
+      "layer_status_unconfirmed": 2,
+      "unextracted_records": {
+        "LAYER_PHYS": 1
+      },
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 5,
+          "total": 5,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 4,
+          "total": 5,
+          "rate": 0.8
+        },
+        "VIA": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "unextracted_records_scope": "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
+    },
+    "trace_findings": [
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-002",
+        "detail": "发现 8 个悬空弧端点（如 CG_ARC_POS (2.54, 2.54)mm），弧段长度不以端点弦长冒充，stub 待确认"
+      },
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-000",
+        "detail": "4 条 ARC 弧段已提取，但弧段几何质量（锐角/缩颈/弧长）未覆盖检查，待确认"
+      }
+    ]
+  },
+  "negative_missing_rule": {
+    "trace_count": 3,
+    "trace_records": [
+      {
+        "kind": "arc",
+        "net": "CG_ARC_POS",
+        "layer_code": 1,
+        "angle_deg": 90.00000000000006,
+        "width_units": 10,
+        "points_units": [
+          [
+            100,
+            100
+          ],
+          [
+            300,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": "CG_ARC_NEG",
+        "layer_code": 2,
+        "angle_deg": -89.99999999999999,
+        "width_units": 12,
+        "points_units": [
+          [
+            500,
+            100
+          ],
+          [
+            700,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": null,
+        "layer_code": 15,
+        "angle_deg": 45.0,
+        "width_units": 8,
+        "points_units": [
+          [
+            100,
+            400
+          ],
+          [
+            300,
+            520
+          ]
+        ],
+        "locked": false
+      }
+    ],
+    "vias": [
+      {
+        "net": "CG_VIA_TH",
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": null,
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": "CG_BLIND",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "unknown",
+          "rule_name": "CG_TOP_INNER1",
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": true,
+          "source": "rule_lookup_failed",
+          "span_issue": "同文档 RULE blindVia 无此规则名"
+        }
+      },
+      {
+        "net": "CG_BURIED",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "unknown",
+          "rule_name": "CG_INNER1_INNER2",
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": true,
+          "source": "rule_lookup_failed",
+          "span_issue": "同文档 RULE blindVia 无此规则名"
+        }
+      }
+    ],
+    "board": {
+      "width_mm": null,
+      "height_mm": null,
+      "outline": null,
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": null,
+        "layer_phys_copper_codes": null,
+        "copper_layer_codes_used": null,
+        "epru_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_copper_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "copper_layer_count_lower_bound": 4,
+        "epru_logical_enabled_copper_layers": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_layer_phys_placeholder_count": 2,
+        "physical_stack_confirmed": false
+      },
+      "solder_mask": null,
+      "surface_finish": null,
+      "via_in_pad": null
+    },
+    "flags": {
+      "geometry_complete": false,
+      "pins_complete": false,
+      "nets_complete": false,
+      "traces_complete": true
+    },
+    "stats": {
+      "native_pads": 0,
+      "native_pad_geometry_unresolved": 0,
+      "native_pad_geometry_unverified": 0,
+      "device_footprint_mismatch": 0,
+      "native_pins": 0,
+      "pad_net_conflicts": 0,
+      "pad_net_orphan_rows": 0,
+      "pad_net_undeclared_net_rows": 0,
+      "pad_net_duplicate_rows": 0,
+      "arc_traces": 3,
+      "via_span_unknown": 2,
+      "pad_hole_unknown": 0,
+      "layer_phys_placeholder_count": 2,
+      "layer_status_unconfirmed": 2,
+      "unextracted_records": {
+        "LAYER_PHYS": 1
+      },
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 3,
+          "total": 3,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 5,
+          "total": 5,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 4,
+          "total": 5,
+          "rate": 0.8
+        },
+        "VIA": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "unextracted_records_scope": "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
+    },
+    "trace_findings": [
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-002",
+        "detail": "发现 6 个悬空弧端点（如 CG_ARC_POS (2.54, 2.54)mm），弧段长度不以端点弦长冒充，stub 待确认"
+      },
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-000",
+        "detail": "3 条 ARC 弧段已提取，但弧段几何质量（锐角/缩颈/弧长）未覆盖检查，待确认"
+      }
+    ]
+  },
+  "negative_disabled_layer": {
+    "trace_count": 3,
+    "trace_records": [
+      {
+        "kind": "arc",
+        "net": "CG_ARC_POS",
+        "layer_code": 1,
+        "angle_deg": 90.00000000000006,
+        "width_units": 10,
+        "points_units": [
+          [
+            100,
+            100
+          ],
+          [
+            300,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": "CG_ARC_NEG",
+        "layer_code": 2,
+        "angle_deg": -89.99999999999999,
+        "width_units": 12,
+        "points_units": [
+          [
+            500,
+            100
+          ],
+          [
+            700,
+            220
+          ]
+        ],
+        "locked": false
+      },
+      {
+        "kind": "arc",
+        "net": null,
+        "layer_code": 15,
+        "angle_deg": 45.0,
+        "width_units": 8,
+        "points_units": [
+          [
+            100,
+            400
+          ],
+          [
+            300,
+            520
+          ]
+        ],
+        "locked": false
+      }
+    ],
+    "vias": [
+      {
+        "net": "CG_VIA_TH",
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": null,
+        "via_span": {
+          "declared": "through",
+          "via_kind": "through",
+          "rule_name": null,
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": false,
+          "source": "rule_name_empty"
+        }
+      },
+      {
+        "net": "CG_BLIND",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "unknown",
+          "rule_name": "CG_TOP_INNER1",
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": true,
+          "source": "rule_lookup_failed",
+          "span_issue": "规则起止层 15 在同文档 LAYER 中禁用/状态未确认"
+        }
+      },
+      {
+        "net": "CG_BURIED",
+        "via_span": {
+          "declared": "blind_via_rule",
+          "via_kind": "unknown",
+          "rule_name": "CG_INNER1_INNER2",
+          "start_layer_code": null,
+          "end_layer_code": null,
+          "span_unknown": true,
+          "source": "rule_lookup_failed",
+          "span_issue": "规则起止层 15 在同文档 LAYER 中禁用/状态未确认"
+        }
+      }
+    ],
+    "board": {
+      "width_mm": null,
+      "height_mm": null,
+      "outline": null,
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": null,
+        "layer_phys_copper_codes": null,
+        "copper_layer_codes_used": null,
+        "epru_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "epru_copper_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "copper_layer_count_lower_bound": 4,
+        "epru_logical_enabled_copper_layers": [
+          1,
+          2,
+          16
+        ],
+        "epru_layer_phys_placeholder_count": 2,
+        "physical_stack_confirmed": false
+      },
+      "solder_mask": null,
+      "surface_finish": null,
+      "via_in_pad": null
+    },
+    "flags": {
+      "geometry_complete": false,
+      "pins_complete": false,
+      "nets_complete": false,
+      "traces_complete": true
+    },
+    "stats": {
+      "native_pads": 0,
+      "native_pad_geometry_unresolved": 0,
+      "native_pad_geometry_unverified": 0,
+      "device_footprint_mismatch": 0,
+      "native_pins": 0,
+      "pad_net_conflicts": 0,
+      "pad_net_orphan_rows": 0,
+      "pad_net_undeclared_net_rows": 0,
+      "pad_net_duplicate_rows": 0,
+      "arc_traces": 3,
+      "via_span_unknown": 2,
+      "pad_hole_unknown": 0,
+      "layer_phys_placeholder_count": 2,
+      "layer_status_unconfirmed": 2,
+      "unextracted_records": {
+        "LAYER_PHYS": 1
+      },
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 3,
+          "total": 3,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 5,
+          "total": 5,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 4,
+          "total": 5,
+          "rate": 0.8
+        },
+        "VIA": {
+          "extracted": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "unextracted_records_scope": "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
+    },
+    "trace_findings": [
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-002",
+        "detail": "发现 6 个悬空弧端点（如 CG_ARC_POS (2.54, 2.54)mm），弧段长度不以端点弦长冒充，stub 待确认"
+      },
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-000",
+        "detail": "3 条 ARC 弧段已提取，但弧段几何质量（锐角/缩颈/弧长）未覆盖检查，待确认"
+      }
+    ]
+  },
+  "public_X86_native": {
+    "source_sha256": "9abe04a1c69404883698c2c743ec58fa5d64f05d12e667b0e1381b68d831c101",
+    "trace_count": 0,
+    "trace_records": [],
+    "vias": [],
+    "board": {
+      "width_mm": 398.221,
+      "height_mm": 404.317,
+      "outline": {
+        "width_mm": 398.221,
+        "height_mm": 404.317,
+        "width_mil": 15678.0,
+        "height_mil": 15918.0,
+        "source_document": "PCB.epcb2",
+        "method": "BOARD_OUTLINE POLY 中心线包围盒（mil→mm），未扣线宽"
+      },
+      "layers": null,
+      "layers_candidate": {
+        "layer_phys_copper_count": 4,
+        "layer_phys_copper_codes": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "copper_layer_codes_used": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "native_logical_enabled_copper_layers": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "native_physical_copper_codes": [
+          1,
+          2,
+          15,
+          16
+        ],
+        "native_layer_phys_placeholder_count": 0,
+        "physical_stack_confirmed": false
+      },
+      "solder_mask": null,
+      "surface_finish": null,
+      "via_in_pad": null
+    },
+    "flags": {
+      "geometry_complete": false,
+      "pins_complete": false,
+      "nets_complete": false,
+      "traces_complete": null
+    },
+    "stats": {
+      "native_pads": 3275,
+      "native_pad_geometry_unresolved": 8076,
+      "native_pad_geometry_unverified": 2060,
+      "device_footprint_mismatch": 3240,
+      "native_pins": 11351,
+      "pad_net_conflicts": 428,
+      "pad_net_orphan_rows": 4832,
+      "pad_net_undeclared_net_rows": 45,
+      "pad_net_duplicate_rows": 1794,
+      "arc_traces": 0,
+      "via_span_unknown": 0,
+      "pad_hole_unknown": 0,
+      "layer_phys_placeholder_count": 0,
+      "layer_status_unconfirmed": 0,
+      "unextracted_records": {
+        "ARC": 8,
+        "LINE": 37614,
+        "VIA": 4542
+      },
+      "extraction_by_type": {
+        "ARC": {
+          "extracted": 0,
+          "total": 8,
+          "rate": 0.0
+        },
+        "COMPONENT": {
+          "extracted": 1066,
+          "total": 1066,
+          "rate": 1.0
+        },
+        "LAYER": {
+          "extracted": 117,
+          "total": 117,
+          "rate": 1.0
+        },
+        "LAYER_PHYS": {
+          "extracted": 17,
+          "total": 17,
+          "rate": 1.0
+        },
+        "LINE": {
+          "extracted": 0,
+          "total": 37614,
+          "rate": 0.0
+        },
+        "NET": {
+          "extracted": 1393,
+          "total": 1393,
+          "rate": 1.0
+        },
+        "PAD_NET": {
+          "extracted": 13145,
+          "total": 13145,
+          "rate": 1.0
+        },
+        "POLY": {
+          "extracted": 1,
+          "total": 1,
+          "rate": 1.0
+        },
+        "VIA": {
+          "extracted": 0,
+          "total": 4542,
+          "rate": 0.0
+        }
+      },
+      "unextracted_records_scope": "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
+    },
+    "trace_findings": [
+      {
+        "level": "unknown",
+        "rule_id": "DFM-TRC-000",
+        "detail": "无 traces 走线几何字段，走线质量待确认"
+      }
+    ]
+  }
+}
