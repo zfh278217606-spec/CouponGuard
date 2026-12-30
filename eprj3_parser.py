@@ -4529,6 +4529,30 @@ def parse_project(path):
         ir["geometry_complete"] = False
         if isinstance(ir.get("extraction_completeness"), dict):
             ir["extraction_completeness"]["geometry"] = False
+    # v0.75：盘中孔几何候选旁证（IR pads/vias 坐标已换算
+    # mm；完整性取 geometry_complete，未显式完整/半径
+    # 字段未定版时恒 unknown）。候选只挂 IR 供核对，
+    # 不进 board_to_check_input、不喂券判定，待 dot 定版。
+    if "pads" in ir or "vias" in ir:
+        try:
+            import via_in_pad as _via_mod
+            ir["via_in_pad_candidate"] = \
+                _via_mod.candidate_from_geometry({
+                    "pads": ir.get("pads"),
+                    "vias": ir.get("vias"),
+                    "geometry_complete":
+                        ir.get("geometry_complete"),
+                    "coordinate_unit": "mm"})
+        except Exception:
+            ir["via_in_pad_candidate"] = {
+                "kind": "via_in_pad_candidate",
+                "status": "unknown", "via_in_pad": None,
+                "full_count": None, "partial_count": None,
+                "pairs": [], "candidate_only": True,
+                "feeds_coupon": False, "layout_unverified": True,
+                "unknown_reasons": ["candidate_module_error"]}
+        ir["stats"]["via_in_pad_candidate_status"] = \
+            ir["via_in_pad_candidate"]["status"]
     return ir
 
 

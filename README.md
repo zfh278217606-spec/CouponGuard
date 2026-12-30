@@ -537,12 +537,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.74 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.75 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.75（盘中孔几何候选防御：旁证不喂券）
+
+焊盘/过孔坐标新增盘中孔**候选**层（`via_in_pad.py`
+`candidate_from_geometry`，与既有显式几何判定分开）：
+只有显式声明 `geometry_complete=True` 且坐标单位明确
+（mm/mil，全角 `㎜`/`ＭＩＬ` 归一）才计算完全落入/
+部分重叠候选；完整性/单位不明、条目畸形、别名冲突、
+标识规范形重复一律 `unknown` 灰灯不给计数、不挑子集。
+候选恒 `candidate_only=True`、`feeds_coupon=False`，
+**永不直接喂券判定**（不产生红灯/废券结论）：与声明
+`via_in_pad` 冲突报黄灯提示核对、一致不另报、无声明
+报灰灯；伪造候选自洽复核不过灰灯。JSON 板参可带
+`via_in_pad_geometry` 或预计算 `via_in_pad_candidate`；
+解析器 IR 附候选旁证但不进判定输入。焊盘形状/层跨度/
+字段布局未逐字段定版，**待 dot 真机样本**，不宣称真实
+盘中孔检出率。
 
 ## v0.74（对抗硬化第五轮：全角/01 标识 + 组合券假绿）
 

@@ -6,6 +6,33 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.75（2026-12-30）
+
+- 盘中孔几何候选防御：`via_in_pad.candidate_from_geometry`
+  从焊盘/过孔坐标防御计算完全落入/部分重叠候选，与
+  既有显式几何判定（check_via_in_pad 红/黄）分开；
+  空间网格判定抽为共用 helper，行为不变
+- 灰灯纪律：仅显式 `geometry_complete=True` + 坐标
+  单位明确（mm/mil，NFKC 全角归一）才给候选计数；
+  完整性/单位不明、条目畸形、坐标/尺寸别名冲突、
+  荒谬几何、层形态畸形、标识规范形重复一律
+  `status="unknown"` 不给计数、不挑子集
+- 候选恒 `candidate_only=True`、`feeds_coupon=False`、
+  `layout_unverified=True`，永不直接喂券判定；
+  `candidate_finding` 与声明 via_in_pad 冲突黄灯
+  （coupon_impact 恒 unknown）、一致不另报、无声明/
+  声明畸形灰灯；伪造候选（feeds_coupon 自称、计数
+  不自洽、unknown_reasons 非空等）复核不过灰灯
+- `couponguard.check` 接 `via_in_pad_geometry` /
+  `via_in_pad_candidate` 板参；解析器 IR 附
+  `via_in_pad_candidate` 旁证 + stats 状态，不进
+  board_to_check_input。字段布局未逐字段定版，
+  待 dot 真机样本，不宣称真实检出率
+- 新增 tests/test_via_in_pad_v075.py 11 例（合成
+  样本）；版本同步 0.75.0（couponguard.__version__、
+  MCP SERVER_INFO 与版本断言），dist pyz+sha256
+  重建；全套 596 测试
+
 ## v0.74（2026-12-30）
 
 - 对抗硬化第五轮：专打 v0.73 package_pitch、组合券+

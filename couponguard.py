@@ -92,7 +92,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.74.0"
+__version__ = "0.75.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -615,6 +615,35 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         elif via is None and "via_in_pad" in board:
             add("unknown", "PCB-VIA-IN-PAD", r["title"], "盘中孔状态无法确认",
                 "导出工程后复核", "unknown")
+        if "via_in_pad_candidate" in board \
+                or "via_in_pad_geometry" in board:
+            # v0.75：盘中孔几何候选只作旁证——unknown/无
+            # 声明灰灯、与声明冲突黄灯、一致不另报；候选
+            # 永不产生红灯、不喂券判定（券只按声明值）。
+            declared = via if via is not None else (
+                "malformed" if board.get("via_in_pad") is not None
+                else None)
+            try:
+                import via_in_pad as _via_mod
+                candidate = board.get("via_in_pad_candidate")
+                if candidate is None:
+                    candidate = _via_mod.candidate_from_geometry(
+                        board.get("via_in_pad_geometry"))
+                finding = _via_mod.candidate_finding(
+                    candidate, declared)
+            except Exception:
+                finding = {
+                    "level": "unknown",
+                    "rule_id": "PCB-VIA-IN-PAD-CANDIDATE",
+                    "item": "盘中孔几何候选",
+                    "detail": "盘中孔候选模块不可用/异常，"
+                              "候选待确认，不喂券判定",
+                    "advice": "声明 via_in_pad 后复检",
+                    "coupon_impact": "unknown"}
+            if finding is not None:
+                add(finding["level"], finding["rule_id"],
+                    finding["item"], finding["detail"],
+                    finding["advice"], finding["coupon_impact"])
 
     if mode == "smt_econ":
         bga_rule, pin_rule, pkg_rule = (rule("SMT-BGA-04"), rule("SMT-PIN-04"),
