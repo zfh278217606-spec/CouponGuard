@@ -197,11 +197,26 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
     原样带进结果，AI 据此知道这份清单是按哪种券判的；
     未选券时为 None，不猜默认券种。
     """
-    findings = [f for f in findings if isinstance(f, dict)] \
-        if isinstance(findings, list) else []
+    # v0.62 对抗猎杀：畸形 findings 条目（非 dict/level 非法）
+    # 曾被静默丢弃后 free_possible=True 假免费；畸形条目
+    # 计入 unknown，费用结论待确认不假绿。
+    raw_findings = findings if isinstance(findings, list) else []
+    findings = [f for f in raw_findings if isinstance(f, dict)
+                and f.get("level") in ("red", "yellow", "green",
+                                       "unknown")]
+    malformed_n = len(raw_findings) - len(findings) \
+        if isinstance(findings, list) else 0
     platform = _platform_name(coupon_type)
     prices, price_source = _verified_bill_prices(bill, platform)
     non_free, unknown_items = [], []
+    if malformed_n:
+        unknown_items.append(_item(
+            {"rule_id": "FINDINGS-MALFORMED", "level": "unknown",
+             "item": "检查结果形态",
+             "detail": f"{malformed_n} 条 findings 条目形态非法"
+                       "（非 dict 或 level 非法），费用结论待确认",
+             "advice": "修复检查结果数据后复检"},
+            "unknown", prices, price_source, platform))
     circuit_problems = 0
     drc_problems = 0
     for f in findings:

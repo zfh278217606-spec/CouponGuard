@@ -6,6 +6,24 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.62（2026-12-30）
+
+- 对抗硬化（自构造畸形/边界输入猎杀，只修真实复现）：
+  BGA/WLCSP 只声明封装、无球距曾静默全绿→灰灯（0.4mm
+  球距废券本体）；捷配 board_category「开源复刻」/
+  open-source 等复合词绕过禁用类目→子串匹配红灯；
+  differential_name/diff_pair 空字符串被吞成未检出绿→
+  显式字段形态非法问题；等长类负压轨（-12V）漏检→
+  电压证据、voltage_v 畸形（字符串/NaN/bool）灰灯；
+  ULN COM 与线圈电源轨实证不同网（COM 接 VCC、线圈
+  12V）曾绿→黄灯；垃圾 components/nets 条目被丢弃后
+  「未检出」全绿→降灰、_parts_known 须全部元件可识别；
+  cost_breakdown 畸形 findings 假免费→计 unknown；
+  解析器 1e999 溢出 inf（ticket 永久胜出）→严格 JSON
+  拒绝非有限浮点
+- 新增 tests/test_adversarial_v062.py（9 例），
+  全套 466 测试通过；MCP 0.62.0
+
 ## v0.61（2026-12-30）
 
 - dot 独立回归（Drive 2026-12-30 10:04）真实 X86 native

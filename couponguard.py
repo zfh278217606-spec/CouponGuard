@@ -640,6 +640,17 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 pkg = _norm_pkg(comp.get("package"))
                 if not pkg:
                     unchecked.append(name)
+                elif ("BGA" in pkg or "WLCSP" in pkg) \
+                        and "bga_pitch_mm" not in comp:
+                    # v0.62 对抗猎杀：只声明 BGA/WLCSP 封装、无
+                    # 球距数据时曾静默全绿——0.4mm 球距正是废券
+                    # 事故本体，球距未知必须灰灯不假绿。
+                    add("unknown", "SMT-BGA-04",
+                        f"{bga_rule['title']} · {name}",
+                        f"封装 {pkg} 为球栅阵列但缺 bga_pitch_mm "
+                        "球距数据，经济型 SMT 是否支持待确认",
+                        "补齐球距（mm）后复检；≤0.4mm 经济型 "
+                        "SMT 不支持且普通板布不出内圈线", "unknown")
                 elif micro is not None and pkg in micro:
                     if "SMT-PKG-MICRO" in conflicts:
                         if "SMT-PKG-MICRO" not in conflict_reported:

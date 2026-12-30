@@ -89,11 +89,22 @@ def _reject_constant(val):
     raise ValueError(f"非标准 JSON 常量 {val}")
 
 
+def _finite_float(val):
+    num = float(val)
+    if not math.isfinite(num):
+        # v0.62：1e999 这类溢出字面量 json 默认解析为 inf，
+        # parse_constant 拦不住；与 NaN/Infinity 同等拒绝，
+        # 防 inf ticket 永久胜出/inf 坐标混进 BoardIR。
+        raise ValueError(f"非有限数值 {val}")
+    return num
+
+
 def _loads(text):
     """严格 JSON：拒绝 NaN/Infinity 字面量（Python 默认接受，
     会让 NaN 球距之类脏数据混进 BoardIR）。深嵌套 RecursionError
     由调用方捕获降级坏行。"""
-    return json.loads(text, parse_constant=_reject_constant)
+    return json.loads(text, parse_constant=_reject_constant,
+                      parse_float=_finite_float)
 
 
 def _warn(warnings, source, line, message):
@@ -156,7 +167,8 @@ def parse_record_line(line, source="", line_no=0):
 
 def _ticket_key(rec):
     t = rec.get("ticket")
-    return t if isinstance(t, (int, float)) and not isinstance(t, bool) else -1
+    return t if isinstance(t, (int, float)) and not isinstance(t, bool) \
+        and math.isfinite(t) else -1
 
 
 def resolve_records(records):

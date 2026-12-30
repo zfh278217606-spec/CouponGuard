@@ -475,12 +475,24 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.61 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.62 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.62（对抗硬化：畸形输入猎杀假绿）
+
+自构造畸形/边界输入逐项猎杀、只修真实复现：BGA/WLCSP
+只声明封装无球距曾静默全绿→灰；捷配类别「开源复刻」/
+open-source 复合词绕过禁用→红；差分显式字段空字符串
+被吞成未检出绿→问题；等长类负压轨漏检、voltage_v
+畸形假绿→黄/灰；ULN COM 与线圈轨实证不同网曾绿→黄；
+垃圾 components/nets 条目丢弃后未检出全绿→降灰；
+cost_breakdown 畸形 findings 假免费→待确认；解析器
+1e999 溢出 inf→严格拒绝。新增 9 测试，全套 466 测试，
+MCP 0.62.0。
 
 ## v0.61（dot 独立回归：X86 显式差分字段 + 12 假绿修复）
 

@@ -241,7 +241,10 @@ def _is_power_net(net):
     # 词表未逐值定版，只认明确含 power/电源 的字符串。
     if re.search(r"power|电源", _net_type_text(net)):
         return True
-    if isinstance(net.get("voltage_v"), (int, float)) and net["voltage_v"] > 0:
+    # v0.62：负压轨（-12V 等）也是电源网；bool/NaN/inf 不算证据
+    v = net.get("voltage_v")
+    if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) and v != 0:
         return True
     return bool(re.search(r"(VCC|VDD|VBUS|VBAT|VSYS|\+?\d+V\d*|3V3|5V|1V8)",
                           name)) and "GND" not in name
@@ -559,7 +562,13 @@ def _pin_net(pin):
 
 
 def _parts_known(comps):
-    return any(_comp_part(c) for c in comps)
+    # v0.62 对抗猎杀：旧口径 any() 让一条 {"name":123} 的
+    # 垃圾元件冒充「器件名可识别」，未检出继电器/ESP32 等
+    # 全绿。须每个元件都有含字母的器件文本才算可识别；
+    # 有任一不可识别元件，未检出只能灰灯。
+    return bool(comps) and all(
+        re.search(r"[A-Za-z\u4e00-\u9fff]", _comp_part(c))
+        for c in comps)
 
 
 def _is_diode(c):
@@ -749,11 +758,34 @@ def check_uln_com(ir):
                 "是否覆盖实际线圈无法确认，不假绿",
                 "补齐 OUT 到线圈/负载的网表关联后复检"))
         elif _is_power_net({"name": net}):
-            out.append(_finding(
-                "green", rid, f"{item} · {name}",
-                f"{name} COM 接电源网 {net} 且 OUT 关联负载网 "
-                f"{'/'.join(sorted(out_nets))}，内部续流路径成立"
-                "（须与线圈电源同网，profile 待数据手册核对）"))
+            # v0.62 对抗猎杀：COM 接 VCC、线圈另一端接 12V
+            # 时曾绿灯「续流成立」——线圈电源轨可由 OUT 关联
+            # 负载的另一端网络实证，与 COM 不同网必须黄灯。
+            members = _net_members(ir)
+            coil_rails = set()
+            for out_net in out_nets:
+                for comp, _pn in members.get(out_net, []):
+                    if comp == name:
+                        continue
+                    for pin in pins_by_comp.get(comp, []):
+                        other = _pin_net(pin)
+                        if other and other != out_net \
+                                and not _GND_RE.search(other):
+                            coil_rails.add(other)
+            if coil_rails and net not in coil_rails:
+                out.append(_finding(
+                    "yellow", rid, f"{item} · {name}",
+                    f"{name} COM 接 {net}，但 OUT 关联负载的"
+                    f"另一端在 {'/'.join(sorted(coil_rails))}，"
+                    "与 COM 不同网，内部续流二极管接不到线圈"
+                    "电源轨，续流是否成立待复核",
+                    "COM 改接线圈电源网（与线圈供电同网）"))
+            else:
+                out.append(_finding(
+                    "green", rid, f"{item} · {name}",
+                    f"{name} COM 接电源网 {net} 且 OUT 关联负载网 "
+                    f"{'/'.join(sorted(out_nets))}，内部续流路径成立"
+                    "（须与线圈电源同网，profile 待数据手册核对）"))
         else:
             out.append(_finding(
                 "yellow", rid, f"{item} · {name}",
@@ -1390,10 +1422,24 @@ def check_power_net_length_class(ir):
             type_text = _net_type_text(net)
             if re.search(r"power|ground|gnd|电源|地", type_text):
                 evidence.append("netType/kind 类型")
-            if isinstance(net.get("voltage_v"), (int, float)) \
-                    and not isinstance(net.get("voltage_v"), bool) \
-                    and net["voltage_v"] > 0:
+            # v0.62：负压轨也是电源证据；voltage_v 在场但
+            # 形态非法（字符串/NaN/bool）灰灯不假绿
+            v = net.get("voltage_v")
+            if isinstance(v, (int, float)) \
+                    and not isinstance(v, bool) \
+                    and math.isfinite(v) and v != 0:
                 evidence.append("电压字段")
+            elif v is not None and not (
+                    isinstance(v, (int, float))
+                    and not isinstance(v, bool)
+                    and math.isfinite(v)):
+                out.append(_finding(
+                    "unknown", rid, f"{item} · {net_name}",
+                    f"网络 {net_name} 在等长类 {cname} 中且 "
+                    f"voltage_v={v!r} 形态非法，是否电源网待确认",
+                    "修正电压字段为有限数值后复检"))
+                if not evidence:
+                    continue
             elif _PWR_NAME_RE.search(net_name) \
                     and _net_voltage(net) is not None:
                 evidence.append("命名电压")
@@ -1597,8 +1643,10 @@ def _diff_pairs_found(ir):
     # ① differentialName 显式分组
     groups = {}
     for net in nets:
-        grp = net.get("differential_name") \
-            or net.get("differentialName")
+        # v0.62：显式字段为空字符串曾被 or 吞成 None 假绿
+        # 「未检出差分」；字段在场但为空/形态非法一律问题灰/红。
+        grp = net.get("differential_name",
+                      net.get("differentialName"))
         if isinstance(grp, str) and grp.strip():
             groups.setdefault(grp.strip(), []).append(
                 str(net.get("name")))
@@ -1612,9 +1660,16 @@ def _diff_pairs_found(ir):
     # ② diff_pair 标注
     grouped = {}
     for net in nets:
-        dp = net.get("diff_pair") or net.get("differential_pair")
-        if dp and str(net.get("name")) not in used:
-            grouped.setdefault(str(dp), []).append(str(net.get("name")))
+        dp = net.get("diff_pair", net.get("differential_pair"))
+        if isinstance(dp, str) and dp.strip() \
+                and str(net.get("name")) not in used:
+            grouped.setdefault(dp.strip(), []).append(
+                str(net.get("name")))
+        elif dp is not None and str(net.get("name")) not in used:
+            # v0.62：diff_pair 在场但为空/非字符串同样不假绿
+            problems.append((str(net.get("name")),
+                             f"网络 {net.get('name')} diff_pair "
+                             "形态非法，差分归属待确认"))
     for dp, members in sorted(grouped.items()):
         pair_up(dp, members, True)
     # ③ 显式差分类
@@ -1899,16 +1954,49 @@ def check_can_termination(ir):
         "确认本板是否总线端部：端部加 120Ω，中间节点不加")]
 
 
+def _raw_ir_malformed(ir):
+    """components/nets 原始形态畸形计数（v0.62）。
+
+    非 list/dict 形态、list 内非 dict 条目都会被各检查的
+    _components/_nets 静默丢弃，丢弃的条目可能正是继电器/
+    ESP32/I2C 器件——「未检出」绿灯因此不可信。"""
+    bad = 0
+    for key in ("components", "nets"):
+        raw = ir.get(key) if isinstance(ir, dict) else None
+        if raw is None:
+            continue
+        if isinstance(raw, list):
+            bad += sum(1 for e in raw if not isinstance(e, dict))
+        elif not isinstance(raw, dict):
+            bad += 1
+    return bad
+
+
 def check_erc(ir):
     """ERC 全套检查，返回与 couponguard.check() 兼容的 Finding 列表。"""
     if not isinstance(ir, dict):
         ir = {}
-    return (check_i2c_address(ir) + check_i2c_pullup(ir)
-            + check_power_short(ir) + check_floating_pins(ir)
-            + check_relay_flyback(ir) + check_uln_com(ir)
-            + check_control_pins(ir) + check_esp32_strapping(ir)
-            + check_esp32_en_boot(ir) + check_typec_cc(ir)
-            + check_esp32_decoupling(ir)
-            + check_power_net_length_class(ir)
-            + check_i2c_address_pin(ir) + check_diff_pairs(ir)
-            + check_can_termination(ir))
+    findings = (check_i2c_address(ir) + check_i2c_pullup(ir)
+                + check_power_short(ir) + check_floating_pins(ir)
+                + check_relay_flyback(ir) + check_uln_com(ir)
+                + check_control_pins(ir) + check_esp32_strapping(ir)
+                + check_esp32_en_boot(ir) + check_typec_cc(ir)
+                + check_esp32_decoupling(ir)
+                + check_power_net_length_class(ir)
+                + check_i2c_address_pin(ir) + check_diff_pairs(ir)
+                + check_can_termination(ir))
+    bad = _raw_ir_malformed(ir)
+    if bad:
+        # v0.62 对抗猎杀：垃圾条目被丢弃后「未检出/不适用」
+        # 绿灯降灰；有实证的绿/红/黄不动。
+        for f in findings:
+            if f["level"] == "green" and (
+                    "未检出" in f["detail"]
+                    or "不适用" in f["detail"]
+                    or "无 I2C" in f["detail"]):
+                f["level"] = "unknown"
+                f["coupon_impact"] = "unknown"
+                f["detail"] += (f"；但 components/nets 有 {bad} 处"
+                                "畸形条目被丢弃，未检出结论待确认")
+                f["advice"] = "修正 BoardIR 畸形条目后复检"
+    return findings

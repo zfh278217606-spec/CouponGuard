@@ -462,13 +462,33 @@ _BANNED_CATEGORIES = {"keyboard": "键盘板", "键盘": "键盘板",
                       "replica": "开源/复刻板", "复刻": "开源/复刻板"}
 
 
+# v0.62 对抗猎杀：board_category 写「开源复刻」/
+# open-source/opensource 等复合词曾绕过精确匹配假绿。
+# 子串匹配禁用关键词（常规类别 normal/常规 不含这些词）。
+_BANNED_CATEGORY_KEYWORDS = (
+    (("开源", "复刻", "open-source", "opensource",
+      "open_source", "replica"), "开源/复刻板"),
+    (("键盘", "keyboard"), "键盘板"),
+    (("工艺品", "craft"), "工艺品板"),
+    (("洞洞板", "perfboard"), "洞洞板"),
+    (("无电气连接", "no-connection", "no_connection",
+      "no_electrical"), "无电气连接板"),
+)
+
+
 def _banned_category(board):
     for field, label in _BANNED_FIELDS.items():
         if board.get(field) is True:
             return label
     cat = board.get("board_category")
     if isinstance(cat, str):
-        return _BANNED_CATEGORIES.get(cat.strip().lower())
+        key = cat.strip().lower()
+        exact = _BANNED_CATEGORIES.get(key)
+        if exact:
+            return exact
+        for keywords, label in _BANNED_CATEGORY_KEYWORDS:
+            if any(kw in key for kw in keywords):
+                return label
     return None
 
 
