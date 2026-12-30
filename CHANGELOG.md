@@ -6,6 +6,36 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.83（2026-12-30）
+
+- 表面处理候选防御：新增 `surface_finish.py`，
+  `candidate_from_geometry` 从属性/层记录防御提取
+  表面处理候选，仅显式 source_complete=True + 明确
+  表面处理证据（surface_finish/表面处理键、surface
+  finish/表面处理记录名、ATTR 数组 key/value）+
+  多来源归一一致才给处理；沉金/ENIG/化金归一
+  enig、OSP/抗氧化归一 osp，有铅喷锡/无铅喷锡/
+  泛称喷锡（HASL）归一为不同规范处理不合并，
+  镀金（电金）与沉金不合并
+- 完整性不明、无明确来源（通用 finish 不冒充）、
+  未知/否定式（not ENIG/非沉金）/复合写法、多来源
+  冲突、模板/禁用/隐藏等矛盾标记一律 unknown
+  灰灯不给处理、不挑子集；字段总预算超限灰灯
+- 候选恒 candidate_only=True、feeds_coupon=False，
+  永不喂券判定（沉金费/OSP·沉金券只按声明
+  surface_finish）：与声明冲突黄灯、一致不另报、
+  无声明灰灯；伪造候选自洽复核、双来源不一致
+  灰灯。JSON 板参 surface_finish_geometry /
+  surface_finish_candidate 接入 check，解析器 IR
+  附候选旁证不进判定输入。表面处理属性键未逐
+  字段定版，待 dot 真机样本，不宣称真实检出率
+- README 自查修正：全套测试数旧值 339 改为实际
+  679（Ran 679 tests OK），覆盖范围说明同步
+- 新增 tests/test_surface_finish_v083.py 12 例
+  （合成样本）；版本同步 0.83.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），dist pyz+sha256 重建；全套 679 测试
+
 ## v0.82（2026-12-30）
 
 - 对抗硬化第九轮：专打 v0.81 solder_mask、组合

@@ -4618,6 +4618,25 @@ def parse_project(path):
             "unknown_reasons": ["candidate_module_error"]}
     ir["stats"]["solder_mask_candidate_status"] = \
         ir["solder_mask_candidate"]["status"]
+    # v0.83：表面处理候选旁证（表面处理属性键未逐字段
+    # 定版、IR 未保留原始属性处理值，来源完整性未显式
+    # 确认时恒 unknown）。候选只挂 IR 供核对，不进
+    # board_to_check_input、不喂券判定，待 dot 定版。
+    try:
+        import surface_finish as _finish_mod
+        ir["surface_finish_candidate"] = \
+            _finish_mod.candidate_from_geometry({
+                "records": [],
+                "source_complete": False})
+    except Exception:
+        ir["surface_finish_candidate"] = {
+            "kind": "surface_finish_candidate",
+            "status": "unknown", "finish": None,
+            "source_count": None, "candidate_only": True,
+            "feeds_coupon": False, "layout_unverified": True,
+            "unknown_reasons": ["candidate_module_error"]}
+    ir["stats"]["surface_finish_candidate_status"] = \
+        ir["surface_finish_candidate"]["status"]
     return ir
 
 

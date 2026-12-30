@@ -106,6 +106,13 @@ v0.81：阻焊颜色候选防御（solder_mask.py）：从层记录/
 v0.82：对抗硬化第九轮。阻焊候选否定式层名/通用色
 冲突/key 别名矛盾/矛盾语义键/伪造候选崩溃/字段
 总预算灰灯；组合检查组+券畸形入口不静默忽略。
+v0.83：表面处理候选防御（surface_finish.py）：从属性/
+层记录防御提取表面处理候选，沉金/ENIG/化金、OSP/
+抗氧化等别名归一，有铅/无铅/泛称喷锡不合并，仅
+显式完整来源 + 明确表面处理证据 + 多来源一致时
+给出，冲突/否定/不明恒 unknown 灰灯；候选只作旁证
+永不喂券判定，与声明 surface_finish 冲突报黄灯，
+待 dot 真机定版。README 全套测试数自查修正。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -113,7 +120,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.82.0"
+__version__ = "0.83.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -735,6 +742,64 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "detail": "阻焊候选模块不可用/异常，"
                           "候选待确认，不喂券判定",
                 "advice": "声明 solder_mask 后复检",
+                "coupon_impact": "unknown"}
+        if finding is not None:
+            add(finding["level"], finding["rule_id"],
+                finding["item"], finding["detail"],
+                finding["advice"], finding["coupon_impact"])
+
+    if "surface_finish_candidate" in board \
+            or "surface_finish_geometry" in board:
+        # v0.83：表面处理候选只作旁证——unknown/无声明
+        # 灰灯、与声明 surface_finish 冲突黄灯、一致不
+        # 另报；候选永不产生红灯、不喂券判定（沉金费/
+        # OSP·沉金券只按显式声明的 surface_finish）。
+        try:
+            import surface_finish as _finish_mod
+            has_candidate = "surface_finish_candidate" in board
+            has_geometry = "surface_finish_geometry" in board
+            candidate = board.get("surface_finish_candidate")
+            if has_candidate and has_geometry:
+                # 双来源并存不静默取预计算候选藏冲突
+                # （与 via_in_pad v0.76 同纪律）
+                computed = _finish_mod.candidate_from_geometry(
+                    board.get("surface_finish_geometry"))
+
+                def _key(c):
+                    if not isinstance(c, dict) \
+                            or c.get("status") != "candidate":
+                        return None
+                    return (c.get("finish"),
+                            c.get("source_count"))
+                if _key(candidate) is None \
+                        or _key(candidate) != _key(computed):
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "BRD-FINISH-CANDIDATE",
+                        "item": "表面处理候选",
+                        "detail": "预计算候选与来源现算候选"
+                                  "不一致/待确认，双来源冲突"
+                                  "待核对，候选不喂券判定",
+                        "advice": "只保留一处候选来源后复检",
+                        "coupon_impact": "unknown"}
+                else:
+                    finding = _finish_mod.candidate_finding(
+                        candidate, board.get("surface_finish"))
+            else:
+                if not has_candidate:
+                    candidate = \
+                        _finish_mod.candidate_from_geometry(
+                            board.get("surface_finish_geometry"))
+                finding = _finish_mod.candidate_finding(
+                    candidate, board.get("surface_finish"))
+        except Exception:
+            finding = {
+                "level": "unknown",
+                "rule_id": "BRD-FINISH-CANDIDATE",
+                "item": "表面处理候选",
+                "detail": "表面处理候选模块不可用/异常，"
+                          "候选待确认，不喂券判定",
+                "advice": "声明 surface_finish 后复检",
                 "coupon_impact": "unknown"}
         if finding is not None:
             add(finding["level"], finding["rule_id"],
