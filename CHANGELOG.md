@@ -6,6 +6,35 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.69（2026-12-30）
+
+- 地回流骨架：pour.py 新增 ERC-POUR-003 并入检查组
+  pour（CLI --checks pour、MCP checks=["pour"] 同
+  口径）：几何不完整恒灰灯；仅显式完整几何
+  （pours_complete=true）判定同名地网（GND/AGND/
+  DGND/PGND/0V）铺铜分割（同层分离/跨层无缝合
+  过孔）、挖空/REGION 切断地铜（栅格连通判定，
+  分辨率随 measured 报出）、参考平面缺失（有信号
+  走线无地铺铜）与地铺铜悬浮，黄灯；AGND/DGND
+  不同地网名互不连通不判黄（有意分地不误报）；
+  锚点层跨度未知/坐标畸形灰灯
+- 缝合过孔数、密度（个/cm²）、平均间距估算与挖空
+  窄颈宽度估算只报实测 measured（thresholds_
+  verified=false）：密度/颈宽阈值未经数据手册/
+  官方核对，不判定是否足够，不内置阈值；绿灯范围
+  仅未检出分割/切断/缺失，不宣称回流路径良好
+- POUR 字段布局未逐字段定版，待 dot 真机样本，
+  不宣称真实地回流检出；test_pour_v068 两处断言
+  改为按 rule_id 过滤（001/003 同灰、002 独立计）
+- 新增 tests/test_ground_v069.py 10 例（合成样本：
+  同层分割/搭接、REGION 切断/异层不切、挖空窄颈
+  实测、参考缺失/无数据灰、AGND/DGND 分地、跨层
+  缝合密度/span 未知、悬浮/地网变体、恒灰口径、
+  锚点未知灰、CLI/MCP 检查组）
+- 版本同步 0.69.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），dist pyz+sha256 重建；
+  全套 526 测试
+
 ## v0.68（2026-12-30）
 
 - POUR 提取+孤岛灰灯骨架：eprj3_parser.py 防御性

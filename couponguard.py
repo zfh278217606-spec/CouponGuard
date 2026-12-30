@@ -84,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.68.0"
+__version__ = "0.69.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -866,8 +866,9 @@ def main(argv=None):
                          "阈值未核对灰灯）、"
                          "mech（外壳配合/高度开孔/烧录接口，"
                          "阈值未核对灰灯）、"
-                         "pour（铺铜孤岛：几何未定版恒灰灯，"
-                         "显式完整几何才判定）；默认不启用")
+                         "pour（铺铜孤岛/地回流：几何未定版恒灰灯，"
+                         "显式完整几何才判定，缝合密度只报实测）；"
+                         "默认不启用")
     ap.add_argument("--official-drc", action="store_true",
                     help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
                          "命令接口未实机确认前报灰灯，不假绿")

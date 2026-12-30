@@ -537,12 +537,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.68 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.69 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.69（地回流骨架：分割/切断/参考缺失黄灯，密度只报实测）
+
+`pour.py` 新增 ERC-POUR-003 地回流瓶颈（`--checks
+pour` / MCP `checks=["pour"]` 同口径）：几何不完整
+恒 ⚪ 灰灯；仅显式声明完整几何（`pours_complete=
+true`）的合成输入才判定——同名地网（GND/AGND/
+DGND/PGND/0V）铺铜被分割成多个带锚点的互不
+连通分量（同层分离、跨层无缝合过孔）、挖空/
+REGION 切断地铜使两侧地锚点在铜内不连通（栅格
+连通判定，分辨率随 measured 报出）、有信号走线
+却无地铺铜（参考平面缺失）或地铺铜无落点悬浮，
+判 🟡 黄灯。AGND 与 DGND 等不同地网名互不连通
+不判黄（可能是有意分地）。缝合过孔数、密度
+（个/cm²）、平均间距与挖空窄颈宽度只报实测
+`measured`——**密度/颈宽阈值未经核对，不判定
+是否足够，不内置阈值**；绿灯仅表示未检出上述
+分割/切断/缺失，不宣称回流路径良好。**POUR 字段
+布局未逐字段定版，待 dot 真机样本**，不宣称真实
+地回流检出。新增 10 测试（合成样本），全套 526
+测试，MCP 0.69.0。
 
 ## v0.68（POUR 提取+孤岛灰灯骨架：防御提取、恒灰不假绿）
 
