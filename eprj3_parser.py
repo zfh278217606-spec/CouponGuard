@@ -4637,6 +4637,25 @@ def parse_project(path):
             "unknown_reasons": ["candidate_module_error"]}
     ir["stats"]["surface_finish_candidate_status"] = \
         ir["surface_finish_candidate"]["status"]
+    # v0.85：板厚候选旁证（板厚/层叠属性键未逐字段
+    # 定版、IR 未保留原始层叠厚度，来源完整性未显式
+    # 确认时恒 unknown）。候选只挂 IR 供核对，不进
+    # board_to_check_input、不喂券判定，待 dot 定版。
+    try:
+        import board_thickness as _thick_mod
+        ir["board_thickness_candidate"] = \
+            _thick_mod.candidate_from_geometry({
+                "records": [],
+                "source_complete": False})
+    except Exception:
+        ir["board_thickness_candidate"] = {
+            "kind": "board_thickness_candidate",
+            "status": "unknown", "thickness_mm": None,
+            "source_count": None, "candidate_only": True,
+            "feeds_coupon": False, "layout_unverified": True,
+            "unknown_reasons": ["candidate_module_error"]}
+    ir["stats"]["board_thickness_candidate_status"] = \
+        ir["board_thickness_candidate"]["status"]
     return ir
 
 

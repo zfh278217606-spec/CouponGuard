@@ -116,6 +116,12 @@ v0.83：表面处理候选防御（surface_finish.py）：从属性/
 v0.84：对抗硬化第十轮。表面处理候选否定式身份变体/
 矛盾语义键变体/丝印身份带明确键冒充/explicit+value
 冲突被藏灰灯；组合检查组+券与性能设界回归断言。
+v0.85：板厚候选防御（board_thickness.py）：从层叠/
+属性防御提取板厚候选，mm/mil 单位归一、层叠逐层
+求和，仅显式完整来源 + 明确板厚证据 + 多来源一致
+时给数值，冲突/荒谬/不明恒 unknown 灰灯；候选只作
+旁证永不喂券判定，与声明 board_thickness_mm 冲突
+报黄灯，待 dot 真机定版。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -123,7 +129,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.84.0"
+__version__ = "0.85.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -803,6 +809,69 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "detail": "表面处理候选模块不可用/异常，"
                           "候选待确认，不喂券判定",
                 "advice": "声明 surface_finish 后复检",
+                "coupon_impact": "unknown"}
+        if finding is not None:
+            add(finding["level"], finding["rule_id"],
+                finding["item"], finding["detail"],
+                finding["advice"], finding["coupon_impact"])
+
+    if "board_thickness_candidate" in board \
+            or "board_thickness_geometry" in board:
+        # v0.85：板厚候选只作旁证——unknown/无声明灰灯、
+        # 与声明 board_thickness_mm 冲突黄灯、一致不另
+        # 报；候选永不产生红灯、不喂券判定（券只按显式
+        # 声明的 board_thickness_mm）。
+        try:
+            import board_thickness as _thick_mod
+            has_candidate = \
+                "board_thickness_candidate" in board
+            has_geometry = \
+                "board_thickness_geometry" in board
+            candidate = board.get(
+                "board_thickness_candidate")
+            if has_candidate and has_geometry:
+                # 双来源并存不静默取预计算候选藏冲突
+                computed = _thick_mod.candidate_from_geometry(
+                    board.get("board_thickness_geometry"))
+
+                def _key(c):
+                    if not isinstance(c, dict) \
+                            or c.get("status") != "candidate":
+                        return None
+                    return (c.get("thickness_mm"),
+                            c.get("source_count"))
+                if _key(candidate) is None \
+                        or _key(candidate) != _key(computed):
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "BRD-THICKNESS-CANDIDATE",
+                        "item": "板厚候选",
+                        "detail": "预计算候选与来源现算候选"
+                                  "不一致/待确认，双来源冲突"
+                                  "待核对，候选不喂券判定",
+                        "advice": "只保留一处候选来源后复检",
+                        "coupon_impact": "unknown"}
+                else:
+                    finding = _thick_mod.candidate_finding(
+                        candidate,
+                        board.get("board_thickness_mm"))
+            else:
+                if not has_candidate:
+                    candidate = \
+                        _thick_mod.candidate_from_geometry(
+                            board.get(
+                                "board_thickness_geometry"))
+                finding = _thick_mod.candidate_finding(
+                    candidate,
+                    board.get("board_thickness_mm"))
+        except Exception:
+            finding = {
+                "level": "unknown",
+                "rule_id": "BRD-THICKNESS-CANDIDATE",
+                "item": "板厚候选",
+                "detail": "板厚候选模块不可用/异常，"
+                          "候选待确认，不喂券判定",
+                "advice": "声明 board_thickness_mm 后复检",
                 "coupon_impact": "unknown"}
         if finding is not None:
             add(finding["level"], finding["rule_id"],

@@ -6,6 +6,34 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.85（2026-12-30）
+
+- 板厚候选防御：新增 `board_thickness.py`，
+  `candidate_from_geometry` 从层叠/属性记录防御提取
+  板厚候选，仅显式 source_complete=True + 明确板厚
+  证据（board_thickness/板厚键、board thickness/板厚/
+  层叠记录名、ATTR 数组 key/value、层叠 layers 逐层
+  求和）+ 多来源归一一致才给数值；单位只认 mm/毫米
+  与 mil/密耳（1 mil = 0.0254mm），无单位裸数值只在
+  键名自带单位或 unit 字段明确时认，冲突不猜
+- 完整性不明、无明确来源（单层 thickness 不冒充）、
+  未知/否定式/荒谬数值、多来源冲突、模板/禁用/隐藏
+  等矛盾标记一律 unknown 灰灯不给数值、不挑子集；
+  字段总预算超限灰灯
+- 候选恒 candidate_only=True、feeds_coupon=False，
+  永不喂券判定（券只按声明 board_thickness_mm）：
+  与声明冲突黄灯、一致不另报、无声明灰灯；伪造候选
+  自洽复核、双来源不一致灰灯。JSON 板参
+  board_thickness_geometry / board_thickness_candidate
+  接入 check，解析器 IR 附候选旁证不进判定输入。
+  板厚/层叠属性键未逐字段定版，待 dot 真机样本，
+  不宣称真实检出率
+- 新增 tests/test_board_thickness_v085.py 12 例
+  （合成样本）；版本同步 0.85.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），README 测试数同步 699，dist
+  pyz+sha256 重建；全套 699 测试
+
 ## v0.84（2026-12-30）
 
 - 对抗硬化第十轮（只修真实复现）：表面处理候选
