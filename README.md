@@ -475,12 +475,28 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.60 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.61 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.61（dot 独立回归：X86 显式差分字段 + 12 假绿修复）
+
+按 dot 2026-12-30 独立回归：真实 X86 native NET body 的
+netType/differentialName/isPositiveNet/equalLengthGroupName
+真提取（234 成员=117 显式差分组），差分优先按
+differentialName+极性配对、命名 _P/_N 只作兜底，缺负端/
+同极性重复不假绿，差分类成员禁止相邻误配；
+RULE_SELECTOR/DIFFER_ENTAIL 的 differPairLenTolerMax
+防御提取（mil 换算 mm 标注，关联不上不套用，记录形态
+未逐字段定版如实灰灯）。合成 12 问题修复：ESP32 重复
+GPIO 不崩、ULN OUT 无关联不绿、4017 缺 RESET 灰、EN
+接 VBUS 黄、CC 短同网不双绿/缺 CC2 灰、非命名供电网
+等长误入靠 netType/电压证据检出、CANH/CANH 不判终端、
+I2C 跨轨上拉不并联、malformed 等长成员灰。新增 16
+测试，全套 457 测试，MCP 0.61.0。
 
 ## v0.60（dot v0.55 回归 P0/P1 修复）
 

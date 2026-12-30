@@ -618,7 +618,14 @@ def _extract_native_bundle(docs):
               "device_footprint_mismatch": 0,
               "logical_enabled_copper_layers": set(),
               "physical_copper_codes": set(),
-              "layer_phys_placeholder_count": 0}
+              "layer_phys_placeholder_count": 0,
+              # v0.61 dot X86 native NET body / 规则记录
+              "diff_tolerances": [], "net_classes": [],
+              "rule_record_count": 0,
+              "diff_tolerance_unassociated": 0,
+              "diff_tolerance_malformed": 0,
+              "net_body_field_unknown": 0}
+    _rule_records = []
 
     def note(rtype, extracted):
         entry = bundle["extraction"].setdefault(
@@ -631,12 +638,58 @@ def _extract_native_bundle(docs):
 
     def note_net(name, source, doc_path):
         if not name:
-            return
+            return None
         entry = net_map.setdefault(name, {
             "name": name, "sources": set(), "documents": set(),
             "pad_count": 0, "trace_count": 0, "pin_count": 0})
         entry["sources"].add(source)
         entry["documents"].add(doc_path)
+        return entry
+
+    def note_net_body(entry, inner):
+        """v0.61：native NET body 显式字段（dot X86 1393 NET
+        实测含 netType/differentialName/isPositiveNet/
+        equalLengthGroupName；234 成员=117 差分组正负极性，
+        equalLengthGroupName 全 null）。防御性解析：类型不符
+        记 net_body_fields_unknown 灰灯，不崩不猜；同网多条
+        记录值冲突同样置 unknown，不按行序认定权威。"""
+        if entry is None or not isinstance(inner, dict):
+            return
+        spec = (("differentialName", "differential_name", (str,)),
+                ("equalLengthGroupName", "equal_length_group_name",
+                 (str,)),
+                ("netType", "net_type", (str, int)),
+                ("isPositiveNet", "is_positive_net", (bool,)))
+        unknown = entry.setdefault("net_body_fields_unknown", [])
+        for src, dst, types in spec:
+            if src not in inner:
+                continue
+            val = inner[src]
+            if val is None:
+                val = None
+            elif isinstance(val, bool) and bool not in types:
+                val = "unknown"
+            elif isinstance(val, str):
+                val = val.strip() or None
+                if str not in types and val is not None:
+                    val = "unknown"
+            elif not isinstance(val, types):
+                val = "unknown"
+            if val == "unknown":
+                if src not in unknown:
+                    unknown.append(src)
+                    bundle["net_body_field_unknown"] += 1
+                entry.pop(dst, None)
+                continue
+            if dst in entry and entry[dst] != val:
+                if src not in unknown:
+                    unknown.append(src)
+                    bundle["net_body_field_unknown"] += 1
+                entry.pop(dst, None)
+            elif src not in unknown:
+                entry[dst] = val
+        if not unknown:
+            entry.pop("net_body_fields_unknown", None)
 
     # 全部 legacy 文档的 DOCHEAD 段索引（FOOTPRINT/DEVICE
     # 段可能与 PCB 同文件嵌入，也可能独立文档）；同 uuid
@@ -683,7 +736,14 @@ def _extract_native_bundle(docs):
             note("NET", ok)
             if ok:
                 declared.add(key[1].strip())
-                note_net(key[1].strip(), "NET", doc["path"])
+                entry = note_net(key[1].strip(), "NET", doc["path"])
+                note_net_body(entry, r.get("inner") or {})
+        for r in records:
+            if r["type"] in ("RULE_SELECTOR", "DIFFER_ENTAIL"):
+                bundle["rule_record_count"] += 1
+                if len(_rule_records) < 10000:
+                    _rule_records.append(
+                        (r["type"], r.get("inner") or {}))
         groups = {}
         for r in records:
             inner = r["inner"] or {}
@@ -839,6 +899,92 @@ def _extract_native_bundle(docs):
         {**e, "sources": sorted(e["sources"]),
          "documents": sorted(e["documents"])}
         for e in sorted(net_map.values(), key=lambda e: e["name"])]
+    # v0.61：equalLengthGroupName 非空才合成等长类（X86 实测
+    # 全 null，不合成、不冒充已提取网络类）。
+    _eq_groups = {}
+    for e in bundle["nets"]:
+        grp = e.get("equal_length_group_name")
+        if grp:
+            _eq_groups.setdefault(grp, []).append(e["name"])
+    bundle["net_classes"] = [
+        {"name": grp, "nets": sorted(members),
+         "source": "equalLengthGroupName"}
+        for grp, members in sorted(_eq_groups.items())]
+    # v0.61：RULE_SELECTOR/DIFFER_ENTAIL 差分公差防御提取。
+    # dot 实测：117 组关联 RULE_SELECTOR（真实
+    # NET_CLASS/DIFF_PAIR/NET），12 组非空 DIFFER_ENTAIL
+    # （context.unit=mil、differPairLenTolerMax）。记录内部
+    # 形态未逐字段定版，故只做防御性深搜：找
+    # differPairLenTolerMax 数值 + 同记录 context.unit +
+    # 能与已知 differentialName/网络名对上的字符串关联；
+    # 对不上关联的只计数 unassociated、不套用到任何差分对，
+    # 单位不明/数值非法计 malformed 灰灯，不猜。
+    _known_names = {e["name"] for e in bundle["nets"]} | {
+        e["differential_name"] for e in bundle["nets"]
+        if e.get("differential_name")}
+
+    def _deep_find(obj, key, depth=0):
+        if depth > 8:
+            return []
+        if isinstance(obj, dict):
+            out = [obj[key]] if key in obj else []
+            for v in obj.values():
+                out += _deep_find(v, key, depth + 1)
+            return out
+        if isinstance(obj, list):
+            out = []
+            for v in obj:
+                out += _deep_find(v, key, depth + 1)
+            return out
+        return []
+
+    def _deep_strings(obj, depth=0):
+        if depth > 8:
+            return set()
+        if isinstance(obj, str):
+            return {obj.strip()} if obj.strip() in _known_names \
+                else set()
+        if isinstance(obj, dict):
+            out = set()
+            for v in obj.values():
+                out |= _deep_strings(v, depth + 1)
+            return out
+        if isinstance(obj, list):
+            out = set()
+            for v in obj:
+                out |= _deep_strings(v, depth + 1)
+            return out
+        return set()
+
+    for rtype, inner in _rule_records:
+        tols = _deep_find(inner, "differPairLenTolerMax")
+        if not tols:
+            continue
+        units = [u for u in _deep_find(inner, "unit")
+                 if isinstance(u, str)]
+        names = sorted(_deep_strings(inner))
+        for tol in tols:
+            if not _is_num(tol) or tol < 0 or len(set(units)) != 1:
+                bundle["diff_tolerance_malformed"] += 1
+                continue
+            unit = units[0].strip().lower()
+            if unit == "mil":
+                tol_mm = round(float(tol) * MIL_TO_MM, 6)
+            elif unit == "mm":
+                tol_mm = float(tol)
+            else:
+                bundle["diff_tolerance_malformed"] += 1
+                continue
+            if not names:
+                bundle["diff_tolerance_unassociated"] += 1
+                continue
+            bundle["diff_tolerances"].append({
+                "tolerance_mm": tol_mm,
+                "tolerance_raw": float(tol), "unit": unit,
+                "names": names, "source_record": rtype,
+                "note": "differPairLenTolerMax 按 context.unit "
+                        "换算（mil×0.0254）；记录形态防御深搜，"
+                        "关联名对不上不套用"})
     return bundle
 
 
@@ -2763,12 +2909,50 @@ def parse_project(path):
         if e["total"] > e["extracted"]}
     ir["stats"]["unextracted_records_scope"] = \
         "全部格式目标记录 total-extracted（与 extraction_by_type 同口径）"
+    # v0.61 native NET body / 规则公差统计与灰灯标注
+    ir["stats"]["native_diff_nets"] = sum(
+        1 for n in native["nets"] if n.get("differential_name"))
+    ir["stats"]["native_rule_records"] = native["rule_record_count"]
+    ir["stats"]["diff_tolerances"] = len(native["diff_tolerances"])
+    ir["stats"]["diff_tolerance_unassociated"] = \
+        native["diff_tolerance_unassociated"]
+    ir["stats"]["diff_tolerance_malformed"] = \
+        native["diff_tolerance_malformed"]
+    ir["stats"]["net_body_field_unknown"] = \
+        native["net_body_field_unknown"]
+    if native["net_body_field_unknown"] \
+            or native["diff_tolerance_unassociated"] \
+            or native["diff_tolerance_malformed"]:
+        ir["unknowns"].append({
+            "field": "native_net_body_fields",
+            "reason": "native NET body 字段形态不符/冲突 "
+                      f"{native['net_body_field_unknown']} 处、"
+                      "差分公差无关联名未套用 "
+                      f"{native['diff_tolerance_unassociated']} 条、"
+                      "公差数值/单位非法 "
+                      f"{native['diff_tolerance_malformed']} 条；"
+                      "相关差分/等长判定灰灯，不猜字段形态"})
+    if native["diff_tolerances"]:
+        ir["diff_tolerances"] = native["diff_tolerances"]
+    if native["net_classes"]:
+        ir["net_classes"] = native["net_classes"]
     if epru_docs:
         # 只在真实提取过 .epru 时才带 nets/traces/pads/vias 键：
         # 旧工程缺键保持灰灯语义，空列表不得冒充「查过没问题」。
         # pads/vias 记录存在却一条没提取出来时不带键（灰灯），
         # 避免 stub/DFM 把空锚点当全悬空或不适用。
         ir["nets"] = bundle["nets"]
+        # v0.61：native NET body 显式字段按网名并入 .epru nets，
+        # 不因格式并存丢失差分/等长/类型证据。
+        _native_by_name = {n["name"]: n for n in native["nets"]}
+        for _net in ir["nets"]:
+            _src = _native_by_name.get(_net.get("name"))
+            if _src:
+                for _k in ("differential_name", "is_positive_net",
+                           "equal_length_group_name", "net_type",
+                           "net_body_fields_unknown"):
+                    if _k in _src and _k not in _net:
+                        _net[_k] = _src[_k]
         ir["nets_complete"] = False
         ir["pins_complete"] = False
         if bundle["has_pcb_doc"]:

@@ -224,9 +224,22 @@ def _parse_ohms(val):
     return val_ohms if val_ohms > 0 else None
 
 
+def _net_type_text(net):
+    """net_type/netType/kind 合并文本（v0.61 native netType）。"""
+    parts = [net.get("net_type"), net.get("netType"),
+             net.get("kind"), net.get("type")]
+    return " ".join(str(p) for p in parts
+                    if isinstance(p, (str, int))
+                    and not isinstance(p, bool)).lower()
+
+
 def _is_power_net(net):
     name = str(net.get("name") or "").upper()
     if str(net.get("kind") or "").lower() in ("power", "电源"):
+        return True
+    # v0.61：native netType 显式电源类型（非命名供电网证据）；
+    # 词表未逐值定版，只认明确含 power/电源 的字符串。
+    if re.search(r"power|电源", _net_type_text(net)):
         return True
     if isinstance(net.get("voltage_v"), (int, float)) and net["voltage_v"] > 0:
         return True
@@ -287,20 +300,39 @@ def check_i2c_pullup(ir):
     for net in signal_nets:
         name = str(net.get("name"))
         direct = _parse_ohms(net.get("pullup_ohms"))
-        values = [direct] if direct is not None else []
+        # v0.61：上拉按电源轨分组——不同轨的电阻不是并联
+        # （中间隔着两个电源），禁止跨轨并联等效假绿。
+        values_by_rail = {}
+        if direct is not None:
+            values_by_rail[None] = [direct]
         pullup_rails = set()
         unknown_val = False
         for r in resistors:
             linked = comp_nets.get(_comp_name(r), set())
-            if name in linked and linked & power_names:
-                pullup_rails |= linked & power_names
+            rails = linked & power_names
+            if name in linked and rails:
+                pullup_rails |= rails
                 v = _resistor_value(r)
                 if v is None:
                     unknown_val = True
                 else:
-                    values.append(v)
-        if values:
-            # v0.58：多颗上拉并联按等效阻值判定并提示
+                    for rail in rails:
+                        values_by_rail.setdefault(rail, []).append(v)
+        values = [v for vs in values_by_rail.values() for v in vs]
+        multi_rail = len([r for r in values_by_rail if r]) > 1
+        if values and multi_rail:
+            desc = "；".join(
+                f"{rail} 轨 " + "/".join(f"{x:g}Ω" for x in vs)
+                for rail, vs in sorted(values_by_rail.items(),
+                                       key=lambda kv: str(kv[0]))
+                if rail)
+            out.append(_finding(
+                "yellow", rid, f"{item} · {name}",
+                f"{name} 上拉跨多个电源轨（{desc}），不同轨电阻"
+                "不是并联、不能按并联等效判定，电平/灌电流待复核",
+                "上拉统一到器件逻辑电源轨，跨轨加电平转换"))
+        elif values:
+            # v0.58：同轨多颗上拉并联按等效阻值判定并提示
             v = 1.0 / sum(1.0 / x for x in values)
             parallel = (f"（{len(values)} 颗并联 "
                         + "/".join(f"{x:g}" for x in values)
@@ -516,7 +548,11 @@ def _pin_name(pin):
 
 def _pin_net(pin):
     net = pin.get("net")
-    if net is None or str(net).strip() == "" \
+    # v0.61 防御：net 为 list/dict/bool 等 malformed 形态
+    # 一律当未连接灰灯路径，不 str() 化后误认网络、不崩。
+    if isinstance(net, bool) or not isinstance(net, (str, int, float)):
+        return None
+    if str(net).strip() == "" \
             or str(net).strip().upper() in ("NC", "N/C", "无连接"):
         return None
     return str(net)
@@ -542,15 +578,28 @@ def _diode_nets(c, pins_by_comp):
 
 
 def _uln_com_status(ir, pins_by_comp):
-    """[(位号, COM网络或None, 是否找到COM脚)]，无 ULN 返回 []。"""
+    """[(位号, COM网络或None, 是否找到COM脚, OUT关联网络集)]。
+
+    v0.61：OUT 关联 = OUT* 脚连到与其它元件共享的网络
+    （线圈/负载端）；OUT 缺失/悬空/只连自己不算关联，
+    COM 接对电源也不能假绿。"""
+    members = _net_members(ir)
     out = []
     for c in _components(ir):
         if any(w in _comp_text(c) for w in _ULN_WORDS):
-            com_net, found = None, False
-            for pin in pins_by_comp.get(_comp_name(c), []):
-                if _pin_name(pin) in ("COM", "COMMON", "VCC_COM"):
+            name = _comp_name(c)
+            com_net, found, out_nets = None, False, set()
+            for pin in pins_by_comp.get(name, []):
+                pname = _pin_name(pin)
+                if pname in ("COM", "COMMON", "VCC_COM"):
                     found, com_net = True, _pin_net(pin)
-            out.append((_comp_name(c), com_net, found))
+                elif re.match(r"OUT\d*$", pname):
+                    net = _pin_net(pin)
+                    if net and any(comp != name
+                                   for comp, _pn
+                                   in members.get(net, [])):
+                        out_nets.add(net)
+            out.append((name, com_net, found, out_nets))
     return out
 
 
@@ -575,8 +624,8 @@ def check_relay_flyback(ir):
                          "补齐器件名/封装属性后复检")]
     pins_by_comp = _pins_by_comp(ir)
     diodes = [c for c in comps if _is_diode(c)]
-    uln_ok_nets = {net for _n, net, found in _uln_com_status(ir, pins_by_comp)
-                   if found and net and _is_power_net({"name": net})}
+    # v0.61：ULN 覆盖线圈须 COM 同电源网且 OUT 真连到线圈网
+    uln_status = _uln_com_status(ir, pins_by_comp)
     out = []
     for c in weak:
         out.append(_finding(
@@ -633,7 +682,10 @@ def check_relay_flyback(ir):
                     "但极性方向无法从引脚名确认",
                     "人工确认阴极接线圈电源端、阳极接开关端"))
             continue
-        if power_side and power_side[0] in uln_ok_nets:
+        if power_side and any(
+                found and net == power_side[0]
+                and out_nets & coil_set
+                for _n, net, found, out_nets in uln_status):
             out.append(_finding(
                 "green", rid, f"{item} · {name}",
                 f"{name} 线圈电源网 {power_side[0]} 与 ULN COM 同网，"
@@ -671,7 +723,7 @@ def check_uln_com(ir):
                          "补齐器件名后复检")]
     incomplete = isinstance(ir, dict) and ir.get("pins_complete") is False
     out = []
-    for name, net, found in status:
+    for name, net, found, out_nets in status:
         if not found:
             out.append(_finding(
                 "unknown", rid, f"{item} · {name}",
@@ -689,10 +741,18 @@ def check_uln_com(ir):
                 "yellow" if incomplete else "red", rid, f"{item} · {name}",
                 f"{name} COM 脚接了 {net}（地），内部续流二极管无效/反偏错误",
                 "COM 改接线圈电源网，不要接地"))
+        elif _is_power_net({"name": net}) and not out_nets:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} COM 接电源网 {net}，但 OUT 脚无负载关联"
+                "（缺失/悬空/未与其它元件共享网络），内部续流"
+                "是否覆盖实际线圈无法确认，不假绿",
+                "补齐 OUT 到线圈/负载的网表关联后复检"))
         elif _is_power_net({"name": net}):
             out.append(_finding(
                 "green", rid, f"{item} · {name}",
-                f"{name} COM 接电源网 {net}，内部续流路径成立"
+                f"{name} COM 接电源网 {net} 且 OUT 关联负载网 "
+                f"{'/'.join(sorted(out_nets))}，内部续流路径成立"
                 "（须与线圈电源同网，profile 待数据手册核对）"))
         else:
             out.append(_finding(
@@ -735,18 +795,37 @@ def check_control_pins(ir):
                 "补齐 pins 后复检"))
             continue
         seen = set()
+        nets_by_pname = {}
         for pin in pins:
             pname = _pin_name(pin)
-            if pname not in watch or pname in seen:
-                continue
-            seen.add(pname)
-            if _pin_net(pin) is None:
+            if pname in watch:
+                seen.add(pname)
+                nets_by_pname.setdefault(pname, set()).add(
+                    _pin_net(pin))
+        for pname in sorted(seen):
+            pin_nets = nets_by_pname[pname]
+            if None in pin_nets:
+                conflict = "（同脚多条记录连接不一致）" \
+                    if len(pin_nets) > 1 else ""
                 out.append(_finding(
                     "yellow", rid, f"{item} · {name}.{pname}",
-                    f"{name} {pname} 脚悬空/标 NC 未连接，"
+                    f"{name} {pname} 脚悬空/标 NC 未连接{conflict}，"
                     "使能/清零/复位电平不确定可能误动作"
                     "（器件 profile 待数据手册核对，不假红）",
                     "按数据手册接确定电平（上拉/下拉/RC），不用也别悬空"))
+        # v0.61：4017 必备 INH + RESET/RST，缺一不绿
+        if "4017" in text and pins:
+            missing = []
+            if not ({"INH", "INHIBIT"} & seen):
+                missing.append("INH")
+            if not ({"RESET", "RST"} & seen):
+                missing.append("RESET")
+            if missing:
+                out.append(_finding(
+                    "unknown", rid, f"{item} · {name}",
+                    f"{name} 为 4017 但引脚数据缺 "
+                    f"{'/'.join(missing)} 脚，控制电平无法确认，"
+                    "不假绿", "补齐引脚功能名/网表后复检"))
         if watch == ("NRST", "VDDA") and not ({"NRST", "VDDA"} & seen):
             out.append(_finding(
                 "unknown", rid, f"{item} · {name}",
@@ -853,11 +932,18 @@ def check_esp32_strapping(ir):
                 f"{name} 已识别为 ESP32 系列，但无引脚数据，"
                 "绑带脚连接待确认", "补齐 pins（GPIO 功能名）后复检"))
             continue
-        strap = []
+        # v0.61：重复 GPIO 记录（如 GPIO9 一条 None 一条有网）
+        # 按脚合并，禁止 sorted(set(...)) 混 None/str 崩溃；
+        # 同脚多网/悬空冲突在下方黄灯说明。
+        strap_by_gpio = {}
         for pin in pins:
             m = _GPIO_RE.match(_pin_name(pin))
             if m and int(m.group(1)) in _STRAPPING_GPIOS:
-                strap.append((int(m.group(1)), _pin_net(pin)))
+                strap_by_gpio.setdefault(
+                    int(m.group(1)), set()).add(_pin_net(pin))
+        strap = [(gpio, sorted(n for n in nets if n)[0]
+                  if any(nets) else None)
+                 for gpio, nets in sorted(strap_by_gpio.items())]
         if not strap:
             out.append(_finding(
                 "unknown", rid, f"{item} · {name}",
@@ -865,8 +951,16 @@ def check_esp32_strapping(ir):
                 "（引脚名可能是纯数字），绑带连接待确认",
                 "补齐引脚功能名后复检"))
             continue
-        for gpio, net in sorted(set(strap)):
+        for gpio, net in strap:
             label = f"{item} · {name}.GPIO{gpio}"
+            if len(strap_by_gpio[gpio]) > 1:
+                out.append(_finding(
+                    "yellow", rid, label,
+                    f"{name} GPIO{gpio} 多条引脚记录连接不一致"
+                    f"（{sorted(str(n) for n in strap_by_gpio[gpio])}），"
+                    "绑带电平待确认（profile 待数据手册核对）",
+                    "核对网表去重后确认启动电平"))
+                continue
             if net is None:
                 out.append(_finding(
                     "yellow", rid, label,
@@ -920,9 +1014,13 @@ def check_esp32_en_boot(ir):
                 f"{name} 无引脚数据，EN/BOOT 连接待确认",
                 "补齐 pins 后复检"))
             continue
-        by_name = {}
+        # v0.61：同脚多条记录合并；None 与有网并存视为冲突
+        # （悬空黄灯路径），不取第一条假绿、不崩。
+        _sets = {}
         for pin in pins:
-            by_name.setdefault(_pin_name(pin), _pin_net(pin))
+            _sets.setdefault(_pin_name(pin), set()).add(_pin_net(pin))
+        by_name = {k: (None if None in v else sorted(v)[0])
+                   for k, v in _sets.items()}
         en = next((by_name[k] for k in ("EN", "CHIP_EN", "CHIP_PU", "RST_EN")
                    if k in by_name), "missing")
         if en == "missing":
@@ -943,12 +1041,27 @@ def check_esp32_en_boot(ir):
                 f"{name} EN 脚直连 {en}（地），芯片被持续复位无法运行",
                 "EN 改上拉到 3V3"))
         else:
-            pullup = _is_power_net({"name": en}) or any(
-                _is_power_net({"name": n})
-                for r in _resistors_on_net(ir, en, members)
-                for n in [_pin_net(p) for p in
-                          pins_by_comp.get(_comp_name(r), [])] if n)
-            if pullup:
+            pullup_nets = {en} if _is_power_net({"name": en}) else set()
+            for r in _resistors_on_net(ir, en, members):
+                for p in pins_by_comp.get(_comp_name(r), []):
+                    n = _pin_net(p)
+                    if n and _is_power_net({"name": n}):
+                        pullup_nets.add(n)
+            pullup = bool(pullup_nets)
+            # v0.61：EN 上拉到 VBUS/5V 等高于 3.3V 逻辑轨
+            # 不假绿（EN 耐压 profile 待数据手册核对，只黄）。
+            high_rail = [n for n in pullup_nets
+                          if "VBUS" in n.upper()
+                          or (_net_voltage({"name": n}) or 0) > 3.6]
+            if pullup and high_rail and not (
+                    pullup_nets - set(high_rail)):
+                out.append(_finding(
+                    "yellow", rid, f"{item} · {name}.EN",
+                    f"{name} EN 上拉到 {'/'.join(sorted(high_rail))}"
+                    "（VBUS/高于 3.3V 轨），EN 耐压/电平待核对，"
+                    "不假绿（profile 待数据手册核对）",
+                    "EN 改上拉到 3V3，或核对数据手册 EN 最大电压"))
+            elif pullup:
                 out.append(_finding(
                     "green", rid, f"{item} · {name}.EN",
                     f"{name} EN 经网络 {en} 有上拉路径"
@@ -988,16 +1101,32 @@ def check_typec_cc(ir):
     for c in typecs:
         name = _comp_name(c)
         pins = pins_by_comp.get(name, [])
-        cc = {}
+        cc_sets = {}
         for pin in pins:
             if _pin_name(pin) in ("CC1", "CC2"):
-                cc[_pin_name(pin)] = _pin_net(pin)
+                cc_sets.setdefault(_pin_name(pin), set()).add(
+                    _pin_net(pin))
+        cc = {k: (None if None in v else sorted(v)[0])
+              for k, v in cc_sets.items()}
         if not cc:
             out.append(_finding(
                 "unknown", rid, f"{item} · {name}",
                 f"{name} 已识别为 Type-C，但引脚数据未检出 CC1/CC2，"
                 "下拉待确认", "补齐引脚功能名后复检"))
             continue
+        # v0.61：只检出 CC1/CC2 之一时，缺失脚灰灯不假绿
+        # （pins_complete=false 时尤其不能只报已检出脚绿）。
+        for missing_cc in ("CC1", "CC2"):
+            if missing_cc not in cc:
+                out.append(_finding(
+                    "unknown", rid, f"{item} · {name}.{missing_cc}",
+                    f"{name} 引脚数据未检出 {missing_cc} 脚"
+                    + ("（引脚提取不完整）" if incomplete else "")
+                    + "，下拉无法确认，不假绿",
+                    "补齐 CC1/CC2 引脚功能名后复检"))
+        # v0.61：CC1/CC2 短接同网共用一颗下拉不双绿
+        cc_shorted = cc.get("CC1") is not None \
+            and cc.get("CC1") == cc.get("CC2")
         for cc_name in sorted(cc):
             net = cc[cc_name]
             label = f"{item} · {name}.{cc_name}"
@@ -1018,8 +1147,16 @@ def check_typec_cc(ir):
                         unknown_val = True
                     else:
                         found.append(v)
-            if found:
-                v = found[0]
+            if cc_shorted:
+                out.append(_finding(
+                    "yellow", rid, label,
+                    f"{name} CC1/CC2 短接同网 {net} 共用下拉，"
+                    "不符合 CC1/CC2 各自独立 5.1k 下拉，"
+                    "供电识别/方向检测可能异常，不双绿",
+                    "CC1、CC2 分开各加 5.1k 下拉到 GND"))
+            elif found:
+                # 多颗并联到 GND 按等效判定
+                v = 1.0 / sum(1.0 / x for x in found)
                 if 4000 <= v <= 6500:
                     out.append(_finding(
                         "green", rid, label,
@@ -1111,112 +1248,190 @@ _LENGTH_CLASS_RE = re.compile(
     r"等长|长度|公差|LENGTH|MATCH|TOLERANCE|SKEW", re.I)
 
 
-def _net_classes(ir):
-    """[(类名, [网络名], 是否等长/公差类)]；无字段返回 None。"""
+def _net_classes_ex(ir):
+    """([(类名,[网络名],是否等长类)], malformed数)；无字段
+    返回 (None, 0)。v0.61：成员非 list/非字符串、条目非
+    dict、公差非数值一律计 malformed 灰灯，不静默丢弃假绿。
+    nets[].equal_length_group_name（native 字段）合成等长类。"""
     if not isinstance(ir, dict):
-        return None
-    raw = None
+        return None, 0
+    raw, raw_present = None, False
     for key in ("net_classes", "network_classes", "length_classes",
                 "netclass", "classes"):
         if key in ir:
-            raw = ir[key]
+            raw, raw_present = ir[key], True
             break
-    classes = []
+    classes, malformed = [], 0
+
+    def members_of(nets):
+        nonlocal malformed
+        if nets is None:
+            return []
+        if not isinstance(nets, list):
+            malformed += 1
+            return []
+        out = []
+        for n in nets:
+            if isinstance(n, str) and n.strip():
+                out.append(n.strip())
+            else:
+                malformed += 1
+        return out
+
+    def tol_ok(tol):
+        nonlocal malformed
+        if tol is None:
+            return False
+        if isinstance(tol, (int, float)) and not isinstance(tol, bool) \
+                and math.isfinite(tol) and tol >= 0:
+            return True
+        malformed += 1
+        return False
+
     if isinstance(raw, dict):
         for cname, val in raw.items():
-            nets = val.get("nets") or val.get("members") \
-                if isinstance(val, dict) else val
-            tol = val.get("tolerance_mm") or val.get("length_tolerance") \
-                if isinstance(val, dict) else None
-            classes.append((str(cname),
-                            [str(n) for n in nets]
-                            if isinstance(nets, list) else [],
+            if isinstance(val, dict):
+                nets = val.get("nets", val.get("members"))
+                tol = val.get("tolerance_mm",
+                              val.get("length_tolerance"))
+            else:
+                nets, tol = val, None
+            classes.append((str(cname), members_of(nets),
                             bool(_LENGTH_CLASS_RE.search(str(cname)))
-                            or tol is not None))
+                            or tol_ok(tol)))
     elif isinstance(raw, list):
         for entry in raw:
             if not isinstance(entry, dict):
+                malformed += 1
                 continue
-            cname = str(entry.get("name") or entry.get("class") or "未命名类")
-            nets = entry.get("nets") or entry.get("members") or []
-            tol = entry.get("tolerance_mm", entry.get("length_tolerance"))
-            classes.append((cname,
-                            [str(n) for n in nets]
-                            if isinstance(nets, list) else [],
+            cname = entry.get("name") or entry.get("class")
+            if not isinstance(cname, str) or not cname.strip():
+                malformed += 1
+                cname = "未命名类"
+            nets = entry.get("nets", entry.get("members"))
+            tol = entry.get("tolerance_mm",
+                            entry.get("length_tolerance"))
+            classes.append((cname, members_of(nets),
                             bool(_LENGTH_CLASS_RE.search(cname))
-                            or tol is not None))
-    # nets[].net_class + 公差字段形态
+                            or tol_ok(tol)
+                            or entry.get("source")
+                            == "equalLengthGroupName"))
+    elif raw_present and raw is not None:
+        malformed += 1
     grouped = {}
     for net in _nets(ir):
         cname = net.get("net_class") or net.get("class")
-        if cname:
-            tol = net.get("length_tolerance_mm", net.get("tolerance_mm"))
-            g = grouped.setdefault(str(cname), [[], False])
-            g[0].append(str(net.get("name")))
-            g[1] = g[1] or tol is not None \
-                or bool(_LENGTH_CLASS_RE.search(str(cname)))
+        eq = net.get("equal_length_group_name") \
+            or net.get("equalLengthGroupName")
+        for grp, is_eq in ((cname, False), (eq, True)):
+            if grp:
+                if not isinstance(grp, str):
+                    malformed += 1
+                    continue
+                tol = net.get("length_tolerance_mm",
+                              net.get("tolerance_mm"))
+                g = grouped.setdefault(grp, [[], False])
+                if str(net.get("name")) not in g[0]:
+                    g[0].append(str(net.get("name")))
+                g[1] = g[1] or is_eq or tol_ok(tol) \
+                    or bool(_LENGTH_CLASS_RE.search(grp))
     classes += [(k, v[0], v[1]) for k, v in grouped.items()]
-    if classes:
-        return classes
-    # 字段存在但为空 = 已提取且无网络类（绿）；字段缺失 = 未提取（灰）
-    return [] if raw is not None else None
+    if classes or malformed:
+        return classes, malformed
+    return ([] if raw_present else None), 0
+
+
+def _net_classes(ir):
+    return _net_classes_ex(ir)[0]
 
 
 def check_power_net_length_class(ir):
     rid, item = "ERC-NETCLASS-001", "电源网误入等长类"
-    classes = _net_classes(ir)
+    classes, malformed = _net_classes_ex(ir)
     if classes is None:
         return [_finding(
             "unknown", rid, item,
-            "网络类/等长字段未提取（BoardIR 无 net_classes 字段），"
-            "电源/地网是否误入等长类待确认，待 dot 定版字段形态",
-            "dot 定版网络类字段后复检；先在 EDA 里人工核对"
-            "GND/电源网不在等长/长度公差类中")]
+            "网络类/等长字段未提取（BoardIR 无 net_classes/"
+            "equalLengthGroupName 字段），电源/地网是否误入"
+            "等长类待确认，待 dot 定版字段形态",
+            "先在 EDA 里人工核对 GND/电源网不在等长/"
+            "长度公差类中")]
+    out = []
+    if malformed:
+        out.append(_finding(
+            "unknown", rid, item,
+            f"网络类数据有 {malformed} 处 malformed 成员/条目/"
+            "公差（非字符串成员、非 dict 条目或非法公差），"
+            "等长类成员无法完整确认，不假绿",
+            "修正网络类导出形态后复检"))
     if not classes:
+        if out:
+            return out
         return [_finding("green", rid, item,
                          "网络类字段已提取且为空，无等长类，"
                          "电源网误入不适用")]
     length_classes = [c for c in classes if c[2]]
     if not length_classes:
+        if out:
+            return out
         return [_finding("green", rid, item,
                          f"已提取 {len(classes)} 个网络类，"
                          "无等长/长度公差类，电源网误入不适用")]
     net_by_name = {str(n.get("name")): n for n in _nets(ir)}
-    out = []
     for cname, nets, _is_len in length_classes:
         for net_name in nets:
-            if not _PWR_NAME_RE.search(net_name):
-                continue
             net = net_by_name.get(net_name, {})
-            evidence = 1  # 命名证据
-            kind = str(net.get("kind") or "").lower()
-            if kind in ("power", "ground", "gnd", "电源", "地") \
-                    or _net_voltage(net) is not None:
-                evidence += 1
+            # v0.61 多路证据：命名 / netType·kind 显式类型 /
+            # 电压字段 / 电源引脚类型。非命名供电网靠后三路
+            # 检出，不再因名字不像电源而漏检。
+            evidence = []
+            if _PWR_NAME_RE.search(net_name):
+                evidence.append("命名")
+            type_text = _net_type_text(net)
+            if re.search(r"power|ground|gnd|电源|地", type_text):
+                evidence.append("netType/kind 类型")
+            if isinstance(net.get("voltage_v"), (int, float)) \
+                    and not isinstance(net.get("voltage_v"), bool) \
+                    and net["voltage_v"] > 0:
+                evidence.append("电压字段")
+            elif _PWR_NAME_RE.search(net_name) \
+                    and _net_voltage(net) is not None:
+                evidence.append("命名电压")
             if any(str(p.get("pin_type") or p.get("type") or "").lower()
                    in ("power_in", "power_out", "power-input",
                        "power-output", "power")
                    for p in _pins_of(net)):
-                evidence += 1
-            if evidence >= 2:
+                evidence.append("电源引脚类型")
+            if not evidence:
+                # netType 存在但词表未定版：灰，不假绿
+                if net.get("net_type") is not None \
+                        or net.get("netType") is not None:
+                    out.append(_finding(
+                        "unknown", rid, f"{item} · {net_name}",
+                        f"网络 {net_name} 在等长类 {cname} 中且带 "
+                        f"netType={net.get('net_type', net.get('netType'))!r}，"
+                        "该类型词表未定版，是否电源网待确认",
+                        "核对 netType 取值含义后复检"))
+                continue
+            if len(evidence) >= 2:
                 out.append(_finding(
                     "red", rid, f"{item} · {net_name}",
                     f"电源/地网 {net_name} 在等长/长度公差类 {cname} 中"
-                    "（命名+类型/电压多路证据），等长约束对电源网"
-                    "无意义且必误报/逼走线绕远",
+                    f"（{'/'.join(evidence)} 多路证据），等长约束对"
+                    "电源网无意义且必误报/逼走线绕远",
                     f"把 {net_name} 移出 {cname}，电源网单独建类管线宽"))
             else:
                 out.append(_finding(
                     "yellow", rid, f"{item} · {net_name}",
-                    f"网络 {net_name} 命名像电源/地网且在等长类 "
-                    f"{cname} 中（仅命名证据，单靠命名不假红），"
-                    "需确认是否为电源网",
-                    "确认后移出等长类；是信号网则改名避误判"))
+                    f"网络 {net_name} 在等长类 {cname} 中，仅"
+                    f"{evidence[0]}一路证据像电源/地网"
+                    "（单路证据不假红），需确认是否为电源网",
+                    "确认后移出等长类；是信号网则改名/改类型避误判"))
     if not out:
         out.append(_finding(
             "green", rid, item,
             f"{len(length_classes)} 个等长/长度公差类中未检出"
-            "电源/地网（命名+类型证据）"))
+            "电源/地网（命名/netType/电压/引脚类型证据）"))
     return out
 
 
@@ -1282,14 +1497,128 @@ def check_i2c_address_pin(ir):
     return out
 
 
+def _diff_tolerance_for(ir, group_name, p_net, n_net):
+    """ir.diff_tolerances（parser 防御提取）按关联名匹配公差。"""
+    tols = ir.get("diff_tolerances") if isinstance(ir, dict) else None
+    if not isinstance(tols, list):
+        return None
+    matched = []
+    for entry in tols:
+        if not isinstance(entry, dict):
+            continue
+        names = entry.get("names")
+        tol = entry.get("tolerance_mm")
+        if not isinstance(names, list) or not isinstance(tol, (int, float)) \
+                or isinstance(tol, bool) or not math.isfinite(tol) \
+                or tol < 0:
+            continue
+        if group_name in names or {p_net, n_net} <= set(names):
+            matched.append(float(tol))
+    # 多条冲突公差不擅自取一：返回 None 灰灯口径
+    return matched[0] if len(set(matched)) == 1 else None
+
+
+def _polarity_of(net):
+    """显式 is_positive_net/isPositiveNet -> True/False/None。"""
+    for key in ("is_positive_net", "isPositiveNet"):
+        if key in net:
+            return net[key] if isinstance(net[key], bool) else None
+    return None
+
+
+def _name_polarity(name):
+    m = re.match(r"(.+?)(_P|\+)$", name)
+    if m:
+        return m.group(1), True
+    m = re.match(r"(.+?)(_N|-)$", name)
+    if m:
+        return m.group(1), False
+    return None, None
+
+
 def _diff_pairs_found(ir):
-    """[(P网, N网, 是否显式类, 公差mm或None, 类名)]"""
+    """(pairs, problems)。
+
+    pairs: [(P网,N网,显式,公差mm或None,组名)]
+    problems: [(组名, 说明)] 缺负端/同极性重复/无法配对，
+    调用方出红/灰，绝不相邻乱配、绝不缺端假绿。
+
+    v0.61 优先级：① nets[].differentialName+isPositiveNet
+    显式分组（dot X86 117 组口径）② nets[].diff_pair 标注
+    ③ 显式差分类成员按极性/词干配对（禁止相邻两两配）
+    ④ 命名 _P/_N、+/- 兜底。"""
     nets = _nets(ir)
     names = [str(n.get("name")) for n in nets if n.get("name")]
     name_set = set(names)
-    pairs, used = [], set()
-    # 显式差分类：类名/类型含差分，成员两两成对
-    classes = _net_classes(ir) or []
+    net_by_name = {str(n.get("name")): n for n in nets}
+    pairs, problems, used = [], [], set()
+
+    def pair_up(group, members, explicit, tol=None):
+        """members=[网名]；按显式极性优先、命名极性次之配对。"""
+        pos, neg, unknown_pol = [], [], []
+        for m in members:
+            pol = _polarity_of(net_by_name.get(m, {}))
+            if pol is None:
+                _stem, pol = _name_polarity(m)
+            (pos if pol is True else neg if pol is False
+             else unknown_pol).append(m)
+        # 同词干优先配（防 A_P 配 B_N）
+        remaining_neg = list(neg)
+        made = []
+        for p_net in list(pos):
+            stem_p, _ = _name_polarity(p_net)
+            cand = [n for n in remaining_neg
+                    if _name_polarity(n)[0] == stem_p] \
+                if stem_p else []
+            if len(cand) == 1:
+                made.append((p_net, cand[0]))
+                remaining_neg.remove(cand[0])
+                pos.remove(p_net)
+        if len(pos) == len(remaining_neg) and not unknown_pol:
+            # 极性齐全且数量相等：剩余按序配（显式组内成员
+            # 本就是一对，117 组各 2 成员走这里）
+            made += list(zip(pos, remaining_neg))
+            pos, remaining_neg = [], []
+        for p_net, n_net in made:
+            t = tol if tol is not None else _diff_tolerance_for(
+                ir, group, p_net, n_net)
+            pairs.append((p_net, n_net, explicit, t, group))
+            used.update({p_net, n_net})
+        if pos or remaining_neg or unknown_pol:
+            problems.append((group,
+                             f"差分组 {group} 成员 "
+                             f"{'/'.join(members)} 无法完整配对："
+                             f"正端 {pos or '无'}、负端 "
+                             f"{remaining_neg or '无'}、极性未知 "
+                             f"{unknown_pol or '无'}"
+                             "（缺负端/同极性重复/极性缺失）"))
+            used.update(members)
+
+    # ① differentialName 显式分组
+    groups = {}
+    for net in nets:
+        grp = net.get("differential_name") \
+            or net.get("differentialName")
+        if isinstance(grp, str) and grp.strip():
+            groups.setdefault(grp.strip(), []).append(
+                str(net.get("name")))
+        elif grp is not None:
+            problems.append((str(net.get("name")),
+                             f"网络 {net.get('name')} "
+                             "differentialName 形态非法，"
+                             "差分归属待确认"))
+    for grp, members in sorted(groups.items()):
+        pair_up(grp, members, True)
+    # ② diff_pair 标注
+    grouped = {}
+    for net in nets:
+        dp = net.get("diff_pair") or net.get("differential_pair")
+        if dp and str(net.get("name")) not in used:
+            grouped.setdefault(str(dp), []).append(str(net.get("name")))
+    for dp, members in sorted(grouped.items()):
+        pair_up(dp, members, True)
+    # ③ 显式差分类
+    classes, _malformed = _net_classes_ex(ir)
     raw = ir.get("net_classes") if isinstance(ir, dict) else None
     tol_by_class = {}
     if isinstance(raw, list):
@@ -1302,39 +1631,35 @@ def _diff_pairs_found(ir):
             if isinstance(v, dict):
                 tol_by_class[str(k)] = v.get(
                     "tolerance_mm", v.get("length_tolerance_mm"))
-    for cname, members, _is_len in classes:
+    for cname, members, _is_len in classes or []:
         if not re.search(r"差分|DIFF", cname, re.I):
             continue
-        mem = [m for m in members if m in name_set]
-        for i in range(0, len(mem) - 1, 2):
-            pairs.append((mem[i], mem[i + 1], True,
-                          tol_by_class.get(cname), cname))
-            used |= {mem[i], mem[i + 1]}
-    # nets[].diff_pair 显式标注
-    grouped = {}
-    for net in nets:
-        dp = net.get("diff_pair") or net.get("differential_pair")
-        if dp:
-            grouped.setdefault(str(dp), []).append(str(net.get("name")))
-    for dp, mem in grouped.items():
-        mem = [m for m in mem if m in name_set and m not in used]
-        if len(mem) >= 2:
-            pairs.append((mem[0], mem[1], True, None, dp))
-            used |= {mem[0], mem[1]}
-    # 命名配对 _P/_N、+/-
+        mem = [m for m in members if m in name_set and m not in used]
+        missing = [m for m in members if m not in name_set]
+        if missing:
+            problems.append((cname,
+                             f"差分类 {cname} 成员 "
+                             f"{'/'.join(missing)} 不在 nets 中，"
+                             "配对无法确认"))
+        if mem:
+            pair_up(cname, mem, True, tol_by_class.get(cname))
+    # ④ 命名兜底
     for name in names:
         if name in used:
             continue
-        m = re.match(r"(.+?)(_P|\+)$", name)
-        if not m:
+        stem, pol = _name_polarity(name)
+        if pol is not True:
             continue
-        partner = m.group(1) + ("_N" if m.group(2) == "_P" else "-")
-        if partner in name_set and partner not in used:
-            tol = next((tol_by_class.get(cn) for cn, mem, _l in classes
+        partner = next((n for n in names
+                        if n not in used and n != name
+                        and _name_polarity(n) == (stem, False)), None)
+        if partner:
+            tol = next((tol_by_class.get(cn)
+                        for cn, mem, _l in classes or []
                         if name in mem and partner in mem), None)
             pairs.append((name, partner, False, tol, "命名配对"))
-            used |= {name, partner}
-    return pairs
+            used.update({name, partner})
+    return pairs, problems
 
 
 def _net_length_mm(ir, net_name, net_by_name):
@@ -1386,17 +1711,36 @@ def check_diff_pairs(ir):
                          "无 nets 数据，无法识别差分对"
                          "（显式差分类/命名配对均待提取）",
                          "补齐 BoardIR nets 后复检")]
-    pairs = _diff_pairs_found(ir)
+    pairs, problems = _diff_pairs_found(ir)
+    _classes, malformed = _net_classes_ex(ir)
+    incomplete = isinstance(ir, dict) \
+        and ir.get("nets_complete") is False
+    out = []
+    # v0.61：缺负端/同极性重复/无法配对——数据完整时红，
+    # 提取不完整时灰，绝不缺端假绿。
+    for grp, desc in problems:
+        out.append(_finding(
+            "unknown" if incomplete else "red", rid,
+            f"{item} · {grp}", desc,
+            "补齐差分正负端与极性字段后复检"))
+    if malformed:
+        out.append(_finding(
+            "unknown", rid, item,
+            f"网络类数据有 {malformed} 处 malformed，"
+            "差分组成员无法完整确认，不假绿",
+            "修正网络类导出形态后复检"))
     if not pairs:
-        if isinstance(ir, dict) and ir.get("nets_complete") is False:
+        if out:
+            return out
+        if incomplete:
             return [_finding("unknown", rid, item,
                              "已提取网络未检出差分对，但网络提取不完整，"
                              "待确认", "补齐 nets 提取后复检")]
         return [_finding("green", rid, item,
-                         "未检出显式差分类/命名（_P/_N、+/-）差分对"
+                         "未检出显式差分（differentialName/差分类）/"
+                         "命名（_P/_N、+/-）差分对"
                          "（类字段未提取时可能漏检）")]
     net_by_name = {str(n.get("name")): n for n in nets}
-    out = []
     for p_net, n_net, explicit, tol, cname in pairs:
         aspects, levels = [], []
         len_p = _net_length_mm(ir, p_net, net_by_name)
@@ -1496,16 +1840,24 @@ def check_can_termination(ir):
         return [_finding("unknown", rid, item,
                          "元件缺器件名/属性，无法识别 CAN 收发器",
                          "补齐器件名/pins 后复检")]
-    can_nets = set()
+    # v0.61：CANH 网与 CANL 网分开记，终端须一端 H 一端 L；
+    # CANH/CANH（两端同侧）不判终端。
+    h_nets, l_nets = set(), set()
     for c in can_comps:
         for pin in pins_by_comp.get(_comp_name(c), []):
-            if _pin_name(pin) in ("CANH", "CANL"):
-                net = _pin_net(pin)
-                if net:
-                    can_nets.add(net)
+            net = _pin_net(pin)
+            if not net:
+                continue
+            if _pin_name(pin) == "CANH":
+                h_nets.add(net)
+            elif _pin_name(pin) == "CANL":
+                l_nets.add(net)
     for net in _nets(ir):
-        if re.search(r"CANH|CANL", str(net.get("name") or "").upper()):
-            can_nets.add(str(net.get("name")))
+        nm = str(net.get("name") or "")
+        if re.search(r"CANH", nm.upper()):
+            h_nets.add(nm)
+        elif re.search(r"CANL", nm.upper()):
+            l_nets.add(nm)
     resistors = [c for c in comps
                  if re.match(r"R\d", _comp_name(c).upper())
                  or "RES" in _comp_part(c)]
@@ -1516,8 +1868,8 @@ def check_can_termination(ir):
             continue
         rnets = {_pin_net(p) for p in pins_by_comp.get(_comp_name(r), [])}
         rnets.discard(None)
-        if len(rnets & can_nets) >= 2 or (can_nets and rnets <= can_nets
-                                          and len(rnets) == 2):
+        if len(rnets) >= 2 and rnets & h_nets and rnets & l_nets \
+                and not (rnets & h_nets & l_nets):
             term = (r, v)
             break
     names = "、".join(_comp_name(c) for c in can_comps)

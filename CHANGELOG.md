@@ -6,6 +6,31 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.61（2026-12-30）
+
+- dot 独立回归（Drive 2026-12-30 10:04）真实 X86 native
+  字段落地：NET body 提取 netType/differentialName/
+  isPositiveNet/equalLengthGroupName（类型不符/同网冲突
+  记 net_body_fields_unknown 灰灯）；equalLengthGroupName
+  非空合成等长类（X86 实测全 null 不合成）；
+  RULE_SELECTOR/DIFFER_ENTAIL 防御深搜
+  differPairLenTolerMax + context.unit（mil×0.0254 换算
+  mm 并标注），关联名对不上不套用、单位非法计
+  malformed（记录内部形态未逐字段定版，如实标注）
+- 差分优先 differentialName+isPositiveNet 显式配对
+  （117 组口径，命名 _P/_N 降兜底）；差分类成员按极性/
+  词干配对禁止相邻误配；缺负端/同极性重复数据完整红、
+  提取不完整灰；CAN 终端须一端 CANH 网一端 CANL 网，
+  CANH/CANH 不判终端
+- 合成 12 问题假绿/崩溃修复：ESP32 重复 GPIO9
+  None/有网合并黄不崩、ULN OUT 无负载关联不绿（继电器
+  覆盖须 OUT 连线圈网）、4017 缺 RESET 灰、EN 上拉
+  VBUS/高轨黄、CC1/CC2 短同网不双绿、缺 CC2 字段灰、
+  非命名供电网靠 netType/电压/引脚类型证据检出等长
+  误入、I2C 上拉跨轨不并联等效、malformed 等长成员灰
+- 新增 tests/test_dot_regression_v061.py（16 例），
+  全套 457 测试通过；MCP 0.61.0
+
 ## v0.60（2026-12-30）
 
 - dot 09:30 v0.55 独立回归（c6f4653）新增 P0/P1 修复：
