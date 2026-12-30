@@ -104,22 +104,47 @@ def validate_sample(sample):
             errors.append(
                 "annotated_issues 为空时须在 annotation_note "
                 "注明无已知问题（防漏登记冒充干净样本）")
+        seen_rules = set()
         for i, issue in enumerate(issues):
             if not isinstance(issue, dict):
                 errors.append(f"annotated_issues[{i}] 必须是 dict")
                 continue
             if not _nonempty_str(issue.get("rule_id")):
                 errors.append(f"annotated_issues[{i}] 缺 rule_id")
-            if issue.get("expected_level") not in LEVELS:
+            elif issue["rule_id"] in seen_rules:
+                # v0.70：同一 rule 重复登记曾把 TP 分母刷大
+                errors.append(
+                    f"annotated_issues[{i}] rule_id 重复登记："
+                    f"{issue['rule_id']}")
+            else:
+                seen_rules.add(issue["rule_id"])
+            if issue.get("expected_level") not in ("red", "yellow"):
+                # 预登记的是缺陷：预期绿/灰不算缺陷，计分时
+                # 恒 FN 会污染 Recall，登记阶段拒绝
                 errors.append(
                     f"annotated_issues[{i}] expected_level "
-                    f"须为 {LEVELS} 之一")
+                    "须为 red/yellow（预登记缺陷口径）")
             if not _nonempty_str(issue.get("description")):
                 errors.append(
                     f"annotated_issues[{i}] 缺 description")
     findings = sample.get("findings")
-    if findings is not None and not isinstance(findings, list):
-        errors.append("findings 必须是列表")
+    if findings is not None:
+        if not isinstance(findings, list):
+            errors.append("findings 必须是列表")
+        else:
+            for i, finding in enumerate(findings):
+                if not isinstance(finding, dict) \
+                        or not _nonempty_str(finding.get("rule_id")) \
+                        or finding.get("level") not in LEVELS:
+                    # v0.70：垃圾 findings 条目曾被静默忽略
+                    # 后照常计分（灰占比/最严重灯色失真）
+                    errors.append(
+                        f"findings[{i}] 须为含 rule_id 与合法 "
+                        "level 的 dict")
+                    break
+    if "parse_ok" in sample \
+            and not isinstance(sample.get("parse_ok"), bool):
+        errors.append("parse_ok 须为布尔值")
     return errors
 
 
@@ -149,8 +174,22 @@ def eligible_samples(samples):
     分母，但如实列出原因，不静默丢弃。
     """
     eligible, rejected = [], []
+    if samples is not None \
+            and not isinstance(samples, (list, tuple)):
+        return [], [{"sample_id": None,
+                     "errors": ["样本登记表须为列表"]}]
+    seen_ids = set()
     for sample in samples or []:
         errors = validate_sample(sample)
+        if not errors:
+            sid = sample["sample_id"]
+            if sid in seen_ids:
+                # v0.70：登记表 JSON 里重复 sample_id 曾被
+                # 重复计入指标（register_sample 有门禁，
+                # load_registry 直读路径漏了）
+                errors = [f"sample_id 重复：{sid}，拒绝重复计入"]
+            else:
+                seen_ids.add(sid)
         if errors:
             rejected.append({
                 "sample_id": (sample.get("sample_id")
@@ -265,6 +304,14 @@ def _fmt_ratio(ratio):
             f"Wilson95% [{lo:.3f}, {hi:.3f}]）")
 
 
+def _md_cell(value):
+    """Markdown 表格单元格转义（v0.70）：样本名/ID 里的
+    竖线/换行/尖括号曾能拆表甚至注入 HTML。"""
+    text = " ".join(str(value).split())
+    return text.replace("|", "\\|").replace("<", "&lt;") \
+        .replace(">", "&gt;")
+
+
 def render_markdown(samples, metrics=None):
     """生成真实样本登记表 + 指标 Markdown（与合成分开呈现）。"""
     if metrics is None:
@@ -295,7 +342,8 @@ def render_markdown(samples, metrics=None):
                 f"{score['tp'] + score['fn']}，FP {score['fp']}"
                 if score else "未运行")
             lines.append(
-                f"| {sample['sample_id']} | {sample['name']} | "
+                f"| {_md_cell(sample['sample_id'])} | "
+                f"{_md_cell(sample['name'])} | "
                 f"{sample['source_category']} | "
                 f"{sample['desensitization_status']} | "
                 f"{len(sample['annotated_issues'])} | "
@@ -352,7 +400,11 @@ def main(argv=None):
     metrics = compute_real_metrics(samples)
     markdown = render_markdown(samples, metrics)
     if args.out_md:
-        Path(args.out_md).write_text(markdown, encoding="utf-8")
+        try:
+            Path(args.out_md).write_text(markdown, encoding="utf-8")
+        except OSError as exc:
+            print(f"报告写入失败：{exc}", file=sys.stderr)
+            return 2
         print(f"已写 {args.out_md}")
     else:
         print(markdown)
