@@ -50,8 +50,10 @@ def test_epru_pour_positional_extracted_but_unverified(tmp_path):
     assert any(u["field"] == "pour_geometry" for u in ir["unknowns"])
     # 真实工程几何不完整：孤岛检查恒灰灯不假绿
     findings = pour.check_pour(ir)
-    assert [f["level"] for f in findings] == ["unknown"]
+    # v0.69 起几何不完整时 001 与 003（地回流）同灰
+    assert [f["level"] for f in findings] == ["unknown", "unknown"]
     assert findings[0]["rule_id"] == "ERC-POUR-001"
+    assert findings[1]["rule_id"] == "ERC-POUR-003"
 
 
 def test_epru_pour_dict_tail_and_malformed_unknown(tmp_path):
@@ -131,12 +133,13 @@ def test_island_yellow_and_anchored_green():
         [_square("p1"), _square("p2", x0=20)],
         pads=[{"net": "GND", "x_mm": 5, "y_mm": 5,
                "layer_code": 1}])
-    findings = pour.check_pour(board)
+    findings = [f for f in pour.check_pour(board)
+                if f["rule_id"] == "ERC-POUR-002"]
     assert [f["level"] for f in findings] == ["yellow"]
-    assert findings[0]["rule_id"] == "ERC-POUR-002"
     assert findings[0]["pour_id"] == "p2"
     board["vias"] = [{"net": "GND", "x_mm": 25, "y_mm": 5}]
-    findings = pour.check_pour(board)
+    findings = [f for f in pour.check_pour(board)
+                if f["rule_id"] == "ERC-POUR-002"]
     assert [f["level"] for f in findings] == ["green"]
 
 
