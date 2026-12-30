@@ -537,12 +537,32 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.70 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.71 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.71（COMPONENT/FOOTPRINT 防御提取骨架：字段冲突恒灰）
+
+`eprj3_parser.py` 新增 native COMPONENT/FOOTPRINT 防御性
+提取：位号/封装引用与名称/符号引用与名称/坐标/角度/层
+多形态兼容（ATTR 关联保留每条来源、记录内层/dict 尾巴、
+.epru 位置布局、RefDes/Package/SymbolName/positionX/
+rotation/BottomLayer 等别名），多来源冲突、形态畸形
+（bool/容器/字符串坐标/超大整数/非铜层）、同文档重位号/
+重 id 一律 `component_fields_status=unknown` 灰灯不猜，
+冲突字段置空不喂下游。COMPONENT 提取率仍只计记录识别、
+字段完整性单列统计，两者不互相冒充。FOOTPRINT 段/文档/
+显式记录新进提取率分母：段须 id+名称+焊盘齐全、记录须
+id+名称且无冲突才算已提取，缺名称/无焊盘/重复焊盘号/
+重 id/重名 unknown；组件封装引用唯一对上只标
+`candidate_unverified`，对不上/多义 unknown。**字段形态
+未逐字段定版，待 dot 真机样本**；本版提取不升级
+`geometry_complete`，组件/封装 unknown 时反而降为
+false。新增 10 测试（合成样本），全套 547 测试，
+MCP 0.71.0。
 
 ## v0.70（对抗硬化第三轮：新模块畸形输入猎杀假绿/崩溃）
 

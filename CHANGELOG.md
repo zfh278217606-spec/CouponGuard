@@ -6,6 +6,41 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.71（2026-12-30）
+
+- COMPONENT/FOOTPRINT 防御提取骨架：eprj3_parser.py
+  对 native COMPONENT 的位号/封装引用与名称/符号引用
+  与名称/坐标/角度/层多形态防御提取（ATTR 多来源保留
+  不后写胜、记录内层/dict 尾巴、.epru 位置布局、
+  RefDes/Package/SymbolName/positionX/rotation/
+  BottomLayer 等别名、角度 mod 360、层只认铜层代码）；
+  多来源冲突、形态畸形（bool/容器/字符串坐标/超大
+  整数/非铜层）、同文档重位号/重 id 一律
+  component_fields_status=unknown，冲突字段置空；
+  符号引用缺失不判 unknown（PCB 实例未必携带），
+  冲突/畸形判 unknown
+- COMPONENT 提取率口径不变（只计记录识别），字段
+  完整性单列 stats.components_fields_extracted/
+  unknown 与 unknowns 灰项，不互相冒充；裸 COMPONENT
+  仍记录已提取、字段 unknown
+- FOOTPRINT 段/文档/显式记录防御提取并新进提取率
+  分母：段须 id+名称+焊盘齐全、记录须 id+名称且无
+  冲突才算已提取，缺名称/无焊盘/缺焊盘号/重复焊盘
+  号/重 id/重名 unknown；IR 新增 footprints（无条目
+  不带键）、stats.footprints* 与封装 join 统计，组件
+  引用唯一对上只标 candidate_unverified
+- 字段形态未逐字段定版，待 dot 真机样本；提取不
+  升级 geometry_complete，组件/封装 unknown 时降为
+  false，不宣称真实字段提取率
+- 新增 tests/test_component_footprint_v071.py 10 例
+  （合成样本：native 完整提取+封装 join、别名形态、
+  位号/封装冲突、畸形不崩、重位号/重 id、裸组件
+  口径、.epru 位置布局与角度冲突、封装段 unknown
+  变体、显式记录与重名、符号冲突与引用对不上）；
+  版本同步 0.71.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），dist pyz+sha256 重建；
+  全套 547 测试
+
 ## v0.70（2026-12-30）
 
 - 对抗硬化第三轮：专打 pour/SYMBOL/cli_bridge/

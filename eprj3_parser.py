@@ -318,23 +318,258 @@ def _first_attr(attrs, names):
     return None
 
 
+def _attr_multi_map(records):
+    """ATTR 按 parentId 分组但保留每条 {key: value} 来源。
+
+    _attr_map 同 key 后写胜会吞掉冲突声明；v0.71 组件字段
+    防御提取需要看见同 key 多值/多键冲突，故单独保留来源
+    列表，冲突一律 unknown 不按行序认定权威。"""
+    out = {}
+    for r in records:
+        if r["type"] != "ATTR" or not r.get("inner"):
+            continue
+        pid, key = r["inner"].get("parentId"), r["inner"].get("key")
+        if pid is None or not isinstance(key, str):
+            continue
+        out.setdefault(str(pid), []).append(
+            {key: r["inner"].get("value")})
+    return out
+
+
+# --------------------------------- COMPONENT/FOOTPRINT（v0.71）
+# native COMPONENT/FOOTPRINT 字段名/引用形态未逐字段定版
+# （待 dot 真机样本）：位号/封装/符号引用/坐标/角度/层多
+# 形态兼容（ATTR 关联 + 记录内层/dict 尾巴 + .epru 位置
+# 布局），多来源冲突、形态畸形、重名/重号一律 unknown
+# 灰灯不猜。COMPONENT 提取率仍只计记录识别（记录计数
+# 口径，见 _extraction_stats），字段完整性单列
+# component_fields_status；FOOTPRINT 段/记录新进分母，
+# id+名称+焊盘齐全无冲突才算已提取。本版提取不升级
+# geometry_complete，未知组件/封装反而将其降为 false。
+_CF_TEXT_KEYS = {
+    "designator": ("designator", "refdes", "reference", "位号"),
+    "footprint_ref": ("footprint", "footprintid", "footprint_id",
+                      "footprintuuid", "footprint_uuid"),
+    "footprint_name": ("footprintname", "footprint_name",
+                       "package", "packagename", "package_name"),
+    "symbol_ref": ("symbol", "symbolid", "symbol_id",
+                   "symboluuid", "symbol_uuid"),
+    "symbol_name": ("symbolname", "symbol_name"),
+}
+_CF_NUM_KEYS = {
+    "x": ("x", "positionx", "posx", "centerx"),
+    "y": ("y", "positiony", "posy", "centery"),
+    "angle": ("angle", "rotation", "rotate", "angledeg",
+              "rotationdeg"),
+}
+_CF_LAYER_KEYS = ("layerid", "layer_id", "layer")
+_CF_LAYER_NAMES = {"toplayer": 1, "top": 1, "bottomlayer": 2,
+                   "bottom": 2}
+
+
+def _cf_safe_num(val):
+    """安全数值判定：bool/字符串/容器/超大整数一律 None，
+    防 math.isfinite(10**400) OverflowError 崩溃。"""
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    if isinstance(val, int):
+        return float(val) if abs(val) < 10 ** 15 else None
+    return float(val) if math.isfinite(val) else None
+
+
+def _cf_layer_value(val):
+    """层值归一化为铜层代码：整数/数字字符串/Top/Bottom
+    名称；非铜层（丝印 3、Multi 11、99 等）返回 None。"""
+    if isinstance(val, str):
+        s = val.strip()
+        code = _CF_LAYER_NAMES.get(s.lower().replace(" ", ""))
+        if code is not None:
+            return code
+        if s.isdigit():
+            val = int(s)
+        else:
+            return None
+    num = _cf_safe_num(val)
+    if num is None or num != int(num):
+        return None
+    code = int(num)
+    return code if code in EPRU_COPPER_LAYERS else None
+
+
+def _cf_field(sources, keys, kind="text"):
+    """从多来源按候选键（大小写不敏感）收集字段值。
+
+    返回 (值|None, 状态)：状态 None=无冲突、"conflicting"=
+    多来源/多键给出不同值、"malformed"=字段在场但形态
+    不符（bool/容器/非数值/非铜层）。空字符串/null 视为
+    未声明，不冒充值也不算畸形。"""
+    wanted = {k.lower() for k in keys}
+    values, malformed = set(), False
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key, raw in src.items():
+            if not isinstance(key, str) \
+                    or key.lower() not in wanted:
+                continue
+            if raw is None or (isinstance(raw, str)
+                               and not raw.strip()):
+                continue
+            if kind == "text":
+                if isinstance(raw, bool) \
+                        or isinstance(raw, (dict, list)):
+                    malformed = True
+                    continue
+                val = str(raw).strip() \
+                    if isinstance(raw, (str, int)) else None
+                if val is None and isinstance(raw, float) \
+                        and math.isfinite(raw) \
+                        and raw == int(raw):
+                    val = str(int(raw))
+                if not val:
+                    malformed = True
+                    continue
+            elif kind == "layer":
+                val = _cf_layer_value(raw)
+                if val is None:
+                    malformed = True
+                    continue
+            else:
+                val = _cf_safe_num(raw)
+                if val is None:
+                    malformed = True
+                    continue
+                if kind == "angle":
+                    val = round(val % 360.0, 6) + 0.0
+            values.add(val)
+    if malformed:
+        return None, "malformed"
+    if len(values) > 1:
+        return None, "conflicting"
+    return (values.pop() if values else None), None
+
+
+def _component_fields(sources, doc_kind):
+    """组件字段防御提取：位号/封装/符号/坐标/角度/层。
+
+    extracted 判据：位号、封装（引用或名称）、坐标、角度
+    齐全无冲突（PCB 文档另须铜层），且无畸形字段。符号
+    引用缺失不判 unknown（PCB 实例未必携带，待 dot
+    定版），但冲突/畸形判 unknown。重名/重号由
+    _finalize_component_fields 跨组件收尾。"""
+    fields, reasons = {}, []
+    for field, keys in _CF_TEXT_KEYS.items():
+        value, state = _cf_field(sources, keys, "text")
+        fields[field] = value
+        if state:
+            reasons.append(f"{state}_{field}")
+    for field, keys in _CF_NUM_KEYS.items():
+        value, state = _cf_field(
+            sources, keys, "angle" if field == "angle" else "num")
+        fields[field] = value
+        if state:
+            reasons.append(f"{state}_{field}")
+    layer, state = _cf_field(sources, _CF_LAYER_KEYS, "layer")
+    fields["layer_code"] = layer
+    if state:
+        reasons.append(f"{state}_layer")
+    if fields["designator"] is None \
+            and not any(r.endswith("_designator") for r in reasons):
+        reasons.append("missing_designator")
+    if fields["footprint_ref"] is None \
+            and fields["footprint_name"] is None \
+            and not any("footprint" in r for r in reasons):
+        reasons.append("missing_footprint")
+    if (fields["x"] is None or fields["y"] is None) \
+            and not any(r.endswith(("_x", "_y")) for r in reasons):
+        reasons.append("missing_position")
+    if fields["angle"] is None \
+            and not any(r.endswith("_angle") for r in reasons):
+        reasons.append("missing_angle")
+    if doc_kind == "pcb" and layer is None and not state:
+        reasons.append("missing_layer")
+    fields["component_unknown_reasons"] = reasons
+    fields["component_fields_status"] = \
+        "unknown" if reasons else "extracted"
+    return fields
+
+
+def _finalize_component_fields(components):
+    """同文档内重位号/重 id 收尾标 unknown（原理图与 PCB
+    同位号是同一器件的跨文档对应，不在此列）。"""
+    by_designator, by_id = {}, {}
+    for comp in components:
+        scope = (comp.get("document"), comp.get("doc_kind"))
+        des = comp.get("designator")
+        if isinstance(des, str) and des.strip():
+            by_designator.setdefault(
+                scope + (des.strip().upper(),), []).append(comp)
+        cid = comp.get("id")
+        if isinstance(cid, (str, int)) \
+                and not isinstance(cid, bool):
+            by_id.setdefault(scope + (str(cid),), []).append(comp)
+    for group, reason in (
+            *[(g, "duplicate_designator")
+              for g in by_designator.values() if len(g) > 1],
+            *[(g, "duplicate_component_id")
+              for g in by_id.values() if len(g) > 1]):
+        for comp in group:
+            reasons = comp.setdefault(
+                "component_unknown_reasons", [])
+            if reason not in reasons:
+                reasons.append(reason)
+            comp["component_fields_status"] = "unknown"
+    return {
+        "extracted": sum(
+            1 for c in components
+            if c.get("component_fields_status") == "extracted"),
+        "unknown": sum(
+            1 for c in components
+            if c.get("component_fields_status") != "extracted"),
+    }
+
+
 def _extract_components(doc):
     attrs_by_parent = _attr_map(doc)
+    multi_by_parent = _attr_multi_map(doc["_records"])
     comps = []
     for r in doc["_records"]:
         if r["type"] != "COMPONENT":
             continue
         inner = r["inner"] or {}
         attrs = attrs_by_parent.get(str(r.get("id")), {})
+        cf = _component_fields(
+            multi_by_parent.get(str(r.get("id")), []) + [inner],
+            doc["kind"])
+        footprint_bad = any(
+            "footprint" in reason
+            for reason in cf["component_unknown_reasons"])
         comps.append({
-            "id": r.get("id"), "document": doc["path"], "doc_kind": doc["kind"],
-            "designator": _first_attr(attrs, ["Designator"]),
-            "footprint": _first_attr(attrs, ["FootprintName", "Footprint"]),
+            "id": r.get("id"), "document": doc["path"],
+            "doc_kind": doc["kind"],
+            "designator": cf["designator"],
+            "footprint": None if footprint_bad else (
+                cf["footprint_name"] or cf["footprint_ref"]),
+            "footprint_ref": cf["footprint_ref"],
+            "footprint_name": cf["footprint_name"],
+            "symbol_ref": cf["symbol_ref"],
+            "symbol_name": cf["symbol_name"],
             "device_name": _first_attr(attrs, ["DeviceName", "Name"]),
             "value": _first_attr(attrs, ["Value"]),
             "part_id": inner.get("partId"),
-            "position": ([inner.get("positionX"), inner.get("positionY")]
-                         if "positionX" in inner or "positionY" in inner else None),
+            "position": ([cf["x"], cf["y"]]
+                         if cf["x"] is not None
+                         and cf["y"] is not None else None),
+            "position_units": ([cf["x"], cf["y"]]
+                               if cf["x"] is not None
+                               and cf["y"] is not None else None),
+            "rotation": cf["angle"], "rotation_deg": cf["angle"],
+            "layer_code": cf["layer_code"],
+            "layer": _layer_name(cf["layer_code"]),
+            "component_fields_status":
+                cf["component_fields_status"],
+            "component_unknown_reasons":
+                cf["component_unknown_reasons"],
             "attributes": attrs,
         })
     return comps
@@ -1360,8 +1595,10 @@ def _epru_attr_map(doc):
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
-        if len(f) >= 9 and _is_num(f[2]) and _is_num(f[4]) \
-                and _is_num(f[5]) and _is_num(f[6]) \
+        if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
+                and _cf_safe_num(f[4]) is not None \
+                and _cf_safe_num(f[5]) is not None \
+                and _cf_safe_num(f[6]) is not None \
                 and isinstance(f[7], str):
             pid, key, value = f[3], f[7], f[8]
         else:
@@ -1372,9 +1609,36 @@ def _epru_attr_map(doc):
     return out
 
 
+def _epru_attr_multi_map(doc):
+    """_epru_attr_map 的多来源版（v0.71）：保留每条 ATTR
+    来源供冲突检测，不让同 key 后写胜吞掉冲突声明。"""
+    out = {}
+    for r in _epru_resolved(doc):
+        f = r["fields"]
+        if r["type"] != "ATTR" or len(f) < 5:
+            continue
+        if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
+                and _cf_safe_num(f[4]) is not None \
+                and _cf_safe_num(f[5]) is not None \
+                and _cf_safe_num(f[6]) is not None \
+                and isinstance(f[7], str):
+            pid, key, value = f[3], f[7], f[8]
+        else:
+            pid, key, value = f[2], f[3], f[4]
+        if pid is None or not isinstance(key, str):
+            continue
+        out.setdefault(str(pid), []).append({key: value})
+    return out
+
+
 def _epru_components(doc):
-    """COMPONENT：["COMPONENT", id, x, y, rotation, layer, ...]。"""
+    """COMPONENT：["COMPONENT", id, x, y, rotation, layer, ...]。
+
+    v0.71：位置布局与 ATTR/dict 尾巴多形态字段一并防御
+    提取，冲突/畸形/缺失标 component_fields_status=
+    unknown（见 _component_fields），不按来源顺序猜。"""
     attrs_by_parent = _epru_attr_map(doc)
+    multi_by_parent = _epru_attr_multi_map(doc)
     comps = []
     for r in _epru_resolved(doc):
         if r["type"] != "COMPONENT":
@@ -1382,24 +1646,47 @@ def _epru_components(doc):
         f = r["fields"]
         cid = f[1] if len(f) > 1 else None
         attrs = attrs_by_parent.get(str(cid), {})
-        x = f[2] if len(f) > 2 and _is_num(f[2]) else None
-        y = f[3] if len(f) > 3 and _is_num(f[3]) else None
-        layer = _layer_code(f[5]) if len(f) > 5 else None
+        positional = {}
+        for idx, key in ((2, "x"), (3, "y"), (4, "angle"),
+                         (5, "layerId")):
+            if len(f) > idx and f[idx] is not None:
+                positional[key] = f[idx]
+        cf = _component_fields(
+            multi_by_parent.get(str(cid), [])
+            + [_dict_tail(f), positional], doc["kind"])
+        footprint_bad = any(
+            "footprint" in reason
+            for reason in cf["component_unknown_reasons"])
+        x, y = cf["x"], cf["y"]
         comps.append({
-            "id": cid, "document": doc["path"], "doc_kind": doc["kind"],
-            "designator": _first_attr(attrs, ["Designator"]),
-            "footprint": _first_attr(attrs, ["Footprint", "FootprintName"]),
+            "id": cid, "document": doc["path"],
+            "doc_kind": doc["kind"],
+            "designator": cf["designator"],
+            "footprint": None if footprint_bad else (
+                cf["footprint_ref"] or cf["footprint_name"]),
+            "footprint_ref": cf["footprint_ref"],
+            "footprint_name": cf["footprint_name"],
+            "symbol_ref": cf["symbol_ref"],
+            "symbol_name": cf["symbol_name"],
             "device_name": _first_attr(
                 attrs, ["DeviceName", "Name", "Manufacturer Part"]),
             "value": _first_attr(attrs, ["Value"]),
             "supplier_part": _first_attr(attrs, ["Supplier Part"]),
-            "manufacturer_part": _first_attr(attrs, ["Manufacturer Part"]),
+            "manufacturer_part": _first_attr(
+                attrs, ["Manufacturer Part"]),
             "part_id": None,
             "position": ([_epru_mm(x), _epru_mm(y)]
-                         if x is not None and y is not None else None),
-            "position_units": [x, y] if x is not None else None,
-            "rotation": f[4] if len(f) > 4 and _is_num(f[4]) else None,
-            "layer_code": layer, "layer": _layer_name(layer),
+                         if x is not None and y is not None
+                         else None),
+            "position_units": ([x, y] if x is not None
+                               and y is not None else None),
+            "rotation": cf["angle"], "rotation_deg": cf["angle"],
+            "layer_code": cf["layer_code"],
+            "layer": _layer_name(cf["layer_code"]),
+            "component_fields_status":
+                cf["component_fields_status"],
+            "component_unknown_reasons":
+                cf["component_unknown_reasons"],
             "attributes": attrs,
         })
     return comps
@@ -1700,6 +1987,212 @@ def _join_symbol_pins(components, pins, symbol_pins):
             else:
                 pin["symbol_join_status"] = "unknown"
                 stats["join_unknown"] += 1
+    return stats
+
+
+# ------------------------------------------- FOOTPRINT（v0.71）
+# FOOTPRINT 段（docType=FOOTPRINT，局部 PAD 母版）与显式
+# FOOTPRINT 记录防御性提取：id/名称/符号引用/坐标/角度/层
+# 多形态兼容，冲突/畸形/重名/重号 unknown 不猜。段形态
+# 须 id+名称+焊盘齐全才算已提取；记录形态须 id+名称。
+# FOOTPRINT 进提取率分母；提取只标 candidate 语义
+# （layout_unverified），不升级 geometry_complete。
+_FP_NAME_KEYS = ("name", "footprintname", "footprint_name",
+                 "package", "packagename", "title")
+
+
+def _footprint_entry(fid, document, source, sources,
+                     pad_numbers=None, require_pads=False):
+    reasons = []
+    if isinstance(fid, bool) \
+            or not isinstance(fid, (str, int)) \
+            or (isinstance(fid, str) and not fid.strip()):
+        fid = None
+        reasons.append("missing_footprint_id")
+    name, state = _cf_field(sources, _FP_NAME_KEYS, "text")
+    if state:
+        reasons.append(f"{state}_footprint_name")
+    elif name is None:
+        reasons.append("missing_footprint_name")
+    entry = {"id": fid, "name": name, "document": document,
+             "source": source, "layout_unverified": True,
+             "unknown_reasons": reasons}
+    for field, keys in (("symbol_ref", _CF_TEXT_KEYS["symbol_ref"]),
+                        ("symbol_name",
+                         _CF_TEXT_KEYS["symbol_name"])):
+        value, state = _cf_field(sources, keys, "text")
+        entry[field] = value
+        if state:
+            reasons.append(f"{state}_{field}")
+    for field, keys in _CF_NUM_KEYS.items():
+        value, state = _cf_field(
+            sources, keys, "angle" if field == "angle" else "num")
+        entry[field] = value
+        if state:
+            reasons.append(f"{state}_{field}")
+    layer, state = _cf_field(sources, _CF_LAYER_KEYS, "layer")
+    entry["layer_code"] = layer
+    entry["layer"] = _layer_name(layer)
+    if state:
+        reasons.append(f"{state}_layer")
+    if pad_numbers is not None:
+        entry["pad_count"] = len(pad_numbers)
+        entry["pad_numbers"] = pad_numbers
+        if require_pads and not pad_numbers:
+            reasons.append("missing_pads")
+        seen = {}
+        for num in pad_numbers:
+            if num is not None:
+                seen.setdefault(str(num), []).append(num)
+        if any(len(g) > 1 for g in seen.values()):
+            reasons.append("duplicate_pad_number")
+        if any(num is None for num in pad_numbers):
+            reasons.append("missing_pad_number")
+    entry["status"] = "unknown" if reasons else "extracted"
+    return entry
+
+
+def _extract_footprints(docs):
+    """防御性提取 FOOTPRINT 段/文档/记录（v0.71 骨架）。
+
+    返回 {footprints, extraction}，FOOTPRINT 进提取率
+    分母。组件 footprint_ref/name 与条目唯一对上只标
+    candidate_unverified（见 parse_project），对不上/
+    多义不猜；无封装条目时不带 footprints 键。"""
+    entries = []
+    for doc in docs:
+        if doc.get("format") == "epru-array":
+            dtype = re.sub(r"[^A-Z0-9]", "",
+                           str(doc.get("doc_type") or "").upper())
+            attrs_multi = _epru_attr_multi_map(doc)
+            if doc["kind"] == "blob" and "FOOTPRINT" in dtype:
+                pad_numbers = []
+                for r in _epru_resolved(doc):
+                    if r["type"] != "PAD":
+                        continue
+                    f = r["fields"]
+                    num = f[5] if len(f) > 5 else None
+                    pad_numbers.append(
+                        str(num) if isinstance(num, (str, int))
+                        and not isinstance(num, bool)
+                        and str(num).strip() else None)
+                entries.append(_footprint_entry(
+                    doc["path"], doc["path"], "epru-doc",
+                    [{"title": doc.get("title")}],
+                    pad_numbers=pad_numbers, require_pads=True))
+                continue
+            for r in _epru_resolved(doc):
+                if r["type"] != "FOOTPRINT":
+                    continue
+                f = r["fields"]
+                fid = f[1] if len(f) > 1 else None
+                entries.append(_footprint_entry(
+                    fid, doc["path"], "record",
+                    attrs_multi.get(str(fid), [])
+                    + [_dict_tail(f)]))
+            continue
+        for segment in _doc_segments(doc):
+            dtype = re.sub(
+                r"[^A-Z0-9]", "",
+                str(segment.get("doc_type") or "").upper())
+            records = segment["records"]
+            attrs_multi = _attr_multi_map(records)
+            if "FOOTPRINT" in dtype:
+                sources, pad_numbers = [], []
+                meta_ids = set()
+                for r in records:
+                    inner = r.get("inner") or {}
+                    if r["type"] == "META":
+                        meta_ids.add(str(r.get("id")))
+                        sources.append(inner)
+                        meta_attrs = inner.get("attributes")
+                        if isinstance(meta_attrs, dict):
+                            sources.append(meta_attrs)
+                    elif r["type"] == "PAD":
+                        num = None
+                        for key in ("num", "number", "padNumber",
+                                    "pinNumber"):
+                            if inner.get(key) is not None:
+                                num = inner[key]
+                                break
+                        pad_numbers.append(
+                            str(num) if isinstance(
+                                num, (str, int))
+                            and not isinstance(num, bool)
+                            and str(num).strip() else None)
+                for parent in meta_ids | {str(segment.get("uuid"))}:
+                    sources.extend(attrs_multi.get(parent, []))
+                entries.append(_footprint_entry(
+                    segment.get("uuid"), doc["path"], "segment",
+                    sources, pad_numbers=pad_numbers,
+                    require_pads=True))
+                continue
+            for r in records:
+                if r["type"] != "FOOTPRINT":
+                    continue
+                entries.append(_footprint_entry(
+                    r.get("id"), doc["path"], "record",
+                    attrs_multi.get(str(r.get("id")), [])
+                    + [r.get("inner") or {}]))
+    # 跨条目重 id/重名：引用归属分不清，全部 unknown
+    for key, reason in (("id", "duplicate_footprint_id"),
+                        ("name", "duplicate_footprint_name")):
+        groups = {}
+        for entry in entries:
+            val = entry.get(key)
+            if val is not None:
+                groups.setdefault(str(val), []).append(entry)
+        for group in groups.values():
+            if len(group) < 2:
+                continue
+            for entry in group:
+                if reason not in entry["unknown_reasons"]:
+                    entry["unknown_reasons"].append(reason)
+                entry["status"] = "unknown"
+    extraction = {}
+    if entries:
+        extraction["FOOTPRINT"] = {
+            "extracted": sum(1 for e in entries
+                             if e["status"] == "extracted"),
+            "total": len(entries)}
+    return {"footprints": entries, "extraction": extraction}
+
+
+def _join_footprints(components, footprints):
+    """组件封装引用防御 join：ref 对 id、name 对 name
+    唯一对上且条目已提取才标 candidate_unverified；
+    有封装条目却对不上/多义/条目 unknown 标 unknown。
+    无封装条目不标（外部库引用未定版，不冒充查过）。"""
+    stats = {"joined": 0, "join_unknown": 0}
+    if not footprints:
+        return stats
+    by_id, by_name = {}, {}
+    for entry in footprints:
+        if entry.get("id") is not None:
+            by_id.setdefault(str(entry["id"]), []).append(entry)
+        if entry.get("name"):
+            by_name.setdefault(entry["name"], []).append(entry)
+    for comp in components or []:
+        if not isinstance(comp, dict):
+            continue
+        ref, name = comp.get("footprint_ref"), \
+            comp.get("footprint_name")
+        if not ref and not name:
+            continue
+        matched = []
+        if ref:
+            matched += by_id.get(str(ref), [])
+        if name:
+            matched += [e for e in by_name.get(name, [])
+                        if e not in matched]
+        if len(matched) == 1 \
+                and matched[0]["status"] == "extracted":
+            comp["footprint_join_status"] = \
+                "candidate_unverified"
+            stats["joined"] += 1
+        else:
+            comp["footprint_join_status"] = "unknown"
+            stats["join_unknown"] += 1
     return stats
 
 
@@ -3162,7 +3655,7 @@ def _extraction_stats(by_type):
 
     分母只含目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/
     PAD_NET/板框 POLY/LAYER/LAYER_PHYS/PIN/POUR/FILL/
-    REGION），辅助记录不进
+    REGION/FOOTPRINT），辅助记录不进
     分母；尚未提取的目标类型按 0/n 计入分母（v0.48，
     dot v0.46 复验：native NET/LINE/PAD/VIA 曾漏计分母
     虚高到 99.5%）。口径随 stats 一并输出；这是记录计数
@@ -3182,11 +3675,15 @@ def _extraction_stats(by_type):
             for rtype, e in sorted(by_type.items())},
         "extraction_denominator":
             "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/"
-            "板框POLY/LAYER/LAYER_PHYS/PIN/POUR/FILL/REGION；"
-            "PAD_NET 只计 PCB 文档，PIN 只计 SYMBOL 文档/段"
-            "且 name+number 齐全无冲突才算已提取，POUR/FILL/"
-            "REGION 只计 PCB 文档/段且网络（REGION 可缺）+"
-            "层+点列齐全才算已提取，未提取类型按 0/n 计），"
+            "板框POLY/LAYER/LAYER_PHYS/PIN/POUR/FILL/REGION/"
+            "FOOTPRINT；COMPONENT 只计记录识别、字段完整性"
+            "另见 component_fields_status，PAD_NET 只计 PCB "
+            "文档，PIN 只计 SYMBOL 文档/段且 name+number "
+            "齐全无冲突才算已提取，POUR/FILL/REGION 只计 "
+            "PCB 文档/段且网络（REGION 可缺）+层+点列齐全"
+            "才算已提取，FOOTPRINT 段须 id+名称+焊盘齐全、"
+            "记录须 id+名称且无冲突才算已提取，未提取类型"
+            "按 0/n 计），"
             "不含 "
             "DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数"
             "口径，不等于字段完整性/DRC/ERC/免费资格",
@@ -3280,8 +3777,12 @@ def parse_project(path):
     # v0.68：POUR/FILL/REGION 防御性提取（字段布局未
     # 定版，几何恒 candidate，见 _extract_pours）
     pour = _extract_pours(docs)
+    # v0.71：FOOTPRINT 段/记录防御性提取（字段形态未
+    # 定版，冲突/畸形/重名 unknown，见 _extract_footprints）
+    footprint = _extract_footprints(docs)
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
+    _comp_field_stats = _finalize_component_fields(components)
     outline = _extract_outline(legacy_docs, warnings) or bundle["outline"]
     layers_cand = _layer_candidates(legacy_docs)
     if native["has_pcb_doc"]:
@@ -3491,7 +3992,46 @@ def parse_project(path):
             rtype, {"extracted": 0, "total": 0})
         merged["extracted"] += entry["extracted"]
         merged["total"] += entry["total"]
+    for rtype, entry in footprint["extraction"].items():
+        merged = _by_type.setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        merged["extracted"] += entry["extracted"]
+        merged["total"] += entry["total"]
     ir["stats"].update(_extraction_stats(_by_type))
+    # v0.71：组件字段完整性与封装条目统计（字段状态与
+    # COMPONENT 记录提取计数分开，不互相冒充）
+    ir["stats"]["components_fields_extracted"] = \
+        _comp_field_stats["extracted"]
+    ir["stats"]["components_fields_unknown"] = \
+        _comp_field_stats["unknown"]
+    _footprints = footprint["footprints"]
+    ir["stats"]["footprints"] = len(_footprints)
+    ir["stats"]["footprints_extracted"] = sum(
+        1 for e in _footprints if e["status"] == "extracted")
+    ir["stats"]["footprints_unknown"] = sum(
+        1 for e in _footprints if e["status"] != "extracted")
+    _fp_join = _join_footprints(ir["components"], _footprints)
+    ir["stats"]["footprint_join_joined"] = _fp_join["joined"]
+    ir["stats"]["footprint_join_unknown"] = \
+        _fp_join["join_unknown"]
+    if _footprints:
+        ir["footprints"] = _footprints
+    if components or _footprints:
+        ir["unknowns"].append({
+            "field": "component_footprint_fields",
+            "reason": "COMPONENT/FOOTPRINT 位号/封装/符号"
+                      "引用/坐标/角度/层防御性提取：组件字段"
+                      f"已提取 {_comp_field_stats['extracted']}、"
+                      "unknown "
+                      f"{_comp_field_stats['unknown']}，封装条目 "
+                      f"{len(_footprints)}（已提取 "
+                      f"{ir['stats']['footprints_extracted']}、"
+                      "unknown "
+                      f"{ir['stats']['footprints_unknown']}）；"
+                      "冲突/畸形/重名/重号一律灰灯不猜，字段"
+                      "形态未逐字段定版，join 只标 "
+                      "candidate_unverified，不升级 "
+                      "geometry_complete，待 dot 真机定版"})
     _pours = pour["pours"]
     ir["stats"]["pours"] = len(_pours)
     ir["stats"]["pours_extracted"] = sum(
@@ -3650,6 +4190,15 @@ def parse_project(path):
     ir["stats"]["symbol_join_unknown"] = _join["join_unknown"]
     ir["stats"]["symbol_join_unmatched_refs"] = \
         _join["unmatched_symbol_refs"]
+    # v0.71：组件/封装字段 unknown 时 geometry_complete
+    # 恒不升级且降为 false（字段形态未定版，不拿焊盘
+    # 提取完整冒充整板几何完整）
+    if (_comp_field_stats["unknown"]
+            or ir["stats"]["footprints_unknown"]) \
+            and "geometry_complete" in ir:
+        ir["geometry_complete"] = False
+        if isinstance(ir.get("extraction_completeness"), dict):
+            ir["extraction_completeness"]["geometry"] = False
     return ir
 
 
