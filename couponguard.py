@@ -95,6 +95,9 @@ LAYER/LAYER_PHYS 记录算铜层数候选，仅显式完整层叠 +
 启用状态明确时给数，模板/禁用/零厚度占位/冲突恒
 unknown 灰灯；候选只作旁证永不喂券判定，与声明
 layers 冲突报黄灯不取较小者冒充，待 dot 真机定版。
+v0.80：对抗硬化第八轮。铜层候选荒谬厚度/否定材料/
+矛盾语义键/Inner0 灰灯；券到期日外部声明不覆盖板内
+已过期日洗绿；MCP 假值组合参数不静默忽略。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -102,7 +105,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.79.0"
+__version__ = "0.80.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1375,7 +1378,9 @@ def main(argv=None):
         try:
             _board = dict(board) if isinstance(board, dict) else {}
             if args.coupon_expiry:
-                _board["coupon_expiry_date"] = args.coupon_expiry
+                # v0.80：不覆盖板内到期日，冲突走灰灯
+                _board = _coupons.merge_expiry(
+                    _board, args.coupon_expiry)
             results.append(_coupons.match_coupon(
                 _board, coupon_type, findings=results))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿

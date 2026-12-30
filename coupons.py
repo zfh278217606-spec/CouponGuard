@@ -339,16 +339,48 @@ def _expiry_raw(board):
 
     v0.70：expiry_date=None 曾遮住 coupon_expiry_date
     里的过期日判绿；两处都填且不一致按冲突灰灯不猜。
+    v0.80：超大整数曾在 str() 处超 4300 位上限崩溃，
+    只对字符串 strip 比较，其它形态按值比较。
     """
     vals = [board.get(k) for k in ("expiry_date",
                                     "coupon_expiry_date")]
     vals = [v for v in vals if v is not None]
     if not vals:
         return None, False
-    if len(vals) == 2 and str(vals[0]).strip() \
-            != str(vals[1]).strip():
-        return vals[0], True
+    if len(vals) == 2:
+        a, b = vals
+        same = a.strip() == b.strip() \
+            if isinstance(a, str) and isinstance(b, str) \
+            else a == b
+        if not same:
+            return a, True
     return vals[0], False
+
+
+def merge_expiry(board, expiry):
+    """把外部声明的券到期日并入 board 副本（不覆盖）。
+
+    v0.80：CLI/MCP --coupon-expiry 曾直接覆盖板内
+    coupon_expiry_date，板内已过期日被外部未来日期
+    洗成绿灯。已有值且不一致时把外部值放进另一字段，
+    走双字段冲突灰灯；一致/无已有值正常填入。
+    """
+    out = dict(board) if isinstance(board, dict) else {}
+    existing = out.get("coupon_expiry_date")
+    if existing is None or existing == expiry:
+        out["coupon_expiry_date"] = expiry
+    elif out.get("expiry_date") is None:
+        out["expiry_date"] = expiry
+    # 两字段都已有且与外部不一致：双字段本身已冲突，
+    # 保持原样走冲突灰灯，不再覆盖任何一处
+    return out
+
+
+def _safe_expiry_repr(raw):
+    if isinstance(raw, str):
+        text = raw.strip()
+        return repr(text[:40] + "…" if len(text) > 40 else text)
+    return f"<{type(raw).__name__}>"
 
 
 def _finish(board):
@@ -815,17 +847,20 @@ def apply_expiry(finding, board, coupon, today=None):
             "coupon_expiry_date 不一致），是否过期待确认",
             "只保留一处到期日后复检", "unknown")
     try:
-        expiry = datetime.date.fromisoformat(str(raw).strip())
+        if not isinstance(raw, str) or len(raw.strip()) > 32:
+            raise ValueError("expiry not ISO text")
+        expiry = datetime.date.fromisoformat(raw.strip())
     except ValueError:
         if finding["level"] == "red":
             finding = dict(finding)
-            finding["detail"] += (f"；另券到期日 {raw!r} 格式非法，"
-                                   "待核对（不覆盖已知红灯）")
+            finding["detail"] += (
+                f"；另券到期日 {_safe_expiry_repr(raw)} "
+                "格式非法，待核对（不覆盖已知红灯）")
             return finding
         return _finding(
             coupon, "unknown",
-            f"券到期日 {raw!r} 不是 ISO 日期（YYYY-MM-DD），"
-            "是否过期待确认",
+            f"券到期日 {_safe_expiry_repr(raw)} 不是 ISO "
+            "日期（YYYY-MM-DD），是否过期待确认",
             "按券面有效期填 expiry_date 后复检", "unknown")
     if isinstance(today, datetime.datetime):
         today = today.date()

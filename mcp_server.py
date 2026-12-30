@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.79.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.80.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -335,6 +335,22 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                 f"coupon 不认识的券种：{_safe_repr(args['coupon'])}"
                 f"（可选 {', '.join(_coupons.coupon_ids())}，"
                 "中文名/别名亦可）", is_error=True)
+    # v0.80：组合参数形态畸形不静默忽略——mode=""/0/
+    # False 曾默认 smt_econ、checks=""/0/False 曾当没传
+    # 检查组、path=123/board="garbage" 与另一来源并传
+    # 曾被吞、bill="garbage" 曾当 True。显式传了就须
+    # 形态合法（None 仍按未传）。
+    if args.get("board") is not None \
+            and not isinstance(args["board"], dict):
+        return _tool_text("board 必须是对象", is_error=True)
+    if args.get("path") is not None \
+            and not (isinstance(args["path"], str)
+                     and args["path"].strip()):
+        return _tool_text("path 必须是非空字符串",
+                          is_error=True)
+    if args.get("bill") is not None \
+            and not isinstance(args["bill"], bool):
+        return _tool_text("bill 必须是布尔值", is_error=True)
     board, ir = None, None
     if isinstance(args.get("board"), dict) \
             and isinstance(args.get("path"), str) and args["path"]:
@@ -351,14 +367,21 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     else:
         return _tool_text("check_board 需要 board（dict）或 path（字符串）",
                           is_error=True)
-    mode = args.get("mode") or "smt_econ"
-    if isinstance(mode, str):
-        mode = _norm_text(mode).strip().lower()
+    if args.get("mode") is not None \
+            and not isinstance(args["mode"], str):
+        return _tool_text(
+            f"mode 非法：{_safe_repr(args['mode'])}"
+            "（可选 smt_econ/pcb_only）", is_error=True)
+    mode = args.get("mode")
+    mode = _norm_text(mode).strip().lower() \
+        if isinstance(mode, str) else "smt_econ"
     if mode not in ("smt_econ", "pcb_only"):
         return _tool_text(
             f"mode 非法：{_safe_repr(mode)}（可选 smt_econ/pcb_only）",
                           is_error=True)
-    checks = args.get("checks") or []
+    checks = args.get("checks")
+    if checks is None:
+        checks = []
     # v0.72：与 CLI 同口径大小写/空白归一 + 重复组去重
     # （重复组曾整组 findings 重复）；非法仍 isError
     # v0.76：条目非字符串（嵌套 list/dict 不可哈希、
@@ -438,7 +461,9 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         try:
             _board = dict(board)
             if args.get("coupon_expiry") is not None:
-                _board["coupon_expiry_date"] = args["coupon_expiry"]
+                # v0.80：不覆盖板内到期日，冲突走灰灯
+                _board = _coupons.merge_expiry(
+                    _board, args["coupon_expiry"])
             findings.append(_coupons.match_coupon(
                 _board, coupon_type, findings=findings))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿

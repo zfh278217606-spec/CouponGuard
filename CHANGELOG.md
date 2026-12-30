@@ -6,6 +6,27 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.80（2026-12-30）
+
+- 对抗硬化第八轮：专打 v0.79 layer_count、组合
+  检查组+券、性能大输入，只修真实复现
+- 铜层候选：荒谬厚度（1e14 / 1e-320）设宽界灰灯，
+  超大整数厚度/状态具体原因灰灯不崩；否定式材料
+  （not copper / copper-free / 无铜）恒 unknown；
+  矛盾语义键（disabled/visible/is_copper、顶层
+  template/incomplete/partial）不静默忽略；Inner0
+  畸形灰灯；逻辑层零厚度灰灯；单条记录超 1000 键
+  设界灰灯
+- 券到期日：新增 coupons.merge_expiry，CLI/MCP
+  外部到期日不覆盖板内已过期日洗绿，冲突走双字段
+  灰灯；超大整数/超长到期日安全灰灯不崩不撑爆
+- MCP 组合参数：mode/checks/path/board/bill 假值或
+  形态畸形明确 isError，不静默忽略/不当 True
+- 新增 tests/test_adversarial_v080.py 7 例
+  （合成样本）；版本同步 0.80.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），dist pyz+sha256 重建；全套 647 测试
+
 ## v0.79（2026-12-30）
 
 - 铜层计数几何候选防御：新增 `layer_count.py`，

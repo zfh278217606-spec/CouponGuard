@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""铜层计数几何候选（v0.79，纯标准库）。
+"""铜层计数几何候选（v0.79，纯标准库；v0.80 对抗硬化）。
 
 从 LAYER / LAYER_PHYS 记录防御性计算铜层数，作为层数的
 **候选旁证**，不是物理叠层定版：
@@ -31,6 +31,8 @@ COPPER_CODES = {1, 2} | set(range(15, 47))
 # 也不单独判 unknown；未知代码形态畸形才灰灯。
 _NON_COPPER_CODES = {3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}
 _MAX_ENTRIES = 10_000
+_MAX_ENTRY_KEYS = 1_000
+_MAX_TEXT = 10_000
 _MAX_COUNT = 34  # 1/2 + 内层 15..46 的代码空间上限
 
 _COMPLETE_KEYS = ("stack_complete", "layer_stack_complete",
@@ -46,6 +48,15 @@ _THICKNESS_KEYS = ("thickness", "thickness_mm", "copper_thickness")
 _MATERIAL_KEYS = ("material", "material_name")
 _TEMPLATE_KEYS = ("template", "is_template", "placeholder",
                   "is_placeholder")
+# v0.80：与启用/铜层语义矛盾的键曾被静默忽略照常给
+# 候选（disabled=True / visible=False / is_copper=False
+# 等）。真值方向矛盾或形态畸形一律 unknown。
+_TRUE_IS_BAD_KEYS = ("disabled", "hidden", "removed",
+                     "deleted")
+_FALSE_IS_BAD_KEYS = ("visible", "present", "exists",
+                      "active", "is_copper")
+_TOP_BAD_KEYS = ("template", "is_template", "placeholder",
+                 "is_placeholder", "incomplete", "partial")
 
 _LAYER_NAMES = {
     "toplayer": 1, "top": 1, "topcopper": 1,
@@ -57,7 +68,7 @@ _INT_TEXT_RE = re.compile(r"^[+-]?\d{1,6}$")
 
 
 def _norm_text(val):
-    if not isinstance(val, str):
+    if not isinstance(val, str) or len(val) > _MAX_TEXT:
         return None
     text = unicodedata.normalize("NFKC", val)
     text = "".join(ch for ch in text
@@ -132,7 +143,10 @@ def _parse_code(val):
         return _LAYER_NAMES[key]
     m = _INNER_NAME_RE.match(key)
     if m:
-        return 14 + int(m.group(1))  # Inner1=15（dot 定版）
+        n = int(m.group(1))
+        # Inner1=15（dot 定版）；Inner0 不是内层，曾映射
+        # 到 14 被当已知非铜层静默忽略（v0.80）
+        return 14 + n if n >= 1 else None
     return None
 
 
@@ -168,7 +182,8 @@ def _entry_from_array(entry):
         status_raw = entry[4]
         if isinstance(status_raw, bool) \
                 or not isinstance(status_raw, (int, float)) \
-                or not math.isfinite(status_raw):
+                or (isinstance(status_raw, float)
+                    and not math.isfinite(status_raw)):
             status = "unconfirmed"
         elif status_raw == 3:
             status = "enabled"
@@ -198,6 +213,11 @@ def _parse_entry(entry, reasons):
             return None
     if not isinstance(entry, dict):
         reasons.append("malformed_layer_record")
+        return None
+    if len(entry) > _MAX_ENTRY_KEYS:
+        # v0.80：单条记录塞几十万键曾照常解析给候选，
+        # 设界灰灯不逐键扫描
+        reasons.append("too_many_layer_fields")
         return None
     data, key_conflict = _norm_dict(entry)
     if key_conflict:
@@ -246,6 +266,29 @@ def _parse_entry(entry, reasons):
             return None
         template = template or parsed
 
+    # v0.80：矛盾语义键不静默忽略
+    for key in _TRUE_IS_BAD_KEYS:
+        if key in data:
+            parsed = _parse_bool(data[key])
+            if parsed is None:
+                reasons.append("malformed_layer_flag")
+                return None
+            if parsed:
+                reasons.append("contradictory_layer_fields")
+                return None
+    for key in _FALSE_IS_BAD_KEYS:
+        if key in data:
+            parsed = _parse_bool(data[key])
+            if parsed is None:
+                reasons.append("malformed_layer_flag")
+                return None
+            if not parsed:
+                reasons.append("contradictory_layer_fields")
+                return None
+    if data.get("copper") is False:
+        reasons.append("contradictory_layer_fields")
+        return None
+
     # 启用状态：enabled 别名与 status 别名须一致
     states = set()
     enabled_vals, _ = _collect(data, _ENABLED_KEYS)
@@ -260,7 +303,8 @@ def _parse_entry(entry, reasons):
         if isinstance(val, bool):
             states.add("enabled" if val else "disabled")
         elif isinstance(val, (int, float)) \
-                and math.isfinite(val):
+                and not (isinstance(val, float)
+                         and not math.isfinite(val)):
             states.add("enabled" if val == 3 else
                        "disabled" if val == 0 else "unconfirmed")
         else:
@@ -284,10 +328,16 @@ def _parse_entry(entry, reasons):
     if has_thick:
         parsed_vals = set()
         for val in thick_vals:
+            # v0.80：超大整数曾在 isfinite 处 OverflowError
+            # 只剩 candidate_module_error；荒谬厚度（1e14 /
+            # 亚微米下溢 1e-320）曾照常给候选。单位未定版
+            # （mm/mil/um/oz 都可能），只设宽界不猜单位。
             if isinstance(val, bool) \
                     or not isinstance(val, (int, float)) \
-                    or not math.isfinite(val) \
-                    or abs(val) >= 10 ** 15:
+                    or (isinstance(val, float)
+                        and not math.isfinite(val)) \
+                    or abs(val) >= 10 ** 4 \
+                    or (val != 0 and abs(val) < 10 ** -6):
                 reasons.append("malformed_thickness")
                 return None
             parsed_vals.add(float(val))
@@ -307,6 +357,16 @@ def _parse_entry(entry, reasons):
             continue
         if any(k in low for k in ("fr4", "prepreg", "dielectric",
                                   "soldermask", "silkscreen")):
+            reasons.append("non_copper_material_on_copper_layer")
+            return None
+        # v0.80：否定式材料曾因含 copper/铜 子串被放行
+        # （not copper / copper-free / 无铜 照常给候选）
+        compact = low.replace("-", "").replace("_", "")
+        if any(k in compact for k in (
+                "notcopper", "nocopper", "noncopper",
+                "copperfree", "copperless", "copperremoved",
+                "removed", "无铜", "非铜", "去铜")) \
+                or "?" in low or "？" in low:
             reasons.append("non_copper_material_on_copper_layer")
             return None
         if not any(k in low for k in ("copper", "铜", "oz")):
@@ -331,11 +391,20 @@ def candidate_from_geometry(data):
 def _candidate(data):
     if not isinstance(data, dict):
         return _unknown(["malformed_layer_stack"])
+    if len(data) > _MAX_ENTRY_KEYS:
+        return _unknown(["too_many_layer_fields"])
     data, key_conflict = _norm_dict(data)
     if key_conflict:
         return _unknown(["conflicting_layer_fields"])
 
     reasons = []
+    # v0.80：顶层 template/incomplete/partial=True 曾被
+    # 静默忽略照常给候选
+    for key in _TOP_BAD_KEYS:
+        if key in data:
+            parsed = _parse_bool(data[key])
+            if parsed is None or parsed:
+                reasons.append("contradictory_layer_fields")
     complete_vals, has_complete = _collect(data, _COMPLETE_KEYS)
     complete = {_parse_bool(v) for v in complete_vals}
     if not has_complete or complete != {True}:
@@ -387,6 +456,11 @@ def _candidate(data):
     for code, info in logical.items():
         if info["status"] != "enabled":
             return _unknown(["layer_status_unconfirmed"])
+        if info["thickness"] is not None \
+                and info["thickness"] <= 0:
+            # 逻辑层自带零/负厚度与物理层矛盾（v0.80：
+            # 曾只查物理层，逻辑层 thickness=0 照常候选）
+            return _unknown(["malformed_thickness"])
     for code, info in physical.items():
         if info["thickness_unconfirmed"] \
                 or info["thickness"] is None:

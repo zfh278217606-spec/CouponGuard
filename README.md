@@ -537,12 +537,34 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.79 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.80 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.80（对抗硬化第八轮：铜层候选 + 到期日不洗绿）
+
+换一批边界专打 v0.79 铜层候选、组合检查组+券与性能
+大输入，只修真实复现：荒谬厚度（1e14、亚微米下溢
+1e-320）曾照常给铜层候选，现设宽界灰灯（单位未定版
+不猜，只挡荒谬值），超大整数厚度/状态不再只剩模块
+异常原因；否定式材料（not copper / copper-free /
+无铜）曾因含 copper/铜 子串被放行，现恒 `unknown`；
+矛盾语义键（条目 `disabled=True` / `visible=False` /
+`is_copper=False`、顶层 `template/incomplete=True`）
+曾被静默忽略照常给候选，现恒灰灯，`Inner0` 不再
+映射成非铜层静默忽略，逻辑层自带零厚度灰灯；
+单条层记录塞 20 万键设界灰灯不逐键扫描。组合入口：
+CLI/MCP `--coupon-expiry` 曾覆盖板内已过期
+`coupon_expiry_date` 把券洗成绿灯，现合并保留双字段
+冲突灰灯（一致/无板内值正常生效），超大整数到期日
+直调不再崩溃、超长字符串不撑爆 detail；MCP
+`mode=""/0/False`、`checks=""/0/False`、`path=123`、
+`bill="garbage"` 等假值/畸形组合参数曾被静默忽略或
+当 True，现明确 `isError`，合法全角组合不误伤。
+新增 7 测试（合成样本），全套 647 测试，MCP 0.80.0。
 
 ## v0.79（铜层计数几何候选防御：旁证不喂券）
 
