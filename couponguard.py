@@ -130,6 +130,9 @@ v0.87：下单数量候选防御（quantity.py）：从属性/订单
 来源 + 明确下单数量证据 + 多来源一致时给数值，冲突/
 荒谬/不明恒 unknown 灰灯；候选只作旁证永不喂券判定，
 与声明 quantity 冲突报黄灯，待 dot 真机定版。
+v0.88：对抗硬化第十二轮。下单数量身份状态/领域矛盾、
+quantity/pieces 与金额/已用别名冲突藏假绿灰灯；
+ATTR 超长数组计入预算，组合检查组+券回归断言。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -137,7 +140,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.87.0"
+__version__ = "0.88.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -897,9 +900,23 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             has_candidate = "quantity_candidate" in board
             has_geometry = "quantity_geometry" in board
             candidate = board.get("quantity_candidate")
-            declared = board.get("quantity") \
-                if "quantity" in board \
-                else board.get("pieces")
+            # v0.88：quantity/pieces 双声明冲突或一侧
+            # 畸形曾静默取 quantity 与候选比对藏冲突；
+            # 别名只要在场就须一致合法，否则灰灯
+            _declared_vals = [
+                board[k] for k in ("quantity", "pieces")
+                if k in board]
+            if len(_declared_vals) > 1:
+                _parsed = [_qty_mod.parse_quantity(v)
+                           for v in _declared_vals]
+                declared = _parsed[0] \
+                    if None not in _parsed \
+                    and len(set(_parsed)) == 1 \
+                    else _declared_vals
+            elif _declared_vals:
+                declared = _declared_vals[0]
+            else:
+                declared = None
             if has_candidate and has_geometry:
                 # 双来源并存不静默取预计算候选藏冲突
                 computed = _qty_mod.candidate_from_geometry(

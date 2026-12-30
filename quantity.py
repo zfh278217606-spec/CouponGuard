@@ -32,6 +32,7 @@ _MAX_ENTRIES = 10_000
 _MAX_ENTRY_KEYS = 1_000
 _MAX_TEXT = 10_000
 _MAX_TOTAL_FIELDS = 200_000  # 全部记录字段总预算（性能设界）
+_MAX_ATTR_LEN = 1_000  # ATTR 数组长度上限（真实布局下标 7/8）
 # 下单片数合理界（只挡荒谬值，不冒充样板/券限量）：
 # 样板个位数、量产可达万级；界外灰灯。
 _MIN_QTY = 1
@@ -270,6 +271,35 @@ def _is_quantity_identity(text):
         or compact in ("order", "订单")
 
 
+_STATUS_MARKERS = (
+    "removed", "deleted", "cancelled", "canceled",
+    "disabled", "invalid", "deprecated", "obsolete",
+    "archived", "inactive", "template", "placeholder",
+    "void", "unknown", "pending", "missing", "tbd",
+    "已取消", "取消", "已删除", "删除", "作废", "失效",
+    "禁用", "归档", "模板", "占位", "待定", "未确认",
+    "待确认", "未知", "缺失")
+_DOMAIN_MARKERS = (
+    "component", "元件", "bom", "库存", "inventory",
+    "stock", "silk", "丝印", "soldermask", "阻焊",
+    "surfacefinish", "表面处理")
+
+
+def _identity_contradictory(text):
+    """身份文本是否自带状态/领域矛盾（v0.88 对抗）。
+
+    explicit order_quantity 键旁 name/type 写
+    removed/deleted/cancelled/template/已取消，或自认
+    元件/BOM/库存/丝印/阻焊，曾照常给候选冒充下单
+    数量；含矛盾标记一律不认定（正常身份不误伤）。
+    """
+    compact = _compact(text)
+    if not compact:
+        return False
+    return any(m in compact for m in _STATUS_MARKERS) \
+        or any(m in compact for m in _DOMAIN_MARKERS)
+
+
 def _flags_bad(data, reasons):
     """模板/矛盾标记检查；有问题记原因返回 True。"""
     tmpl_vals, _ = _collect(data, _TEMPLATE_KEYS)
@@ -311,7 +341,11 @@ def _entry_values(entry, reasons):
     返回 None；与下单数量无关的记录返回空列表不误报。
     """
     if isinstance(entry, (list, tuple)):
-        entry = list(entry)
+        # v0.88：超长数组曾整表拷贝且不计字段预算，
+        # 万级记录可绕过性能设界；超上限灰灯不扫描
+        if len(entry) > _MAX_ATTR_LEN:
+            reasons.append("malformed_quantity_record")
+            return None
         # ATTR 数组真实布局（dot 定版）：下标 7=key、8=value
         if entry and isinstance(entry[0], str) \
                 and _compact(entry[0]) == "attr" \
@@ -373,15 +407,11 @@ def _entry_values(entry, reasons):
         return None
     if not explicit and not kv_vals and not is_record:
         return []  # 非下单数量记录，通用数量不冒充
-    if is_record and any(
-            marker in (_compact(v) or "")
-            for v in identity_texts
-            for marker in ("component", "元件", "bom",
-                           "库存", "inventory", "stock",
-                           "silk", "丝印", "soldermask",
-                           "阻焊", "surfacefinish",
-                           "表面处理")):
-        # 身份同时自认元件/BOM/库存与下单数量：不冒充
+    if any(_identity_contradictory(v)
+           for v in identity_texts):
+        # v0.88：身份同时自认元件/BOM/库存/丝印/阻焊，
+        # 或自带 removed/cancelled/template/已取消等
+        # 状态矛盾，曾靠 explicit 键照常给候选冒充
         reasons.append("contradictory_quantity_fields")
         return None
     if _flags_bad(data, reasons):
@@ -468,6 +498,15 @@ def _candidate(data):
             if parsed is None or not parsed:
                 reasons.append(
                     "contradictory_quantity_fields")
+    # v0.88：顶层 name/type 自认否定/取消/元件等矛盾
+    # 身份曾被静默忽略照常给候选
+    for keys in (_NAME_KEYS, _TYPE_KEYS):
+        vals, _ = _collect(data, keys)
+        if any(_identity_negated(v)
+               or _identity_contradictory(v)
+               for v in vals):
+            reasons.append(
+                "contradictory_quantity_fields")
     complete_vals, has_complete = _collect(
         data, _COMPLETE_KEYS)
     complete = {_parse_bool(v) for v in complete_vals}
@@ -493,7 +532,7 @@ def _candidate(data):
     source_count = 0
     budget = 0
     for entry in records:
-        if isinstance(entry, dict):
+        if isinstance(entry, (dict, list, tuple)):
             budget += len(entry)
             if budget > _MAX_TOTAL_FIELDS:
                 return _unknown(

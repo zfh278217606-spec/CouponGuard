@@ -334,6 +334,37 @@ def _num(board, *keys):
     return None
 
 
+def _num_alias(board, *keys):
+    """别名字段归一：返回 (数值或 None, 是否非法/冲突)。
+
+    v0.88 对抗：quantity=5 与 pieces=100 并存曾静默取
+    先到者判 OSP 券绿（100 片本超样板限量），
+    quantity="abc"/None 与 pieces=5 并存曾把畸形声明
+    藏住照样绿。别名只要在场就须是合法有限数值且
+    彼此一致，否则非法灰灯不猜；全不在场才算缺失。
+    """
+    present = [k for k in keys if k in board]
+    if not present:
+        return None, False
+    values = []
+    for k in present:
+        v = board[k]
+        if isinstance(v, bool) \
+                or not isinstance(v, (int, float)):
+            return None, True
+        try:
+            num = float(v)
+        except OverflowError:
+            return None, True
+        if num != num or num in (float("inf"),
+                                  float("-inf")):
+            return None, True
+        values.append(num)
+    if any(v != values[0] for v in values):
+        return None, True
+    return values[0], False
+
+
 def _expiry_raw(board):
     """券到期日双字段归一：返回 (raw, 是否冲突)。
 
@@ -455,14 +486,16 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             "尺寸上限 10x10cm（100x100mm），此券不适用",
             "缩小板框到 100x100mm 内，或换捷配/通用券/接受付费",
             "voucher_void")
-    qty = _num(board, "quantity", "pieces")
+    qty, qty_bad = _num_alias(board, "quantity", "pieces")
     # v0.66 对抗：负片数/0 片/非整数片数、负板框曾假绿适用
     # （捷配路径 v0.39 已有此门禁，嘉立创路径漏了）
+    # v0.88：quantity/pieces 别名冲突或一侧畸形曾静默
+    # 取先到合法值判绿，现别名不一致一律非法灰灯
     invalid = []
+    if qty_bad:
+        invalid.append("片数非法")
     if qty is not None and (qty <= 0 or qty != int(qty)):
         invalid.append("片数非法")
-    if qty is None and ("quantity" in board or "pieces" in board):
-        invalid.append("片数非法")  # bool/字符串等非数值
     if (width is not None and width <= 0) \
             or (height is not None and height <= 0):
         invalid.append("板框尺寸非法")
@@ -724,10 +757,17 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
             "此券用不了",
             "完成企业认证后复检，或用 240 档/嘉立创券种",
             "voucher_void")
-    amount = _num(board, "order_amount_cny", "board_amount_cny")
-    qty = _num(board, "quantity", "pieces")
+    amount, amount_bad = _num_alias(
+        board, "order_amount_cny", "board_amount_cny")
+    qty, qty_bad = _num_alias(board, "quantity", "pieces")
     # v0.39 dot 回归：负金额/负片数/非整数片数不得假免费
+    # v0.88：金额/片数别名冲突或一侧畸形曾静默取先到
+    # 合法值，现不一致一律非法灰灯
     invalid = []
+    if amount_bad:
+        invalid.append("样板金额非法")
+    if qty_bad:
+        invalid.append("片数非法")
     if amount is not None and amount < 0:
         invalid.append("样板金额为负")
     if qty is not None and (qty <= 0 or qty != int(qty)):
@@ -739,9 +779,11 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
             coupon, "unknown",
             f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
             "修正参数后复检", "unknown")
-    used = _num(board, "coupons_used_this_month",
-                "jiepei_used_this_month")
-    if used is not None and (used < 0 or used != int(used)):
+    used, used_bad = _num_alias(
+        board, "coupons_used_this_month",
+        "jiepei_used_this_month")
+    if used_bad or (used is not None
+                    and (used < 0 or used != int(used))):
         return _finding(
             coupon, "unknown",
             f"{name}本月已用张数非法（须为非负整数），待确认",
@@ -1020,8 +1062,14 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
             "实际显示为准，不要按有券规划",
             "下单前核对券面条件", "none")
     if cid == "lcsc":
-        amount = _num(board, "order_amount_cny",
-                      "components_amount_cny")
+        amount, amount_bad = _num_alias(
+            board, "order_amount_cny",
+            "components_amount_cny")
+        if amount_bad:
+            return _finding(coupon, "unknown",
+                            "订单金额别名冲突/畸形，参数非法待确认",
+                            "修正 order_amount_cny 后复检",
+                            "unknown")
         if amount is not None and amount < 0:
             return _finding(coupon, "unknown",
                             "订单金额为负，参数非法待确认",

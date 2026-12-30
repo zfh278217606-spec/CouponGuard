@@ -6,6 +6,28 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.88（2026-12-30）
+
+- 对抗硬化第十二轮（只修真实复现）：下单数量
+  explicit 键旁身份状态矛盾（removed/deleted/
+  cancelled/template/已取消）或领域矛盾（元件/BOM/
+  库存/丝印/阻焊）曾冒充候选，现灰灯，顶层
+  name/type 同纪律，正常身份不误伤
+- quantity/pieces 别名冲突藏假绿：quantity=5 与
+  pieces=100 并存曾判 OSP 券绿、quantity 畸形被
+  pieces 藏住，现别名在场须一致合法否则灰灯；
+  捷配金额/已用张数、元器件券金额别名与候选双
+  声明比对同口径
+- 超长 ATTR 数组曾整表拷贝且不计字段预算，现超
+  上限灰灯、数组记录计入总预算；万级正常记录
+  候选不变。组合检查组+券合法可用、畸形 isError
+  回归断言
+- 新增 tests/test_adversarial_v088.py 8 例
+  （合成样本）；版本同步 0.88.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），README 测试数同步 727，dist
+  pyz+sha256 重建；全套 727 测试
+
 ## v0.87（2026-12-30）
 
 - 下单数量候选防御：新增 `quantity.py`，
