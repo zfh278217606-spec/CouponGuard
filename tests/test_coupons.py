@@ -92,7 +92,8 @@ def test_smt_3d_cnc_event():
     reds = [{"rule_id": "SMT-BGA-04", "level": "red"}]
     board = {"components": [{"name": "U1"}]}
     assert coupons.match_coupon(board, "smt", reds)["level"] == "red"
-    assert coupons.match_coupon(board, "smt", [])["level"] == "green"
+    # v0.74：只有位号无封装/间距证据，SMT 券灰灯不假绿
+    assert coupons.match_coupon(board, "smt", [])["level"] == "unknown"
     assert coupons.match_coupon({}, "smt", [])["level"] == "unknown"
     # PCB 参数拿 3D/CNC 券：待确认，不假绿不误红
     pcb = {"width_mm": 100, "layers": 2}

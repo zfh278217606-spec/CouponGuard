@@ -214,8 +214,9 @@ def test_coupon_smt_3d_jiepei_garbage_not_green():
         {"components": [None]}, "smt")["level"] == "unknown"
     assert coupons.match_coupon(
         {"components": "U1"}, "smt")["level"] == "unknown"
+    # v0.74 起只有位号无封装/间距证据灰灯（曾假绿）
     assert coupons.match_coupon(
-        {"components": [{"name": "U1"}]}, "smt")["level"] == "green"
+        {"components": [{"name": "U1"}]}, "smt")["level"] == "unknown"
     for dims in ([-5, -5, -5], [float("nan")] * 3, [0, 1, 1]):
         assert coupons.match_coupon(
             {"print_model": True, "print_size_mm": dims},
