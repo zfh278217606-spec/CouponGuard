@@ -370,6 +370,17 @@ def check_traces(ir, thresholds=None) -> list[dict]:
             "以上结论只覆盖已提取走线，待确认",
             "待字段布局确认后复检", reason=REASON_MISSING_TRACES,
             category="trace"))
+    if bad or degenerate:
+        # v0.72：有非法/零长度走线未参与检查时，子规则
+        # 绿灯只覆盖合法走线却写成全称结论（如 traces
+        # 全垃圾曾三绿一灰）；绿灯降灰、红黄实证不动
+        for f in findings:
+            if f["level"] == "green":
+                f["level"] = "unknown"
+                f["coupon_impact"] = "unknown"
+                f["detail"] += (f"（仅合法走线；另有 {bad} 条"
+                                f"非法、{degenerate} 段零长度"
+                                "走线未判定，不假绿）")
     return findings
 
 

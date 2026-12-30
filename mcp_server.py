@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.71.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.72.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -309,6 +309,12 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         return _tool_text(f"mode 非法：{mode}（可选 smt_econ/pcb_only）",
                           is_error=True)
     checks = args.get("checks") or []
+    # v0.72：与 CLI 同口径大小写/空白归一 + 重复组去重
+    # （重复组曾整组 findings 重复）；非法仍 isError
+    if isinstance(checks, list):
+        checks = list(dict.fromkeys(
+            name.strip().lower() if isinstance(name, str)
+            else name for name in checks))
     if not isinstance(checks, list) or any(
             name not in ("erc", "power", "dfm", "trace", "panel",
                          "silkscreen", "advanced", "mech", "pour")

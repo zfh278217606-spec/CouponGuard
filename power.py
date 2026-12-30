@@ -387,7 +387,10 @@ def _all_pins(ir):
     if isinstance(pins, list):
         out += [p for p in pins if isinstance(p, dict)]
     for net in _nets(ir):
-        for p in net.get("pins") or []:
+        # v0.72：nets[].pins 写成计数整数/字符串曾 TypeError
+        # 崩溃；只认列表形态，其余不猜引脚
+        net_pins = net.get("pins")
+        for p in net_pins if isinstance(net_pins, list) else []:
             if isinstance(p, dict):
                 q = dict(p)
                 q.setdefault("net", net.get("name"))

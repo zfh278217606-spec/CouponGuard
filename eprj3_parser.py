@@ -368,13 +368,16 @@ _CF_LAYER_NAMES = {"toplayer": 1, "top": 1, "bottomlayer": 2,
 
 
 def _cf_safe_num(val):
-    """安全数值判定：bool/字符串/容器/超大整数一律 None，
-    防 math.isfinite(10**400) OverflowError 崩溃。"""
+    """安全数值判定：bool/字符串/容器/超大数一律 None，
+    防 math.isfinite(10**400) OverflowError 崩溃。v0.72：
+    浮点与整数同上限（1e308 坐标曾判 extracted，荒谬
+    几何不冒充已提取）。"""
     if isinstance(val, bool) or not isinstance(val, (int, float)):
         return None
     if isinstance(val, int):
         return float(val) if abs(val) < 10 ** 15 else None
-    return float(val) if math.isfinite(val) else None
+    return float(val) if math.isfinite(val) \
+        and abs(val) < 10 ** 15 else None
 
 
 def _cf_layer_value(val):
@@ -385,7 +388,9 @@ def _cf_layer_value(val):
         code = _CF_LAYER_NAMES.get(s.lower().replace(" ", ""))
         if code is not None:
             return code
-        if s.isdigit():
+        # v0.72：超长数字串 int() 触发 4300 位转换上限崩溃；
+        # 层码至多两位数，长串直接畸形不转换
+        if s.isdigit() and len(s) <= 6:
             val = int(s)
         else:
             return None
@@ -396,7 +401,49 @@ def _cf_layer_value(val):
     return code if code in EPRU_COPPER_LAYERS else None
 
 
-def _cf_field(sources, keys, kind="text"):
+def _cf_prepare(sources):
+    """多来源 dict 扁平化为 [(小写键, 原值)]（v0.72 性能：
+    每组件 9 个字段各扫一遍来源并逐键 lower，万级组件
+    是解析热点；预扁平化后每字段只做集合查表）。"""
+    prepared = []
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key, raw in src.items():
+            if isinstance(key, str):
+                prepared.append((key.lower(), raw))
+    return prepared
+
+
+def _cf_normalize(raw, kind):
+    """单值归一化：返回 (值, 畸形bool)；空/null 调用方先滤。"""
+    if kind == "text":
+        if isinstance(raw, bool) or isinstance(raw, (dict, list)):
+            return None, True
+        # v0.72：超大整数 str() 触发 4300 位转换上限崩溃；
+        # 数值型文本与 _cf_safe_num 同上限
+        if isinstance(raw, str):
+            val = raw.strip()
+        elif isinstance(raw, int) and abs(raw) < 10 ** 15:
+            val = str(raw)
+        elif isinstance(raw, float) and math.isfinite(raw) \
+                and abs(raw) < 10 ** 15 and raw == int(raw):
+            val = str(int(raw))
+        else:
+            val = None
+        return (val, False) if val else (None, True)
+    if kind == "layer":
+        val = _cf_layer_value(raw)
+        return (val, False) if val is not None else (None, True)
+    val = _cf_safe_num(raw)
+    if val is None:
+        return None, True
+    if kind == "angle":
+        val = round(val % 360.0, 6) + 0.0
+    return val, False
+
+
+def _cf_field(sources, keys, kind="text", prepared=None):
     """从多来源按候选键（大小写不敏感）收集字段值。
 
     返回 (值|None, 状态)：状态 None=无冲突、"conflicting"=
@@ -405,48 +452,71 @@ def _cf_field(sources, keys, kind="text"):
     未声明，不冒充值也不算畸形。"""
     wanted = {k.lower() for k in keys}
     values, malformed = set(), False
-    for src in sources:
-        if not isinstance(src, dict):
+    items = prepared if prepared is not None \
+        else _cf_prepare(sources)
+    for key, raw in items:
+        if key not in wanted:
             continue
-        for key, raw in src.items():
-            if not isinstance(key, str) \
-                    or key.lower() not in wanted:
-                continue
-            if raw is None or (isinstance(raw, str)
-                               and not raw.strip()):
-                continue
-            if kind == "text":
-                if isinstance(raw, bool) \
-                        or isinstance(raw, (dict, list)):
-                    malformed = True
-                    continue
-                val = str(raw).strip() \
-                    if isinstance(raw, (str, int)) else None
-                if val is None and isinstance(raw, float) \
-                        and math.isfinite(raw) \
-                        and raw == int(raw):
-                    val = str(int(raw))
-                if not val:
-                    malformed = True
-                    continue
-            elif kind == "layer":
-                val = _cf_layer_value(raw)
-                if val is None:
-                    malformed = True
-                    continue
-            else:
-                val = _cf_safe_num(raw)
-                if val is None:
-                    malformed = True
-                    continue
-                if kind == "angle":
-                    val = round(val % 360.0, 6) + 0.0
+        if raw is None or (isinstance(raw, str)
+                           and not raw.strip()):
+            continue
+        val, bad = _cf_normalize(raw, kind)
+        if bad:
+            malformed = True
+        else:
             values.add(val)
     if malformed:
         return None, "malformed"
     if len(values) > 1:
         return None, "conflicting"
     return (values.pop() if values else None), None
+
+
+def _cf_collect(sources, key_map, field_names):
+    """多字段单趟收集（v0.72 性能）：key_map={小写键:
+    (字段, kind)}，来源只扫一遍。返回 {字段:(值,状态)}，
+    语义同逐字段 _cf_field。"""
+    values = {f: set() for f in field_names}
+    malformed = set()
+    for key, raw in _cf_prepare(sources):
+        target = key_map.get(key)
+        if target is None:
+            continue
+        if raw is None or (isinstance(raw, str)
+                           and not raw.strip()):
+            continue
+        field, kind = target
+        val, bad = _cf_normalize(raw, kind)
+        if bad:
+            malformed.add(field)
+        else:
+            values[field].add(val)
+    out = {}
+    for field in field_names:
+        if field in malformed:
+            out[field] = (None, "malformed")
+        elif len(values[field]) > 1:
+            out[field] = (None, "conflicting")
+        else:
+            out[field] = (values[field].pop()
+                          if values[field] else None, None)
+    return out
+
+
+def _cf_key_map(spec):
+    """spec=[(字段, 候选键, kind)] -> {小写键:(字段,kind)}。
+    候选键跨字段不重叠（组件/封装两套已核）。"""
+    return {key.lower(): (field, kind)
+            for field, keys, kind in spec for key in keys}
+
+
+_CF_COMPONENT_SPEC = (
+    [(f, keys, "text") for f, keys in _CF_TEXT_KEYS.items()]
+    + [(f, keys, "angle" if f == "angle" else "num")
+       for f, keys in _CF_NUM_KEYS.items()]
+    + [("layer_code", _CF_LAYER_KEYS, "layer")])
+_CF_COMPONENT_KEY_MAP = _cf_key_map(_CF_COMPONENT_SPEC)
+_CF_COMPONENT_FIELDS = [f for f, _k, _kind in _CF_COMPONENT_SPEC]
 
 
 def _component_fields(sources, doc_kind):
@@ -458,21 +528,17 @@ def _component_fields(sources, doc_kind):
     定版），但冲突/畸形判 unknown。重名/重号由
     _finalize_component_fields 跨组件收尾。"""
     fields, reasons = {}, []
-    for field, keys in _CF_TEXT_KEYS.items():
-        value, state = _cf_field(sources, keys, "text")
+    collected = _cf_collect(sources, _CF_COMPONENT_KEY_MAP,
+                            _CF_COMPONENT_FIELDS)
+    for field in _CF_COMPONENT_FIELDS:
+        value, state = collected[field]
         fields[field] = value
         if state:
-            reasons.append(f"{state}_{field}")
-    for field, keys in _CF_NUM_KEYS.items():
-        value, state = _cf_field(
-            sources, keys, "angle" if field == "angle" else "num")
-        fields[field] = value
-        if state:
-            reasons.append(f"{state}_{field}")
-    layer, state = _cf_field(sources, _CF_LAYER_KEYS, "layer")
-    fields["layer_code"] = layer
-    if state:
-        reasons.append(f"{state}_layer")
+            reason_field = "layer" if field == "layer_code" \
+                else field
+            reasons.append(f"{state}_{reason_field}")
+    layer = fields["layer_code"]
+    state = collected["layer_code"][1]
     if fields["designator"] is None \
             and not any(r.endswith("_designator") for r in reasons):
         reasons.append("missing_designator")
@@ -505,9 +571,20 @@ def _finalize_component_fields(components):
             by_designator.setdefault(
                 scope + (des.strip().upper(),), []).append(comp)
         cid = comp.get("id")
-        if isinstance(cid, (str, int)) \
-                and not isinstance(cid, bool):
-            by_id.setdefault(scope + (str(cid),), []).append(comp)
+        # v0.72：id 形态归一化后查重——1.0/1/"1"/" 1 "
+        # 是同一 id，浮点 id 曾漏查重判 extracted
+        cid_key = None
+        if isinstance(cid, bool):
+            cid_key = None
+        elif isinstance(cid, int) and abs(cid) < 10 ** 15:
+            cid_key = str(cid)
+        elif isinstance(cid, float) and math.isfinite(cid) \
+                and abs(cid) < 10 ** 15 and cid == int(cid):
+            cid_key = str(int(cid))
+        elif isinstance(cid, str) and cid.strip():
+            cid_key = cid.strip()
+        if cid_key is not None:
+            by_id.setdefault(scope + (cid_key,), []).append(comp)
     for group, reason in (
             *[(g, "duplicate_designator")
               for g in by_designator.values() if len(g) > 1],
@@ -1999,6 +2076,28 @@ def _join_symbol_pins(components, pins, symbol_pins):
 # （layout_unverified），不升级 geometry_complete。
 _FP_NAME_KEYS = ("name", "footprintname", "footprint_name",
                  "package", "packagename", "title")
+_FP_SPEC = (
+    [("name", _FP_NAME_KEYS, "text"),
+     ("symbol_ref", _CF_TEXT_KEYS["symbol_ref"], "text"),
+     ("symbol_name", _CF_TEXT_KEYS["symbol_name"], "text")]
+    + [(f, keys, "angle" if f == "angle" else "num")
+       for f, keys in _CF_NUM_KEYS.items()]
+    + [("layer_code", _CF_LAYER_KEYS, "layer")])
+_FP_KEY_MAP = _cf_key_map(_FP_SPEC)
+_FP_FIELDS = [f for f, _k, _kind in _FP_SPEC]
+
+
+def _pad_number_str(num):
+    """焊盘号归一化（v0.72）：字符串去空白、整数转字符串；
+    bool/浮点/超大整数（str() 触发 4300 位上限崩溃）/
+    空值一律 None 记 missing_pad_number。"""
+    if isinstance(num, bool):
+        return None
+    if isinstance(num, int):
+        return str(num) if abs(num) < 10 ** 15 else None
+    if isinstance(num, str) and num.strip():
+        return num.strip()
+    return None
 
 
 def _footprint_entry(fid, document, source, sources,
@@ -2006,10 +2105,14 @@ def _footprint_entry(fid, document, source, sources,
     reasons = []
     if isinstance(fid, bool) \
             or not isinstance(fid, (str, int)) \
-            or (isinstance(fid, str) and not fid.strip()):
+            or (isinstance(fid, str) and not fid.strip()) \
+            or (isinstance(fid, int) and abs(fid) >= 10 ** 15):
         fid = None
         reasons.append("missing_footprint_id")
-    name, state = _cf_field(sources, _FP_NAME_KEYS, "text")
+    elif isinstance(fid, str):
+        fid = fid.strip()  # v0.72：id 带空白曾 extracted 却 join 不上
+    collected = _cf_collect(sources, _FP_KEY_MAP, _FP_FIELDS)
+    name, state = collected["name"]
     if state:
         reasons.append(f"{state}_footprint_name")
     elif name is None:
@@ -2017,25 +2120,18 @@ def _footprint_entry(fid, document, source, sources,
     entry = {"id": fid, "name": name, "document": document,
              "source": source, "layout_unverified": True,
              "unknown_reasons": reasons}
-    for field, keys in (("symbol_ref", _CF_TEXT_KEYS["symbol_ref"]),
-                        ("symbol_name",
-                         _CF_TEXT_KEYS["symbol_name"])):
-        value, state = _cf_field(sources, keys, "text")
+    for field in _FP_FIELDS[1:]:
+        value, state = collected[field]
         entry[field] = value
         if state:
-            reasons.append(f"{state}_{field}")
-    for field, keys in _CF_NUM_KEYS.items():
-        value, state = _cf_field(
-            sources, keys, "angle" if field == "angle" else "num")
-        entry[field] = value
-        if state:
-            reasons.append(f"{state}_{field}")
-    layer, state = _cf_field(sources, _CF_LAYER_KEYS, "layer")
-    entry["layer_code"] = layer
-    entry["layer"] = _layer_name(layer)
-    if state:
-        reasons.append(f"{state}_layer")
+            reason_field = "layer" if field == "layer_code" \
+                else field
+            reasons.append(f"{state}_{reason_field}")
+    entry["layer"] = _layer_name(entry["layer_code"])
     if pad_numbers is not None:
+        # v0.72："1" 与 " 1 " 是同一焊盘号，曾不判重复
+        # 判 extracted；归一化去空白、查重大小写不敏感
+        pad_numbers = [_pad_number_str(n) for n in pad_numbers]
         entry["pad_count"] = len(pad_numbers)
         entry["pad_numbers"] = pad_numbers
         if require_pads and not pad_numbers:
@@ -2043,7 +2139,7 @@ def _footprint_entry(fid, document, source, sources,
         seen = {}
         for num in pad_numbers:
             if num is not None:
-                seen.setdefault(str(num), []).append(num)
+                seen.setdefault(num.upper(), []).append(num)
         if any(len(g) > 1 for g in seen.values()):
             reasons.append("duplicate_pad_number")
         if any(num is None for num in pad_numbers):
@@ -2072,10 +2168,7 @@ def _extract_footprints(docs):
                         continue
                     f = r["fields"]
                     num = f[5] if len(f) > 5 else None
-                    pad_numbers.append(
-                        str(num) if isinstance(num, (str, int))
-                        and not isinstance(num, bool)
-                        and str(num).strip() else None)
+                    pad_numbers.append(_pad_number_str(num))
                 entries.append(_footprint_entry(
                     doc["path"], doc["path"], "epru-doc",
                     [{"title": doc.get("title")}],
@@ -2116,10 +2209,7 @@ def _extract_footprints(docs):
                                 num = inner[key]
                                 break
                         pad_numbers.append(
-                            str(num) if isinstance(
-                                num, (str, int))
-                            and not isinstance(num, bool)
-                            and str(num).strip() else None)
+                            _pad_number_str(num))
                 for parent in meta_ids | {str(segment.get("uuid"))}:
                     sources.extend(attrs_multi.get(parent, []))
                 entries.append(_footprint_entry(
@@ -2141,7 +2231,12 @@ def _extract_footprints(docs):
         for entry in entries:
             val = entry.get(key)
             if val is not None:
-                groups.setdefault(str(val), []).append(entry)
+                # v0.72：封装名大小写变体（SOT-23/sot-23）
+                # 是同一封装名，曾双双 extracted
+                norm = str(val).strip()
+                if key == "name":
+                    norm = norm.upper()
+                groups.setdefault(norm, []).append(entry)
         for group in groups.values():
             if len(group) < 2:
                 continue

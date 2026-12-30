@@ -115,9 +115,25 @@ def _points(raw):
 
 def _area(pts):
     total = 0.0
-    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+    n = len(pts)
+    for i in range(n):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % n]
         total += x1 * y2 - x2 * y1
     return abs(total) / 2.0
+
+
+def _edges(pts):
+    n = len(pts)
+    return tuple((pts[i], pts[(i + 1) % n]) for i in range(n))
+
+
+def _bbox(pts):
+    if not pts:
+        return None
+    xs = [q[0] for q in pts]
+    ys = [q[1] for q in pts]
+    return (min(xs), min(ys), max(xs), max(ys))
 
 
 def _normalize_pour(entry):
@@ -164,9 +180,19 @@ def _normalize_pour(entry):
                         + "、".join(str(r) for r in
                                     entry.get("unknown_reasons")
                                     or ["字段未定版"]))
+    # v0.72 性能：边表/bbox/几何签名/净面积一次预计算，
+    # 万级锚点×多边形不再每测重建边表（pts[1:]+pts[:1]）
     return {"id": entry.get("id"), "record_type": rtype,
             "net": net, "layer_code": layer, "points": pts,
             "holes": holes,
+            "edges": _edges(pts), "bbox": _bbox(pts),
+            "hole_edges": [_edges(h) for h in holes],
+            "hole_bboxes": [_bbox(h) for h in holes],
+            "geom_sig": (tuple(pts),
+                         tuple(tuple(h) for h in holes)),
+            "net_area": max(0.0, _area(pts)
+                            - sum(_area(h) for h in holes))
+            if pts else 0.0,
             "geometry_complete": entry.get("geometry_complete")
             is True}, problems
 
@@ -179,12 +205,25 @@ def _on_segment(px, py, x1, y1, x2, y2):
         and min(y1, y2) - EPS <= py <= max(y1, y2) + EPS
 
 
-def _point_in_polygon(px, py, pts):
-    """射线法，边界算内。"""
+def _point_in_polygon(px, py, pts, edges=None, bbox=None):
+    """射线法，边界算内。v0.72：bbox 预筛 + 内联边界
+    判定（原每边一次 _on_segment 函数调用且重建边表，
+    万级锚点×百顶点多边形超时）。"""
+    if bbox is not None and (px < bbox[0] - EPS
+                             or px > bbox[2] + EPS
+                             or py < bbox[1] - EPS
+                             or py > bbox[3] + EPS):
+        return False
+    if edges is None:
+        edges = _edges(pts)
     inside = False
-    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
-        if _on_segment(px, py, x1, y1, x2, y2):
-            return True
+    for (x1, y1), (x2, y2) in edges:
+        if min(x1, x2) - EPS <= px <= max(x1, x2) + EPS \
+                and min(y1, y2) - EPS <= py <= max(y1, y2) + EPS:
+            cross = (px - x1) * (y2 - y1) \
+                - (py - y1) * (x2 - x1)
+            if abs(cross) <= 1e-9:
+                return True
         if (y1 > py) != (y2 > py):
             x_cross = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
             if px < x_cross:
@@ -192,17 +231,141 @@ def _point_in_polygon(px, py, pts):
     return inside
 
 
-def _point_in_pour(px, py, pour):
-    if not _point_in_polygon(px, py, pour["points"]):
-        return False
-    return not any(_point_in_polygon(px, py, hole)
-                   and not any(_on_segment(px, py, x1, y1, x2, y2)
-                               for (x1, y1), (x2, y2)
-                               in zip(hole, hole[1:] + hole[:1]))
-                   for hole in pour["holes"])
+def _spans_at(edges, cy):
+    xs_cross = []
+    for (x1, y1), (x2, y2) in edges:
+        if (y1 > cy) != (y2 > cy):
+            xs_cross.append(x1 + (cy - y1) * (x2 - x1) / (y2 - y1))
+    xs_cross.sort()
+    return [(xs_cross[i], xs_cross[i + 1])
+            for i in range(0, len(xs_cross) - 1, 2)]
+
+
+def _subtract_spans(spans, cuts):
+    for c0, c1 in cuts:
+        out = []
+        for s0, s1 in spans:
+            if c1 < s0 or c0 > s1:
+                out.append((s0, s1))
+                continue
+            if c0 > s0:
+                out.append((s0, c0))
+            if c1 < s1:
+                out.append((c1, s1))
+        spans = out
+    return spans
+
+
+def _pour_spans_at(entry, cy):
+    spans = _spans_at(entry.get("edges")
+                      or _edges(entry["points"]), cy)
+    for hole_edges in entry.get("hole_edges") or []:
+        spans = _subtract_spans(spans, _spans_at(hole_edges, cy))
+    return spans
+
+
+def _build_point_grid(pour):
+    """多边形点定位粗网格（v0.72）：格中心扫描线分类，
+    边穿过的格标 boundary 走精确判定；万级锚点落入
+    同一多边形时点查询 O(1)，不再逐锚点扫全部边。"""
+    bbox = pour.get("bbox")
+    if bbox is None:
+        return None
+    x0, y0, x1, y1 = bbox
+    width, height = x1 - x0, y1 - y0
+    if width <= EPS or height <= EPS:
+        return None
+    nx = 64
+    ny = max(1, min(64, round(64 * height / width))) \
+        if width >= height else 64
+    if height > width:
+        nx = max(1, min(64, round(64 * width / height)))
+    cell_w, cell_h = width / nx, height / ny
+    state = bytearray(nx * ny)
+    for iy in range(ny):
+        cy = y0 + (iy + 0.5) * cell_h
+        for s0, s1 in _pour_spans_at(pour, cy):
+            ix0 = max(0, math.ceil((s0 - x0) / cell_w - 0.5))
+            ix1 = min(nx - 1, math.floor((s1 - x0) / cell_w - 0.5))
+            for ix in range(ix0, ix1 + 1):
+                state[iy * nx + ix] = 1
+    all_edges = list(pour.get("edges") or _edges(pour["points"]))
+    for hole_edges in pour.get("hole_edges") or []:
+        all_edges.extend(hole_edges)
+    step = min(cell_w, cell_h) / 2.0
+    for (ax, ay), (bx, by) in all_edges:
+        length = math.hypot(bx - ax, by - ay)
+        steps = max(1, int(length / step) + 1) if step > 0 else 1
+        for k in range(steps + 1):
+            px = ax + (bx - ax) * k / steps
+            py = ay + (by - ay) * k / steps
+            cx = min(nx - 1, max(0, int((px - x0) / cell_w)))
+            cyi = min(ny - 1, max(0, int((py - y0) / cell_h)))
+            for jy in range(max(0, cyi - 1), min(ny, cyi + 2)):
+                for jx in range(max(0, cx - 1), min(nx, cx + 2)):
+                    state[jy * nx + jx] = 2
+    return (x0, y0, cell_w, cell_h, nx, ny, state)
+
+
+def _point_in_pour(px, py, pour, cache=None):
+    # v0.72：同几何签名铺铜共享点判定缓存（100 块同形
+    # 铺铜×1 万焊盘曾逐块重测）；缓存有界防内存膨胀
+    key = None
+    if cache is not None:
+        # 签名先映射为小整数 id（check_pour 预分配）：
+        # 直接拿百点元组作缓存键，每次查表都要哈希全表
+        key = (pour.get("_sig_id", id(pour)), px, py)
+        if key in cache:
+            return cache[key]
+    grid = pour.get("_point_grid")
+    if grid is None and len(pour["points"]) >= 48:
+        pour["_grid_queries"] = pour.get("_grid_queries", 0) + 1
+        if pour["_grid_queries"] > 32:
+            grid = _build_point_grid(pour)
+            pour["_point_grid"] = grid
+    if grid is not None:
+        gx0, gy0, cell_w, cell_h, nx, ny, state = grid
+        bbox = pour["bbox"]
+        if px < bbox[0] - EPS or px > bbox[2] + EPS \
+                or py < bbox[1] - EPS or py > bbox[3] + EPS:
+            result = False
+        else:
+            ix = min(nx - 1, max(0, int((px - gx0) / cell_w)))
+            iy = min(ny - 1, max(0, int((py - gy0) / cell_h)))
+            cell_state = state[iy * nx + ix]
+            if cell_state == 1:
+                result = True
+            elif cell_state == 0:
+                result = False
+            else:
+                result = None  # boundary：走下方精确判定
+        if result is not None:
+            if cache is not None and len(cache) < 65536:
+                cache[key] = result
+            return result
+    result = _point_in_polygon(
+        px, py, pour["points"], pour.get("edges"),
+        pour.get("bbox")) and not any(
+            _point_in_polygon(px, py, hole, hole_edges, hole_bbox)
+            and not any(_on_segment(px, py, x1, y1, x2, y2)
+                        for (x1, y1), (x2, y2) in hole_edges)
+            for hole, hole_edges, hole_bbox in zip(
+                pour["holes"], pour.get("hole_edges")
+                or [_edges(h) for h in pour["holes"]],
+                pour.get("hole_bboxes")
+                or [_bbox(h) for h in pour["holes"]]))
+    if cache is not None and len(cache) < 65536:
+        cache[key] = result
+    return result
 
 
 def _segments_intersect(a, b, c, d):
+    # v0.72：边 bbox 预筛，多数不相交边对快速排除
+    if max(a[0], b[0]) < min(c[0], d[0]) - EPS \
+            or max(c[0], d[0]) < min(a[0], b[0]) - EPS \
+            or max(a[1], b[1]) < min(c[1], d[1]) - EPS \
+            or max(c[1], d[1]) < min(a[1], b[1]) - EPS:
+        return False
     def orient(p, q, r):
         val = (q[0] - p[0]) * (r[1] - p[1]) \
             - (q[1] - p[1]) * (r[0] - p[0])
@@ -219,24 +382,50 @@ def _segments_intersect(a, b, c, d):
         or (o4 == 0 and _on_segment(b[0], b[1], *c, *d))
 
 
-def _polygons_touch(p1, p2):
+def _polygons_touch(p1, p2, a=None, b=None):
+    """两多边形相交/包含/搭接。a/b 为归一化铺铜 dict
+    时用预计算 bbox/边表/几何签名（v0.72）。"""
+    if a is not None and b is not None:
+        if a.get("_sig_id") is not None \
+                and a["_sig_id"] == b.get("_sig_id"):
+            return True
+        ba, bb = a.get("bbox"), b.get("bbox")
+        if ba is not None and bb is not None and (
+                ba[2] < bb[0] - EPS or bb[2] < ba[0] - EPS
+                or ba[3] < bb[1] - EPS or bb[3] < ba[1] - EPS):
+            return False
+        if any(_point_in_polygon(x, y, p2, b.get("edges"), bb)
+               for x, y in p1) \
+                or any(_point_in_polygon(x, y, p1,
+                                         a.get("edges"), ba)
+                       for x, y in p2):
+            return True
+        return any(_segments_intersect(e1, e2, e3, e4)
+                   for e1, e2 in a.get("edges") or _edges(p1)
+                   for e3, e4 in b.get("edges") or _edges(p2))
     if any(_point_in_polygon(x, y, p2) for x, y in p1) \
             or any(_point_in_polygon(x, y, p1) for x, y in p2):
         return True
-    edges2 = list(zip(p2, p2[1:] + p2[:1]))
-    return any(_segments_intersect(a, b, c, d)
-               for a, b in zip(p1, p1[1:] + p1[:1])
-               for c, d in edges2)
+    return any(_segments_intersect(e1, e2, e3, e4)
+               for e1, e2 in _edges(p1)
+               for e3, e4 in _edges(p2))
 
 
-def _trace_touches_pour(trace_pts, pour):
-    if any(_point_in_pour(x, y, pour) for x, y in trace_pts):
+def _trace_touches_pour(trace_pts, pour, cache=None):
+    if any(_point_in_pour(x, y, pour, cache)
+           for x, y in trace_pts):
         return True
-    edges = list(zip(pour["points"],
-                     pour["points"][1:] + pour["points"][:1]))
+    bbox = pour.get("bbox")
+    if bbox is not None:
+        tb = _bbox(trace_pts)
+        if tb[2] < bbox[0] - EPS or bbox[2] < tb[0] - EPS \
+                or tb[3] < bbox[1] - EPS \
+                or bbox[3] < tb[1] - EPS:
+            return False
     return any(_segments_intersect(a, b, c, d)
                for a, b in zip(trace_pts, trace_pts[1:])
-               for c, d in edges)
+               for c, d in pour.get("edges")
+               or _edges(pour["points"]))
 
 
 def _anchor_layer_state(entry, kind):
@@ -329,13 +518,22 @@ def _raster_anchor_state(pour, regions, anchor_pts):
     nx = max(1, math.ceil(width / cell))
     ny = max(1, math.ceil(height / cell))
     copper_grid = bytearray(nx * ny)
+    # v0.72 扫描线填充：原逐格 _point_in_pour 是
+    # 格子数(≤240²)×顶点数，大多边形/多挖空超时；
+    # 改每行求边交点区间再填格，栅格近似口径不变
     for iy in range(ny):
         cy = y0 + (iy + 0.5) * cell
-        for ix in range(nx):
-            cx = x0 + (ix + 0.5) * cell
-            if _point_in_pour(cx, cy, pour) and not any(
-                    _point_in_pour(cx, cy, region)
-                    for region in regions):
+        spans = _pour_spans_at(pour, cy)
+        for region in regions:
+            spans = _subtract_spans(
+                spans, _pour_spans_at(region, cy))
+            if not spans:
+                break
+        for s0, s1 in spans:
+            ix0 = max(0, math.ceil((s0 - x0) / cell - 0.5))
+            ix1 = min(nx - 1,
+                      math.floor((s1 - x0) / cell - 0.5))
+            for ix in range(ix0, ix1 + 1):
                 copper_grid[iy * nx + ix] = 1
 
     def anchor_cell(px, py):
@@ -430,6 +628,29 @@ def _raster_anchor_state(pour, regions, anchor_pts):
     return "connected", neck, cell
 
 
+def _group_pours(entries, with_layer=False):
+    """同网（可选同层）同几何签名铺铜分组（v0.72）。
+
+    锚点/搭接判定只测每组代表块、结果展开到组内，
+    千块同形铺铜×万锚点不再逐块重复判定。组 dict：
+    {rep, indices, layers, by_layer{层:[下标]}}。"""
+    groups, by_key = [], {}
+    for i, entry in enumerate(entries):
+        key = (entry["net"], entry.get("_sig_id", i),
+               entry["layer_code"] if with_layer else None)
+        group = by_key.get(key)
+        if group is None:
+            group = {"rep": i, "indices": [], "layers": set(),
+                     "by_layer": {}}
+            by_key[key] = group
+            groups.append(group)
+        group["indices"].append(i)
+        group["layers"].add(entry["layer_code"])
+        group["by_layer"].setdefault(
+            entry["layer_code"], []).append(i)
+    return groups
+
+
 def _check_ground_return(pours, copper, pads, vias, traces):
     """ERC-POUR-003：仅显式完整几何调用（见模块 docstring）。"""
     ground = [p for p in copper if _is_ground_net(p["net"])]
@@ -437,9 +658,15 @@ def _check_ground_return(pours, copper, pads, vias, traces):
     valid_traces = _valid_traces(traces)
     signal_traces = [t for t in valid_traces
                      if not _is_ground_net(t["net"])]
-    area_sum = sum(max(0.0, _area(p["points"])
-                       - sum(_area(h) for h in p["holes"]))
-                   for p in ground)
+    area_sum = sum(p.get("net_area", 0.0) for p in ground)
+    # v0.72：地铺铜按网+几何分组，锚点/过孔只测同网
+    # 代表块（原逐锚点扫全部地铺铜，千块同形超时）
+    net_groups = _group_pours(ground)
+    groups_by_net = {}
+    for group in net_groups:
+        groups_by_net.setdefault(
+            ground[group["rep"]]["net"], []).append(group)
+    point_cache = {}
     # 缝合过孔：地过孔同时落在同名地网 >=2 层的地铺铜内
     # 且过孔层跨度覆盖这些层；跨度未知不计数、单独记。
     stitching, stitching_uncertain = 0, 0
@@ -452,17 +679,23 @@ def _check_ground_return(pours, copper, pads, vias, traces):
         if x is None or y is None:
             continue
         net = entry["net"].strip()
-        hit = [i for i, p in enumerate(ground)
-               if p["net"] == net and _point_in_pour(x, y, p)]
-        if len({ground[i]["layer_code"] for i in hit}) < 2:
+        hit_groups = [g for g in groups_by_net.get(net, [])
+                      if _point_in_pour(x, y, ground[g["rep"]],
+                                        point_cache)]
+        hit_layers = set()
+        for g in hit_groups:
+            hit_layers |= g["layers"]
+        if len(hit_layers) < 2:
             continue
         layers, unknown_layer = _anchor_layer_state(entry, "via")
         if unknown_layer:
             stitching_uncertain += 1
-        elif layers == "all" or {ground[i]["layer_code"]
-                                 for i in hit} <= layers:
+        elif layers == "all" or hit_layers <= layers:
             stitching += 1
-            stitching_links += [(hit[0], i) for i in hit[1:]]
+            reps = [g["by_layer"][layer][0]
+                    for g in hit_groups
+                    for layer in sorted(g["layers"])]
+            stitching_links += [(reps[0], i) for i in reps[1:]]
     measured = {
         "ground_pour_count": len(ground),
         "ground_nets": sorted({p["net"] for p in ground}),
@@ -511,10 +744,15 @@ def _check_ground_return(pours, copper, pads, vias, traces):
             "显式完整几何下无铜皮与信号走线，无地回流"
             "可判；" + stitching_note,
             reason="GROUND_NOT_APPLICABLE", measured=measured)
-    # 地锚点（同名地网焊盘/过孔落入地铺铜且层兼容）
+    # 地锚点（同名地网焊盘/过孔落入地铺铜且层兼容）；
+    # v0.72 按组判定、坐标去重（同坐标万锚点不重复存）
     definite = [[] for _ in ground]   # 每块的锚点坐标
     uncertain_anchor = [False] * len(ground)
     malformed_ground_anchors = 0
+    definite_by_group_layer = {
+        id(g): {layer: set() for layer in g["layers"]}
+        for g in net_groups}
+    uncertain_groups = set()
     for kind, entries in (("pad", pads), ("via", vias)):
         for entry in entries if isinstance(entries, list) else []:
             if not isinstance(entry, dict) \
@@ -526,27 +764,48 @@ def _check_ground_return(pours, copper, pads, vias, traces):
                 continue
             net = entry["net"].strip()
             layers, unknown_layer = _anchor_layer_state(entry, kind)
-            for i, pour in enumerate(ground):
-                if pour["net"] != net \
-                        or not _point_in_pour(x, y, pour):
+            for group in groups_by_net.get(net, []):
+                if not _point_in_pour(x, y, ground[group["rep"]],
+                                      point_cache):
                     continue
                 if unknown_layer:
-                    uncertain_anchor[i] = True
-                elif layers == "all" \
-                        or pour["layer_code"] in layers:
-                    definite[i].append((x, y))
+                    uncertain_groups.add(id(group))
+                else:
+                    hit_layers = group["layers"] \
+                        if layers == "all" \
+                        else layers & group["layers"]
+                    for layer in hit_layers:
+                        definite_by_group_layer[id(group)][layer] \
+                            .add((x, y))
+    for group in net_groups:
+        for layer, coords in \
+                definite_by_group_layer[id(group)].items():
+            for i in group["by_layer"].get(layer, []):
+                definite[i] = sorted(coords)
+        if id(group) in uncertain_groups:
+            for i in group["indices"]:
+                uncertain_anchor[i] = True
     trace_touched = [False] * len(ground)
     trace_links = []
+    layer_groups = _group_pours(ground, with_layer=True)
+    trace_groups = {}
+    for group in layer_groups:
+        rep = ground[group["rep"]]
+        trace_groups.setdefault(
+            (rep["net"], rep["layer_code"]), []).append(group)
     for trace in valid_traces:
         if not _is_ground_net(trace["net"]) \
                 or trace["layer_code"] is None:
             continue
-        hit = [i for i, p in enumerate(ground)
-               if p["net"] == trace["net"]
-               and p["layer_code"] == trace["layer_code"]
-               and _trace_touches_pour(trace["points"], p)]
-        for i in hit:
-            trace_touched[i] = True
+        hit = []
+        for group in trace_groups.get(
+                (trace["net"], trace["layer_code"]), []):
+            if _trace_touches_pour(trace["points"],
+                                   ground[group["rep"]],
+                                   point_cache):
+                hit.append(group["rep"])
+                for i in group["indices"]:
+                    trace_touched[i] = True
         trace_links += [(hit[0], i) for i in hit[1:]]
     parent = list(range(len(ground)))
 
@@ -559,13 +818,18 @@ def _check_ground_return(pours, copper, pads, vias, traces):
     def union(i, j):
         parent[find(i)] = find(j)
 
-    for i, a in enumerate(ground):
-        for j in range(i + 1, len(ground)):
-            b = ground[j]
+    for group in layer_groups:
+        for i in group["indices"][1:]:
+            union(group["rep"], i)
+    for gi, ga in enumerate(layer_groups):
+        a = ground[ga["rep"]]
+        for gb in layer_groups[gi + 1:]:
+            b = ground[gb["rep"]]
             if a["net"] == b["net"] \
                     and a["layer_code"] == b["layer_code"] \
-                    and _polygons_touch(a["points"], b["points"]):
-                union(i, j)
+                    and _polygons_touch(a["points"], b["points"],
+                                        a, b):
+                union(ga["rep"], gb["rep"])
     for i, j in stitching_links + trace_links:
         union(i, j)
     issues, uncertain_reasons = [], []
@@ -595,17 +859,36 @@ def _check_ground_return(pours, copper, pads, vias, traces):
                 uncertain_reasons.append(
                     f"地网 {net} 无地锚点且无信号走线数据，"
                     "回流落点待确认")
+    region_groups = _group_pours(regions, with_layer=True)
+    overlap_cache = {}
+    raster_cache = {}
     for i, pour in enumerate(ground):
-        overlapping = [r for r in regions
-                       if r["layer_code"] == pour["layer_code"]
-                       and _polygons_touch(r["points"],
-                                           pour["points"])]
-        measured["overlapping_region_count"] += len(overlapping)
+        overlap_key = (pour["layer_code"],
+                       pour.get("_sig_id", i))
+        if overlap_key not in overlap_cache:
+            reps, count = [], 0
+            for group in region_groups:
+                region = regions[group["rep"]]
+                if region["layer_code"] == pour["layer_code"] \
+                        and _polygons_touch(
+                            region["points"], pour["points"],
+                            region, pour):
+                    reps.append(region)
+                    count += len(group["indices"])
+            overlap_cache[overlap_key] = (reps, count)
+        overlapping, overlap_count = overlap_cache[overlap_key]
+        measured["overlapping_region_count"] += overlap_count
         if len(definite[i]) < 2 \
                 or not (pour["holes"] or overlapping):
             continue
-        state, neck, cell = _raster_anchor_state(
-            pour, overlapping, definite[i])
+        raster_key = (pour.get("_sig_id", i),
+                      tuple(r.get("_sig_id", id(r))
+                            for r in overlapping),
+                      tuple(definite[i]))
+        if raster_key not in raster_cache:
+            raster_cache[raster_key] = _raster_anchor_state(
+                pour, overlapping, definite[i])
+        state, neck, cell = raster_cache[raster_key]
         if cell is not None:
             raster_cells.append(round(cell, 4))
         label = pour["id"] if pour["id"] is not None else f"#{i + 1}"
@@ -739,6 +1022,10 @@ def check_pour(ir):
         if pour is not None:
             pours.append(pour)
         problems.extend(probs)
+    _sig_ids = {}
+    for pour in pours:
+        pour["_sig_id"] = _sig_ids.setdefault(
+            pour["geom_sig"], len(_sig_ids))
     copper = [p for p in pours if p["record_type"] in ("POUR", "FILL")]
     complete = declared_complete or (
         bool(pours) and all(p["geometry_complete"] for p in pours))
@@ -811,14 +1098,30 @@ def check_pour(ir):
     def union(i, j):
         parent[find(i)] = find(j)
 
-    for i, a in enumerate(copper):
-        for j in range(i + 1, len(copper)):
-            b = copper[j]
+    # v0.72：同网同层同几何分组，搭接/锚点/走线只测
+    # 代表块（千块同形铺铜×万锚点曾逐块重复判定超时）
+    layer_groups = _group_pours(copper, with_layer=True)
+    for group in layer_groups:
+        for i in group["indices"][1:]:
+            union(group["rep"], i)
+    for gi, ga in enumerate(layer_groups):
+        a = copper[ga["rep"]]
+        for gb in layer_groups[gi + 1:]:
+            b = copper[gb["rep"]]
             if a["net"] == b["net"] \
                     and a["layer_code"] == b["layer_code"] \
-                    and _polygons_touch(a["points"], b["points"]):
-                union(i, j)
+                    and _polygons_touch(a["points"], b["points"],
+                                        a, b):
+                union(ga["rep"], gb["rep"])
     anchored, uncertain = set(), set()
+    net_groups = _group_pours(copper)
+    groups_by_net = {}
+    for group in net_groups:
+        groups_by_net.setdefault(
+            copper[group["rep"]]["net"], []).append(group)
+    anchored_layers = {id(g): set() for g in net_groups}
+    uncertain_groups = set()
+    point_cache = {}
     for kind, entries in (("pad", pads), ("via", vias)):
         for entry in entries:
             if not isinstance(entry, dict):
@@ -829,15 +1132,30 @@ def check_pour(ir):
                 continue
             net = net.strip()
             layers, unknown_layer = _anchor_layer_state(entry, kind)
-            for i, pour in enumerate(copper):
-                if pour["net"] != net \
-                        or not _point_in_pour(x, y, pour):
+            for group in groups_by_net.get(net, []):
+                if anchored_layers[id(group)] >= group["layers"]:
+                    continue  # 该组各层已锚定，不再重复测
+                if not _point_in_pour(x, y,
+                                      copper[group["rep"]],
+                                      point_cache):
                     continue
                 if unknown_layer:
-                    uncertain.add(i)
-                elif layers == "all" \
-                        or pour["layer_code"] in layers:
-                    anchored.add(i)
+                    uncertain_groups.add(id(group))
+                elif layers == "all":
+                    anchored_layers[id(group)] |= group["layers"]
+                else:
+                    anchored_layers[id(group)] |= \
+                        layers & group["layers"]
+    for group in net_groups:
+        for layer in anchored_layers[id(group)]:
+            anchored.update(group["by_layer"].get(layer, []))
+        if id(group) in uncertain_groups:
+            uncertain.update(group["indices"])
+    trace_groups = {}
+    for group in layer_groups:
+        rep = copper[group["rep"]]
+        trace_groups.setdefault(
+            (rep["net"], rep["layer_code"]), []).append(group)
     for trace in traces:
         if not isinstance(trace, dict):
             continue
@@ -850,10 +1168,9 @@ def check_pour(ir):
                 or pts is None or len(pts) < 2:
             continue
         net = net.strip()
-        hit = [i for i, pour in enumerate(copper)
-               if pour["net"] == net
-               and pour["layer_code"] == layer
-               and _trace_touches_pour(pts, pour)]
+        hit = [g["rep"] for g in trace_groups.get((net, layer), [])
+               if _trace_touches_pour(pts, copper[g["rep"]],
+                                      point_cache)]
         for i in hit[1:]:
             union(hit[0], i)
     anchored_roots = {find(i) for i in anchored}

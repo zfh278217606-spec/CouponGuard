@@ -84,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.71.0"
+__version__ = "0.72.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -927,7 +927,11 @@ def main(argv=None):
                   f"（可选 {', '.join(_coupons.coupon_ids())}，"
                   "--coupons 看目录）", file=sys.stderr)
             return 2
-    extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
+    # v0.72：重复检查组去重（erc,erc 曾整组 findings
+    # 重复两遍、费用清单重复计数），保序
+    extra_checks = list(dict.fromkeys(
+        c.strip().lower() for c in args.checks.split(",")
+        if c.strip()))
     invalid = [c for c in extra_checks
                if c not in ("erc", "power", "dfm", "trace", "panel",
                             "silkscreen", "advanced", "mech", "pour")]

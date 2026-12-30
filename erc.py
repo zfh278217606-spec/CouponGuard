@@ -1618,18 +1618,24 @@ def _diff_pairs_found(ir):
                 _stem, pol = _name_polarity(m)
             (pos if pol is True else neg if pol is False
              else unknown_pol).append(m)
-        # 同词干优先配（防 A_P 配 B_N）
-        remaining_neg = list(neg)
+        # 同词干优先配（防 A_P 配 B_N）；v0.72 词干索引，
+        # 大组不再正×负两两扫描（二次方）
+        neg_by_stem = {}
+        for n_net in neg:
+            neg_by_stem.setdefault(
+                _name_polarity(n_net)[0], []).append(n_net)
+        paired_pos, paired_neg = set(), set()
         made = []
-        for p_net in list(pos):
+        for p_net in pos:
             stem_p, _ = _name_polarity(p_net)
-            cand = [n for n in remaining_neg
-                    if _name_polarity(n)[0] == stem_p] \
-                if stem_p else []
+            cand = [n for n in neg_by_stem.get(stem_p, [])
+                    if n not in paired_neg] if stem_p else []
             if len(cand) == 1:
                 made.append((p_net, cand[0]))
-                remaining_neg.remove(cand[0])
-                pos.remove(p_net)
+                paired_pos.add(p_net)
+                paired_neg.add(cand[0])
+        pos = [p for p in pos if p not in paired_pos]
+        remaining_neg = [n for n in neg if n not in paired_neg]
         if len(pos) == len(remaining_neg) and not unknown_pol:
             # 极性齐全且数量相等：剩余按序配（显式组内成员
             # 本就是一对，117 组各 2 成员走这里）
@@ -1708,32 +1714,70 @@ def _diff_pairs_found(ir):
                              "配对无法确认"))
         if mem:
             pair_up(cname, mem, True, tol_by_class.get(cname))
-    # ④ 命名兜底
+    # ④ 命名兜底（v0.72：负端词干索引 + 类成员索引，
+    # 2 万网络曾逐名全表扫描二次方 3.5s）
+    neg_by_stem = {}
+    for n in names:
+        stem_n, pol_n = _name_polarity(n)
+        if pol_n is False:
+            neg_by_stem.setdefault(stem_n, []).append(n)
+    classes_of = {}
+    for cn, mem, _l in classes or []:
+        mem_set = set(mem)
+        for m in mem_set:
+            classes_of.setdefault(m, []).append(
+                (tol_by_class.get(cn), mem_set))
     for name in names:
         if name in used:
             continue
         stem, pol = _name_polarity(name)
         if pol is not True:
             continue
-        partner = next((n for n in names
-                        if n not in used and n != name
-                        and _name_polarity(n) == (stem, False)), None)
+        partner = next((n for n in neg_by_stem.get(stem, [])
+                        if n not in used and n != name), None)
         if partner:
-            tol = next((tol_by_class.get(cn)
-                        for cn, mem, _l in classes or []
-                        if name in mem and partner in mem), None)
+            tol = next((t for t, mem_set
+                        in classes_of.get(name, [])
+                        if partner in mem_set), None)
             pairs.append((name, partner, False, tol, "命名配对"))
             used.update({name, partner})
     return pairs, problems
 
 
-def _net_length_mm(ir, net_name, net_by_name):
+def _trace_lengths_by_net(ir):
+    """全部走线按网聚合长度（v0.72：差分逐对扫全表
+    走线是二次方；一次聚合后查表）。语义同逐网扫描：
+    至少一段可算才有值。"""
+    totals, found = {}, set()
+    traces = ir.get("traces") if isinstance(ir, dict) else None
+    if isinstance(traces, list):
+        for tr in traces:
+            if not isinstance(tr, dict):
+                continue
+            pts = tr.get("points")
+            if not isinstance(pts, list) or len(pts) < 2:
+                continue
+            net_name = str(tr.get("net"))
+            for a, b in zip(pts, pts[1:]):
+                try:
+                    totals[net_name] = totals.get(net_name, 0.0) \
+                        + math.hypot(float(b[0]) - float(a[0]),
+                                     float(b[1]) - float(a[1]))
+                    found.add(net_name)
+                except (TypeError, ValueError, IndexError):
+                    pass
+    return {n: totals[n] for n in found}
+
+
+def _net_length_mm(ir, net_name, net_by_name, trace_lengths=None):
     net = net_by_name.get(net_name, {})
     for key in ("length_mm", "trace_length_mm", "routed_length_mm"):
         v = net.get(key)
         if isinstance(v, (int, float)) and not isinstance(v, bool) \
                 and math.isfinite(v) and v > 0:
             return float(v)
+    if trace_lengths is not None:
+        return trace_lengths.get(net_name)
     traces = ir.get("traces") if isinstance(ir, dict) else None
     if isinstance(traces, list):
         total, found = 0.0, False
@@ -1755,12 +1799,29 @@ def _net_length_mm(ir, net_name, net_by_name):
     return None
 
 
-def _net_via_count(ir, net_name, net_by_name):
+def _via_counts_by_net(ir):
+    """过孔按网计数（v0.72 同上）；vias 缺失/空返回 None
+    保持「无数据」与「0 个」区分。"""
+    vias = ir.get("vias") if isinstance(ir, dict) else None
+    if not isinstance(vias, list) or not vias:
+        return None
+    counts = {}
+    for x in vias:
+        if isinstance(x, dict):
+            counts[str(x.get("net"))] = \
+                counts.get(str(x.get("net")), 0) + 1
+    return counts
+
+
+def _net_via_count(ir, net_name, net_by_name, via_counts=None):
     net = net_by_name.get(net_name, {})
     v = net.get("via_count", net.get("vias"))
     if isinstance(v, (int, float)) and not isinstance(v, bool) \
             and math.isfinite(v) and v >= 0:
         return int(v)
+    if via_counts is not None:
+        return via_counts.get(net_name, 0) \
+            if via_counts is not False else None
     vias = ir.get("vias") if isinstance(ir, dict) else None
     if isinstance(vias, list) and vias:
         return sum(1 for x in vias if isinstance(x, dict)
@@ -1806,10 +1867,16 @@ def check_diff_pairs(ir):
                          "命名（_P/_N、+/-）差分对"
                          "（类字段未提取时可能漏检）")]
     net_by_name = {str(n.get("name")): n for n in nets}
+    trace_lengths = _trace_lengths_by_net(ir)
+    via_counts = _via_counts_by_net(ir)
+    if via_counts is None:
+        via_counts = False  # 无过孔数据哨兵，区别于未预聚合
     for p_net, n_net, explicit, tol, cname in pairs:
         aspects, levels = [], []
-        len_p = _net_length_mm(ir, p_net, net_by_name)
-        len_n = _net_length_mm(ir, n_net, net_by_name)
+        len_p = _net_length_mm(ir, p_net, net_by_name,
+                               trace_lengths)
+        len_n = _net_length_mm(ir, n_net, net_by_name,
+                               trace_lengths)
         tol_v = tol if isinstance(tol, (int, float)) \
             and not isinstance(tol, bool) and math.isfinite(tol) \
             and tol >= 0 else None
@@ -1835,8 +1902,8 @@ def check_diff_pairs(ir):
             else:
                 aspects.append("无等长公差阈值，只报实测待核对")
                 levels.append("yellow" if skew > 0 else "green")
-        via_p = _net_via_count(ir, p_net, net_by_name)
-        via_n = _net_via_count(ir, n_net, net_by_name)
+        via_p = _net_via_count(ir, p_net, net_by_name, via_counts)
+        via_n = _net_via_count(ir, n_net, net_by_name, via_counts)
         if via_p is None or via_n is None:
             aspects.append("过孔数数据缺失，成对性待确认")
             levels.append("unknown")
