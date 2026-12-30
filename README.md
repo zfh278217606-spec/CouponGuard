@@ -467,12 +467,27 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.57 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.58 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.58（小红书队列 P0-6 差分对补强 + P1-8 I2C/晶振核覆盖）
+
+并入 `--checks erc`：ERC-DIFF-001 显式差分类/命名
+配对（_P/_N、+/-）识别，对内等长实测（显式类超公差
+红、命名推断只黄、无公差只报实测）、过孔不对称黄、
+参考平面不一致黄，长度/过孔/平面数据缺失灰；
+ERC-DIFF-002 CAN 终端 120Ω 存在性（位置静态无法
+确认黄、未检出黄不假红、提取不完整灰）。I2C 上拉
+多颗并联按等效阻值判定并提示、拉错电源轨黄，
+ERC-I2C-003 地址脚（SDO/ADDR/A0-A2）悬空黄
+（地址表待数据手册核对）。`--checks advanced` 新增
+ADV-002-CAP：晶振负载电容对存在性/对称性、就近
+接地（坐标缺失灰）、CL 反推估算标待核对。新增
+14 测试，全套 421 测试，MCP 0.58.0。
 
 ## v0.57（小红书队列 P0-1 ESP32 绑带 + P0-4 电源网等长类）
 

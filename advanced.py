@@ -343,6 +343,94 @@ def _check_crystal(ir, thresholds):
                    measured_mm)
 
 
+def _check_crystal_caps(ir):
+    """v0.58 ADV-002-CAP：负载电容对存在性/对称性、就近接地、
+    CL 反推估算。字段：load_cap1_pf/load_cap2_pf（或单值
+    load_cap_pf）、cap_distance_mm、cap_grounded、cl_pf、
+    stray_pf。坐标/参数缺失灰；CL 估算标待核对，不编造容差。"""
+    rule_id, item = "ADV-002-CAP", "晶振负载电容"
+    state, entries = _entries(ir, "crystal")
+    if state != "ok":
+        return []  # 缺失/空/非法已由 ADV-002 主规则灰/绿
+    out = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get("refdes") or entry.get("name") or "Y?")
+        cap1 = _pos(_first(entry, "load_cap1_pf", "cap1_pf",
+                           "load_cap_a_pf"))
+        cap2 = _pos(_first(entry, "load_cap2_pf", "cap2_pf",
+                           "load_cap_b_pf"))
+        single = _pos(_first(entry, "load_cap_pf",
+                             "load_capacitance_pf"))
+        aspects, levels = [], []
+        if entry.get("load_cap_present") is False \
+                or entry.get("load_caps_present") is False:
+            aspects.append("已声明无外置负载电容（芯片/晶振内部"
+                           "电容待数据手册核对）")
+            levels.append("yellow")
+        elif cap1 is not None and cap2 is not None:
+            aspects.append(f"负载电容对 {cap1:g}pF/{cap2:g}pF")
+            if abs(cap1 - cap2) > EPS:
+                aspects.append("两只不对称，需按晶振 CL 核对")
+                levels.append("yellow")
+            else:
+                aspects.append("对称")
+                levels.append("green")
+        elif single is not None:
+            aspects.append(f"仅单值负载电容 {single:g}pF，"
+                           "电容对对称性待确认")
+            levels.append("unknown")
+        else:
+            aspects.append("负载电容字段缺失，存在性待确认")
+            levels.append("unknown")
+        cap_dist = _nonneg(_first(entry, "cap_distance_mm",
+                                  "cap_to_crystal_mm",
+                                  "load_cap_distance_mm"))
+        if cap_dist is None:
+            aspects.append("电容就近距离/坐标缺失，就近布局待确认")
+            levels.append("unknown")
+        else:
+            aspects.append(f"电容距晶振 {cap_dist:g}mm（阈值未核对只报实测）")
+            levels.append("yellow")
+        grounded = _first(entry, "cap_grounded", "caps_grounded",
+                          "load_cap_grounded")
+        if grounded is True:
+            aspects.append("电容接地已声明")
+            levels.append("green")
+        elif grounded is False:
+            aspects.append("电容未接地/接地回路未声明")
+            levels.append("yellow")
+        else:
+            aspects.append("电容接地连接待确认")
+            levels.append("unknown")
+        cl = _pos(_first(entry, "cl_pf", "crystal_cl_pf"))
+        stray = _nonneg(_first(entry, "stray_pf", "stray_capacitance_pf"))
+        if cl is not None and cap1 is not None and cap2 is not None \
+                and stray is not None:
+            est = cap1 * cap2 / (cap1 + cap2) + stray
+            aspects.append(f"CL 反推估算 {est:.1f}pF"
+                           f"（标称 {cl:g}pF，寄生 {stray:g}pF，"
+                           "估算待数据手册核对）")
+        elif cl is not None:
+            aspects.append("CL 已给但电容对/寄生参数不全，不反推")
+            levels.append("unknown")
+        if "unknown" in levels:
+            level = "unknown"
+        elif "yellow" in levels:
+            level = "yellow"
+        else:
+            level = "green"
+        out.append(_finding(
+            level, rule_id, f"{item} · {name}",
+            "；".join(aspects),
+            "负载电容成对对称、贴近晶振就近接地，按 CL 复核容值"
+            if level != "green" else "",
+            reason=REASON_MISSING["ADV-002"]
+            if level == "unknown" else None))
+    return out
+
+
 def _check_thermal(ir, thresholds):
     rule_id, item = "ADV-003", "热管理"
     gate, entries = _gate(ir, "thermal", rule_id, item,
@@ -544,6 +632,7 @@ def check_advanced(ir, thresholds=None) -> list[dict]:
     findings = []
     findings.extend(_check_diff_pairs(ir, thresholds))
     findings.extend(_check_crystal(ir, thresholds))
+    findings.extend(_check_crystal_caps(ir))
     findings.extend(_check_thermal(ir, thresholds))
     findings.extend(_check_esd(ir, thresholds))
     findings.extend(_check_test_points(ir, thresholds))

@@ -268,34 +268,62 @@ def check_i2c_pullup(ir):
                 comp_nets.setdefault(
                     str(pin.get("component") or pin.get("designator")),
                     set()).add(str(net.get("name")))
+    for pin in _all_pins(ir):  # v0.58：顶层 pins 同样算连接事实
+        net = _pin_net(pin)
+        if net:
+            comp_nets.setdefault(
+                str(pin.get("component") or pin.get("designator")),
+                set()).add(net)
     power_names = {str(n.get("name")) for n in nets if _is_power_net(n)}
     resistors = [c for c in _components(ir)
                  if re.match(r"R\d", _comp_name(c).upper())
                  or "RES" in _comp_part(c)]
+    # I2C 器件供电轨（拉错轨判定用；无引脚数据则为空，不判定）
+    i2c_names = {e[0] for e in _i2c_entries(ir)}
+    device_rails = set()
+    for comp in i2c_names:
+        device_rails |= comp_nets.get(comp, set()) & power_names
     out = []
     for net in signal_nets:
         name = str(net.get("name"))
         direct = _parse_ohms(net.get("pullup_ohms"))
         values = [direct] if direct is not None else []
+        pullup_rails = set()
         unknown_val = False
         for r in resistors:
             linked = comp_nets.get(_comp_name(r), set())
             if name in linked and linked & power_names:
+                pullup_rails |= linked & power_names
                 v = _resistor_value(r)
                 if v is None:
                     unknown_val = True
                 else:
                     values.append(v)
         if values:
-            v = min(values)  # 并联等效只会更小，取最小作保守判断
+            # v0.58：多颗上拉并联按等效阻值判定并提示
+            v = 1.0 / sum(1.0 / x for x in values)
+            parallel = (f"（{len(values)} 颗并联 "
+                        + "/".join(f"{x:g}" for x in values)
+                        + f"Ω，等效 {v:.0f}Ω）") if len(values) > 1 else ""
             if _PULLUP_MIN <= v <= _PULLUP_MAX:
                 out.append(_finding("green", rid, f"{item} · {name}",
-                                    f"上拉 {v:g}Ω 在 1k-10k 常用范围内"))
+                                    f"上拉等效 {v:.0f}Ω{parallel} 在 "
+                                    "1k-10k 常用范围内"))
             else:
                 out.append(_finding("yellow", rid, f"{item} · {name}",
-                                    f"上拉 {v:g}Ω 不在 1k-10k 常用范围内，"
+                                    f"上拉等效 {v:.0f}Ω{parallel} 不在 "
+                                    "1k-10k 常用范围内，"
                                     "上升时间/灌电流需复核",
-                                    "按总线电容与速率选 1k-10k（常用 4.7k）"))
+                                    "按总线电容与速率选 1k-10k（常用 4.7k）；"
+                                    "多模块各带上拉时注意并联等效变小"))
+            if device_rails and pullup_rails \
+                    and not (pullup_rails & device_rails):
+                out.append(_finding(
+                    "yellow", rid, f"{item} · {name}",
+                    f"{name} 上拉到 {'/'.join(sorted(pullup_rails))}，"
+                    f"与 I2C 器件供电轨 {'/'.join(sorted(device_rails))} "
+                    "不同，可能拉错电源轨/电平不兼容",
+                    "确认上拉轨与器件供电/逻辑电平一致，跨轨需电平转换"))
         elif unknown_val:
             out.append(_finding("unknown", rid, f"{item} · {name}",
                                 "检出上拉电阻但阻值未知，无法确认是否合适",
@@ -1192,6 +1220,333 @@ def check_power_net_length_class(ir):
     return out
 
 
+# ---- v0.58 小红书队列 P0-6 差分对补强 + P1-8 I2C 地址脚 ----
+# 差分：显式差分类/类成员数据完整时可红；命名配对（_P/_N、+/-）
+# 推断只黄；长度/过孔/参考平面数据缺失灰，不编造阈值。
+# CAN 终端位置静态无法确认时黄/灰，不假红。
+
+_ADDR_PIN_NAMES = ("SDO", "ADDR", "A0", "A1", "A2", "SA0", "AD0")
+
+
+def check_i2c_address_pin(ir):
+    rid, item = "ERC-I2C-003", "I2C 地址脚"
+    comps = _components(ir)
+    if not comps:
+        return [_finding("unknown", rid, item,
+                         "无 components 数据，无法确认 I2C 地址脚连接",
+                         "补齐 BoardIR components/pins 后复检")]
+    entries = {e[0]: e for e in _i2c_entries(ir)}
+    if not entries:
+        if _parts_known(comps):
+            return [_finding("green", rid, item,
+                             "未检出已知 I2C 器件，地址脚检查不适用"
+                             "（地址表待数据手册核对）")]
+        return [_finding("unknown", rid, item,
+                         "元件缺器件名/属性，无法识别 I2C 器件与地址脚",
+                         "补齐器件名/pins 后复检")]
+    pins_by_comp = _pins_by_comp(ir)
+    out, checked = [], 0
+    for name, (_n, dev, _addrs, fixed, _bus) in entries.items():
+        pins = pins_by_comp.get(name, [])
+        addr_pins = [pin for pin in pins
+                     if _pin_name(pin) in _ADDR_PIN_NAMES]
+        if not addr_pins:
+            if not fixed:
+                out.append(_finding(
+                    "unknown", rid, f"{item} · {name}",
+                    f"{name}({dev}) 地址可选，但引脚数据未检出 "
+                    "SDO/ADDR/A0-A2 地址脚，地址电平待确认"
+                    "（地址表待数据手册核对）",
+                    "补齐引脚功能名后复检"))
+            continue
+        for pin in addr_pins:
+            checked += 1
+            if _pin_net(pin) is None:
+                out.append(_finding(
+                    "yellow", rid, f"{item} · {name}.{_pin_name(pin)}",
+                    f"{name}({dev}) 地址脚 {_pin_name(pin)} 悬空/标 NC，"
+                    "地址电平不确定、可能与同总线器件撞址"
+                    "（地址表待数据手册核对，不假红）",
+                    "地址脚按数据手册接 GND/电源确定地址"))
+    if not out:
+        if isinstance(ir, dict) and ir.get("pins_complete") is False:
+            out.append(_finding(
+                "unknown", rid, item,
+                "已提取地址脚均已连接，但引脚提取不完整，结论待确认",
+                "补齐 pins 提取后复检"))
+        else:
+            out.append(_finding(
+                "green", rid, item,
+                f"I2C 地址脚均已连接（核 {checked} 脚；"
+                "地址表待数据手册核对）"))
+    return out
+
+
+def _diff_pairs_found(ir):
+    """[(P网, N网, 是否显式类, 公差mm或None, 类名)]"""
+    nets = _nets(ir)
+    names = [str(n.get("name")) for n in nets if n.get("name")]
+    name_set = set(names)
+    pairs, used = [], set()
+    # 显式差分类：类名/类型含差分，成员两两成对
+    classes = _net_classes(ir) or []
+    raw = ir.get("net_classes") if isinstance(ir, dict) else None
+    tol_by_class = {}
+    if isinstance(raw, list):
+        for e in raw:
+            if isinstance(e, dict):
+                tol_by_class[str(e.get("name") or "")] = e.get(
+                    "tolerance_mm", e.get("length_tolerance_mm"))
+    elif isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, dict):
+                tol_by_class[str(k)] = v.get(
+                    "tolerance_mm", v.get("length_tolerance_mm"))
+    for cname, members, _is_len in classes:
+        if not re.search(r"差分|DIFF", cname, re.I):
+            continue
+        mem = [m for m in members if m in name_set]
+        for i in range(0, len(mem) - 1, 2):
+            pairs.append((mem[i], mem[i + 1], True,
+                          tol_by_class.get(cname), cname))
+            used |= {mem[i], mem[i + 1]}
+    # nets[].diff_pair 显式标注
+    grouped = {}
+    for net in nets:
+        dp = net.get("diff_pair") or net.get("differential_pair")
+        if dp:
+            grouped.setdefault(str(dp), []).append(str(net.get("name")))
+    for dp, mem in grouped.items():
+        mem = [m for m in mem if m in name_set and m not in used]
+        if len(mem) >= 2:
+            pairs.append((mem[0], mem[1], True, None, dp))
+            used |= {mem[0], mem[1]}
+    # 命名配对 _P/_N、+/-
+    for name in names:
+        if name in used:
+            continue
+        m = re.match(r"(.+?)(_P|\+)$", name)
+        if not m:
+            continue
+        partner = m.group(1) + ("_N" if m.group(2) == "_P" else "-")
+        if partner in name_set and partner not in used:
+            tol = next((tol_by_class.get(cn) for cn, mem, _l in classes
+                        if name in mem and partner in mem), None)
+            pairs.append((name, partner, False, tol, "命名配对"))
+            used |= {name, partner}
+    return pairs
+
+
+def _net_length_mm(ir, net_name, net_by_name):
+    net = net_by_name.get(net_name, {})
+    for key in ("length_mm", "trace_length_mm", "routed_length_mm"):
+        v = net.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) \
+                and math.isfinite(v) and v > 0:
+            return float(v)
+    traces = ir.get("traces") if isinstance(ir, dict) else None
+    if isinstance(traces, list):
+        total, found = 0.0, False
+        for tr in traces:
+            if not isinstance(tr, dict) \
+                    or str(tr.get("net")) != net_name:
+                continue
+            pts = tr.get("points")
+            if isinstance(pts, list) and len(pts) >= 2:
+                for a, b in zip(pts, pts[1:]):
+                    try:
+                        total += math.hypot(float(b[0]) - float(a[0]),
+                                            float(b[1]) - float(a[1]))
+                        found = True
+                    except (TypeError, ValueError, IndexError):
+                        pass
+        if found:
+            return total
+    return None
+
+
+def _net_via_count(ir, net_name, net_by_name):
+    net = net_by_name.get(net_name, {})
+    v = net.get("via_count", net.get("vias"))
+    if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) and v >= 0:
+        return int(v)
+    vias = ir.get("vias") if isinstance(ir, dict) else None
+    if isinstance(vias, list) and vias:
+        return sum(1 for x in vias if isinstance(x, dict)
+                   and str(x.get("net")) == net_name)
+    return None
+
+
+def check_diff_pairs(ir):
+    rid, item = "ERC-DIFF-001", "差分对"
+    nets = _nets(ir)
+    if not nets:
+        return [_finding("unknown", rid, item,
+                         "无 nets 数据，无法识别差分对"
+                         "（显式差分类/命名配对均待提取）",
+                         "补齐 BoardIR nets 后复检")]
+    pairs = _diff_pairs_found(ir)
+    if not pairs:
+        if isinstance(ir, dict) and ir.get("nets_complete") is False:
+            return [_finding("unknown", rid, item,
+                             "已提取网络未检出差分对，但网络提取不完整，"
+                             "待确认", "补齐 nets 提取后复检")]
+        return [_finding("green", rid, item,
+                         "未检出显式差分类/命名（_P/_N、+/-）差分对"
+                         "（类字段未提取时可能漏检）")]
+    net_by_name = {str(n.get("name")): n for n in nets}
+    out = []
+    for p_net, n_net, explicit, tol, cname in pairs:
+        aspects, levels = [], []
+        len_p = _net_length_mm(ir, p_net, net_by_name)
+        len_n = _net_length_mm(ir, n_net, net_by_name)
+        tol_v = tol if isinstance(tol, (int, float)) \
+            and not isinstance(tol, bool) and math.isfinite(tol) \
+            and tol >= 0 else None
+        if len_p is None or len_n is None:
+            aspects.append("走线长度数据缺失，对内等长待确认")
+            levels.append("unknown")
+        else:
+            skew = abs(len_p - len_n)
+            aspects.append(f"P {len_p:.2f}mm/N {len_n:.2f}mm，"
+                           f"偏差 {skew:.2f}mm")
+            if tol_v is not None and explicit:
+                if skew > tol_v + 1e-9:
+                    aspects.append(f"超显式类公差 {tol_v:g}mm")
+                    levels.append("red")
+                else:
+                    levels.append("green")
+            elif tol_v is not None:
+                if skew > tol_v + 1e-9:
+                    aspects.append(f"超公差 {tol_v:g}mm（命名推断只黄）")
+                    levels.append("yellow")
+                else:
+                    levels.append("green")
+            else:
+                aspects.append("无等长公差阈值，只报实测待核对")
+                levels.append("yellow" if skew > 0 else "green")
+        via_p = _net_via_count(ir, p_net, net_by_name)
+        via_n = _net_via_count(ir, n_net, net_by_name)
+        if via_p is None or via_n is None:
+            aspects.append("过孔数数据缺失，成对性待确认")
+            levels.append("unknown")
+        elif via_p != via_n:
+            aspects.append(f"过孔不对称 P {via_p}/N {via_n}")
+            levels.append("yellow")
+        else:
+            aspects.append(f"过孔成对 {via_p}/{via_n}")
+            levels.append("green")
+        planes = []
+        for nm in (p_net, n_net):
+            net = net_by_name.get(nm, {})
+            planes.append(net.get("reference_plane")
+                          or net.get("plane") or net.get("ref_plane"))
+        if planes[0] is None or planes[1] is None:
+            aspects.append("参考平面数据缺失，跨分割待确认")
+            levels.append("unknown")
+        elif str(planes[0]) != str(planes[1]):
+            aspects.append(f"参考平面不一致 {planes[0]}/{planes[1]}，"
+                           "可能跨分割")
+            levels.append("yellow")
+        else:
+            aspects.append(f"同参考平面 {planes[0]}")
+            levels.append("green")
+        if "red" in levels:
+            level = "red"
+        elif "unknown" in levels:
+            level = "unknown"
+        elif "yellow" in levels:
+            level = "yellow"
+        else:
+            level = "green"
+        src = f"显式差分类 {cname}" if explicit else "命名配对推断"
+        out.append(_finding(
+            level, rid, f"{item} · {p_net}/{n_net}",
+            f"{src}：{'；'.join(aspects)}",
+            "等长绕线/过孔成对/避开参考平面分割后复检"
+            if level != "green" else ""))
+    return out
+
+
+_CAN_WORDS = ("TJA10", "TJA11", "SN65HVD", "MCP2551", "ISO1050",
+              "TCAN", "CAN收发", "CAN TRANSCEIVER")
+
+
+def check_can_termination(ir):
+    rid, item = "ERC-DIFF-002", "CAN 终端电阻"
+    comps = _components(ir)
+    if not comps:
+        return [_finding("unknown", rid, item,
+                         "无 components 数据，无法确认是否有 CAN 总线",
+                         "补齐 BoardIR components/pins 后复检")]
+    pins_by_comp = _pins_by_comp(ir)
+    can_comps = []
+    for c in comps:
+        pin_names = {_pin_name(p)
+                     for p in pins_by_comp.get(_comp_name(c), [])}
+        if any(w in _comp_text(c) for w in _CAN_WORDS) \
+                or {"CANH", "CANL"} <= pin_names:
+            can_comps.append(c)
+    if not can_comps:
+        if _parts_known(comps):
+            return [_finding("green", rid, item,
+                             "未检出 CAN 收发器，终端检查不适用"
+                             "（关键词/CANH-CANL 引脚识别）")]
+        return [_finding("unknown", rid, item,
+                         "元件缺器件名/属性，无法识别 CAN 收发器",
+                         "补齐器件名/pins 后复检")]
+    can_nets = set()
+    for c in can_comps:
+        for pin in pins_by_comp.get(_comp_name(c), []):
+            if _pin_name(pin) in ("CANH", "CANL"):
+                net = _pin_net(pin)
+                if net:
+                    can_nets.add(net)
+    for net in _nets(ir):
+        if re.search(r"CANH|CANL", str(net.get("name") or "").upper()):
+            can_nets.add(str(net.get("name")))
+    resistors = [c for c in comps
+                 if re.match(r"R\d", _comp_name(c).upper())
+                 or "RES" in _comp_part(c)]
+    term = None
+    for r in resistors:
+        v = _resistor_value(r)
+        if v is None or not (110 <= v <= 130):
+            continue
+        rnets = {_pin_net(p) for p in pins_by_comp.get(_comp_name(r), [])}
+        rnets.discard(None)
+        if len(rnets & can_nets) >= 2 or (can_nets and rnets <= can_nets
+                                          and len(rnets) == 2):
+            term = (r, v)
+            break
+    names = "、".join(_comp_name(c) for c in can_comps)
+    if term:
+        r, v = term
+        pos = r.get("position") or r.get("placement")
+        if str(pos).lower() in ("bus_end", "end", "端部", "总线端"):
+            return [_finding(
+                "green", rid, item,
+                f"CAN 收发器 {names}，终端 {_comp_name(r)} {v:g}Ω "
+                "标注在总线端部")]
+        return [_finding(
+            "yellow", rid, item,
+            f"CAN 收发器 {names}，检出终端电阻 {_comp_name(r)} "
+            f"{v:g}Ω 跨 CANH/CANL，但是否在总线端部静态无法确认",
+            "终端应放在总线物理端部；中间节点不要加终端")]
+    if isinstance(ir, dict) and ir.get("pins_complete") is False:
+        return [_finding(
+            "unknown", rid, item,
+            f"检出 CAN 收发器 {names}，未检出 120Ω 终端，"
+            "但引脚提取不完整，待确认",
+            "补齐 pins 后复检；总线两端各需 120Ω")]
+    return [_finding(
+        "yellow", rid, item,
+        f"检出 CAN 收发器 {names}，板上未检出跨 CANH/CANL 的 "
+        "120Ω 终端（可能在总线另一端/外部，不假红）",
+        "确认本板是否总线端部：端部加 120Ω，中间节点不加")]
+
+
 def check_erc(ir):
     """ERC 全套检查，返回与 couponguard.check() 兼容的 Finding 列表。"""
     if not isinstance(ir, dict):
@@ -1202,4 +1557,6 @@ def check_erc(ir):
             + check_control_pins(ir) + check_esp32_strapping(ir)
             + check_esp32_en_boot(ir) + check_typec_cc(ir)
             + check_esp32_decoupling(ir)
-            + check_power_net_length_class(ir))
+            + check_power_net_length_class(ir)
+            + check_i2c_address_pin(ir) + check_diff_pairs(ir)
+            + check_can_termination(ir))
