@@ -537,12 +537,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.69 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.70 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.70（对抗硬化第三轮：新模块畸形输入猎杀假绿/崩溃）
+
+换一批边界专打 v0.64–v0.69 新模块，只修真实复现：
+铺铜非铜层（丝印层/层 99）曾被锚定判绿、过孔 span
+小数曾截断假锚定、垃圾锚点/走线条目静默丢弃照样
+全绿，现一律灰灯；超大整数坐标/板框/价格曾
+OverflowError 崩溃，现灰灯/待确认；官方 CLI 桥接
+畸形入参曾崩溃，违「永不抛异常」承诺，现结构化
+失败；真实 Benchmark 重复样本/重复标注曾刷大指标
+分母、垃圾 findings 静默忽略照常计分、样本名可拆
+Markdown 表注入，现拒绝计入/转义；HTML 账单畸形
+曾崩溃、`free_possible=1` 曾洗成可纯白嫖，现只认
+True/False 本体；组合券板框畸形、到期日双字段遮蔽、
+SMT/3D/捷配垃圾参数曾判绿，现灰灯/红灯如实；
+SYMBOL 隐藏判定冲突、PIN id 重复、join 引用冲突
+曾先到先得，现 unknown 不猜。新增 11 测试，全套
+537 测试，MCP 0.70.0。
 
 ## v0.69（地回流骨架：分割/切断/参考缺失黄灯，密度只报实测）
 

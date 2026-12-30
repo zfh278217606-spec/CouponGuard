@@ -77,9 +77,18 @@ def _finding(level, rule_id, item, detail, advice="", reason=None,
 def _num(val):
     if isinstance(val, bool) or val is None:
         return None
-    if isinstance(val, (int, float)) and math.isfinite(val):
-        return float(val)
+    if isinstance(val, (int, float)):
+        try:
+            num = float(val)
+        except OverflowError:
+            return None  # v0.70：超大整数坐标不崩、按畸形灰灯
+        return num if math.isfinite(num) else None
     return None
+
+
+def _layer_code(val):
+    num = _num(val)
+    return int(num) if num is not None and num == int(num) else None
 
 
 def _points(raw):
@@ -125,11 +134,15 @@ def _normalize_pour(entry):
     net = net.strip() if isinstance(net, str) and net.strip() else None
     if rtype in ("POUR", "FILL") and net is None:
         problems.append("缺网络名 net")
-    layer = entry.get("layer_code", entry.get("layer"))
-    layer = int(layer) if _num(layer) is not None \
-        and float(layer) == int(layer) else None
+    layer = _layer_code(entry.get("layer_code", entry.get("layer")))
     if layer is None:
         problems.append("缺图层 layer_code")
+    elif rtype in ("POUR", "FILL") and layer not in _COPPER_LAYERS:
+        # v0.70：丝印/阻焊等非铜层上的「铺铜」曾被当铜皮
+        # 锚定判绿；铜皮只认铜层码，其余灰灯不猜
+        problems.append(f"铺铜图层 {layer} 不是铜层码")
+    elif rtype == "REGION" and layer <= 0:
+        problems.append(f"REGION 图层 {layer} 非法")
     pts = _points(entry.get("points_mm") or entry.get("points"))
     if pts is None or len(pts) < 3 or _area(pts) <= EPS:
         problems.append("多边形点列缺失/不足 3 点/面积为零")
@@ -234,9 +247,7 @@ def _anchor_layer_state(entry, kind):
     （via_span.declared=through）按跨全部铜层；其余
     未知不猜。
     """
-    layer = entry.get("layer_code", entry.get("layer"))
-    layer = int(layer) if _num(layer) is not None \
-        and float(layer) == int(layer) else None
+    layer = _layer_code(entry.get("layer_code", entry.get("layer")))
     if kind == "pad":
         if layer == _MULTI_LAYER:
             return "all", False
@@ -247,9 +258,14 @@ def _anchor_layer_state(entry, kind):
         if isinstance(entry.get("via_span"), dict) else {}
     if span.get("span_unknown"):
         return None, True
-    sta, end = span.get("start_layer_code"), span.get("end_layer_code")
-    if _num(sta) is not None and _num(end) is not None:
-        return {int(sta), int(end)}, False
+    sta = _layer_code(span.get("start_layer_code"))
+    end = _layer_code(span.get("end_layer_code"))
+    if sta is not None and end is not None:
+        # v0.70：span 1.5/2.9 曾截断成 {1,2} 假锚定；
+        # 起止层须为整数铜层码，否则跨度未知灰灯
+        if sta in _COPPER_LAYERS and end in _COPPER_LAYERS:
+            return {sta, end}, False
+        return None, True
     if span.get("declared") == "through" \
             or entry.get("via_kind") == "through" \
             or layer is None and not span:
@@ -285,9 +301,8 @@ def _valid_traces(traces):
         if not isinstance(trace, dict):
             continue
         net = trace.get("net")
-        layer = trace.get("layer_code", trace.get("layer"))
-        layer = int(layer) if _num(layer) is not None \
-            and float(layer) == int(layer) else None
+        layer = _layer_code(trace.get("layer_code",
+                                      trace.get("layer")))
         pts = _points(trace.get("points_mm")
                       or trace.get("points"))
         if isinstance(net, str) and net.strip() \
@@ -641,6 +656,51 @@ def _check_ground_return(pours, copper, pads, vias, traces):
         reason="GROUND_RETURN_OK", measured=measured)
 
 
+def _malformed_anchor_data(ir):
+    """显式完整几何下锚点/走线畸形计数（v0.70）。
+
+    此前 pads/vias/traces 里的垃圾条目被静默丢弃：空铜皮
+    + 畸形信号走线曾判「无地回流可判」绿灯，垃圾锚点
+    混在正常锚点里也照样全绿。声明几何完整却带畸形
+    条目 = 数据自相矛盾，灰灯不猜。字段缺失（未带
+    traces 等）不算畸形，保持既有口径。
+    """
+    bad = 0
+    for key in ("pads", "vias"):
+        entries = ir.get(key)
+        if entries is None:
+            continue
+        if not isinstance(entries, list):
+            bad += 1
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict) \
+                    or not (isinstance(entry.get("net"), str)
+                            and entry["net"].strip()) \
+                    or _num(entry.get("x_mm")) is None \
+                    or _num(entry.get("y_mm")) is None:
+                bad += 1
+    traces = ir.get("traces")
+    if traces is not None:
+        if not isinstance(traces, list):
+            bad += 1
+        else:
+            for trace in traces:
+                if not isinstance(trace, dict) \
+                        or not (isinstance(trace.get("net"), str)
+                                and trace["net"].strip()):
+                    bad += 1
+                    continue
+                pts = _points(trace.get("points_mm")
+                              or trace.get("points"))
+                layer = trace.get("layer_code", trace.get("layer"))
+                if pts is None or len(pts) < 2 or (
+                        layer is not None
+                        and _layer_code(layer) is None):
+                    bad += 1
+    return bad
+
+
 def check_pour(ir):
     """铺铜孤岛+地回流检查入口（--checks pour 同名约定）。"""
     if not isinstance(ir, dict):
@@ -703,6 +763,17 @@ def check_pour(ir):
                          "未实现/未启用：POUR/FILL/REGION "
                          "字段布局未逐字段定版（待 dot "
                          "真机样本），待确认，不假绿")]
+    malformed = _malformed_anchor_data(ir)
+    if malformed:
+        return [_finding(
+            "unknown", "ERC-POUR-001", "铺铜几何",
+            f"显式完整几何却带 {malformed} 条畸形 "
+            "pads/vias/traces 条目（非对象/缺网络/坐标或"
+            "点列非法），孤岛连通性待确认，不假绿",
+            "修复或移除畸形锚点/走线条目后复检",
+            reason="POUR_ANCHOR_MALFORMED"),
+            _ground_gray("锚点/走线条目畸形，地回流连通性"
+                         "待确认，不假绿")]
     if not copper:
         return [_finding("green", "ERC-POUR-002", "铺铜孤岛",
                          "显式完整几何下无 POUR/FILL 铜皮，"
@@ -756,6 +827,7 @@ def check_pour(ir):
             x, y = _num(entry.get("x_mm")), _num(entry.get("y_mm"))
             if not isinstance(net, str) or x is None or y is None:
                 continue
+            net = net.strip()
             layers, unknown_layer = _anchor_layer_state(entry, kind)
             for i, pour in enumerate(copper):
                 if pour["net"] != net \
@@ -770,14 +842,14 @@ def check_pour(ir):
         if not isinstance(trace, dict):
             continue
         net = trace.get("net")
-        layer = trace.get("layer_code", trace.get("layer"))
-        layer = int(layer) if _num(layer) is not None \
-            and float(layer) == int(layer) else None
+        layer = _layer_code(trace.get("layer_code",
+                                      trace.get("layer")))
         pts = _points(trace.get("points_mm")
                       or trace.get("points"))
         if not isinstance(net, str) or layer is None \
                 or pts is None or len(pts) < 2:
             continue
+        net = net.strip()
         hit = [i for i, pour in enumerate(copper)
                if pour["net"] == net
                and pour["layer_code"] == layer

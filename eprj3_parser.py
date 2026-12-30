@@ -1460,17 +1460,32 @@ def _symbol_pin_field(sources, keys):
 
 def _symbol_hidden(sources):
     """隐藏判定：Hidden/hidden=true 或 visible/show/display
-    =false。字段缺失返回 None（未确认，不当可见）。"""
+    =false。字段缺失返回 None（未确认，不当可见）。
+
+    v0.70：多来源/多键互相矛盾（Hidden=false 但
+    visible=false）、或字段在场但形态畸形（"true" 字符串）
+    曾按先到先得/忽略处理判 extracted；现返回 "unknown"
+    由收尾标 unknown 灰灯不猜。
+    """
+    indications, malformed = set(), False
     for src in sources:
         if not isinstance(src, dict):
             continue
         for key in ("Hidden", "hidden"):
-            if isinstance(src.get(key), bool):
-                return src[key]
+            if key in src and src[key] is not None:
+                if isinstance(src[key], bool):
+                    indications.add(src[key])
+                else:
+                    malformed = True
         for key in ("visible", "show", "display", "Visible"):
-            if isinstance(src.get(key), bool):
-                return not src[key]
-    return None
+            if key in src and src[key] is not None:
+                if isinstance(src[key], bool):
+                    indications.add(not src[key])
+                else:
+                    malformed = True
+    if malformed or len(indications) > 1:
+        return "unknown"
+    return indications.pop() if indications else None
 
 
 def _finalize_symbol_pins(pins):
@@ -1479,12 +1494,17 @@ def _finalize_symbol_pins(pins):
     unknown 原因者（提取率分母口径，见 _extraction_stats）。"""
     by_symbol = {}
     for pin in pins:
-        by_symbol.setdefault(pin["symbol_id"], []).append(pin)
+        sid = pin.get("symbol_id")
+        key = sid if isinstance(sid, (str, int)) \
+            and not isinstance(sid, bool) else None
+        by_symbol.setdefault(key, []).append(pin)
     for group in by_symbol.values():
         units = {p["unit"] for p in group if p["unit"] is not None}
         multi_unit = len(units) > 1
-        seen_number, seen_name = {}, {}
+        seen_number, seen_name, seen_id = {}, {}, {}
         for pin in group:
+            if pin.get("id") is not None:
+                seen_id.setdefault(str(pin["id"]), []).append(pin)
             if pin["pin_number"] is not None:
                 seen_number.setdefault(
                     pin["pin_number"], []).append(pin)
@@ -1509,7 +1529,14 @@ def _finalize_symbol_pins(pins):
                 reasons.append("duplicate_pin_name")
             if multi_unit:
                 reasons.append("multi_unit_unverified")
-            if pin["hidden"]:
+            if pin.get("id") is not None and len(
+                    seen_id[str(pin["id"])]) > 1:
+                # v0.70：同符号内 PIN id 重复但名/号不同曾
+                # 双双 extracted，身份分不清不猜
+                reasons.append("duplicate_pin_id")
+            if pin["hidden"] == "unknown":
+                reasons.append("hidden_state_unverified")
+            elif pin["hidden"]:
                 power = (pin["pin_type"] or "").lower() == "power" \
                     or (pin["pin_name"] or "").upper() \
                     in _SYMBOL_POWER_NAMES
@@ -1531,6 +1558,12 @@ def _extract_symbol_pins(docs):
     pins = []
 
     def add_pin(pin_id, symbol_id, symbol_name, document, sources):
+        # v0.70：uuid/title 形态畸形（list/dict）曾让分组
+        # setdefault 崩溃；非字符串/整数标识按未知处理
+        if isinstance(symbol_id, bool) or not isinstance(
+                symbol_id, (str, int)):
+            symbol_id = None
+        symbol_name = _symbol_value(symbol_name)
         entry = {"id": pin_id, "symbol_id": symbol_id,
                  "symbol_name": symbol_name, "document": document,
                  "unknown_reasons": []}
@@ -1614,23 +1647,37 @@ def _join_symbol_pins(components, pins, symbol_pins):
         symbols.setdefault(pin["symbol_id"], []).append(pin)
     by_ref = {}
     for symbol_id, group in symbols.items():
+        if symbol_id is None:
+            continue
         by_ref.setdefault(str(symbol_id), set()).add(symbol_id)
         name = group[0].get("symbol_name")
         if name:
             by_ref.setdefault(str(name), set()).add(symbol_id)
     pins_by_comp = {}
     for pin in pins or []:
+        if not isinstance(pin, dict):
+            stats["join_unknown"] += 1
+            continue
         pins_by_comp.setdefault(
             str(pin.get("component_id")), []).append(pin)
     for comp in components or []:
-        attrs = comp.get("attributes") or {}
-        ref = None
-        for key in ("Symbol", "SymbolId", "SymbolName"):
-            ref = _symbol_value(attrs.get(key))
-            if ref:
-                break
-        if not ref:
+        if not isinstance(comp, dict):
+            stats["join_unknown"] += 1
             continue
+        attrs = comp.get("attributes")
+        attrs = attrs if isinstance(attrs, dict) else {}
+        # v0.70：Symbol/SymbolId/SymbolName 多处声明冲突
+        # 曾先到先得 join；不一致按多义 unknown 不猜
+        refs = {_symbol_value(attrs.get(key))
+                for key in ("Symbol", "SymbolId", "SymbolName")}
+        refs.discard(None)
+        if not refs:
+            continue
+        if len(refs) > 1:
+            comp["symbol_join_status"] = "unknown"
+            stats["unmatched_symbol_refs"] += 1
+            continue
+        ref = refs.pop()
         matched = by_ref.get(ref) or set()
         if len(matched) != 1:
             comp["symbol_join_status"] = "unknown"

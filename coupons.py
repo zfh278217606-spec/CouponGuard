@@ -313,10 +313,32 @@ def _num(board, *keys):
         v = board.get(k)
         if isinstance(v, bool):
             continue
-        if isinstance(v, (int, float)) and v == v \
-                and v not in (float("inf"), float("-inf")):
-            return float(v)
+        if isinstance(v, (int, float)):
+            try:
+                num = float(v)
+            except OverflowError:
+                continue  # v0.70：超大整数不崩、按非法处理
+            if num == num and num not in (float("inf"),
+                                           float("-inf")):
+                return num
     return None
+
+
+def _expiry_raw(board):
+    """券到期日双字段归一：返回 (raw, 是否冲突)。
+
+    v0.70：expiry_date=None 曾遮住 coupon_expiry_date
+    里的过期日判绿；两处都填且不一致按冲突灰灯不猜。
+    """
+    vals = [board.get(k) for k in ("expiry_date",
+                                    "coupon_expiry_date")]
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return None, False
+    if len(vals) == 2 and str(vals[0]).strip() \
+            != str(vals[1]).strip():
+        return vals[0], True
+    return vals[0], False
 
 
 def _finish(board):
@@ -402,6 +424,11 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
     if (width is not None and width <= 0) \
             or (height is not None and height <= 0):
         invalid.append("板框尺寸非法")
+    # v0.70：板框写了但形态畸形（字符串/NaN/bool）曾被
+    # _num 吞成缺失照样判绿；写了就须是合法正数
+    for key, val in (("width_mm", width), ("height_mm", height)):
+        if key in board and board[key] is not None and val is None:
+            invalid.append("板框尺寸非法")
     if layers is not None and (layers <= 0 or layers != int(layers)):
         invalid.append("层数非法")
     if invalid:
@@ -579,6 +606,27 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
     板材不含铜基/高频/HDI/FPC/无卤。"""
     name = coupon["name_zh"]
     banned = _banned_category(board)
+    # v0.70：禁用类目字段写 "true" 等非布尔曾被忽略判绿；
+    # 写了就须是布尔，形态畸形灰灯不猜
+    malformed_banned = [f for f in _BANNED_FIELDS
+                        if f in board and board[f] is not None
+                        and not isinstance(board[f], bool)]
+    if malformed_banned and not banned:
+        return _finding(
+            coupon, "unknown",
+            f"禁用类目字段 {'/'.join(malformed_banned)} 形态"
+            "非法（须为 true/false），适用性待确认",
+            "如实填布尔值后复检", "unknown")
+    mats = {str(board[k]).strip().lower()
+            for k in ("material", "board_material")
+            if isinstance(board.get(k), str)
+            and board[k].strip()}
+    if len(mats) > 1:
+        return _finding(
+            coupon, "unknown",
+            "板材两处声明冲突（material 与 board_material "
+            "不一致），适用性待确认",
+            "只保留一处板材声明后复检", "unknown")
     if banned:
         return _finding(
             coupon, "red",
@@ -594,7 +642,9 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
             f"本板为拼版，{name}官网核对不支持拼版，此券不适用",
             "拆成单板下单，或换嘉立创券种",
             "voucher_void")
-    material = board.get("material", board.get("board_material"))
+    material = board.get("material") \
+        if board.get("material") is not None \
+        else board.get("board_material")
     material_key = material.strip().lower() \
         if isinstance(material, str) else None
     if material_key:
@@ -701,7 +751,7 @@ def _match_jiepei(board, coupon, cap_cny, layer_hi, enterprise_req,
             or not board["board_category"].strip():
         missing.append("板子类别声明（JSON 字段 board_category，"
                        "常规板写 normal，禁用类目如实写）")
-    if board.get("expiry_date", board.get("coupon_expiry_date")) is None:
+    if _expiry_raw(board)[0] is None:
         missing.append("券到期日（--coupon-expiry YYYY-MM-DD）")
     if missing:
         return _finding(
@@ -740,9 +790,20 @@ def apply_expiry(finding, board, coupon, today=None):
     日期格式非法报灰灯。today 可注入便于测试。
     """
     import datetime
-    raw = board.get("expiry_date", board.get("coupon_expiry_date"))
+    raw, conflict = _expiry_raw(board)
     if raw is None:
         return finding
+    if conflict:
+        if finding["level"] == "red":
+            finding = dict(finding)
+            finding["detail"] += ("；另券到期日两处声明冲突，"
+                                   "待核对（不覆盖已知红灯）")
+            return finding
+        return _finding(
+            coupon, "unknown",
+            "券到期日两处声明冲突（expiry_date 与 "
+            "coupon_expiry_date 不一致），是否过期待确认",
+            "只保留一处到期日后复检", "unknown")
     try:
         expiry = datetime.date.fromisoformat(str(raw).strip())
     except ValueError:
@@ -756,6 +817,16 @@ def apply_expiry(finding, board, coupon, today=None):
             f"券到期日 {raw!r} 不是 ISO 日期（YYYY-MM-DD），"
             "是否过期待确认",
             "按券面有效期填 expiry_date 后复检", "unknown")
+    if isinstance(today, datetime.datetime):
+        today = today.date()
+    elif today is not None \
+            and not isinstance(today, datetime.date):
+        if finding["level"] == "red":
+            return finding
+        return _finding(
+            coupon, "unknown",
+            "券到期判定基准日形态非法，是否过期待确认",
+            "用合法日期复检", "unknown")
     today = today or datetime.date.today()
     days = (expiry - today).days
     if days < 0:
@@ -883,11 +954,15 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                 "适用经济型则用不了（适用范围待官网核对）",
                 "换大间距封装/升标准型 SMT 前先核对券面范围",
                 "voucher_void")
-        if not board.get("components"):
+        comps = board.get("components")
+        if not isinstance(comps, list) or not comps \
+                or not all(isinstance(c, dict) for c in comps):
+            # v0.70：components=[None]/字符串曾判 SMT 券绿
             return _finding(
                 coupon, "unknown",
-                "SMT 券适用性待确认：缺元件清单，无法判断经济型"
-                " SMT 准入；额度/适用范围待官网核对",
+                "SMT 券适用性待确认：元件清单缺失或形态畸形，"
+                "无法判断经济型 SMT 准入；额度/适用范围待"
+                "官网核对",
                 "补齐 components 后复检", "unknown")
         return _finding(
             coupon, "green",
@@ -900,10 +975,20 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
         if board.get(field):
             if cid == "3d_print":
                 dims = board.get("print_size_mm")
-                if isinstance(dims, (list, tuple)) \
+                if dims is not None and not (
+                        isinstance(dims, (list, tuple))
                         and len(dims) == 3 and all(
-                            isinstance(d, (int, float))
-                            and not isinstance(d, bool) for d in dims):
+                            _num({"d": d}, "d") is not None
+                            and _num({"d": d}, "d") > 0
+                            for d in dims)):
+                    # v0.70：负数/NaN 尺寸曾判 3D 券绿
+                    return _finding(
+                        coupon, "unknown",
+                        "3D 打印模型尺寸形态非法（须为三个正数 "
+                        "mm），适用性待确认",
+                        "修正 print_size_mm 后复检", "unknown")
+                if isinstance(dims, (list, tuple)) \
+                        and len(dims) == 3:
                     caps = (100, 100, 50)
                     if any(d > cap for d, cap in zip(dims, caps)):
                         return _finding(

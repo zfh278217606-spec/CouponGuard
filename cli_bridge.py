@@ -25,6 +25,7 @@ drc/project 等条目全部标 UNVERIFIED 且本版不执行；
 等 dot 实机核对命令细节后，再逐条换成实证命令并
 补真机回归，在此之前引用本模块不得宣称已联调。
 """
+import math
 import os
 import re
 import shutil
@@ -103,11 +104,31 @@ def find_lceda_pro(candidates=None, search_paths=None, environ=None):
     顺序：环境变量显式指定 > PATH > UNVERIFIED 候选路径。
     环境变量指定但文件不存在时如实报错，不回退猜测。
     """
+    # v0.70 对抗：畸形入参（candidates/search_paths/environ
+    # 非预期形态）曾直接崩溃，与「永不抛异常」承诺矛盾；
+    # 字符串按单个候选、非字符串条目跳过、environ 非 dict
+    # 按空处理、环境变量值非字符串如实报错不回退。
     env = os.environ if environ is None else environ
-    names = tuple(candidates) if candidates else CANDIDATE_NAMES
-    paths = (tuple(search_paths) if search_paths is not None
+    if not isinstance(env, dict):
+        env = {}
+    if isinstance(candidates, str):
+        candidates = [candidates]
+    names = tuple(c for c in candidates
+                  if isinstance(c, str) and c.strip()) \
+        if candidates else CANDIDATE_NAMES
+    if isinstance(search_paths, str):
+        search_paths = [search_paths]
+    paths = (tuple(c for c in search_paths
+                   if isinstance(c, (str, os.PathLike)))
+             if search_paths is not None
              else UNVERIFIED_CANDIDATE_PATHS)
-    override = (env.get(ENV_OVERRIDE) or "").strip()
+    raw_override = env.get(ENV_OVERRIDE)
+    if raw_override is not None \
+            and not isinstance(raw_override, str):
+        return {"path": None, "source": None,
+                "reason": f"环境变量 {ENV_OVERRIDE} 值形态非法"
+                          "（须为路径字符串），待确认"}
+    override = (raw_override or "").strip()
     if override:
         p = Path(override).expanduser()
         if p.is_file():
@@ -120,7 +141,7 @@ def find_lceda_pro(candidates=None, search_paths=None, environ=None):
         found = shutil.which(name)
         if found:
             return {"path": found, "source": "path",
-                    "reason": f"PATH 中找到 {name}"}
+                    "reason": f"PATH 中找到 {_clean(name)}"}
     for cand in paths:
         try:
             p = Path(cand).expanduser()
@@ -131,7 +152,8 @@ def find_lceda_pro(candidates=None, search_paths=None, environ=None):
         except OSError:
             continue
     return {"path": None, "source": None,
-            "reason": f"PATH 中未找到 {'/'.join(names)}，"
+            "reason": f"PATH 中未找到 "
+                      f"{'/'.join(names) or '（候选名形态非法）'}，"
                       "常见安装路径候选亦无命中"
                       "（候选路径未经实机核对；需安装嘉立创 "
                       "EDA 桌面端 V4.1.70+ 并把 lceda-pro "
@@ -150,6 +172,12 @@ def probe_official_cli(candidates=None, search_paths=None,
     result = {"available": False, "path": None, "source": None,
               "version": None, "returncode": None,
               "output_summary": "", "reason": ""}
+    if isinstance(timeout, bool) \
+            or not isinstance(timeout, (int, float)) \
+            or not math.isfinite(timeout) or timeout <= 0:
+        result["reason"] = (f"探测超时参数非法：{timeout!r}"
+                            "（须为正有限秒数），视为不可用")
+        return result
     found = find_lceda_pro(candidates=candidates,
                            search_paths=search_paths,
                            environ=environ)
@@ -162,11 +190,11 @@ def probe_official_cli(candidates=None, search_paths=None,
                               capture_output=True, text=True,
                               timeout=timeout)
     except subprocess.TimeoutExpired:
-        result["reason"] = (f"{found['path']} --version 超时"
+        result["reason"] = (f"{_clean(found['path'])} --version 超时"
                             f"（>{timeout:g}s），视为不可用")
         return result
     except OSError as exc:
-        result["reason"] = f"{found['path']} 无法执行：{_clean(exc)}"
+        result["reason"] = f"{_clean(found['path'])} 无法执行：{_clean(exc)}"
         return result
     result["returncode"] = proc.returncode
     output = (proc.stdout or "") + (proc.stderr or "")
@@ -183,7 +211,7 @@ def probe_official_cli(candidates=None, search_paths=None,
     result["version"] = ".".join(g for g in m.groups() if g)
     result["available"] = True
     result["reason"] = (f"已探测到 lceda-pro "
-                        f"{result['version']}（{found['path']}，"
+                        f"{result['version']}（{_clean(found['path'])}，"
                         f"{found['reason']}）")
     return result
 

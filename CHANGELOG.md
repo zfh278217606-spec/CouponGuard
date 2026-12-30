@@ -6,6 +6,45 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.70（2026-12-30）
+
+- 对抗硬化第三轮：专打 pour/SYMBOL/cli_bridge/
+  real_samples 新模块畸形输入、组合券、HTML 注入与
+  退出码，只修真实复现（探针构造后逐项实证）
+- pour：非铜层铺铜（丝印层 3/层 99）曾锚定判绿、
+  过孔 span 小数截断假锚定、垃圾 pads/vias/traces
+  条目静默丢弃全绿（含空铜皮+畸形信号走线判绿），
+  现灰灯；锚点网络名空白与地回流同口径 strip
+- 超大整数（10**400）坐标/板框/价格/层数曾
+  OverflowError 崩溃（pour/coupons/couponguard/
+  html_report/order_params），现灰灯/待确认/参数
+  错误，退出码 3 不崩
+- cli_bridge：candidates/search_paths/environ/timeout
+  形态畸形曾崩溃，现结构化失败（恒灰灯不变）；
+  字符串候选按单个命令名不拆字符；路径进报告清洗
+- real_samples：重复 sample_id（直读登记表路径）与
+  重复标注 rule 曾刷大指标分母、垃圾 findings 条目
+  静默忽略照常计分、预期绿/灰标注恒 FN 污染
+  Recall，现拒绝计入并列原因；样本名/ID Markdown
+  转义防拆表注入；--out-md 写失败退出码 2 不崩
+- html_report：bill snapshot_status 非 dict 曾崩溃；
+  free_possible 只认 True/False 本体（1 曾因
+  1==True 洗成可纯白嫖）；账单/清单非列表不迭代
+- coupons 组合：OSP/沉金板框写了但畸形（字符串/
+  NaN/bool）曾判绿；expiry_date=None 遮住
+  coupon_expiry_date 过期日、两处到期日冲突、基准
+  日畸形现红/灰如实；SMT components 垃圾、3D 负数/
+  NaN 尺寸、捷配禁用字段非布尔、板材两处冲突灰灯
+- SYMBOL：隐藏判定多来源冲突/形态畸形曾先到先得
+  判 extracted，现 hidden_state_unverified；同符号
+  PIN id 重复标 duplicate_pin_id；join 引用多处
+  冲突 unknown、畸形 components/pins/attributes
+  不崩；uuid/title 畸形不崩分组
+- 新增 tests/test_adversarial_v070.py 11 例；版本
+  同步 0.70.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），dist pyz+sha256 重建；
+  全套 537 测试
+
 ## v0.69（2026-12-30）
 
 - 地回流骨架：pour.py 新增 ERC-POUR-003 并入检查组

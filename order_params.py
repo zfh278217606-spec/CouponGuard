@@ -37,6 +37,13 @@ _ALIASES = {"board_thickness": "board_thickness_mm",
             "thickness_mm": "board_thickness_mm"}
 
 
+def _finite(val):
+    try:
+        return math.isfinite(val)
+    except OverflowError:
+        return False  # v0.70：超大整数不崩、按非法参数报错
+
+
 class OrderConfigError(ValueError):
     """下单参数配置/取值非法，调用方应退出码 2。"""
 
@@ -51,14 +58,14 @@ def _validate(field, val, source_desc):
         return val.strip()
     if field == "layers":
         if isinstance(val, bool) or not isinstance(val, (int, float)) \
-                or not math.isfinite(val) or val != int(val) \
+                or not _finite(val) or val != int(val) \
                 or not 1 <= val <= 32:
             raise OrderConfigError(
                 f"{source_desc} 的层数必须是 1-32 的整数：{val!r}")
         return int(val)
     # board_thickness_mm
     if isinstance(val, bool) or not isinstance(val, (int, float)) \
-            or not math.isfinite(val) or not 0 < val <= 20:
+            or not _finite(val) or not 0 < val <= 20:
         raise OrderConfigError(
             f"{source_desc} 的板厚必须是 0-20mm 的正数：{val!r}")
     return float(val)

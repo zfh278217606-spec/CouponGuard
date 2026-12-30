@@ -84,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.69.0"
+__version__ = "0.70.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -148,8 +148,13 @@ MAX_TOML_BYTES = 16 * 1024 * 1024
 
 
 def _is_finite_number(val):
-    return isinstance(val, (int, float)) and not isinstance(val, bool) \
-        and math.isfinite(val)
+    if not isinstance(val, (int, float)) \
+            or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(val)
+    except OverflowError:
+        return False  # v0.70：超大整数不崩
 
 
 # 已知规则的 threshold 期望类型；未知规则只做通用类型检查
@@ -357,7 +362,7 @@ def _to_float(val):
     try:
         num = float(val)
         return num if math.isfinite(num) else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -420,8 +425,8 @@ JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-ERR", "PCB-BLK-2L",
 
 def filter_for_coupon(findings, coupon_type):
     if coupon_type and str(coupon_type).startswith("jiepei"):
-        return [f for f in findings
-                if f.get("rule_id") not in JLC_ONLY_RULE_IDS
+        return [f for f in findings if isinstance(f, dict)
+                and f.get("rule_id") not in JLC_ONLY_RULE_IDS
                 and not str(f.get("rule_id", "")).startswith("SMT-")]
     return findings
 

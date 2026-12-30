@@ -64,7 +64,7 @@ def _price_text(price) -> str:
             if math.isfinite(low) and math.isfinite(high) \
                     and 0 <= low <= high:
                 return f"{sym}{low:.2f}–{sym}{high:.2f}{suffix}"
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         pass
     reason = price.get("reason") or "价格待确认（以下单页为准）"
     return f"待确认（{reason}）"
@@ -142,14 +142,17 @@ def render_html(findings, bill=None, meta=None,
         # 不能白嫖的部分（v0.20）：与 CLI 报告/--json/MCP 同口径，
         # 价格未官方核对保持待确认，不编造金额。
         free = cost_breakdown.get("free_possible")
-        verdict = {True: "🟢 可纯白嫖", False: "🔴 不能纯白嫖",
-                   None: "⚪ 能否纯白嫖待确认"}.get(free, "⚪ 待确认")
+        # v0.70：只认 True/False 本体，1/0 等畸形值不洗绿
+        verdict = ("🟢 可纯白嫖" if free is True else
+                   "🔴 不能纯白嫖" if free is False else
+                   "⚪ 能否纯白嫖待确认")
         cat_zh = {"voucher_void": "废券级", "surcharge": "加钱项",
                   "unknown": "待确认"}
         parts.append("<h2>不能白嫖的部分</h2>")
         parts.append(f'<p class="verdict">纯白嫖判定：{_esc(verdict)}</p>')
-        items = [i for i in cost_breakdown.get("non_free_items") or []
-                 if isinstance(i, dict)]
+        raw_items = cost_breakdown.get("non_free_items")
+        items = [i for i in raw_items if isinstance(i, dict)] \
+            if isinstance(raw_items, list) else []
         if items:
             parts.append("<table><thead><tr><th>类别</th><th>规则</th>"
                          "<th>项目/原因</th><th>价格</th><th>修复</th>"
@@ -169,7 +172,9 @@ def render_html(findings, bill=None, meta=None,
             parts.append(f"<p>给 AI 的一句话："
                          f"{_esc(cost_breakdown['summary_for_ai'])}</p>")
 
-    if isinstance(bill, dict) and bill.get("lines"):
+    if isinstance(bill, dict) \
+            and isinstance(bill.get("lines"), list) \
+            and bill["lines"]:
         parts.append("<h2>费用账单</h2>")
         if bill.get("admission_zh"):
             parts.append(f"<p>SMT 准入：<strong>{_esc(bill['admission_zh'])}"
@@ -190,7 +195,8 @@ def render_html(findings, bill=None, meta=None,
             "<tr><td><strong>合计</strong></td><td></td><td></td>"
             f"<td><strong>{_esc(_price_text(bill.get('total')))}</strong></td></tr>")
         parts.append("</tbody></table>")
-        snap = bill.get("snapshot_status") or {}
+        snap = bill.get("snapshot_status")
+        snap = snap if isinstance(snap, dict) else {}
         if snap.get("detail"):
             parts.append(f'<p class="meta">⚪ 价格快照：{_esc(snap["detail"])}</p>')
 
