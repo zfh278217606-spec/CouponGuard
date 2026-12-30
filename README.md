@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（727 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量候选防御与多轮对抗硬化）：
+全套自动化测试（739 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 727 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 739 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -537,12 +537,39 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.88 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.89 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.89（拼板候选防御）
+
+属性/订单记录新增拼板**候选**层
+（`panelization.py` `candidate_from_geometry`）：只有显式
+声明 `source_complete=True`、至少一条记录明确自认
+拼板（属性键 `panelization`/`is_panel`/拼板/是否拼板、
+`panel_rows`/拼板行数、款数、记录名含
+panelization/拼板、ATTR 数组 key/value）并给出可
+识别状态、且全部来源一致才给候选（是否拼板/行列/
+款数）；`2x3`/`2行3列`/`3款` 全角归一，单维为 1、
+另一维未知时是否拼板不明恒灰灯不冒充单板。完整性
+不明、无明确拼板来源（通用 `rows`/`cols`/`designs`
+不冒充）、未知/否定式/荒谬行列（0/负数/小数/区间/
+约数/超大整数）、多来源冲突、模板/禁用/隐藏等矛盾
+标记一律 `unknown` 灰灯不给状态、不挑子集。候选恒
+`candidate_only=True`、`feeds_coupon=False`，**永不直接
+喂券判定**（不产生红灯/废券结论，捷配不支持拼版等
+券判定只按声明 `panelization`）：与声明冲突报黄灯
+提示核对、一致不另报、无声明报灰灯；伪造候选自洽
+复核不过灰灯，双来源（预计算+来源现算）不一致灰灯，
+`panelization`/`panel`/`is_panel` 多处声明冲突不藏。
+JSON 板参可带 `panelization_geometry` 或预计算
+`panelization_candidate`；解析器 IR 附候选旁证但不进
+判定输入。拼板属性键未逐字段定版，**待 dot 真机
+样本**，不宣称真实拼板检出率。新增 12 测试
+（合成样本），全套 739 测试，MCP 0.89.0。
 
 ## v0.88（对抗硬化第十二轮：下单数量 + 别名冲突）
 

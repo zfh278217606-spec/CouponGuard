@@ -133,6 +133,11 @@ v0.87：下单数量候选防御（quantity.py）：从属性/订单
 v0.88：对抗硬化第十二轮。下单数量身份状态/领域矛盾、
 quantity/pieces 与金额/已用别名冲突藏假绿灰灯；
 ATTR 超长数组计入预算，组合检查组+券回归断言。
+v0.89：拼板候选防御（panelization.py）：从属性/订单
+记录防御提取拼板候选（是否拼板/行列/款数），仅显式
+完整来源 + 明确拼板证据 + 多来源一致时给状态，冲突/
+荒谬/不明恒 unknown 灰灯；候选只作旁证永不喂券判定，
+与声明 panelization 冲突报黄灯，待 dot 真机定版。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -140,7 +145,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.88.0"
+__version__ = "0.89.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -957,6 +962,83 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "detail": "下单数量候选模块不可用/异常，"
                           "候选待确认，不喂券判定",
                 "advice": "声明 quantity 后复检",
+                "coupon_impact": "unknown"}
+        if finding is not None:
+            add(finding["level"], finding["rule_id"],
+                finding["item"], finding["detail"],
+                finding["advice"], finding["coupon_impact"])
+
+    if "panelization_candidate" in board \
+            or "panelization_geometry" in board:
+        # v0.89：拼板候选只作旁证——unknown/无声明灰灯、
+        # 与声明 panelization 冲突黄灯、一致不另报；
+        # 候选永不产生红灯、不喂券判定（捷配不支持
+        # 拼版等券判定只按显式声明 panelization/panel/
+        # is_panel）。
+        try:
+            import panelization as _panel_mod
+            has_candidate = "panelization_candidate" in board
+            has_geometry = "panelization_geometry" in board
+            candidate = board.get("panelization_candidate")
+            # panelization/panel/is_panel 多处声明只要
+            # 在场就须一致合法，否则灰灯不藏冲突
+            # （同 v0.88 quantity/pieces 别名纪律）
+            _declared_vals = [
+                board[k] for k in
+                ("panelization", "panel", "is_panel")
+                if k in board]
+            if len(_declared_vals) > 1:
+                _parsed = [_panel_mod.parse_panelization(v)
+                           for v in _declared_vals]
+                declared = _parsed[0] \
+                    if None not in _parsed and all(
+                        p == _parsed[0] for p in _parsed) \
+                    else _declared_vals
+            elif _declared_vals:
+                declared = _declared_vals[0]
+            else:
+                declared = None
+            if has_candidate and has_geometry:
+                # 双来源并存不静默取预计算候选藏冲突
+                computed = _panel_mod.candidate_from_geometry(
+                    board.get("panelization_geometry"))
+
+                def _key(c):
+                    if not isinstance(c, dict) \
+                            or c.get("status") != "candidate":
+                        return None
+                    return (c.get("is_panel"), c.get("rows"),
+                            c.get("cols"), c.get("designs"),
+                            c.get("source_count"))
+                if _key(candidate) is None \
+                        or _key(candidate) != _key(computed):
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "BRD-PANEL-CANDIDATE",
+                        "item": "拼板候选",
+                        "detail": "预计算候选与来源现算候选"
+                                  "不一致/待确认，双来源冲突"
+                                  "待核对，候选不喂券判定",
+                        "advice": "只保留一处候选来源后复检",
+                        "coupon_impact": "unknown"}
+                else:
+                    finding = _panel_mod.candidate_finding(
+                        candidate, declared)
+            else:
+                if not has_candidate:
+                    candidate = \
+                        _panel_mod.candidate_from_geometry(
+                            board.get("panelization_geometry"))
+                finding = _panel_mod.candidate_finding(
+                    candidate, declared)
+        except Exception:
+            finding = {
+                "level": "unknown",
+                "rule_id": "BRD-PANEL-CANDIDATE",
+                "item": "拼板候选",
+                "detail": "拼板候选模块不可用/异常，"
+                          "候选待确认，不喂券判定",
+                "advice": "声明 panelization 后复检",
                 "coupon_impact": "unknown"}
         if finding is not None:
             add(finding["level"], finding["rule_id"],

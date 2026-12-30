@@ -4675,6 +4675,26 @@ def parse_project(path):
             "unknown_reasons": ["candidate_module_error"]}
     ir["stats"]["quantity_candidate_status"] = \
         ir["quantity_candidate"]["status"]
+    # v0.89：拼板候选旁证（拼板属性键未逐字段定版、
+    # IR 未保留原始订单记录，来源完整性未显式确认时
+    # 恒 unknown）。候选只挂 IR 供核对，不进
+    # board_to_check_input、不喂券判定，待 dot 定版。
+    try:
+        import panelization as _panel_mod
+        ir["panelization_candidate"] = \
+            _panel_mod.candidate_from_geometry({
+                "records": [],
+                "source_complete": False})
+    except Exception:
+        ir["panelization_candidate"] = {
+            "kind": "panelization_candidate",
+            "status": "unknown", "is_panel": None,
+            "rows": None, "cols": None, "designs": None,
+            "source_count": None, "candidate_only": True,
+            "feeds_coupon": False, "layout_unverified": True,
+            "unknown_reasons": ["candidate_module_error"]}
+    ir["stats"]["panelization_candidate_status"] = \
+        ir["panelization_candidate"]["status"]
     return ir
 
 

@@ -6,6 +6,37 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.89（2026-12-30）
+
+- 拼板候选防御：新增 `panelization.py`，
+  `candidate_from_geometry` 从属性/订单记录防御提取
+  拼板候选（是否拼板/行列/款数），仅显式
+  source_complete=True + 明确拼板证据
+  （panelization/is_panel/拼板/是否拼板键、
+  panel_rows/拼板行数、款数、panelization/拼板
+  记录名、ATTR 数组 key/value）+ 多来源一致才给
+  状态；2x3/2行3列/3款 全角归一，单维为 1 另一维
+  未知时是否拼板不明恒灰灯
+- 完整性不明、无明确来源（通用 rows/cols/designs
+  不冒充）、未知/否定式/荒谬行列（0/负数/小数/
+  区间/约数/超大整数）、多来源冲突、模板/禁用/
+  隐藏等矛盾标记一律 unknown 灰灯不给状态、不挑
+  子集；字段总预算超限灰灯
+- 候选恒 candidate_only=True、feeds_coupon=False，
+  永不喂券判定（券只按声明 panelization）：与声明
+  冲突黄灯、一致不另报、无声明灰灯；伪造候选自洽
+  复核、双来源不一致灰灯，panelization/panel/
+  is_panel 多处声明冲突不藏。JSON 板参
+  panelization_geometry / panelization_candidate
+  接入 check，解析器 IR 附候选旁证不进判定输入。
+  拼板属性键未逐字段定版，待 dot 真机样本，不宣称
+  真实检出率
+- 新增 tests/test_panelization_v089.py 12 例
+  （合成样本）；版本同步 0.89.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），README 测试数同步 739，dist
+  pyz+sha256 重建；全套 739 测试
+
 ## v0.88（2026-12-30）
 
 - 对抗硬化第十二轮（只修真实复现）：下单数量
