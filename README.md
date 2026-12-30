@@ -537,12 +537,25 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.63 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.64 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.64（官方 CLI 只读桥接骨架：--official-cli）
+
+新增 `cli_bridge.py` 与 `--official-cli`：探测
+lceda-pro（环境变量 `COUPONGUARD_LCEDA_PRO` > PATH >
+常见安装路径候选，候选路径未经实机核对、命中如实
+标注 UNVERIFIED），跑 `--version` 带超时记录版本
+（纯标准库 subprocess、不用 shell）。不存在/超时/
+非零退出/输出解析不了全报 ⚪ 灰灯
+`OFFICIAL-CLI-001`；探测成功也只灰灯——官方 DRC/
+工程数据命令细节待 dot 实机核对，模板 UNVERIFIED
+占位、本版不执行，未联调、绝不假绿。新增 9 测试，
+全套 479 测试，MCP 0.64.0。
 
 ## v0.63（一键上手：--version + 安装脚本 + 维护承诺）
 

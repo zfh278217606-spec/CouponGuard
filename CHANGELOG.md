@@ -6,6 +6,22 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.64（2026-12-30）
+
+- 官方 CLI 只读桥接骨架：新增 cli_bridge.py 与 CLI
+  `--official-cli`——探测 lceda-pro（环境变量
+  COUPONGUARD_LCEDA_PRO > PATH > 常见安装路径候选，
+  候选路径 UNVERIFIED 未经实机核对、命中如实标注），
+  跑 `--version` 带超时（纯标准库 subprocess、不用
+  shell）解析版本号；不存在/超时/非零退出/输出
+  解析不了全报 ⚪ 灰灯 OFFICIAL-CLI-001，探测成功
+  也只灰灯记录版本——官方 DRC/工程数据命令模板
+  仍 UNVERIFIED 占位、本版不执行，命令细节待 dot
+  实机核对，未联调、绝不假绿
+- 新增 tests/test_cli_bridge_v064.py（9 例，mock
+  subprocess），全套 479 测试通过；MCP 0.64.0；
+  dist/couponguard.pyz + sha256 重建
+
 ## v0.63（2026-12-30）
 
 - 一键上手：CLI 新增 `--version`（输出工具版本 0.63.0 +

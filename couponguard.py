@@ -71,6 +71,12 @@ v0.63：一键上手。--version 输出工具版本+规则版本；
 install.sh / install.ps1 从 GitHub raw 下载单文件
 couponguard.pyz 到用户目录（无管理员权限，sha256
 校验文件可得时校验，--demo 自检通过才替换旧版）。
+v0.64：官方 CLI 只读桥接骨架（cli_bridge.py，
+--official-cli）：探测 lceda-pro（环境变量/PATH/
+常见安装路径候选，后者 UNVERIFIED 待实机核对）并
+跑 --version（带超时）；命令模板除版本探测外全部
+UNVERIFIED 占位不执行，探测成功也只报灰灯记录
+版本，官方 DRC 未运行绝不假绿，未联调如实标注。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -78,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.63.0"
+__version__ = "0.64.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -854,6 +860,10 @@ def main(argv=None):
     ap.add_argument("--official-drc-json", default=None, metavar="PATH",
                     help="官方 DRC 结果 JSON 文件，归一化后并入报告"
                          "（演示/离线结果；implies --official-drc）")
+    ap.add_argument("--official-cli", action="store_true",
+                    help="官方 CLI 只读桥接骨架：探测 lceda-pro 并"
+                         "记录版本；命令细节未实机核对前恒报灰灯，"
+                         "不假绿（v0.64）")
     ap.add_argument("--html", default=None, metavar="PATH",
                     help="把报告另存为单文件离线 HTML（内嵌 CSS、无外链）")
     ap.add_argument("--bill", action="store_true",
@@ -1039,6 +1049,22 @@ def main(argv=None):
                 "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",
                 "item": "官方 DRC", "detail": f"官方 DRC 聚合异常（{exc}），待确认",
                 "advice": "核对官方结果后复检", "coupon_impact": "unknown"})
+    if args.official_cli:
+        try:
+            import cli_bridge
+        except ImportError:
+            print("找不到 cli_bridge.py：--official-cli 需要它与 "
+                  "couponguard.py 同目录", file=sys.stderr)
+            return 2
+        try:
+            results.extend(cli_bridge.check_official_cli())
+        except Exception as exc:  # 桥接异常降灰灯，不崩不假绿
+            results.append({
+                "level": "unknown", "rule_id": "OFFICIAL-CLI-001",
+                "item": "官方 CLI 桥接",
+                "detail": f"官方 CLI 探测异常（{exc}），待确认",
+                "advice": "核对 lceda-pro 安装后复检",
+                "coupon_impact": "unknown"})
     if coupon_type and not ruleset["error"]:
         results = filter_for_coupon(results, coupon_type)
         # 券种匹配（v0.28）：按所选券判定适用/不适用/待确认，
