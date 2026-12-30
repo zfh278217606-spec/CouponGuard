@@ -108,6 +108,9 @@ def _parse_traces(ir):
             "width_mm": _num(entry.get("width_mm", entry.get("width"))),
             "points": points,
             "segment_widths": seg_widths,
+            # v0.51：ARC 提取为 kind="arc"，points 只是起终点；
+            # 弧段不进折线角度/缩颈检查，不拿弦长当弧长。
+            "kind": "arc" if entry.get("kind") == "arc" else "line",
         })
     return traces, True, bad
 
@@ -207,6 +210,7 @@ def _check_stub(ir, traces, thresholds):
         return False
 
     stubs = []  # (端段长度, net, layer, 端点)
+    arc_dangling = []  # (net, layer, 端点)：弧端点悬空，弧长不以弦长代
     for tr in traces:
         pts = tr["points"]
         for end_pt, next_pt in ((pts[0], pts[1]), (pts[-1], pts[-2])):
@@ -214,12 +218,25 @@ def _check_stub(ir, traces, thresholds):
                 continue
             if near_anchor(end_pt):
                 continue
+            if tr.get("kind") == "arc":
+                arc_dangling.append((tr["net"], tr["layer"], end_pt))
+                continue
             length = math.hypot(end_pt[0] - next_pt[0],
                                 end_pt[1] - next_pt[1])
             stubs.append((length, tr["net"], tr["layer"], end_pt))
-    if not stubs:
+    if not stubs and not arc_dangling:
         return [_finding("green", rule_id, item,
                          "无悬空走线端点", category="stub")]
+    if arc_dangling and not stubs:
+        net, layer, pt = arc_dangling[0]
+        return [_finding(
+            "unknown", rule_id, item,
+            f"发现 {len(arc_dangling)} 个悬空弧端点（如 {net} "
+            f"({pt[0]:g}, {pt[1]:g})mm），弧段长度不以端点弦长"
+            "冒充，stub 待确认",
+            "确认弧端点连接或删除残桩后复检",
+            reason=REASON_UNVERIFIED, category="stub",
+            layer=layer, net=net, x_mm=pt[0], y_mm=pt[1])]
     threshold = _threshold(thresholds, rule_id)
     if threshold is None:
         worst = max(stubs, key=lambda s: s[0])
@@ -321,8 +338,10 @@ def check_traces(ir, thresholds=None) -> list[dict]:
             f"{bad} 条走线条目非法（缺 points 或坐标非法），未参与检查",
             "修复走线数据后复检", reason=REASON_MISSING_TRACES,
             category="trace"))
+    lines = [tr for tr in traces if tr.get("kind") != "arc"]
+    arcs = [tr for tr in traces if tr.get("kind") == "arc"]
     degenerate = sum(
-        1 for tr in traces for a, b in zip(tr["points"], tr["points"][1:])
+        1 for tr in lines for a, b in zip(tr["points"], tr["points"][1:])
         if a == b)
     if degenerate:
         findings.append(_finding(
@@ -330,13 +349,24 @@ def check_traces(ir, thresholds=None) -> list[dict]:
             f"{degenerate} 段走线零长度（相邻顶点重合），角度无法判定",
             "清理重复顶点后复检", reason=REASON_MISSING_TRACES,
             category="trace"))
-    findings.extend(_check_acute(traces))
+    if lines or not arcs:
+        findings.extend(_check_acute(lines))
     findings.extend(_check_stub(ir, traces, thresholds))
-    findings.extend(_check_neck(traces))
+    if lines or not arcs:
+        findings.extend(_check_neck(lines))
+    if arcs:
+        # 弧段已提取（v0.51），但锐角/缩颈/弧长检查未覆盖
+        # 弧段几何：报灰不假绿，不拿端点弦长当弧长。
+        findings.append(_finding(
+            "unknown", "DFM-TRC-000", "走线质量",
+            f"{len(arcs)} 条 ARC 弧段已提取，但弧段几何质量"
+            "（锐角/缩颈/弧长）未覆盖检查，待确认",
+            "以官方 DRC 或 CAM 复核弧段后复检",
+            reason=REASON_MISSING_TRACES, category="trace"))
     if ir.get("traces_complete") is False:
         findings.append(_finding(
             "unknown", "DFM-TRC-000", "走线质量",
-            "走线提取不完整（部分 LINE/ARC 未提取，ARC 布局未定版），"
+            "走线提取不完整（部分 LINE/ARC 记录未提取），"
             "以上结论只覆盖已提取走线，待确认",
             "待字段布局确认后复检", reason=REASON_MISSING_TRACES,
             category="trace"))
