@@ -40,6 +40,11 @@ LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
 import io, json, math, re, stat, zipfile
 from pathlib import Path, PurePosixPath
 
+try:
+    import package_pitch
+except ImportError:  # 单文件拷贝缺模块时候选恒 unknown，不崩
+    package_pitch = None
+
 MIL_TO_MM = 0.0254
 # v0.9 硬化上限：防大文件/超长行/海量文档吃内存。超限不崩溃，
 # 截断并记 warning -> 上层灰灯（parse_warning_finding），不静默绿。
@@ -2100,8 +2105,167 @@ def _pad_number_str(num):
     return None
 
 
+# v0.73：封装几何间距候选的显式声明键。FOOTPRINT 字段
+# 形态未定版，只有来源显式声明几何完整 + 坐标单位时
+# 才计算最小中心距候选；真实工程段里有焊盘坐标也不
+# 自动当完整几何（焊盘语义/母版完整性未定版）。
+_PITCH_GEOMETRY_KEYS = {
+    "geometrycomplete", "geometry_complete",
+    "padgeometrycomplete", "footprintgeometrycomplete",
+    "completegeometry"}
+_PITCH_UNIT_KEYS = {
+    "coordinateunit", "coordinate_unit", "padcoordinateunit",
+    "unit", "units"}
+_PITCH_DECLARED_KEYS = {
+    "declaredpitchmm", "declared_pitch_mm", "pitchmm",
+    "ballpitchmm", "pinpitchmm", "pitch", "ballpitch",
+    "pinpitch"}
+_PITCH_PADS_KEYS = {
+    "pads", "padgeometry", "pad_geometry", "footprintpads",
+    "footprint_pads"}
+
+
+def _pitch_declaration(sources):
+    """从多来源收集间距候选声明（完整性/单位/声明 pitch/
+    显式焊盘表）。多来源冲突/形态畸形记 reason 并置空，
+    不按来源顺序认定权威。"""
+    raw = {"geometry": [], "unit": [], "declared": [],
+           "pads": []}
+    for src in sources or []:
+        if not isinstance(src, dict):
+            continue
+        for key, val in src.items():
+            if not isinstance(key, str) or val is None or (
+                    isinstance(val, str) and not val.strip()):
+                continue
+            norm = key.lower()
+            if norm in _PITCH_GEOMETRY_KEYS:
+                raw["geometry"].append(val)
+            elif norm in _PITCH_UNIT_KEYS:
+                raw["unit"].append(val)
+            elif norm in _PITCH_DECLARED_KEYS:
+                raw["declared"].append(val)
+            elif norm in _PITCH_PADS_KEYS:
+                raw["pads"].append(val)
+    reasons = []
+    geometry_values = set()
+    for val in raw["geometry"]:
+        if isinstance(val, bool):
+            geometry_values.add(val)
+        elif isinstance(val, str) and val.strip().lower() in (
+                "true", "yes", "1"):
+            geometry_values.add(True)
+        elif isinstance(val, str) and val.strip().lower() in (
+                "false", "no", "0"):
+            geometry_values.add(False)
+        elif isinstance(val, int) and val in (0, 1):
+            geometry_values.add(bool(val))
+        else:
+            reasons.append("malformed_geometry_complete")
+    if len(geometry_values) > 1:
+        reasons.append("conflicting_geometry_complete")
+    geometry_complete = geometry_values.pop() \
+        if len(geometry_values) == 1 else None
+    unit_values = set()
+    for val in raw["unit"]:
+        if isinstance(val, str) and val.strip():
+            unit_values.add(val.strip())
+        else:
+            reasons.append("malformed_coordinate_unit")
+    if len(unit_values) > 1:
+        reasons.append("conflicting_coordinate_unit")
+    coordinate_unit = unit_values.pop() \
+        if len(unit_values) == 1 else None
+    declared_values = set()
+    for val in raw["declared"]:
+        num = None
+        if isinstance(val, (int, float)) \
+                and not isinstance(val, bool):
+            num = _cf_safe_num(val)
+        elif isinstance(val, str):
+            match = _PITCH_VALUE_RE.search(val)
+            if match:
+                num = float(match.group(1))
+            else:
+                try:
+                    num = float(val.strip())
+                except ValueError:
+                    num = None
+                if num is not None and not math.isfinite(num):
+                    num = None
+        if num is None or num <= 0 or num > 10:
+            reasons.append("malformed_declared_pitch")
+        else:
+            declared_values.add(round(num, 9))
+    if len(declared_values) > 1:
+        reasons.append("conflicting_declared_pitch")
+    declared = declared_values.pop() \
+        if len(declared_values) == 1 else None
+    pads = None
+    for val in raw["pads"]:
+        if not isinstance(val, list):
+            reasons.append("malformed_pad_geometry")
+        elif pads is None:
+            pads = val
+        elif val != pads:
+            reasons.append("conflicting_pad_geometry")
+    return {"geometry_complete": geometry_complete,
+            "coordinate_unit": coordinate_unit,
+            "declared_pitch_mm": declared, "pads": pads,
+            "reasons": sorted(set(reasons))}
+
+
+def _footprint_pitch_candidate(sources, name, pads_geometry=None):
+    """FOOTPRINT 条目的间距候选（v0.73）：显式完整几何 +
+    明确单位才计算，候选恒不喂 SMT，待 dot 定版。"""
+    declaration = _pitch_declaration(sources)
+    pads = pads_geometry
+    reasons = list(declaration["reasons"])
+    if pads is not None and declaration["pads"] is not None \
+            and declaration["pads"] != pads:
+        reasons.append("conflicting_pad_geometry")
+    if pads is None:
+        pads = declaration["pads"]
+    if package_pitch is None:
+        return {"status": "unknown",
+                "kind": "pad_spacing_candidate",
+                "min_center_spacing_mm": None,
+                "coordinate_unit": None,
+                "geometry_complete": False,
+                "pad_count": len(pads) if isinstance(pads, list)
+                else 0,
+                "nearest_pair": None,
+                "declared_pitch_mm":
+                    declaration["declared_pitch_mm"],
+                "pitch_conflict": None,
+                "comparison_status": "unknown",
+                "unknown_reasons":
+                    sorted(set(reasons
+                               + ["package_pitch_module_missing"])),
+                "comparison_reasons": [],
+                "candidate_only": True, "feeds_smt": False,
+                "layout_unverified": True}
+    candidate = package_pitch.estimate_package_pitch(
+        pads, coordinate_unit=declaration["coordinate_unit"],
+        geometry_complete=declaration["geometry_complete"],
+        declared_pitch_mm=declaration["declared_pitch_mm"],
+        package=name)
+    if reasons:
+        # 声明本身冲突/畸形：候选降 unknown 不给数值，
+        # 不拿一份声明冒充另一份
+        candidate["status"] = "unknown"
+        candidate["min_center_spacing_mm"] = None
+        candidate["nearest_pair"] = None
+        candidate["pitch_conflict"] = None
+        candidate["comparison_status"] = "unknown"
+        candidate["unknown_reasons"] = sorted(
+            set(candidate["unknown_reasons"]) | set(reasons))
+    return candidate
+
+
 def _footprint_entry(fid, document, source, sources,
-                     pad_numbers=None, require_pads=False):
+                     pad_numbers=None, require_pads=False,
+                     pads_geometry=None):
     reasons = []
     if isinstance(fid, bool) \
             or not isinstance(fid, (str, int)) \
@@ -2145,6 +2309,10 @@ def _footprint_entry(fid, document, source, sources,
         if any(num is None for num in pad_numbers):
             reasons.append("missing_pad_number")
     entry["status"] = "unknown" if reasons else "extracted"
+    # v0.73：间距候选与封装提取状态分开——条目 extracted
+    # 不等于候选可用，候选 unknown 也不回滚提取计数
+    entry["package_pitch_candidate"] = \
+        _footprint_pitch_candidate(sources, name, pads_geometry)
     return entry
 
 
@@ -2162,17 +2330,27 @@ def _extract_footprints(docs):
                            str(doc.get("doc_type") or "").upper())
             attrs_multi = _epru_attr_multi_map(doc)
             if doc["kind"] == "blob" and "FOOTPRINT" in dtype:
-                pad_numbers = []
+                pad_numbers, pads_geometry = [], []
                 for r in _epru_resolved(doc):
                     if r["type"] != "PAD":
                         continue
                     f = r["fields"]
                     num = f[5] if len(f) > 5 else None
                     pad_numbers.append(_pad_number_str(num))
+                    # v0.73：PAD 数组坐标下标 6/7（v0.45
+                    # 定版布局）；完整性/单位仍须显式声明
+                    pads_geometry.append({
+                        "num": num,
+                        "x": f[6] if len(f) > 6 else None,
+                        "y": f[7] if len(f) > 7 else None})
+                sources = [{"title": doc.get("title")}] \
+                    + attrs_multi.get(str(doc["path"]), []) \
+                    + attrs_multi.get("FOOTPRINT", [])
                 entries.append(_footprint_entry(
                     doc["path"], doc["path"], "epru-doc",
-                    [{"title": doc.get("title")}],
-                    pad_numbers=pad_numbers, require_pads=True))
+                    sources, pad_numbers=pad_numbers,
+                    require_pads=True,
+                    pads_geometry=pads_geometry))
                 continue
             for r in _epru_resolved(doc):
                 if r["type"] != "FOOTPRINT":
@@ -2191,7 +2369,7 @@ def _extract_footprints(docs):
             records = segment["records"]
             attrs_multi = _attr_multi_map(records)
             if "FOOTPRINT" in dtype:
-                sources, pad_numbers = [], []
+                sources, pad_numbers, pads_geometry = [], [], []
                 meta_ids = set()
                 for r in records:
                     inner = r.get("inner") or {}
@@ -2210,12 +2388,23 @@ def _extract_footprints(docs):
                                 break
                         pad_numbers.append(
                             _pad_number_str(num))
+                        # v0.73：局部 PAD 中心坐标（centerX/
+                        # centerY 为 dot 定版字段，x/y 等
+                        # 别名一并保留供冲突检测）
+                        geometry = {"num": num}
+                        for key in ("centerX", "centerY", "x",
+                                    "y", "positionX",
+                                    "positionY"):
+                            if key in inner:
+                                geometry[key] = inner[key]
+                        pads_geometry.append(geometry)
                 for parent in meta_ids | {str(segment.get("uuid"))}:
                     sources.extend(attrs_multi.get(parent, []))
                 entries.append(_footprint_entry(
                     segment.get("uuid"), doc["path"], "segment",
                     sources, pad_numbers=pad_numbers,
-                    require_pads=True))
+                    require_pads=True,
+                    pads_geometry=pads_geometry))
                 continue
             for r in records:
                 if r["type"] != "FOOTPRINT":
@@ -4109,8 +4298,27 @@ def parse_project(path):
     ir["stats"]["footprint_join_joined"] = _fp_join["joined"]
     ir["stats"]["footprint_join_unknown"] = \
         _fp_join["join_unknown"]
+    # v0.73：封装几何间距候选统计（候选可用数与封装
+    # 提取数分开，不互相冒充；候选永不喂 SMT 判定）
+    ir["stats"]["footprint_pitch_candidates"] = sum(
+        1 for e in _footprints
+        if (e.get("package_pitch_candidate") or {}).get(
+            "status") == "candidate")
+    ir["stats"]["footprint_pitch_unknown"] = \
+        len(_footprints) - ir["stats"][
+            "footprint_pitch_candidates"]
     if _footprints:
         ir["footprints"] = _footprints
+        ir["unknowns"].append({
+            "field": "package_pitch_candidate",
+            "reason": "FOOTPRINT 焊盘最小中心距候选 "
+                      f"{ir['stats']['footprint_pitch_candidates']}"
+                      " 个可用、unknown "
+                      f"{ir['stats']['footprint_pitch_unknown']}"
+                      " 个；仅显式声明几何完整+坐标单位"
+                      "明确时计算，单位/完整性不明恒灰灯"
+                      "不给数值，候选只作旁证永不喂经济型 "
+                      "SMT 判定，字段形态待 dot 真机定版"})
     if components or _footprints:
         ir["unknowns"].append({
             "field": "component_footprint_fields",
@@ -4315,7 +4523,9 @@ def board_to_check_input(ir):
     元件按位号去重（原理图与 PCB 各一份时优先 PCB 那份）；封装从
     Footprint 属性里认已知封装 token；球距/引脚间距只认属性里显式
     写明的 pitch 值，不从封装名猜。拿不到的字段保持 None，
-    check() 据此报灰灯。
+    check() 据此报灰灯。v0.73：唯一 join 上的 FOOTPRINT
+    间距候选以 package_pitch_candidate 透传作旁证，
+    绝不写进 bga_pitch_mm/pin_pitch_mm 喂 SMT 判定。
     """
     by_key = {}
     for comp in ir["components"]:
@@ -4337,6 +4547,27 @@ def board_to_check_input(ir):
         pin = _pitch_from_attrs(attrs, ["pin pitch", "lead pitch", "引脚间距"])
         if pin is not None:
             entry["pin_pitch_mm"] = pin
+        if comp.get("footprint_join_status") == \
+                "candidate_unverified":
+            matched = []
+            for fp in ir.get("footprints") or []:
+                if not isinstance(fp, dict) \
+                        or fp.get("status") != "extracted":
+                    continue
+                if comp.get("footprint_ref") and str(
+                        fp.get("id")) == str(
+                        comp["footprint_ref"]):
+                    matched.append(fp)
+                elif comp.get("footprint_name") \
+                        and fp.get("name") == \
+                        comp["footprint_name"] \
+                        and fp not in matched:
+                    matched.append(fp)
+            if len(matched) == 1 and isinstance(
+                    matched[0].get("package_pitch_candidate"),
+                    dict):
+                entry["package_pitch_candidate"] = dict(
+                    matched[0]["package_pitch_candidate"])
         components.append(entry)
     board = ir["board"]
     return {"name": ir["project"]["name"],

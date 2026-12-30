@@ -77,6 +77,11 @@ v0.64：官方 CLI 只读桥接骨架（cli_bridge.py，
 跑 --version（带超时）；命令模板除版本探测外全部
 UNVERIFIED 占位不执行，探测成功也只报灰灯记录
 版本，官方 DRC 未运行绝不假绿，未联调如实标注。
+v0.73：封装几何间距防御提取（package_pitch.py）：从
+FOOTPRINT 焊盘坐标算最小中心距候选，仅显式完整几何 +
+明确坐标单位时给出，单位/完整性不明恒 unknown 灰灯；
+候选只作旁证永不喂 SMT 判定，与声明 pitch 冲突报
+黄灯不取较小者冒充，待 dot 真机定版。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -84,7 +89,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.72.0"
+__version__ = "0.73.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -693,6 +698,42 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                             _fmt(pkg_rule["message_zh"],
                                  f"{pkg} 小于 0402，经济型 SMT 不支持", pkg=pkg),
                             pkg_rule["fix_hint"], pkg_rule["voucher_impact"])
+            if "package_pitch_candidate" in comp:
+                # v0.73：FOOTPRINT 几何间距候选只作旁证——
+                # unknown/无声明 pitch 灰灯、与声明冲突
+                # 黄灯，不取较小者冒充，SMT 判定仍只按
+                # 上面显式声明的 bga/pin pitch。
+                seen = True
+                candidate = comp.get("package_pitch_candidate")
+                kind = candidate.get("kind") \
+                    if isinstance(candidate, dict) else None
+                if kind == "ball_pitch_candidate":
+                    declared = comp.get("bga_pitch_mm")
+                elif kind in ("pin_pitch_candidate",
+                              "pad_spacing_candidate"):
+                    declared = comp.get("pin_pitch_mm")
+                else:
+                    declared = comp.get("bga_pitch_mm")
+                    if declared is None:
+                        declared = comp.get("pin_pitch_mm")
+                try:
+                    import package_pitch
+                    finding = package_pitch.candidate_finding(
+                        candidate, declared, name)
+                except Exception:
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "SMT-PITCH-CANDIDATE",
+                        "item": f"封装几何间距候选 · {name}",
+                        "detail": "间距候选模块不可用/异常，"
+                                  "候选待确认，不喂 SMT 判定",
+                        "advice": "按数据手册声明 pitch 后复检",
+                        "coupon_impact": "unknown"}
+                if finding is not None:
+                    add(finding["level"], finding["rule_id"],
+                        finding["item"], finding["detail"],
+                        finding["advice"],
+                        finding["coupon_impact"])
             if not seen:
                 unchecked.append(name)
         if bad_entries:

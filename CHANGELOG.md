@@ -6,6 +6,40 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.73（2026-12-30）
+
+- 封装几何间距防御提取：新增 package_pitch.py，从
+  FOOTPRINT 焊盘中心坐标算最小中心距候选（分治最近
+  点对，万级焊盘不 O(n²)）；仅显式声明几何完整
+  （geometry_complete=True）+ 坐标单位明确（mm/mil）
+  时给出数值，单位/完整性不明、焊盘号缺失/重复、
+  坐标缺失/畸形/多别名冲突、中心重合、间距荒谬
+  一律 unknown 灰灯不给数、不挑子集
+- 候选恒 candidate_only=True、feeds_smt=False，永不
+  喂经济型 SMT 判定；与声明 pitch 冲突报黄灯
+  （SMT-PITCH-CANDIDATE）提示核对，不取较小者冒充
+  声明值，SMT 仍只按声明 bga/pin pitch 判定；无声明
+  pitch 报灰灯不能据候选放行，一致时不另报；伪造
+  候选（feeds_smt=True/间距字符串/完整性自称等）
+  复核不过一律灰灯
+- 解析器：native FOOTPRINT 段局部 PAD centerX/centerY、
+  .epru 封装文档 PAD 数组坐标、显式 FOOTPRINT 记录
+  焊盘表三路收集几何，声明多来源冲突/畸形降 unknown；
+  候选挂 footprints[].package_pitch_candidate，统计
+  footprint_pitch_candidates/unknown 单列，unknowns
+  新增 package_pitch_candidate 灰项；唯一 join 组件
+  以旁证透传 board_to_check_input，绝不写进
+  bga_pitch_mm/pin_pitch_mm。字段形态未逐字段定版，
+  待 dot 真机样本，不宣称真实 pitch 提取率
+- 新增 tests/test_package_pitch_v073.py 13 例（合成
+  样本：BGA mil 网格、单位/完整性不明、mm 引脚、
+  畸形焊盘、冲突黄/无声明灰、伪造候选、native 段
+  显式声明与无声明、记录单位冲突、.epru 封装文档、
+  check 冲突与不喂 SMT、万焊盘网格）；版本同步
+  0.73.0（couponguard.__version__、MCP SERVER_INFO
+  与版本断言），dist pyz+sha256 重建（含
+  package_pitch.py）；全套 575 测试
+
 ## v0.72（2026-12-30）
 
 - 对抗硬化第四轮：专打 v0.71 COMPONENT/FOOTPRINT

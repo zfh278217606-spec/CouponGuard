@@ -537,12 +537,31 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.72 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.73 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.73（封装几何间距防御提取：候选旁证，不喂 SMT）
+
+新增 `package_pitch.py`：从 FOOTPRINT 焊盘中心坐标防御性
+计算最小中心距，作为球距/引脚间距**候选**。只有来源显式
+声明几何完整（`geometryComplete`）且坐标单位明确
+（mm/mil）时才给出数值；单位/完整性不明、焊盘号重复、
+坐标缺失/冲突/重合一律 `unknown` 灰灯不给数、不挑子集。
+候选恒 `candidate_only`、永不喂经济型 SMT 判定（SMT 只认
+显式声明的 `bga_pitch_mm`/`pin_pitch_mm`，热焊盘/机械
+焊盘/交错排布都可能让最小中心距不等于 pitch）；与声明
+pitch 冲突报 🟡 黄灯提示核对，不取较小者冒充声明值，
+无声明 pitch 报 ⚪ 灰灯不能据候选放行。解析器从 native
+FOOTPRINT 段局部 PAD（centerX/centerY）、.epru 封装文档
+PAD 数组坐标与显式 FOOTPRINT 记录焊盘表收集几何，候选
+挂 `footprints[].package_pitch_candidate` 并单列统计，
+唯一 join 的组件以旁证透传进检查输入。**字段形态未逐
+字段定版，待 dot 真机样本**，不宣称真实 pitch 提取率。
+新增 13 测试（合成样本），全套 575 测试，MCP 0.73.0。
 
 ## v0.72（对抗硬化第四轮：新边界假绿/崩溃 + 万级性能）
 
