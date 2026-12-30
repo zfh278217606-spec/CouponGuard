@@ -467,12 +467,24 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.56 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.57 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.57（小红书队列 P0-1 ESP32 绑带 + P0-4 电源网等长类）
+
+并入 `--checks erc`：ESP32 系列绑带脚候选
+（GPIO0/2/8/9/12/15）被外设驱动/上下拉/悬空黄灯
+提示核对启动电平（各变体 profile 未经数据手册核对，
+不假红不假绿）、EN 无上拉黄/直连地红、BOOT 悬空黄、
+Type-C CC1/CC2 无 5.1k 下拉红（阻值未知/提取不完整
+灰、偏离标称黄）、3V3 去耦缺失黄（只查存在性，
+距离见 power 规则）；电源/地网误入等长/长度公差类
+多路证据红、仅命名黄，网络类字段未提取灰灯待 dot
+定版。新增 14 测试，全套 407 测试，MCP 0.57.0。
 
 ## v0.56（小红书真实求助第一梯队：继电器续流+控制脚）
 

@@ -752,6 +752,446 @@ def check_control_pins(ir):
     return out
 
 
+
+# ---- v0.57 小红书队列 P0-1 ESP32 绑带 + P0-4 电源网误入等长类 ----
+# ESP32 各变体绑带脚启动电平 profile 未经数据手册逐项核对：
+# 绑带脚只黄/灰提示需核对启动电平，不假红；EN/CC/去耦只判
+# 网表连接形态，时序/容值/距离未核对处如实标注。
+
+_ESP32_WORDS = ("ESP32",)
+_STRAPPING_GPIOS = (0, 2, 8, 9, 12, 15)
+_TYPEC_WORDS = ("TYPE-C", "TYPEC", "USB-C", "USBC")
+_GPIO_RE = re.compile(r"^(?:GPIO|IO)(\d+)$")
+
+
+def _esp32_comps(ir):
+    return [c for c in _components(ir)
+            if any(w in _comp_text(c) for w in _ESP32_WORDS)]
+
+
+def _no_esp32(ir, rid, item, what):
+    comps = _components(ir)
+    if not comps:
+        return [_finding("unknown", rid, item,
+                         f"无 components 数据，无法确认是否有 {what}",
+                         "补齐 BoardIR components 后复检")]
+    if _parts_known(comps):
+        return [_finding("green", rid, item,
+                         f"元件清单未检出 {what}，本检查不适用"
+                         "（关键词识别，属性缺失时可能漏检）")]
+    return [_finding("unknown", rid, item,
+                     f"元件缺器件名/属性，无法识别是否有 {what}",
+                     "补齐器件名/封装属性后复检")]
+
+
+def _net_members(ir):
+    """网络名 -> [(位号, 脚名)]，来自 pins 与 nets.pins。"""
+    out = {}
+    for pin in _all_pins(ir):
+        net = _pin_net(pin)
+        if net:
+            out.setdefault(net, []).append(
+                (str(pin.get("component") or pin.get("designator") or "?"),
+                 _pin_name(pin)))
+    return out
+
+
+def _resistors_on_net(ir, net, members):
+    """连到该网络的电阻元件列表。"""
+    by_name = {_comp_name(c): c for c in _components(ir)}
+    out = []
+    for comp, _pn in members.get(net, []):
+        c = by_name.get(comp)
+        if c is not None and (re.match(r"R\d", comp.upper())
+                              or "RES" in _comp_part(c)):
+            out.append(c)
+    return out
+
+
+def check_esp32_strapping(ir):
+    rid, item = "ERC-ESP32-001", "ESP32 绑带脚"
+    esps = _esp32_comps(ir)
+    if not esps:
+        return _no_esp32(ir, rid, item, "ESP32 系列器件")
+    pins_by_comp = _pins_by_comp(ir)
+    members = _net_members(ir)
+    out = []
+    for c in esps:
+        name = _comp_name(c)
+        pins = pins_by_comp.get(name, [])
+        if not pins:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} 已识别为 ESP32 系列，但无引脚数据，"
+                "绑带脚连接待确认", "补齐 pins（GPIO 功能名）后复检"))
+            continue
+        strap = []
+        for pin in pins:
+            m = _GPIO_RE.match(_pin_name(pin))
+            if m and int(m.group(1)) in _STRAPPING_GPIOS:
+                strap.append((int(m.group(1)), _pin_net(pin)))
+        if not strap:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} 引脚数据未检出 GPIO0/2/8/9 等绑带脚名"
+                "（引脚名可能是纯数字），绑带连接待确认",
+                "补齐引脚功能名后复检"))
+            continue
+        for gpio, net in sorted(set(strap)):
+            label = f"{item} · {name}.GPIO{gpio}"
+            if net is None:
+                out.append(_finding(
+                    "yellow", rid, label,
+                    f"{name} GPIO{gpio} 为绑带脚候选（profile 待数据手册"
+                    "核对）且悬空/标 NC，启动电平靠内部上下拉，"
+                    "需核对该变体启动模式要求",
+                    "按数据手册确认悬空电平是否满足启动模式，"
+                    "必要时加上下拉电阻"))
+                continue
+            others = [(comp, pn) for comp, pn in members.get(net, [])
+                      if comp != name]
+            if _GND_RE.search(net) or _is_power_net({"name": net}):
+                out.append(_finding(
+                    "yellow", rid, label,
+                    f"{name} GPIO{gpio} 绑带脚候选直连 {net} 强拉电平，"
+                    "需核对启动电平（profile 待数据手册核对，不假红）",
+                    "确认该电平与期望启动模式一致"))
+            elif others:
+                desc = "、".join(f"{comp}.{pn}" for comp, pn in others[:4])
+                out.append(_finding(
+                    "yellow", rid, label,
+                    f"{name} GPIO{gpio} 绑带脚候选被外设驱动/上下拉"
+                    f"（网络 {net} 连 {desc}），上电瞬间外设电平"
+                    "可能改启动模式，需核对启动电平",
+                    "确认上电时序下该脚电平，或改用非绑带脚接外设"))
+            else:
+                out.append(_finding(
+                    "yellow", rid, label,
+                    f"{name} GPIO{gpio} 绑带脚候选连网络 {net}，"
+                    "未检出外设驱动，但启动电平 profile 未核对，"
+                    "只提示不假绿",
+                    "按数据手册核对该变体绑带电平后确认"))
+    return out
+
+
+def check_esp32_en_boot(ir):
+    rid, item = "ERC-ESP32-002", "ESP32 EN/BOOT"
+    esps = _esp32_comps(ir)
+    if not esps:
+        return _no_esp32(ir, rid, item, "ESP32 系列器件")
+    pins_by_comp = _pins_by_comp(ir)
+    members = _net_members(ir)
+    incomplete = isinstance(ir, dict) and ir.get("pins_complete") is False
+    out = []
+    for c in esps:
+        name = _comp_name(c)
+        pins = pins_by_comp.get(name, [])
+        if not pins:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} 无引脚数据，EN/BOOT 连接待确认",
+                "补齐 pins 后复检"))
+            continue
+        by_name = {}
+        for pin in pins:
+            by_name.setdefault(_pin_name(pin), _pin_net(pin))
+        en = next((by_name[k] for k in ("EN", "CHIP_EN", "CHIP_PU", "RST_EN")
+                   if k in by_name), "missing")
+        if en == "missing":
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}.EN",
+                f"{name} 引脚数据未检出 EN 脚名，复位/使能连接待确认",
+                "补齐引脚功能名后复检"))
+        elif en is None:
+            out.append(_finding(
+                "yellow", rid, f"{item} · {name}.EN",
+                f"{name} EN 脚悬空/标 NC 无上拉，芯片可能不启动或"
+                "随机复位（profile 待数据手册核对，不假红）",
+                "EN 加上拉到 3V3（常配 RC 延时），按数据手册确认"))
+        elif _GND_RE.search(en):
+            out.append(_finding(
+                "yellow" if incomplete else "red", rid,
+                f"{item} · {name}.EN",
+                f"{name} EN 脚直连 {en}（地），芯片被持续复位无法运行",
+                "EN 改上拉到 3V3"))
+        else:
+            pullup = _is_power_net({"name": en}) or any(
+                _is_power_net({"name": n})
+                for r in _resistors_on_net(ir, en, members)
+                for n in [_pin_net(p) for p in
+                          pins_by_comp.get(_comp_name(r), [])] if n)
+            if pullup:
+                out.append(_finding(
+                    "green", rid, f"{item} · {name}.EN",
+                    f"{name} EN 经网络 {en} 有上拉路径"
+                    "（RC 时序/profile 待数据手册核对）"))
+            else:
+                out.append(_finding(
+                    "yellow", rid, f"{item} · {name}.EN",
+                    f"{name} EN 连网络 {en}，未检出到电源网的上拉路径，"
+                    "需核对", "确认 EN 上拉与复位时序"))
+        boot = next((by_name[k] for k in ("BOOT", "GPIO0", "IO0")
+                     if k in by_name), "missing")
+        if boot == "missing":
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}.BOOT",
+                f"{name} 引脚数据未检出 BOOT/GPIO0，下载模式脚待确认",
+                "补齐引脚功能名后复检"))
+        elif boot is None:
+            out.append(_finding(
+                "yellow", rid, f"{item} · {name}.BOOT",
+                f"{name} BOOT/GPIO0 悬空，下载/运行模式靠内部电平，"
+                "需核对（profile 待数据手册核对）",
+                "确认悬空启动模式，必要时加上拉并引出按键"))
+    return out
+
+
+def check_typec_cc(ir):
+    rid, item = "ERC-ESP32-003", "Type-C CC 下拉"
+    comps = _components(ir)
+    typecs = [c for c in comps
+              if any(w in _comp_text(c) for w in _TYPEC_WORDS)]
+    if not typecs:
+        return _no_esp32(ir, rid, item, "Type-C 连接器")
+    pins_by_comp = _pins_by_comp(ir)
+    members = _net_members(ir)
+    incomplete = isinstance(ir, dict) and ir.get("pins_complete") is False
+    out = []
+    for c in typecs:
+        name = _comp_name(c)
+        pins = pins_by_comp.get(name, [])
+        cc = {}
+        for pin in pins:
+            if _pin_name(pin) in ("CC1", "CC2"):
+                cc[_pin_name(pin)] = _pin_net(pin)
+        if not cc:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} 已识别为 Type-C，但引脚数据未检出 CC1/CC2，"
+                "下拉待确认", "补齐引脚功能名后复检"))
+            continue
+        for cc_name in sorted(cc):
+            net = cc[cc_name]
+            label = f"{item} · {name}.{cc_name}"
+            if net is None:
+                out.append(_finding(
+                    "yellow" if incomplete else "red", rid, label,
+                    f"{name} {cc_name} 悬空无下拉，Type-C 供电端"
+                    "无法识别设备、可能不给电",
+                    f"{cc_name} 各加 5.1k 下拉到 GND（CC1/CC2 独立）"))
+                continue
+            found, unknown_val = [], False
+            for r in _resistors_on_net(ir, net, members):
+                rnets = [_pin_net(p) for p in
+                         pins_by_comp.get(_comp_name(r), [])]
+                if any(n and _GND_RE.search(n) for n in rnets):
+                    v = _resistor_value(r)
+                    if v is None:
+                        unknown_val = True
+                    else:
+                        found.append(v)
+            if found:
+                v = found[0]
+                if 4000 <= v <= 6500:
+                    out.append(_finding(
+                        "green", rid, label,
+                        f"{name} {cc_name} 有 {v:g}Ω 下拉到 GND，"
+                        "接近 5.1k 标称（容差待核对）"))
+                else:
+                    out.append(_finding(
+                        "yellow", rid, label,
+                        f"{name} {cc_name} 下拉 {v:g}Ω 偏离 5.1k 标称，"
+                        "供电识别可能异常", "改 5.1k 下拉到 GND"))
+            elif unknown_val:
+                out.append(_finding(
+                    "unknown", rid, label,
+                    f"{name} {cc_name} 检出下拉电阻但阻值未知，"
+                    "无法确认是否为 5.1k", "补齐电阻阻值后复检"))
+            elif incomplete:
+                out.append(_finding(
+                    "unknown", rid, label,
+                    f"{name} {cc_name} 未检出下拉电阻，但引脚提取"
+                    "不完整，待确认", "补齐 pins 提取后复检"))
+            else:
+                out.append(_finding(
+                    "red", rid, label,
+                    f"{name} {cc_name} 网络 {net} 无下拉电阻到 GND，"
+                    "Type-C 供电端无法识别设备、可能不给电",
+                    f"{cc_name} 各加 5.1k 下拉到 GND（CC1/CC2 独立）"))
+    return out
+
+
+def check_esp32_decoupling(ir):
+    rid, item = "ERC-ESP32-004", "ESP32 3V3 去耦"
+    esps = _esp32_comps(ir)
+    if not esps:
+        return _no_esp32(ir, rid, item, "ESP32 系列器件")
+    pins_by_comp = _pins_by_comp(ir)
+    incomplete = isinstance(ir, dict) and ir.get("pins_complete") is False
+    caps = [c for c in _components(ir)
+            if re.match(r"C\d", _comp_name(c).upper())
+            or "CAP" in _comp_part(c)]
+    out = []
+    for c in esps:
+        name = _comp_name(c)
+        rail_nets = set()
+        for pin in pins_by_comp.get(name, []):
+            net = _pin_net(pin)
+            if net and ("3V3" in net.upper()
+                        or _net_voltage({"name": net}) == 3.3):
+                rail_nets.add(net)
+        if not rail_nets:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} 引脚数据未检出 3V3 电源网，去耦待确认"
+                "（与 power 去耦距离规则互补，本条只查存在性）",
+                "补齐 pins/电源网命名后复检"))
+            continue
+        found = None
+        for cap in caps:
+            cnets = [_pin_net(p) for p in
+                     pins_by_comp.get(_comp_name(cap), [])]
+            cnets = [n for n in cnets if n]
+            if any(n in rail_nets for n in cnets) \
+                    and any(_GND_RE.search(n) for n in cnets):
+                found = cap
+                break
+        if found:
+            out.append(_finding(
+                "green", rid, f"{item} · {name}",
+                f"{name} 3V3 网有去耦电容 {_comp_name(found)} 到 GND"
+                "（容值/距离未核对，距离见 power 规则）"))
+        elif incomplete or not pins_by_comp:
+            out.append(_finding(
+                "unknown", rid, f"{item} · {name}",
+                f"{name} 3V3 网未检出去耦电容，但引脚提取不完整，"
+                "待确认", "补齐 pins 提取后复检"))
+        else:
+            out.append(_finding(
+                "yellow", rid, f"{item} · {name}",
+                f"{name} 3V3 网未检出到 GND 的去耦电容，"
+                "射频发射电流尖峰可能致复位/掉线"
+                "（模组内部可能已带，不假红）",
+                "3V3 脚就近加去耦电容到 GND，容值按数据手册"))
+    return out
+
+
+_PWR_NAME_RE = re.compile(
+    r"(^|_)(A|D|P)?GND($|_)|GROUND|^(\+)?(\d+V\d*|VCC|VDD|VBAT|VBUS|"
+    r"VSYS|VIN|VOUT|AGND|DGND|PGND)(_|$)", re.I)
+_LENGTH_CLASS_RE = re.compile(
+    r"等长|长度|公差|LENGTH|MATCH|TOLERANCE|SKEW", re.I)
+
+
+def _net_classes(ir):
+    """[(类名, [网络名], 是否等长/公差类)]；无字段返回 None。"""
+    if not isinstance(ir, dict):
+        return None
+    raw = None
+    for key in ("net_classes", "network_classes", "length_classes",
+                "netclass", "classes"):
+        if key in ir:
+            raw = ir[key]
+            break
+    classes = []
+    if isinstance(raw, dict):
+        for cname, val in raw.items():
+            nets = val.get("nets") or val.get("members") \
+                if isinstance(val, dict) else val
+            tol = val.get("tolerance_mm") or val.get("length_tolerance") \
+                if isinstance(val, dict) else None
+            classes.append((str(cname),
+                            [str(n) for n in nets]
+                            if isinstance(nets, list) else [],
+                            bool(_LENGTH_CLASS_RE.search(str(cname)))
+                            or tol is not None))
+    elif isinstance(raw, list):
+        for entry in raw:
+            if not isinstance(entry, dict):
+                continue
+            cname = str(entry.get("name") or entry.get("class") or "未命名类")
+            nets = entry.get("nets") or entry.get("members") or []
+            tol = entry.get("tolerance_mm", entry.get("length_tolerance"))
+            classes.append((cname,
+                            [str(n) for n in nets]
+                            if isinstance(nets, list) else [],
+                            bool(_LENGTH_CLASS_RE.search(cname))
+                            or tol is not None))
+    # nets[].net_class + 公差字段形态
+    grouped = {}
+    for net in _nets(ir):
+        cname = net.get("net_class") or net.get("class")
+        if cname:
+            tol = net.get("length_tolerance_mm", net.get("tolerance_mm"))
+            g = grouped.setdefault(str(cname), [[], False])
+            g[0].append(str(net.get("name")))
+            g[1] = g[1] or tol is not None \
+                or bool(_LENGTH_CLASS_RE.search(str(cname)))
+    classes += [(k, v[0], v[1]) for k, v in grouped.items()]
+    if classes:
+        return classes
+    # 字段存在但为空 = 已提取且无网络类（绿）；字段缺失 = 未提取（灰）
+    return [] if raw is not None else None
+
+
+def check_power_net_length_class(ir):
+    rid, item = "ERC-NETCLASS-001", "电源网误入等长类"
+    classes = _net_classes(ir)
+    if classes is None:
+        return [_finding(
+            "unknown", rid, item,
+            "网络类/等长字段未提取（BoardIR 无 net_classes 字段），"
+            "电源/地网是否误入等长类待确认，待 dot 定版字段形态",
+            "dot 定版网络类字段后复检；先在 EDA 里人工核对"
+            "GND/电源网不在等长/长度公差类中")]
+    if not classes:
+        return [_finding("green", rid, item,
+                         "网络类字段已提取且为空，无等长类，"
+                         "电源网误入不适用")]
+    length_classes = [c for c in classes if c[2]]
+    if not length_classes:
+        return [_finding("green", rid, item,
+                         f"已提取 {len(classes)} 个网络类，"
+                         "无等长/长度公差类，电源网误入不适用")]
+    net_by_name = {str(n.get("name")): n for n in _nets(ir)}
+    out = []
+    for cname, nets, _is_len in length_classes:
+        for net_name in nets:
+            if not _PWR_NAME_RE.search(net_name):
+                continue
+            net = net_by_name.get(net_name, {})
+            evidence = 1  # 命名证据
+            kind = str(net.get("kind") or "").lower()
+            if kind in ("power", "ground", "gnd", "电源", "地") \
+                    or _net_voltage(net) is not None:
+                evidence += 1
+            if any(str(p.get("pin_type") or p.get("type") or "").lower()
+                   in ("power_in", "power_out", "power-input",
+                       "power-output", "power")
+                   for p in _pins_of(net)):
+                evidence += 1
+            if evidence >= 2:
+                out.append(_finding(
+                    "red", rid, f"{item} · {net_name}",
+                    f"电源/地网 {net_name} 在等长/长度公差类 {cname} 中"
+                    "（命名+类型/电压多路证据），等长约束对电源网"
+                    "无意义且必误报/逼走线绕远",
+                    f"把 {net_name} 移出 {cname}，电源网单独建类管线宽"))
+            else:
+                out.append(_finding(
+                    "yellow", rid, f"{item} · {net_name}",
+                    f"网络 {net_name} 命名像电源/地网且在等长类 "
+                    f"{cname} 中（仅命名证据，单靠命名不假红），"
+                    "需确认是否为电源网",
+                    "确认后移出等长类；是信号网则改名避误判"))
+    if not out:
+        out.append(_finding(
+            "green", rid, item,
+            f"{len(length_classes)} 个等长/长度公差类中未检出"
+            "电源/地网（命名+类型证据）"))
+    return out
+
+
 def check_erc(ir):
     """ERC 全套检查，返回与 couponguard.check() 兼容的 Finding 列表。"""
     if not isinstance(ir, dict):
@@ -759,4 +1199,7 @@ def check_erc(ir):
     return (check_i2c_address(ir) + check_i2c_pullup(ir)
             + check_power_short(ir) + check_floating_pins(ir)
             + check_relay_flyback(ir) + check_uln_com(ir)
-            + check_control_pins(ir))
+            + check_control_pins(ir) + check_esp32_strapping(ir)
+            + check_esp32_en_boot(ir) + check_typec_cc(ir)
+            + check_esp32_decoupling(ir)
+            + check_power_net_length_class(ir))

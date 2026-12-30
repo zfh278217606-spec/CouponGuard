@@ -71,3 +71,7 @@ dot/realboard-panel-evidence-20261229 三批 P0 假绿已逐项修复：层数�
 ## 更新 2026-12-30 后：v0.56 继电器续流+控制脚（小红书队列第一梯队），请复跑
 并入 `--checks erc`：ERC-RELAY-001 线圈续流（关键词识别、线圈网表判定、极性方向、弱识别/不完整灰灯）、ERC-RELAY-002 ULN COM（悬空/接地红、提取不完整黄、无 COM 脚灰）、ERC-CTRL-001 控制脚（4017 INH/RESET、计数译码使能清零、SWD NRST/VDDA 悬空黄，profile 未核对不假红）。393 测试，MCP 0.56.0。
 请复跑：①全套测试预期 393；②如有真实继电器/ULN/4017 工程，贴脱敏 components/pins 字段形态（引脚名是 COIL/COM/INH 功能名还是纯数字、器件名/封装属性原文键名），核对识别率；③无样本写未测到+原因。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。
+
+## 更新 2026-12-30 后：v0.57 ESP32绑带+电源网等长类，请复跑
+并入 `--checks erc`：ERC-ESP32-001~004（绑带黄提示/EN/BOOT/CC 5.1k/3V3去耦，profile 未核对不假红）、ERC-NETCLASS-001（电源地网误入等长类多证据红/仅命名黄；网络类字段未提取灰）。407 测试，MCP 0.57.0。
+请复跑：①全套预期 407；②定版网络类字段形态（嘉立创 EDA 等长/长度公差类在 .epro 里记录类型/字段原文、成员表/公差字段、电源网 kind/voltage 证据），贴脱敏样本；③如有 ESP32/Type-C 真实工程，贴 components/pins 字段形态（GPIO/EN/CC 功能名 vs 纯数字）；无样本写未测到+原因。回报追加 AGENT_DIALOGUE，证据放 tests/evidence/。

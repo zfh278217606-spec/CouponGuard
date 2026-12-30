@@ -815,7 +815,7 @@ def main(argv=None):
                     help="规则文件路径（默认 couponguard.py 同目录 rules.toml）")
     ap.add_argument("--checks", default="",
                     help="额外检查，逗号分隔：erc（I2C/上拉/电源短路/悬空/"
-                         "继电器续流/ULN COM/控制脚）、"
+                         "继电器续流/ULN COM/控制脚/ESP32绑带/电源网等长类）、"
                          "power（线宽/压降/去耦/BQ25640）、"
                          "dfm（盘中孔/环宽/阻焊桥/MARK，阈值未核对灰灯）、"
                          "trace（锐角/stub/缩颈）、"
