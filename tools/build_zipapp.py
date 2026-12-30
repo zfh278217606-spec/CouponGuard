@@ -160,6 +160,9 @@ def build(target: Path = TARGET) -> Path:
             stage, target,
             interpreter="/usr/bin/env python3", compressed=True)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    # v0.63：一键安装脚本靠同名 .sha256 校验下载完整性
+    Path(str(target) + ".sha256").write_text(
+        f"{digest}  {target.name}\n", encoding="utf-8")
     print(f"已生成 {target}（{target.stat().st_size} 字节，"
           f"内嵌 {len(names)} 文件，sha256 {digest[:16]}…）")
     return target
