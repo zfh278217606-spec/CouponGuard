@@ -21,6 +21,8 @@ FOOTPRINT 字段形态未逐字段定版，待 dot 真机样本；
 合成样本验证不等于真实工程证据。
 """
 import math
+import re
+import unicodedata
 
 _UNIT_TO_MM = {
     "mm": 1.0, "millimeter": 1.0, "millimeters": 1.0,
@@ -64,12 +66,34 @@ def _pad_number(val):
     return None
 
 
+def _canonical_pad_number(val):
+    """焊盘号查重键（v0.74）：NFKC 全角归一、去零宽/BOM、
+    大小写折叠，数字段去前导零（01/１/A01 与 1/A1
+    规范形相同）。规范形碰撞只作重复/冲突灰灯依据，
+    不断言两写法在 EDA 里必然同一焊盘。"""
+    text = unicodedata.normalize("NFKC", str(val))
+    text = "".join(ch for ch in text
+                   if ch not in "\u200b\u200c\u200d\ufeff")
+    text = text.strip().upper()
+    if text.startswith("+"):
+        text = text[1:]
+    if re.fullmatch(r"\d+\.0+", text):
+        text = text.split(".", 1)[0]
+    return re.sub(r"\d+", lambda m: m.group(0).lstrip("0")
+                  or "0", text)
+
+
 def normalize_unit(val):
     """坐标单位归一化：只认 mm/mil（及中英文别名），
     其余（含缺失/畸形）返回 None，不猜单位。"""
     if not isinstance(val, str):
         return None
-    key = val.strip().lower().replace(" ", "").replace("_", "") \
+    # v0.74：全角 ｍｍ/ＭＩＬ、㎜/㏕ 等 NFKC 归一，
+    # 零宽字符不让单位识别落空（仍只认 mm/mil）
+    key = unicodedata.normalize("NFKC", val)
+    key = "".join(ch for ch in key
+                  if ch not in "\u200b\u200c\u200d\ufeff")
+    key = key.strip().lower().replace(" ", "").replace("_", "") \
         .replace("-", "")
     for alias, factor in _UNIT_TO_MM.items():
         if key == alias.replace("_", ""):
@@ -103,7 +127,7 @@ def _pad_point(pad):
     if not numbers or any(n is None for n in numbers):
         reasons.append("missing_pad_number")
         number = None
-    elif len({n.upper() for n in numbers}) > 1:
+    elif len({_canonical_pad_number(n) for n in numbers}) > 1:
         reasons.append("conflicting_pad_number")
         number = None
     else:
@@ -189,7 +213,8 @@ def pitch_conflict(spacing_mm, declared_pitch_mm):
 
 def _kind(package):
     if isinstance(package, str):
-        upper = package.upper()
+        # v0.74：全角 ＢＧＡ 曾判 pin 候选、声明比对选错字段
+        upper = unicodedata.normalize("NFKC", package).upper()
         if "BGA" in upper or "WLCSP" in upper:
             return "ball_pitch_candidate"
         if upper.strip():
@@ -241,7 +266,7 @@ def estimate_package_pitch(pads, coordinate_unit=None,
                     reasons.append(reason)
             if number is not None:
                 seen_numbers.setdefault(
-                    number.upper(), []).append(number)
+                    _canonical_pad_number(number), []).append(number)
             if number is not None and x is not None \
                     and y is not None:
                 points.append((x, y, number))
@@ -264,7 +289,12 @@ def estimate_package_pitch(pads, coordinate_unit=None,
             nearest_pair = [first, second]
         else:
             spacing_mm = round(distance * _UNIT_TO_MM[unit], 6)
-            if spacing_mm > _MAX_SPACING_MM:
+            if spacing_mm <= 0:
+                # v0.74：亚微米间距四舍五入成 0.0 曾报
+                # candidate 自相矛盾，降 unknown 不给数
+                reasons.append("spacing_out_of_range")
+                spacing_mm = None
+            elif spacing_mm > _MAX_SPACING_MM:
                 reasons.append("spacing_out_of_range")
                 spacing_mm = None
     status = "candidate" if spacing_mm is not None else "unknown"
@@ -313,6 +343,29 @@ def _candidate_spacing(candidate):
         return None
     if candidate.get("candidate_only") is not True \
             or candidate.get("feeds_smt") is not False:
+        return None
+    # v0.74：伪造候选自洽复核——pad_count/nearest_pair/
+    # unknown_reasons/layout_unverified/kind 任一不自洽
+    # 都不认间距（曾 pad_count=1 带 unknown_reasons
+    # 仍被当一致候选静默放行）
+    pad_count = candidate.get("pad_count")
+    if isinstance(pad_count, bool) \
+            or not isinstance(pad_count, int) or pad_count < 2:
+        return None
+    pair = candidate.get("nearest_pair")
+    if not isinstance(pair, (list, tuple)) or len(pair) != 2 \
+            or any(not isinstance(n, str) or not n.strip()
+                   for n in pair) \
+            or _canonical_pad_number(pair[0]) \
+            == _canonical_pad_number(pair[1]):
+        return None
+    if candidate.get("unknown_reasons") not in ([], ()):
+        return None
+    if candidate.get("layout_unverified") is not True:
+        return None
+    if candidate.get("kind") not in (
+            "ball_pitch_candidate", "pin_pitch_candidate",
+            "pad_spacing_candidate"):
         return None
     spacing = _safe_num(candidate.get("min_center_spacing_mm"))
     if spacing is None or spacing <= 0 \

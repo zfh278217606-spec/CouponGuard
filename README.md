@@ -537,12 +537,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.73 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.74 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.74（对抗硬化第五轮：全角/01 标识 + 组合券假绿）
+
+换一批边界专打 v0.73 `package_pitch`、组合券+检查组与
+Unicode 写法，只修真实复现：焊盘号 `01`/`１`/`A01` 与
+`1`/`A1` 曾不判重复（候选/封装照常 extracted）、位号
+`Ｕ１`/`U01` 与 `U1` 双双 extracted，现 NFKC+零宽清理+
+数字段去前导零的规范形查重，碰撞灰灯；全角封装
+`ＢＧＡ`/`ＷＬＣＳＰ`/`０２０１` 曾绕过经济型 SMT
+识别全绿，候选 kind 全角判 pin 选错声明字段，现归一
+判定。`--mode pcb_only --coupon smt` 时 SMT 检查被
+模式跳过、0.35mm BGA 仍报 SMT 券绿，现 SMT 券独立
+自查元件红线（无封装/间距证据灰灯），CLI/MCP/直接
+API 同口径。券种/检查组/模式/阻焊/表面处理全角写法
+（`ＯＳＰ`、`ｅｒｃ，ｐｏｕｒ`、`ＥＮＩＧ`）归一解析；
+亚微米间距四舍五入 0.0 不再报 candidate，伪造候选
+（pad_count=1/带 unknown_reasons 等）复核不过灰灯。
+新增 10 测试（合成样本），全套 585 测试，MCP 0.74.0。
 
 ## v0.73（封装几何间距防御提取：候选旁证，不喂 SMT）
 

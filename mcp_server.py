@@ -26,7 +26,7 @@ isError=true。日志一律走 stderr，不污染 stdout 协议流。
 支持列表内则用其版本，否则回退到本端最新支持版本（握手
 兼容降级），不因版本不一致直接拒绝。
 """
-import argparse, json, os, stat, sys
+import argparse, json, os, stat, sys, unicodedata
 from pathlib import Path
 
 # v0.9 硬化：单行请求上限（防超大行吃内存）；path 参数只允许
@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.73.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.74.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -144,6 +144,14 @@ _TOOLS = [
         "inputSchema": {"type": "object", "properties": {}},
     },
 ]
+
+
+def _norm_text(val):
+    """标识符归一（v0.74）：NFKC 全角转半角、去零宽/BOM，
+    checks/mode/枚举与 CLI 同口径。"""
+    text = unicodedata.normalize("NFKC", str(val))
+    return "".join(ch for ch in text
+                   if ch not in "\u200b\u200c\u200d\ufeff")
 
 
 def _log(msg):
@@ -252,14 +260,14 @@ def _extract_order_params(args):
         if val is None:
             continue
         if field == "solder_mask":
-            norm = val.strip().lower() if isinstance(val, str) else None
+            norm = _norm_text(val).strip().lower() if isinstance(val, str) else None
             if norm not in _MASK_ENUM:
                 raise ValueError(
                     f"solder_mask 枚举非法：{val!r}（可选："
                     f"{'/'.join(_MASK_ENUM)}）")
             val = norm
         elif field == "surface_finish":
-            norm = val.strip() if isinstance(val, str) else None
+            norm = _norm_text(val).strip() if isinstance(val, str) else None
             if norm is not None and norm.upper() in _FINISH_ENUM:
                 norm = norm.upper()
             if norm not in _FINISH_ENUM:
@@ -305,6 +313,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         return _tool_text("check_board 需要 board（dict）或 path（字符串）",
                           is_error=True)
     mode = args.get("mode") or "smt_econ"
+    if isinstance(mode, str):
+        mode = _norm_text(mode).strip().lower()
     if mode not in ("smt_econ", "pcb_only"):
         return _tool_text(f"mode 非法：{mode}（可选 smt_econ/pcb_only）",
                           is_error=True)
@@ -313,7 +323,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     # （重复组曾整组 findings 重复）；非法仍 isError
     if isinstance(checks, list):
         checks = list(dict.fromkeys(
-            name.strip().lower() if isinstance(name, str)
+            _norm_text(name).strip().lower()
+            if isinstance(name, str)
             else name for name in checks))
     if not isinstance(checks, list) or any(
             name not in ("erc", "power", "dfm", "trace", "panel",

@@ -82,14 +82,17 @@ FOOTPRINT 焊盘坐标算最小中心距候选，仅显式完整几何 +
 明确坐标单位时给出，单位/完整性不明恒 unknown 灰灯；
 候选只作旁证永不喂 SMT 判定，与声明 pitch 冲突报
 黄灯不取较小者冒充，待 dot 真机定版。
+v0.74：对抗硬化第五轮。标识 NFKC 规范形查重（01/全角
+焊盘号与位号碰撞灰灯）、全角封装/券种/检查组归一、
+SMT 券独立自查（pcb_only 模式不再洗白 SMT 红线）。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
-import argparse, io, json, math, stat, sys
+import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.73.0"
+__version__ = "0.74.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -371,10 +374,20 @@ def _to_float(val):
         return None
 
 
+def _norm_text(val):
+    """标识符文本归一（v0.74）：NFKC 全角转半角、去零宽/
+    BOM。全角 ＢＧＡ/０２０１/ＥＮＩＧ/ｂｌａｃｋ 曾
+    绕过封装与工艺识别判假绿/落灰，归一后同口径判定；
+    只归一写法，不把未知值猜成熟悉值。"""
+    text = unicodedata.normalize("NFKC", str(val))
+    return "".join(ch for ch in text
+                   if ch not in "\u200b\u200c\u200d\ufeff")
+
+
 def _norm_pkg(pkg):
     if not isinstance(pkg, str):
         return ""
-    s = pkg.strip().upper()
+    s = _norm_text(pkg).strip().upper()
     if len(s) > 1 and s[0] in "CRL" and s[1:].isdigit():
         s = s[1:]
     return s
@@ -429,7 +442,10 @@ JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-ERR", "PCB-BLK-2L",
 
 
 def filter_for_coupon(findings, coupon_type):
-    if coupon_type and str(coupon_type).startswith("jiepei"):
+    # v0.74：券种标识全角/空白/大小写归一后判定，
+    # 直接 API 传 JIEPEI240 曾不滤嘉立创专属红线
+    if coupon_type and _norm_text(coupon_type).strip() \
+            .lower().startswith("jiepei"):
         return [f for f in findings if isinstance(f, dict)
                 and f.get("rule_id") not in JLC_ONLY_RULE_IDS
                 and not str(f.get("rule_id", "")).startswith("SMT-")]
@@ -519,8 +535,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         black_max = threshold("PCB-BLK-2L")
         layers = _parse_layers(board.get("layers"))
         color_raw = board.get("solder_mask")
-        color = str(color_raw).strip().lower() if isinstance(
-            color_raw, str) else ""
+        color = _norm_text(color_raw).strip().lower() \
+            if isinstance(color_raw, str) else ""
         is_black = "black" in color or "黑" in color
         if not isinstance(black_max, int) or isinstance(black_max, bool):
             add("unknown", "PCB-BLK-2L", r["title"],
@@ -559,14 +575,14 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         enig_raw = threshold("PCB-ENIG-FEE")
         enig = enig_raw.strip().upper() if isinstance(enig_raw, str) else ""
         finish_raw = board.get("surface_finish")
-        finish = finish_raw.strip().upper() if isinstance(
-            finish_raw, str) else ""
+        finish = _norm_text(finish_raw).strip().upper() \
+            if isinstance(finish_raw, str) else ""
         if not enig:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 "规则阈值类型非法，表面处理费用待确认",
                 "修复 rules.toml 后复检", "unknown")
         elif finish and (finish == enig
-                         or finish_raw.strip() in ("沉金", "化金")):
+                         or _norm_text(finish_raw).strip() in ("沉金", "化金")):
             # v0.66 对抗：沉金/化金是 ENIG 中文名，曾只认英文
             # 漏报工艺费假绿
             add(r["severity"], "PCB-ENIG-FEE", r["title"],
@@ -575,7 +591,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                      finish=finish, threshold=enig),
                 r["fix_hint"], r["voucher_impact"])
         elif finish and finish not in _KNOWN_FINISHES \
-                and finish_raw.strip() not in _KNOWN_FINISHES:
+                and _norm_text(finish_raw).strip() not in _KNOWN_FINISHES:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 f"表面处理 {finish} 不在已知工艺表内，费用待确认",
                 "核对下单选项表面处理写法后复检", "unknown")
@@ -890,7 +906,7 @@ def main(argv=None):
     ap.add_argument("--coupon-expiry", default=None, metavar="DATE",
                     help="所选券到期日 YYYY-MM-DD（券面有效期）；"
                          "过期红灯、7 天内临期黄灯（v0.30）")
-    ap.add_argument("--mode", choices=["smt_econ", "pcb_only"], default="smt_econ",
+    ap.add_argument("--mode", default="smt_econ",
                     help="pcb_only 只查 PCB 免费范围，不报经济型 SMT 红线")
     ap.add_argument("--json", action="store_true",
                     help="同时输出机器可读 JSON 对象 "
@@ -943,6 +959,10 @@ def main(argv=None):
                          "layers/board_thickness_mm）；优先级 "
                          "CLI > 配置 > 输入文件/工程推断")
     args = ap.parse_args(argv)
+    # v0.74：--mode 全角写法归一，非法仍退出码 2
+    args.mode = _norm_text(args.mode).strip().lower()
+    if args.mode not in ("smt_econ", "pcb_only"):
+        ap.error("--mode 非法（可选 smt_econ/pcb_only）")
     if args.coupons:
         try:
             import coupons as _coupons
@@ -970,8 +990,10 @@ def main(argv=None):
             return 2
     # v0.72：重复检查组去重（erc,erc 曾整组 findings
     # 重复两遍、费用清单重复计数），保序
+    # v0.74：--checks ｅｒｃ，ｐｏｕｒ 全角名/逗号归一
     extra_checks = list(dict.fromkeys(
-        c.strip().lower() for c in args.checks.split(",")
+        c.strip().lower()
+        for c in _norm_text(args.checks).split(",")
         if c.strip()))
     invalid = [c for c in extra_checks
                if c not in ("erc", "power", "dfm", "trace", "panel",

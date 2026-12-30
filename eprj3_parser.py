@@ -37,7 +37,7 @@ LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
 确定值；阻焊色/表面处理是下单选项、不在工程文件里。
 完整真实工程提取率仍待 dot 复跑验证。
 """
-import io, json, math, re, stat, zipfile
+import io, json, math, re, stat, unicodedata, zipfile
 from pathlib import Path, PurePosixPath
 
 try:
@@ -46,6 +46,23 @@ except ImportError:  # 单文件拷贝缺模块时候选恒 unknown，不崩
     package_pitch = None
 
 MIL_TO_MM = 0.0254
+
+def _canonical_id_text(val):
+    """标识查重键（v0.74）：NFKC 全角归一、去零宽/BOM、
+    大小写折叠、数字段去前导零。Ｕ１/U01 与 U1、
+    ０１/A01 与 1/A1 规范形相同——碰撞标 unknown
+    灰灯，不双双 extracted 冒充两个不同标识。"""
+    text = unicodedata.normalize("NFKC", str(val))
+    text = "".join(ch for ch in text
+                   if ch not in "\u200b\u200c\u200d\ufeff")
+    text = text.strip().upper()
+    if text.startswith("+"):
+        text = text[1:]
+    if re.fullmatch(r"\d+\.0+", text):
+        text = text.split(".", 1)[0]
+    return re.sub(r"\d+", lambda m: m.group(0).lstrip("0")
+                  or "0", text)
+
 # v0.9 硬化上限：防大文件/超长行/海量文档吃内存。超限不崩溃，
 # 截断并记 warning -> 上层灰灯（parse_warning_finding），不静默绿。
 MAX_FILE_BYTES = 128 * 1024 * 1024
@@ -574,7 +591,7 @@ def _finalize_component_fields(components):
         des = comp.get("designator")
         if isinstance(des, str) and des.strip():
             by_designator.setdefault(
-                scope + (des.strip().upper(),), []).append(comp)
+                scope + (_canonical_id_text(des),), []).append(comp)
         cid = comp.get("id")
         # v0.72：id 形态归一化后查重——1.0/1/"1"/" 1 "
         # 是同一 id，浮点 id 曾漏查重判 extracted
@@ -587,7 +604,7 @@ def _finalize_component_fields(components):
                 and abs(cid) < 10 ** 15 and cid == int(cid):
             cid_key = str(int(cid))
         elif isinstance(cid, str) and cid.strip():
-            cid_key = cid.strip()
+            cid_key = _canonical_id_text(cid)
         if cid_key is not None:
             by_id.setdefault(scope + (cid_key,), []).append(comp)
     for group, reason in (
@@ -1876,10 +1893,12 @@ def _finalize_symbol_pins(pins):
                 seen_id.setdefault(str(pin["id"]), []).append(pin)
             if pin["pin_number"] is not None:
                 seen_number.setdefault(
-                    pin["pin_number"], []).append(pin)
+                    _canonical_id_text(pin["pin_number"]),
+                    []).append(pin)
             if pin["pin_name"] is not None:
                 seen_name.setdefault(
-                    pin["pin_name"].upper(), []).append(pin)
+                    _canonical_id_text(pin["pin_name"]),
+                    []).append(pin)
         for pin in group:
             reasons = pin["unknown_reasons"]
             if pin["pin_name"] is None \
@@ -1889,10 +1908,12 @@ def _finalize_symbol_pins(pins):
                     and "conflicting_pin_number" not in reasons:
                 reasons.append("missing_pin_number")
             if pin["pin_number"] is not None and len(
-                    seen_number[pin["pin_number"]]) > 1:
+                    seen_number[_canonical_id_text(
+                        pin["pin_number"])]) > 1:
                 reasons.append("duplicate_pin_number")
             if pin["pin_name"] is not None and len(
-                    seen_name[pin["pin_name"].upper()]) > 1:
+                    seen_name[_canonical_id_text(
+                        pin["pin_name"])]) > 1:
                 # 重名（含同名不同号/同名同号重复行）：
                 # 功能归属分不清，不猜哪条是权威
                 reasons.append("duplicate_pin_name")
@@ -2018,10 +2039,12 @@ def _join_symbol_pins(components, pins, symbol_pins):
     for symbol_id, group in symbols.items():
         if symbol_id is None:
             continue
-        by_ref.setdefault(str(symbol_id), set()).add(symbol_id)
+        by_ref.setdefault(
+            _canonical_id_text(symbol_id), set()).add(symbol_id)
         name = group[0].get("symbol_name")
         if name:
-            by_ref.setdefault(str(name), set()).add(symbol_id)
+            by_ref.setdefault(
+                _canonical_id_text(name), set()).add(symbol_id)
     pins_by_comp = {}
     for pin in pins or []:
         if not isinstance(pin, dict):
@@ -2037,9 +2060,10 @@ def _join_symbol_pins(components, pins, symbol_pins):
         attrs = attrs if isinstance(attrs, dict) else {}
         # v0.70：Symbol/SymbolId/SymbolName 多处声明冲突
         # 曾先到先得 join；不一致按多义 unknown 不猜
-        refs = {_symbol_value(attrs.get(key))
-                for key in ("Symbol", "SymbolId", "SymbolName")}
-        refs.discard(None)
+        refs = {_canonical_id_text(v) for v in
+                (_symbol_value(attrs.get(key)) for key in
+                 ("Symbol", "SymbolId", "SymbolName"))
+                if v is not None}
         if not refs:
             continue
         if len(refs) > 1:
@@ -2055,10 +2079,11 @@ def _join_symbol_pins(components, pins, symbol_pins):
         group = symbols[next(iter(matched))]
         comp["symbol_join_status"] = "candidate_unverified"
         comp["symbol_pin_count"] = len(group)
-        by_number = {p["pin_number"]: p for p in group
+        by_number = {_canonical_id_text(p["pin_number"]): p
+                     for p in group
                      if p["pin_number"] is not None}
         for pin in pins_by_comp.get(str(comp.get("id")), []):
-            cand = by_number.get(str(pin.get("pin")))
+            cand = by_number.get(_canonical_id_text(pin.get("pin")))
             if cand is not None \
                     and cand["status"] == "extracted":
                 pin["pin_name"] = cand["pin_name"]
@@ -2303,7 +2328,7 @@ def _footprint_entry(fid, document, source, sources,
         seen = {}
         for num in pad_numbers:
             if num is not None:
-                seen.setdefault(num.upper(), []).append(num)
+                seen.setdefault(_canonical_id_text(num), []).append(num)
         if any(len(g) > 1 for g in seen.values()):
             reasons.append("duplicate_pad_number")
         if any(num is None for num in pad_numbers):
@@ -2422,9 +2447,8 @@ def _extract_footprints(docs):
             if val is not None:
                 # v0.72：封装名大小写变体（SOT-23/sot-23）
                 # 是同一封装名，曾双双 extracted
-                norm = str(val).strip()
-                if key == "name":
-                    norm = norm.upper()
+                # v0.74：全角封装名/01 型 id 规范形查重
+                norm = _canonical_id_text(val)
                 groups.setdefault(norm, []).append(entry)
         for group in groups.values():
             if len(group) < 2:
@@ -2453,9 +2477,11 @@ def _join_footprints(components, footprints):
     by_id, by_name = {}, {}
     for entry in footprints:
         if entry.get("id") is not None:
-            by_id.setdefault(str(entry["id"]), []).append(entry)
+            by_id.setdefault(
+                _canonical_id_text(entry["id"]), []).append(entry)
         if entry.get("name"):
-            by_name.setdefault(entry["name"], []).append(entry)
+            by_name.setdefault(
+                _canonical_id_text(entry["name"]), []).append(entry)
     for comp in components or []:
         if not isinstance(comp, dict):
             continue
@@ -2465,9 +2491,10 @@ def _join_footprints(components, footprints):
             continue
         matched = []
         if ref:
-            matched += by_id.get(str(ref), [])
+            matched += by_id.get(_canonical_id_text(ref), [])
         if name:
-            matched += [e for e in by_name.get(name, [])
+            matched += [e for e in by_name.get(
+                _canonical_id_text(name), [])
                         if e not in matched]
         if len(matched) == 1 \
                 and matched[0]["status"] == "extracted":
@@ -4529,7 +4556,10 @@ def board_to_check_input(ir):
     """
     by_key = {}
     for comp in ir["components"]:
-        key = comp["designator"] or f"{comp['document']}:{comp['id']}"
+        # v0.74：Ｕ１/U01 与 U1 规范形同位号去重，优先 PCB
+        key = _canonical_id_text(comp["designator"]) \
+            if comp["designator"] else \
+            f"{comp['document']}:{comp['id']}"
         cur = by_key.get(key)
         if cur is None or (comp["doc_kind"] == "pcb" and cur["doc_kind"] != "pcb"):
             by_key[key] = comp
@@ -4554,13 +4584,15 @@ def board_to_check_input(ir):
                 if not isinstance(fp, dict) \
                         or fp.get("status") != "extracted":
                     continue
-                if comp.get("footprint_ref") and str(
-                        fp.get("id")) == str(
-                        comp["footprint_ref"]):
+                if comp.get("footprint_ref") and \
+                        _canonical_id_text(fp.get("id")) == \
+                        _canonical_id_text(
+                            comp["footprint_ref"]):
                     matched.append(fp)
                 elif comp.get("footprint_name") \
-                        and fp.get("name") == \
-                        comp["footprint_name"] \
+                        and _canonical_id_text(fp.get("name")) == \
+                        _canonical_id_text(
+                            comp["footprint_name"]) \
                         and fp not in matched:
                     matched.append(fp)
             if len(matched) == 1 and isinstance(

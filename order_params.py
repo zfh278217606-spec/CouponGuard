@@ -22,7 +22,7 @@
 未知键/错类型/非法值一律报错（调用方退出码 2），不静默忽略——
 拼错键名若被忽略，用户会以为参数已生效，是假绿灯的一种。
 """
-import io, math, stat
+import io, math, stat, unicodedata
 from pathlib import Path
 
 # 字段 -> (中文名, CLI 参数名)
@@ -55,7 +55,11 @@ def _validate(field, val, source_desc):
         if not isinstance(val, str) or not val.strip():
             raise OrderConfigError(
                 f"{source_desc} 的{label}必须是非空字符串：{val!r}")
-        return val.strip()
+        # v0.74：全角 ｂｌａｃｋ/ＥＮＩＧ 归一后判定
+        text = unicodedata.normalize("NFKC", val)
+        text = "".join(ch for ch in text
+                       if ch not in "\u200b\u200c\u200d\ufeff")
+        return text.strip()
     if field == "layers":
         if isinstance(val, bool) or not isinstance(val, (int, float)) \
                 or not _finite(val) or val != int(val) \

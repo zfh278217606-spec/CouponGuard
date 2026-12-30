@@ -6,6 +6,38 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.74（2026-12-30）
+
+- 对抗硬化第五轮：专打 v0.73 package_pitch、组合券+
+  检查组、Unicode/全角位号与 01 焊盘号，只修真实
+  复现（合成探针逐项实证，非真实工程证据）
+- 标识规范形查重：NFKC 全角归一、去零宽/BOM、数字段
+  去前导零——焊盘号 01/１/A01 与 1/A1、位号 Ｕ１/U01
+  与 U1、封装名/id 与 SYMBOL 引脚号/名规范形碰撞
+  一律 duplicate unknown 灰灯（曾双双 extracted/
+  候选照常给数）；同焊盘别名两写法规范形相同不误报
+  冲突；封装/符号 join 与 board 位号去重同口径
+- 全角封装 ＢＧＡ/ＷＬＣＳＰ 无球距灰灯、０２０１
+  红灯（曾全绿）；package_pitch kind/坐标单位全角
+  归一（ｍｍ/ＭＩＬ/㎜/㏕）；亚微米间距四舍五入
+  0.0 降 unknown；伪造候选 pad_count/nearest_pair/
+  unknown_reasons/layout_unverified/kind 自洽复核
+- 组合券假绿：--mode pcb_only + --coupon smt 时 SMT
+  检查被跳过、0.35mm BGA 曾报 SMT 券绿，现 coupons
+  独立自查元件红线（findings 只作补充），无封装/间距
+  证据、BGA 缺球距、间距非法灰灯；billing 兜底同修
+- 入口归一：券种 ＯＳＰ/捷配２４０、--checks
+  ｅｒｃ，ｐｏｕｒ、--mode/MCP mode 与 checks、
+  阻焊 ｂｌａｃｋ/表面处理 ＥＮＩＧ 全角写法 NFKC
+  归一后判定，非法仍报错/灰灯不猜
+- 新增 tests/test_adversarial_v074.py 10 例（合成
+  样本：规范形查重、全角封装/候选/单位、微间距与
+  伪造候选、SMT 券自查、pcb_only+SMT 券 CLI/MCP、
+  全角券种/检查组/工艺、捷配过滤、MCP 下单参数）；
+  旧 SMT 券两处「只有位号判绿」断言改灰灯；版本同步
+  0.74.0（couponguard.__version__、MCP SERVER_INFO
+  与版本断言），dist pyz+sha256 重建；全套 585 测试
+
 ## v0.73（2026-12-30）
 
 - 封装几何间距防御提取：新增 package_pitch.py，从

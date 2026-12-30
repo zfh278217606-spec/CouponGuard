@@ -23,6 +23,8 @@ coupon_type，AI 拿着结论判断换券、改版还是接受付费。
   已知条件明确不满足时报红灯「此券不适用」并给换券建议；
   沉金券即使适用也报黄灯——券不抵沉金工艺费，仍有自付项。
 """
+import math
+import unicodedata
 
 # 来源说明：嘉立创券种 2026-12-29 官网核对（jlc.com/coupons
 # 等页面）；捷配三档 2026-12-29 官网核对
@@ -267,11 +269,19 @@ for _c in COUPON_CATALOG:
         _ALIASES[_a.lower()] = _c["id"]
 
 
+def _norm_text(val):
+    """标识符归一（v0.74）：NFKC 全角转半角、去零宽/BOM。
+    ＯＳＰ/捷配２４０/ＥＮＩＧ 曾解析不到或误判不适用。"""
+    text = unicodedata.normalize("NFKC", str(val))
+    return "".join(ch for ch in text
+                   if ch not in "\u200b\u200c\u200d\ufeff")
+
+
 def resolve_coupon_type(value):
     """券种 id/中文名/别名 -> 标准 id；不认识返回 None。"""
     if not isinstance(value, str):
         return None
-    return _ALIASES.get(value.strip().lower())
+    return _ALIASES.get(_norm_text(value).strip().lower())
 
 
 def coupon_ids():
@@ -345,7 +355,7 @@ def _finish(board):
     v = board.get("surface_finish")
     if not isinstance(v, str) or not v.strip():
         return None
-    v = v.strip().upper()
+    v = _norm_text(v).strip().upper()
     if v in ("ENIG", "沉金", "化金"):
         return "ENIG"
     if v in ("OSP",):
@@ -846,6 +856,64 @@ def apply_expiry(finding, board, coupon, today=None):
     return finding
 
 
+def _smt_board_reasons(board):
+    """SMT 券独立自查元件红线（v0.74）。
+
+    曾只看传入 findings：--mode pcb_only + --coupon smt
+    时 SMT 检查被模式跳过，0.35mm BGA 仍报券绿；
+    直接 API findings=None/[] 同样假绿。现按元件声明
+    独立判定（阈值与 rules.toml 一致），findings 只作
+    补充证据。返回 (red_rule_ids, unknown_details)。"""
+    reds, unknowns = set(), []
+    comps = board.get("components") if isinstance(board, dict) \
+        else None
+    if not isinstance(comps, list) or not comps:
+        return reds, ["元件清单缺失"]
+    for comp in comps:
+        if not isinstance(comp, dict):
+            unknowns.append("元件记录形态畸形")
+            continue
+        seen = False
+        for key, rule_id in (("bga_pitch_mm", "SMT-BGA-04"),
+                             ("pin_pitch_mm", "SMT-PIN-04")):
+            if key not in comp:
+                continue
+            seen = True
+            val = comp.get(key)
+            if isinstance(val, str):
+                try:
+                    val = float(_norm_text(val).strip())
+                except ValueError:
+                    val = None
+            if isinstance(val, bool) \
+                    or not isinstance(val, (int, float)) \
+                    or not math.isfinite(val) \
+                    or not 0 < val <= 10:
+                unknowns.append(f"{rule_id} 数据非法")
+                continue
+            if (val <= 0.4 + 1e-9 if key == "bga_pitch_mm"
+                    else val < 0.4 - 1e-9):
+                reds.add(rule_id)
+        pkg_raw = comp.get("package")
+        pkg = _norm_text(pkg_raw).strip().upper() \
+            if isinstance(pkg_raw, str) else ""
+        if pkg:
+            seen = True
+            norm = pkg[1:] if len(pkg) > 1 and pkg[0] in "CRL" \
+                and pkg[1:].isdigit() else pkg
+            if norm in ("0201", "01005"):
+                reds.add("SMT-PKG-MICRO")
+            elif ("BGA" in pkg or "WLCSP" in pkg) \
+                    and "bga_pitch_mm" not in comp:
+                unknowns.append("BGA/WLCSP 缺球距数据")
+        elif pkg_raw not in (None, ""):
+            seen = True
+            unknowns.append("封装形态畸形")
+        if not seen:
+            unknowns.append("元件无封装/间距信息")
+    return reds, unknowns
+
+
 def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
     """按所选券判定适用/不适用/待确认，返回 finding dict。
 
@@ -946,24 +1014,27 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                     if isinstance(f, dict)
                     and str(f.get("rule_id", "")).startswith("SMT-")
                     and f.get("level") == "red"]
-        if smt_reds:
-            ids = "、".join(sorted({f["rule_id"] for f in smt_reds}))
+        # v0.74：独立自查，不依赖调用方 findings/mode
+        self_reds, self_unknowns = _smt_board_reasons(board)
+        if smt_reds or self_reds:
+            ids = "、".join(sorted(
+                {f["rule_id"] for f in smt_reds} | self_reds))
             return _finding(
                 coupon, "red",
                 f"检出经济型 SMT 红线（{ids}），SMT 盲盒券若只"
                 "适用经济型则用不了（适用范围待官网核对）",
                 "换大间距封装/升标准型 SMT 前先核对券面范围",
                 "voucher_void")
-        comps = board.get("components")
-        if not isinstance(comps, list) or not comps \
-                or not all(isinstance(c, dict) for c in comps):
-            # v0.70：components=[None]/字符串曾判 SMT 券绿
+        if self_unknowns:
+            # v0.70：components=[None]/字符串曾判 SMT 券绿；
+            # v0.74：无封装/BGA 缺球距/间距非法同样灰灯
             return _finding(
                 coupon, "unknown",
-                "SMT 券适用性待确认：元件清单缺失或形态畸形，"
-                "无法判断经济型 SMT 准入；额度/适用范围待"
-                "官网核对",
-                "补齐 components 后复检", "unknown")
+                "SMT 券适用性待确认："
+                + "、".join(sorted(set(self_unknowns)))
+                + "，无法判断经济型 SMT 准入；额度/适用"
+                "范围待官网核对",
+                "补齐 components 封装/间距后复检", "unknown")
         return _finding(
             coupon, "green",
             "未检出经济型 SMT 红线，SMT 盲盒券方向适用"

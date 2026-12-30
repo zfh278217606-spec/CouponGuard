@@ -13,6 +13,7 @@ effective_to/snapshot_id）填入 prices 参数即可；快照过期时
 价格自动降级 Unknown 并报灰灯，不拿过期价算账。
 """
 import math
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 
@@ -225,7 +226,9 @@ def _board_smt_reasons(board):
                                  "detail": f"{name} {label} {val:g}mm，"
                                            "经济型 SMT 不支持"})
         pkg_raw = comp.get("package")
-        pkg = pkg_raw.strip().upper() if isinstance(pkg_raw, str) else ""
+        # v0.74：全角 ＢＧＡ/０２０１ 归一后同口径判定
+        pkg = unicodedata.normalize("NFKC", pkg_raw).strip() \
+            .upper() if isinstance(pkg_raw, str) else ""
         if pkg_raw not in (None, "") and not pkg:
             seen = True
             unchecked.append(str(name))
@@ -237,6 +240,13 @@ def _board_smt_reasons(board):
                 reds.append({"rule_id": "SMT-PKG-MICRO", "level": "red",
                              "detail": f"{name} 封装 {norm} 小于 0402，"
                                        "经济型 SMT 不支持"})
+            elif ("BGA" in pkg or "WLCSP" in pkg) \
+                    and "bga_pitch_mm" not in comp:
+                # v0.74：BGA 无球距曾在账单兜底判经济型准入
+                unknowns.append(
+                    {"rule_id": "SMT-BGA-04", "level": "unknown",
+                     "detail": f"{name} 封装 {pkg} 缺球距数据，"
+                               "经济型 SMT 准入待确认"})
         if not seen:
             unchecked.append(str(name))
     if unchecked:
