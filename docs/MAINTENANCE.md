@@ -83,7 +83,7 @@
   真实口径永远分开标注，不用合成检出率冒充真实。
 - dot/真机证据优先于推演：解析与 DRC 聚合的改动
   先对照 `tests/evidence/` 与
-  [AGENT_DIALOGUE.md](AGENT_DIALOGUE.md) 的真机记录。
+  [真实工程回归状态](REGRESSION_STATUS.md) 的固定真机证据。
 - 用户访谈与试用反馈（见
   [USER_INTERVIEW.md](USER_INTERVIEW.md)）只作线索：
   听到的价格/阈值未经官网核对不进规则。

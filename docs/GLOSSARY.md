@@ -80,7 +80,7 @@
 | 完整性标记 | `nets_complete`/`pins_complete`/`traces_complete`/`geometry_complete`：提取是否完整。不完整时相关检查附加灰灯，不假绿也不假红 |
 | 下单参数溯源（provenance） | 阻焊/表面处理/层数/板厚的来源记录（CLI > 配置文件 > 输入字段/工程推断）。缺失灰灯不猜默认值 |
 | 合成样本 | 人工构造的测试数据（`examples/`、`demo/`、fixture），明确标注「合成构造，非真实导出」，不冒充真实工程 |
-| dot 真机证据 | 在真实嘉立创 EDA 桌面端跑出的格式/DRC 实测记录（`tests/evidence/`、`docs/AGENT_DIALOGUE.md`），解析器修复的准绳 |
+| dot 真机证据 | 在真实嘉立创 EDA 桌面端跑出的格式/DRC 实测记录（证据分支 `tests/evidence/`、[真实工程回归状态](REGRESSION_STATUS.md)），解析器修复的准绳 |
 | 单位矛盾 | dot 证据称坐标单位 0.1 mil，但板框数值反推 1 mil，差 10 倍。现按板框实测换算并标注，待 dot 复跑确认 |
 
 ## 工具与接入

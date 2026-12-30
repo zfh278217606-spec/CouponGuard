@@ -56,7 +56,7 @@ I2C 器件多，正好实测 ERC 地址冲突/上拉检查。
 7. **回填**：README 验收表真实工程行按实测更新；
    benchmark 真实表填入本样本（与合成分开，见
    REAL_BENCHMARK.md）；差异驱动的解析修复走正常 commit，
-   并在 docs/AGENT_DIALOGUE.md 给 dot 下一批任务。
+   并在维护者授权的私有协作区分派下一批任务，Git 保留可复现证据。
 
 ## 对照记录表（实测时填，勿预填）
 

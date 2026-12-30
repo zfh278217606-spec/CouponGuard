@@ -1,0 +1,35 @@
+# 真实工程回归状态（截至 2026-12-30，v0.58）
+
+**范围**：用户授权的 Dot 云端独立快照 `97572b728d3f29241f4bdced856d1c83ab29130f`。421 项 pytest 全通过，历史真实官方 DRC 分类树叶子 4→4。后者是历史记录回放，不是当次调用嘉立创。三个公共样本 CLI 均完成，并保留真实灰/红项。没有新的官方 DRC、真实下单或制造通过声明。
+
+| 样本 | 目标记录提取 | CLI 退出与灯色（绿/黄/灰/红） |
+|---|---:|---|
+| 旧公共 400×100 .epro | 1010/1013 | 3；16/27/891/0 |
+| 旧公共板 native PCB | 372/828 | 3；12/27/35/0 |
+| 官方 X86 native PCB | 15739/57903 | 1；11/1937/53/1 |
+
+三份 extraction 对象与 v0.55 相同；X86 唯一红项 BRD-SIZE-100，398.221×404.317mm 超 100×100 券界限。记录计数不是字段完整性、ERC/DRC 或免费资格。旧公共板不代表任何新生产版。
+
+## 版本化准绳和复现入口
+
+- [变更日志](../CHANGELOG.md) 与 [证据链](../EVIDENCE.md) 记软件演进、官网来源、通过与未通过项。公开固定版本 [历史真 DRC/探针 ccc1632](https://github.com/zfh278217606-spec/CouponGuard/tree/ccc16322853e6cf20ade903eb014c6810c598969/tests)、[v0.49真实门槛](https://github.com/zfh278217606-spec/CouponGuard/blob/539476f0141c7516a368024166132b653bb53d7d/tests/evidence/v049-release-gates-20261230.md)、[v0.55 脱敏复现证据与负控](https://github.com/zfh278217606-spec/CouponGuard/tree/c6f465306bb0f75ecfdc684734729686a6e3ca49/tests/evidence/)。固定历史分支与对象不删；不是公开当前私人工程的许可。
+- 公开历史对照输入来自 [NewYear240 独立原型](https://github.com/zfh278217606-spec/NewYearFireworksPCB/tree/e18e4fcbf5be8779cd326c8d0e92e6fa8194bb71/hardware/prototype240-dot/)，与正式走马灯分板无关。NewYear240.epro SHA256 `b86ca4a18e902dd48cfb1d7b3d9de55465d44f1e70c6861273aa6450f572515f`；原厂 Gerber REVIEW ZIP `2f0aea84adc9769b543408a646f71ae981e8d34d95a5ab26bded2c3eef208734`，勿误用另一个捷配 CAM 包。使用固定公开原件、真实官方导出及网表交叉核对。
+- 新版本先固定 SHA、独立工作区，运行 `python3 -m pytest tests -q`。历史真 DRC 脱敏样本与探针取 ccc1632 中三份文件，在新版本快照以 `python3 tests/manual_live_drc_tree_probe.py --require-flat` 验证叶子守恒，不调用 EDA。
+- 对公开文件运行 `python3 couponguard.py <文件副本> --mode pcb_only --checks erc,power,dfm,trace,panel,silkscreen,advanced,mech --json`；真实旧板明确下单参数，未知参数不猜。退出 0/1/2/3 分别为无红灰、有红、输入/规则错误、有灰而无红。--json 可同时输出可读摘要，机器端须识别完整 JSON 对象。必要时 --dump-ir 核对字段。真实版须分别以原厂 EDA 和导出 CAM 做独立验证，见 [官方 CLI 文档](https://prodocs.lceda.cn/cn/api/guide/cli.html)。
+
+## 已定版字段语义与仍需验证的边界
+
+- .epro 数组坐标 **1 mil=0.0254mm**；DRC marker 单位另证。LINE net3/layer4/起终坐标5–8/宽9；PAD net3/layer4/中心6–7/孔9/形10，镀孔下标15；VIA net3/中心5–6/孔7/径8，以同 PCB RULE blindVia 规则关联跨度；POLY layer11 为实测板框，命令式路径不猜。ARC layer4/坐标5–8/有符号角9/宽10/lock11；弦长不冒充弧长。逻辑启用铜层不推定物理层数；LAYER_PHYS 正厚度铜层候选仍需叠层对照。
+- ATTR parent3/key7/value8 同文档关联；native keyed PAD_NET 归约按 PCB 实例/pin/局部 pad id，同键不同网冲突灰，孤儿／未声明不裁权威；pins_complete 仍 false。native 封装定位 DOCHEAD.uuid/Device/Footprint，与 pad num 同段核对。底层镜像 Y 再旋转，pad 角减本地角；顶层加，实测与未验证几何区分。历史真样本 72×92 184 与旧 400×100 201 官方 pin/几何对照，中心容差 ≤0.1mil；官方 X86 13,145 PAD_NET、8 PCB ARC；未覆盖 LINE/VIA/ARC 提取不能写已通过。
+- 多层 layer12 不等于 NPTH；六 PAD 实测预期 4 镀孔、1 非镀槽、1 无孔。SLOT 旧格式为总长/槽宽，按角度旋转偏移得到孔中心和端点，CAM 钻孔容差 0.002mm。CAM PTH via 是全集子集；旧公开板独立孔225而非243，飞针402行→201端点、27空网别名必须未声明+原生空网+坐标吻合；不泛删 NET_n，不重复计孔。真 CAM 辅助模块并非通用 Gerber/Excellon 解析器。
+- 捷配拼板 enabled:false 为单板；缺失、冲突、非法、已用次数非整数均灰。领券和费用以当期官方条款、实际下单审核为准。
+
+## 未关闭的回归门槛
+
+v0.58 对既有 v055-p0-controls.py 独立运行仍 **rc1，四项 FAIL**：missing_plated、invalid_plated、plated_nullhole 不应 geometry_complete=true 且 pad_hole_unknown=0；unknown span 后两个冲突已知 span 不应 complete=true/conflicts=0。旧 bug 必须确切修复并复跑，不以 421 项通过覆盖。另同网坐标差异的补充边界待核。v0.55 独立无效孔对照（3非法、1合法）已证 mounting_holes=1，但 npth_holes 仍列4项（3项几何无效且 classification_unknown），不可把候选孔数当确认物理孔数；v0.58 尚待对此组同口径复验。v0.55/0.58 阻焊“哑黑”“哑黑色”PCB-BLK-2L 从 v0.49 green 退回 unknown，“哑光黑”不变；另有灰项故总退出均3，不能夸大为整板通过/不通过逆转。
+
+v0.56–0.58 的继电器/ULN/控制脚、ESP32/Type-C、等长类、差分/CAN、I2C/晶振规则已加入软件测试，但旧公共样本中多数为未识别、不适用，真器件验证仍缺。网络类字段三样本均灰；差分命名推断旧 .epro/旧 native 各 1、X86 15 条灰，不能冒充官方差分类/参考平面。独立读取 X86 真文件发现117组显式差分定义，当前产品15个命名候选仅11组与显式组吻合、106组未识别（另4候选未在显式表，不直接判错）。真实显式差分字段与命名猜测要分开。
+
+同版另有15项独立合成规则控制，12项暴露问题（并非真板物理失效）：继电器 COM 与不相连的 ULN OUT 误绿；4017 缺 RESET 功能脚、ESP32 EN 接未证 VBUS、Type-C 缺 CC2/两 CC 共用一个 Rd、任意名字但强证据的电源网进入等长类、非法 members 字符串、差分按列表邻接误配及缺成员误绿、跨 CAN 总线错误终端、I2C 混轨并联未提醒；冲突 GPIO9 net null/字符串可使 ERC 抛 TypeError。优先修复并用独立合成控制锁回归；完整最新脱敏报告/证据待维护者发布，不冒称已有正式公开链。后续按真实不同 PCB/原理图对照功能名/器件属性/网络类成员与公差、长度/过孔/参考平面数据。
+
+原始 PadShape0300/arcspan-plus-span 与现版 72×92 控制板尚未在本轮云端同一授权原件上复跑；云端原厂编辑器不可用，不将合成控件、脱敏历史记录或公开旧版原件当真机替代。未知字段安全灰灯，按真实变更闭合门槛。

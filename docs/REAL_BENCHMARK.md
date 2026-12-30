@@ -19,7 +19,7 @@ CouponGuard 现有 benchmark 是**合成变异样本**实测
    作者对公开脱敏结构有完全处置权。
 2. **dot 真机工程**：dot 在嘉立创 EDA 桌面端建立/打开的
    测试工程与官方示例工程对照（证据见
-   `docs/AGENT_DIALOGUE.md` 与 dot 分支 `tests/evidence/`）。
+   [真实工程回归状态](REGRESSION_STATUS.md) 与证据分支 `tests/evidence/`）。
    官方示例工程只登记脱敏结构摘要与运行输出，
    不整包再分发官方工程文件。
 3. **第三方开源工程**：立创开源社区等公开工程，

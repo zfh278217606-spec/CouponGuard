@@ -39,10 +39,7 @@ https://jiepei.com/Activity/newfree.html 只读核对。
 
 ## 2. dot 真机证据（部分验证）
 
-dot 是作者电脑上装有嘉立创 EDA 专业版（V4.1.140）的本地
-Agent，通过仓库 `docs/AGENT_DIALOGUE.md` 与 `HANDOFF.md`
-协作，证据在 dot 的证据分支 `tests/evidence/`（main 不含
-工程文件与账号信息）。
+历史真机证据来自嘉立创 EDA 专业版 V4.1.140，原始脱敏证据保留在证据分支的 `tests/evidence/`（main 不含私人原件与账号信息）。当前技术门槛与固定公开证据见 [真实工程回归状态](docs/REGRESSION_STATUS.md)。下文 v0.11–v0.49 条目为历史验证阶段，不能代替最新回归。
 
 已实测确认（v0.11 据此修复解析器）：
 
