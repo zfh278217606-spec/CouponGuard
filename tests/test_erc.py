@@ -16,7 +16,7 @@ def _comp(desig, part, **kw):
 
 def test_empty_ir_all_unknown():
     findings = erc.check_erc({})
-    assert len(findings) == 4
+    assert len(findings) == 7  # v0.56 +继电器续流/ULN COM/控制脚
     assert all(f["level"] == "unknown" for f in findings)
 
 
