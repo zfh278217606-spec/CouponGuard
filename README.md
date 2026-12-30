@@ -537,12 +537,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.78 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.79 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.79（铜层计数几何候选防御：旁证不喂券）
+
+LAYER/LAYER_PHYS 记录新增铜层数**候选**层
+（`layer_count.py` `candidate_from_geometry`）：只有
+显式声明 `stack_complete=True` 且每层启用状态明确才
+计数，每个计入的铜层代码须同时有 LAYER 启用确认与
+LAYER_PHYS 正厚度记录；完整性/状态不明、模板层、
+禁用层、零厚度占位（数组形态 LAYER_PHYS 厚度未
+确认）、双来源冲突、内层代码缺口/未知代码一律
+`unknown` 灰灯不给层数、不挑子集，不把逻辑启用
+层数冒充物理叠层。候选恒 `candidate_only=True`、
+`feeds_coupon=False`，**永不直接喂券判定**（不产生
+红灯/废券结论，黑板/沉金/券层数只按声明 `layers`）：
+与声明 `layers` 冲突报黄灯提示核对、一致不另报、
+无声明报灰灯；伪造候选自洽复核不过灰灯，双来源
+（预计算+层叠现算）不一致灰灯。JSON 板参可带
+`layer_count_geometry` 或预计算
+`layer_count_candidate`；解析器 IR 附候选旁证但
+不进判定输入。LAYER_PHYS 厚度单位/材料与模板层
+语义未逐字段定版，**待 dot 真机样本**，不宣称真实
+层数检出率。新增 11 测试（合成样本），全套 640 测试，
+MCP 0.79.0。
 
 ## v0.78（对抗硬化第七轮：板框候选 + 组合参数不静默忽略）
 

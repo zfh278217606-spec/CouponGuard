@@ -6,6 +6,34 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.79（2026-12-30）
+
+- 铜层计数几何候选防御：新增 `layer_count.py`，
+  `candidate_from_geometry` 从 LAYER/LAYER_PHYS
+  记录防御计算铜层数候选，仅显式 stack_complete=True
+  + 每层启用状态明确、且每代码同时有 LAYER 启用
+  确认与 LAYER_PHYS 正厚度才给数；完整性/状态
+  不明、模板层、禁用层、零厚度占位（数组形态
+  LAYER_PHYS 厚度未确认）、冲突、代码缺口/未知
+  代码恒 unknown 灰灯，不挑子集、不把逻辑层数
+  冒充物理叠层
+- 候选恒 candidate_only=True、feeds_coupon=False，
+  永不喂券判定（BRD-LAYER-CANDIDATE）：与声明
+  layers 冲突黄灯、一致不另报、无声明/声明畸形
+  灰灯；伪造候选自洽复核（计数与代码集一致等）
+  不过灰灯；couponguard.check 认板参
+  layer_count_geometry / layer_count_candidate，
+  双来源不一致灰灯；解析器 IR 附
+  layer_count_candidate 旁证 + stats 状态，不进
+  board_to_check_input 判定输入
+- LAYER_PHYS 厚度单位/材料与模板层语义未逐字段
+  定版，标注待 dot 真机样本，不宣称真实层数
+  检出率
+- 新增 tests/test_layer_count_v079.py 11 例
+  （合成样本）；版本同步 0.79.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），dist pyz+sha256 重建；全套 640 测试
+
 ## v0.78（2026-12-30）
 
 - 对抗硬化第七轮：专打 v0.77 board_outline、组合

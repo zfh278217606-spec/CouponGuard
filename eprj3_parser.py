@@ -4574,6 +4574,31 @@ def parse_project(path):
                 "unknown_reasons": ["candidate_module_error"]}
         ir["stats"]["board_outline_candidate_status"] = \
             ir["board_outline_candidate"]["status"]
+    # v0.79：铜层计数几何候选旁证（LAYER_PHYS 厚度单位/
+    # 模板层语义未逐字段定版、IR 未保留原始层记录，
+    # 层叠完整性未显式确认时恒 unknown）。候选只挂 IR
+    # 供核对，不进 board_to_check_input、不喂券判定，
+    # 待 dot 定版。
+    if any(v for v in (ir["board"].get("layers_candidate")
+                       or {}).values()):
+        try:
+            import layer_count as _layer_mod
+            ir["layer_count_candidate"] = \
+                _layer_mod.candidate_from_geometry({
+                    "layers": [],
+                    "stack_complete": False})
+        except Exception:
+            ir["layer_count_candidate"] = {
+                "kind": "layer_count_candidate",
+                "status": "unknown",
+                "copper_layer_count": None,
+                "copper_layer_codes": None,
+                "candidate_only": True,
+                "feeds_coupon": False,
+                "layout_unverified": True,
+                "unknown_reasons": ["candidate_module_error"]}
+        ir["stats"]["layer_count_candidate_status"] = \
+            ir["layer_count_candidate"]["status"]
     return ir
 
 

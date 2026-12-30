@@ -90,6 +90,11 @@ v0.77：板框尺寸几何候选防御（board_outline.py）：从
 明确坐标单位时给出，弧线/自交/畸形/单位不明恒
 unknown 灰灯；候选只作旁证永不喂券判定，与声明
 宽高冲突报黄灯不取较小者冒充，待 dot 真机定版。
+v0.79：铜层计数几何候选防御（layer_count.py）：从
+LAYER/LAYER_PHYS 记录算铜层数候选，仅显式完整层叠 +
+启用状态明确时给数，模板/禁用/零厚度占位/冲突恒
+unknown 灰灯；候选只作旁证永不喂券判定，与声明
+layers 冲突报黄灯不取较小者冒充，待 dot 真机定版。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -97,7 +102,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.78.0"
+__version__ = "0.79.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -601,6 +606,66 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "detail": "板框候选模块不可用/异常，"
                           "候选待确认，不喂券判定",
                 "advice": "声明 width_mm/height_mm 后复检",
+                "coupon_impact": "unknown"}
+        if finding is not None:
+            add(finding["level"], finding["rule_id"],
+                finding["item"], finding["detail"],
+                finding["advice"], finding["coupon_impact"])
+
+
+    if "layer_count_candidate" in board \
+            or "layer_count_geometry" in board:
+        # v0.79：铜层计数几何候选只作旁证——unknown/无
+        # 声明灰灯、与声明 layers 冲突黄灯、一致不另报；
+        # 候选永不产生红灯、不喂券判定（券层数只按
+        # 显式声明的 layers）。
+        try:
+            import layer_count as _layer_mod
+            has_candidate = "layer_count_candidate" in board
+            has_geometry = "layer_count_geometry" in board
+            candidate = board.get("layer_count_candidate")
+            if has_candidate and has_geometry:
+                # 双来源并存不静默取预计算候选藏冲突
+                # （与 via_in_pad v0.76 同纪律）
+                computed = _layer_mod.candidate_from_geometry(
+                    board.get("layer_count_geometry"))
+
+                def _key(c):
+                    if not isinstance(c, dict) \
+                            or c.get("status") != "candidate":
+                        return None
+                    return (c.get("copper_layer_count"),
+                            tuple(c.get("copper_layer_codes")
+                                  or ()))
+                if _key(candidate) is None \
+                        or _key(candidate) != _key(computed):
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "BRD-LAYER-CANDIDATE",
+                        "item": "铜层计数几何候选",
+                        "detail": "预计算候选与层叠现算候选"
+                                  "不一致/待确认，双来源冲突"
+                                  "待核对，候选不喂券判定",
+                        "advice": "只保留一处候选来源后复检",
+                        "coupon_impact": "unknown"}
+                else:
+                    finding = _layer_mod.candidate_finding(
+                        candidate, board.get("layers"))
+            else:
+                if not has_candidate:
+                    candidate = \
+                        _layer_mod.candidate_from_geometry(
+                            board.get("layer_count_geometry"))
+                finding = _layer_mod.candidate_finding(
+                    candidate, board.get("layers"))
+        except Exception:
+            finding = {
+                "level": "unknown",
+                "rule_id": "BRD-LAYER-CANDIDATE",
+                "item": "铜层计数几何候选",
+                "detail": "铜层候选模块不可用/异常，"
+                          "候选待确认，不喂券判定",
+                "advice": "声明 layers 后复检",
                 "coupon_impact": "unknown"}
         if finding is not None:
             add(finding["level"], finding["rule_id"],
