@@ -16,7 +16,7 @@ def _comp(desig, part, **kw):
 
 def test_empty_ir_all_unknown():
     findings = erc.check_erc({})
-    assert len(findings) == 12  # v0.57 +ESP32绑带/EN/CC/去耦+电源网等长类
+    assert len(findings) == 15  # v0.58 +I2C地址脚/差分对/CAN终端
     assert all(f["level"] == "unknown" for f in findings)
 
 

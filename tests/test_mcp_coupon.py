@@ -43,7 +43,7 @@ def test_mcp_coupon_schema_and_version():
     props = tools["check_board"]["inputSchema"]["properties"]
     assert props["coupon"]["type"] == "string"
     assert "enig" in props["coupon"]["description"]
-    assert mcp_server.SERVER_INFO["version"] == "0.57.0"  # v0.57 预期更新
+    assert mcp_server.SERVER_INFO["version"] == "0.58.0"  # v0.58 预期更新
 
 
 def test_mcp_coupon_enig_applicable_surcharge():
