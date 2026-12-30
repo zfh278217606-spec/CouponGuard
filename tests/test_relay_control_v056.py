@@ -76,7 +76,9 @@ def test_no_relay_green_and_empty_unknown():
 
 
 def _uln_ir(com_net, pins_complete=True):
-    pins = [{"component": "U2", "pin": "OUT1", "net": "RELAY_DRV"}]
+    # v0.61：OUT 须真关联负载（K1 线圈端共享 RELAY_DRV）才绿
+    pins = [{"component": "U2", "pin": "OUT1", "net": "RELAY_DRV"},
+            {"component": "K1", "pin": "COIL2", "net": "RELAY_DRV"}]
     if com_net != "MISSING":
         pins.append({"component": "U2", "pin": "COM", "net": com_net})
     return {"components": [{"designator": "U2", "device_name": "ULN2003"}],
@@ -99,7 +101,9 @@ def test_uln_com_missing_pin_unknown_incomplete_yellow():
 def test_uln_com_covers_relay_coil():
     ir = _relay_ir()
     ir["components"].append({"designator": "U2", "device_name": "ULN2803"})
-    ir["pins"].append({"component": "U2", "pin": "COM", "net": "5V"})
+    ir["pins"] += [{"component": "U2", "pin": "COM", "net": "5V"},
+                   {"component": "U2", "pin": "OUT1",
+                    "net": "RELAY_DRV"}]  # v0.61 OUT 关联线圈网
     f = _by(erc.check_erc(ir), "ERC-RELAY-001")
     assert f[0]["level"] == "green"
 
