@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.55.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.56.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -59,7 +59,8 @@ _TOOLS = [
                        "传 board（板子参数 dict）或 path（JSON 文件或 "
                        ".eprj3 工程路径）二选一；可选 mode=pcb_only、"
                        "checks=[erc,power,dfm,trace,panel,silkscreen,"
-                       "advanced,mech]、bill=true 附 SMT 账单。"
+                       "advanced,mech]（erc 含继电器续流/ULN COM/"
+                       "控制脚悬空）、bill=true 附 SMT 账单。"
                        "下单参数 solder_mask/surface_finish/layers/"
                        "board_thickness_mm 顶层或 order_params 对象传入"
                        "（缺失报灰灯不猜默认值，溯源进 order_params 结果）；"

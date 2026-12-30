@@ -467,12 +467,23 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.55 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.56 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.56（小红书真实求助第一梯队：继电器续流+控制脚）
+
+16 条真实求助帖转规则队列第一批，并入 `--checks erc`
+（CLI/MCP 同口径）：继电器/线圈两端无续流二极管红灯
+（极性可确认判方向、方向不明黄灯、引脚不完整灰灯）、
+ULN2003/2803 COM 悬空/接地致内部续流无效红灯、
+4017 INH/RESET 与计数译码使能清零、SWD NRST/VDDA
+悬空黄灯。器件 profile 未经数据手册逐项核对，依赖
+profile 的判定只黄/灰不假红；识别不到/数据不全灰灯
+不假绿。新增 13 测试，全套 393 测试，MCP 0.56.0。
 
 ## v0.55（dot P0：layer12≠NPTH，plated 位定版）
 
