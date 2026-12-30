@@ -4599,6 +4599,25 @@ def parse_project(path):
                 "unknown_reasons": ["candidate_module_error"]}
         ir["stats"]["layer_count_candidate_status"] = \
             ir["layer_count_candidate"]["status"]
+    # v0.81：阻焊颜色候选旁证（阻焊层代码/颜色属性键
+    # 未逐字段定版、IR 未保留原始层记录颜色，来源完整性
+    # 未显式确认时恒 unknown）。候选只挂 IR 供核对，
+    # 不进 board_to_check_input、不喂券判定，待 dot 定版。
+    try:
+        import solder_mask as _mask_mod
+        ir["solder_mask_candidate"] = \
+            _mask_mod.candidate_from_geometry({
+                "records": [],
+                "source_complete": False})
+    except Exception:
+        ir["solder_mask_candidate"] = {
+            "kind": "solder_mask_candidate",
+            "status": "unknown", "color": None,
+            "source_count": None, "candidate_only": True,
+            "feeds_coupon": False, "layout_unverified": True,
+            "unknown_reasons": ["candidate_module_error"]}
+    ir["stats"]["solder_mask_candidate_status"] = \
+        ir["solder_mask_candidate"]["status"]
     return ir
 
 

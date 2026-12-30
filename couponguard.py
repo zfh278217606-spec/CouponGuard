@@ -98,6 +98,11 @@ layers 冲突报黄灯不取较小者冒充，待 dot 真机定版。
 v0.80：对抗硬化第八轮。铜层候选荒谬厚度/否定材料/
 矛盾语义键/Inner0 灰灯；券到期日外部声明不覆盖板内
 已过期日洗绿；MCP 假值组合参数不静默忽略。
+v0.81：阻焊颜色候选防御（solder_mask.py）：从层记录/
+属性防御提取阻焊颜色候选，哑黑/黑等别名归一不合并，
+仅显式完整来源 + 明确阻焊证据 + 多来源一致时给出，
+冲突/不明恒 unknown 灰灯；候选只作旁证永不喂券判定，
+与声明 solder_mask 冲突报黄灯，待 dot 真机定版。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -105,7 +110,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.80.0"
+__version__ = "0.81.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -669,6 +674,64 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "detail": "铜层候选模块不可用/异常，"
                           "候选待确认，不喂券判定",
                 "advice": "声明 layers 后复检",
+                "coupon_impact": "unknown"}
+        if finding is not None:
+            add(finding["level"], finding["rule_id"],
+                finding["item"], finding["detail"],
+                finding["advice"], finding["coupon_impact"])
+
+    if "solder_mask_candidate" in board \
+            or "solder_mask_geometry" in board:
+        # v0.81：阻焊颜色候选只作旁证——unknown/无声明
+        # 灰灯、与声明 solder_mask 冲突黄灯、一致不另报；
+        # 候选永不产生红灯、不喂券判定（黑板/券颜色只按
+        # 显式声明的 solder_mask）。
+        try:
+            import solder_mask as _mask_mod
+            has_candidate = "solder_mask_candidate" in board
+            has_geometry = "solder_mask_geometry" in board
+            candidate = board.get("solder_mask_candidate")
+            if has_candidate and has_geometry:
+                # 双来源并存不静默取预计算候选藏冲突
+                # （与 via_in_pad v0.76 同纪律）
+                computed = _mask_mod.candidate_from_geometry(
+                    board.get("solder_mask_geometry"))
+
+                def _key(c):
+                    if not isinstance(c, dict) \
+                            or c.get("status") != "candidate":
+                        return None
+                    return (c.get("color"),
+                            c.get("source_count"))
+                if _key(candidate) is None \
+                        or _key(candidate) != _key(computed):
+                    finding = {
+                        "level": "unknown",
+                        "rule_id": "BRD-MASK-CANDIDATE",
+                        "item": "阻焊颜色候选",
+                        "detail": "预计算候选与来源现算候选"
+                                  "不一致/待确认，双来源冲突"
+                                  "待核对，候选不喂券判定",
+                        "advice": "只保留一处候选来源后复检",
+                        "coupon_impact": "unknown"}
+                else:
+                    finding = _mask_mod.candidate_finding(
+                        candidate, board.get("solder_mask"))
+            else:
+                if not has_candidate:
+                    candidate = \
+                        _mask_mod.candidate_from_geometry(
+                            board.get("solder_mask_geometry"))
+                finding = _mask_mod.candidate_finding(
+                    candidate, board.get("solder_mask"))
+        except Exception:
+            finding = {
+                "level": "unknown",
+                "rule_id": "BRD-MASK-CANDIDATE",
+                "item": "阻焊颜色候选",
+                "detail": "阻焊候选模块不可用/异常，"
+                          "候选待确认，不喂券判定",
+                "advice": "声明 solder_mask 后复检",
                 "coupon_impact": "unknown"}
         if finding is not None:
             add(finding["level"], finding["rule_id"],

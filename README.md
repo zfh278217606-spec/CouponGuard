@@ -537,12 +537,37 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.80 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.81 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.81（阻焊颜色候选防御：旁证不喂券）
+
+层记录/属性新增阻焊颜色**候选**层
+（`solder_mask.py` `candidate_from_geometry`）：只有
+显式声明 `source_complete=True`、至少一条记录明确
+自认阻焊（属性键 `solder_mask`/阻焊颜色、层名含
+solder mask/阻焊、ATTR 数组 key/value）并给出可识别
+颜色、且全部阻焊来源归一后一致才给候选；哑黑/哑黑色/
+哑光黑与黑/黑色归一为不同规范色（`matte_black` 与
+`black` 是不同下单选项，不合并，来源一哑一亮即冲突），
+绿/红/蓝/黄/白/紫及全角别名同口径。完整性不明、无
+明确阻焊来源（通用 `color` 挂在铜层/丝印记录上不
+冒充）、颜色未知/否定式（not black/无阻焊）/复合色、
+多来源冲突、模板/禁用/隐藏等矛盾标记一律 `unknown`
+灰灯不给颜色、不挑子集。候选恒 `candidate_only=True`、
+`feeds_coupon=False`，**永不直接喂券判定**（不产生
+红灯/废券结论，黑板/券颜色只按声明 `solder_mask`）：
+与声明冲突报黄灯提示核对、一致不另报、无声明报灰灯；
+伪造候选自洽复核不过灰灯，双来源（预计算+来源现算）
+不一致灰灯。JSON 板参可带 `solder_mask_geometry` 或
+预计算 `solder_mask_candidate`；解析器 IR 附候选旁证
+但不进判定输入。阻焊层代码/颜色属性键未逐字段定版，
+**待 dot 真机样本**，不宣称真实阻焊颜色检出率。
+新增 12 测试（合成样本），全套 659 测试，MCP 0.81.0。
 
 ## v0.80（对抗硬化第八轮：铜层候选 + 到期日不洗绿）
 
