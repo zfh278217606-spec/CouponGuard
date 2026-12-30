@@ -103,6 +103,9 @@ v0.81：阻焊颜色候选防御（solder_mask.py）：从层记录/
 仅显式完整来源 + 明确阻焊证据 + 多来源一致时给出，
 冲突/不明恒 unknown 灰灯；候选只作旁证永不喂券判定，
 与声明 solder_mask 冲突报黄灯，待 dot 真机定版。
+v0.82：对抗硬化第九轮。阻焊候选否定式层名/通用色
+冲突/key 别名矛盾/矛盾语义键/伪造候选崩溃/字段
+总预算灰灯；组合检查组+券畸形入口不静默忽略。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -110,7 +113,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.81.0"
+__version__ = "0.82.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

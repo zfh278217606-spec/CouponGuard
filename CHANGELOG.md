@@ -6,6 +6,30 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.82（2026-12-30）
+
+- 对抗硬化第九轮：专打 v0.81 solder_mask、组合
+  检查组+券、性能大输入，只修真实复现
+- 阻焊候选：否定式层名（NotSolderMask/非阻焊层/
+  SolderMaskRemoved 等）含阻焊子串曾冒充阻焊层给
+  候选，现身份否定灰灯，名字否定却带阻焊颜色键
+  证据矛盾同样灰灯；明确阻焊色旁通用 color 已知
+  异色曾静默忽略藏冲突，现冲突灰灯（未知展示色
+  不误报）；key 别名矛盾（key=solder_mask 而
+  attr_key=color）曾静默取阻焊侧，现灰灯；矛盾
+  语义键（is_solder_mask/is_mask/mask_present=False、
+  顶层 disabled/removed/hidden/deleted）曾照常给
+  候选，现灰灯；身份同时自认丝印与阻焊靠通用色
+  给色曾冒充，现灰灯；伪造候选 color 为 list/dict
+  曾崩溃，现灰灯；字段总预算超限灰灯不给残缺
+  候选（万级记录×千字段曾扫描数秒）
+- 组合检查组+券入口形态畸形明确 isError 不静默
+  忽略，合法组合仍可用
+- 新增 tests/test_adversarial_v082.py 8 例
+  （合成样本）；版本同步 0.82.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），dist pyz+sha256 重建；全套 667 测试
+
 ## v0.81（2026-12-30）
 
 - 阻焊颜色候选防御：新增 `solder_mask.py`，

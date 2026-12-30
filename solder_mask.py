@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""阻焊颜色候选防御（v0.81，纯标准库）。
+"""阻焊颜色候选防御（v0.81，纯标准库；v0.82 对抗硬化）。
 
 从层记录/属性防御性提取阻焊颜色，作为下单颜色的
 **候选旁证**，不是工程文件定版：
@@ -30,6 +30,7 @@ import unicodedata
 _MAX_ENTRIES = 10_000
 _MAX_ENTRY_KEYS = 1_000
 _MAX_TEXT = 10_000
+_MAX_TOTAL_FIELDS = 200_000  # 全部记录字段总预算（性能设界）
 
 _COMPLETE_KEYS = ("source_complete", "mask_complete",
                   "solder_mask_complete", "geometry_complete",
@@ -52,9 +53,13 @@ _TEMPLATE_KEYS = ("template", "is_template", "placeholder",
 _TRUE_IS_BAD_KEYS = ("disabled", "hidden", "removed",
                      "deleted")
 _FALSE_IS_BAD_KEYS = ("visible", "present", "exists",
-                      "active", "enabled", "use")
+                      "active", "enabled", "use",
+                      "is_solder_mask", "is_soldermask",
+                      "is_mask", "mask_present",
+                      "solder_mask_present")
 _TOP_BAD_KEYS = ("template", "is_template", "placeholder",
-                 "is_placeholder", "incomplete", "partial")
+                 "is_placeholder", "incomplete", "partial",
+                 "disabled", "hidden", "removed", "deleted")
 
 # 归一别名 -> 规范色。哑光与亮面是不同下单选项，不合并。
 _COLOR_ALIASES = {
@@ -167,8 +172,25 @@ def _unknown(reasons):
             "unknown_reasons": sorted(set(reasons))[:12]}
 
 
+def _identity_negated(text):
+    """身份文本是否否定式提及阻焊（NotSolderMask/非阻焊层/
+    SolderMaskRemoved 等含阻焊子串也不能冒充阻焊层）。"""
+    compact = _compact(text)
+    if not compact or ("soldermask" not in compact
+                       and "阻焊" not in compact
+                       and "mask" not in compact):
+        return False
+    if any(m in compact for m in ("removed", "deleted",
+                                  "删除", "已删", "非", "无阻焊")):
+        return True
+    return compact.startswith(("not", "non", "no", "never",
+                               "without"))
+
+
 def _is_mask_identity(text):
     """记录名/类型是否明确自认阻焊层。"""
+    if _identity_negated(text):
+        return False
     compact = _compact(text)
     if not compact:
         return False
@@ -229,6 +251,11 @@ def _entry_colors(entry, reasons):
         keys_norm = {_norm_key(v) if isinstance(v, str)
                      else None for v in key_vals}
         if keys_norm & set(_MASK_COLOR_KEYS):
+            if len(keys_norm) > 1:
+                # key 别名互相矛盾（key=solder_mask 而
+                # attr_key=color）曾静默取阻焊一侧
+                reasons.append("conflicting_mask_fields")
+                return None
             val_vals, has_val = _collect(data, _VALUE_KEYS)
             if not has_val:
                 reasons.append("mask_color_missing")
@@ -237,6 +264,18 @@ def _entry_colors(entry, reasons):
             has_mask_key = True
     if not has_mask_key and not is_mask_layer:
         return set()  # 非阻焊记录，通用 color 不冒充
+    if any(_identity_negated(v) for v in identity_texts):
+        # 名字否定阻焊却带阻焊颜色键：证据自相矛盾
+        reasons.append("contradictory_mask_fields")
+        return None
+    if is_mask_layer and not has_mask_key and any(
+            "silk" in (_compact(v) or "")
+            or "丝印" in (_compact(v) or "")
+            for v in identity_texts):
+        # 身份同时自认丝印与阻焊、靠通用 color 给色：
+        # 丝印颜色不能冒充阻焊颜色
+        reasons.append("contradictory_mask_fields")
+        return None
 
     # 自认阻焊：矛盾标记/模板/禁用一律灰灯
     tmpl_vals, _ = _collect(data, _TEMPLATE_KEYS)
@@ -268,13 +307,24 @@ def _entry_colors(entry, reasons):
                 return None
 
     raw_colors = list(mask_vals) + list(kv_colors)
+    generic_vals, has_generic = _collect(
+        data, _GENERIC_COLOR_KEYS)
     if is_mask_layer and not has_mask_key:
-        generic_vals, has_generic = _collect(
-            data, _GENERIC_COLOR_KEYS)
         if not has_generic:
             reasons.append("mask_color_missing")
             return None
         raw_colors.extend(generic_vals)
+    elif has_generic:
+        # 已有明确阻焊色时，通用 color 若是已知颜色且
+        # 不同曾被静默忽略藏冲突；未知展示色（如十六
+        # 进制）不作证据不误报
+        known = {normalize_color(v) for v in generic_vals}
+        known.discard(None)
+        explicit = {normalize_color(v) for v in raw_colors}
+        explicit.discard(None)
+        if known and explicit and known != explicit:
+            reasons.append("conflicting_mask_color")
+            return None
     colors = set()
     for val in raw_colors:
         color = normalize_color(val)
@@ -332,7 +382,15 @@ def _candidate(data):
 
     colors = set()
     source_count = 0
+    total_fields = 0
     for entry in records:
+        if isinstance(entry, dict):
+            total_fields += len(entry)
+            if total_fields > _MAX_TOTAL_FIELDS:
+                # 万级记录×千字段曾逐键扫描数秒；超总
+                # 预算灰灯不给残缺候选
+                return _unknown(
+                    reasons + ["too_many_mask_fields"])
         found = _entry_colors(entry, reasons)
         if found is None:
             continue
@@ -369,7 +427,8 @@ def _validated_candidate(candidate):
     if reasons not in ([], (), None):
         return None
     color = candidate.get("color")
-    if color not in CANONICAL_COLORS:
+    if not isinstance(color, str) \
+            or color not in CANONICAL_COLORS:
         return None
     count = candidate.get("source_count")
     if isinstance(count, bool) or not isinstance(count, int) \

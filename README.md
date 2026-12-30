@@ -537,12 +537,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.81 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.82 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.82（对抗硬化第九轮：阻焊候选 + 组合入口）
+
+换一批边界专打 v0.81 阻焊候选、组合检查组+券与性能
+大输入，只修真实复现：否定式层名（NotSolderMask/
+非阻焊层/SolderMaskRemoved 等含阻焊子串）曾冒充阻焊层
+给候选，现身份否定一律灰灯，名字否定却带阻焊颜色键
+证据矛盾同样灰灯；明确阻焊色旁通用 `color` 已知异色
+曾被静默忽略藏冲突，现冲突灰灯（未知展示色如十六进制
+不误报）；key 别名互相矛盾（key=solder_mask 而
+attr_key=color）曾静默取阻焊侧，现灰灯；矛盾语义键
+（is_solder_mask/is_mask/mask_present=False、顶层
+disabled/removed/hidden/deleted）曾照常给候选，现灰灯；
+身份同时自认丝印与阻焊靠通用色给色曾冒充，现灰灯；
+伪造候选 color 为 list/dict 曾在自洽复核处崩溃，现
+灰灯；万级记录×千字段曾逐键扫描数秒，现字段总预算
+超限灰灯不给残缺候选。组合检查组+券入口形态畸形
+（checks 非数组/嵌套、coupon 非字符串/未知券）明确
+isError 不静默忽略，合法组合（券+全角检查组+重复
+去重）仍可用。新增 8 测试（合成样本），全套 667 测试，
+MCP 0.82.0。
 
 ## v0.81（阻焊颜色候选防御：旁证不喂券）
 
