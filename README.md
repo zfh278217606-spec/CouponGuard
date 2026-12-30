@@ -537,12 +537,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.76 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.77 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.77（板框尺寸几何候选防御：旁证不喂券）
+
+板框多边形点列新增宽高**候选**层（`board_outline.py`
+`candidate_from_geometry`）：只有显式声明
+`geometry_complete=True` 且坐标单位明确（mm/mil，
+全角 `㎜` 归一）才计算包围盒宽高/面积/周长候选；
+完整性/单位不明、弧线段标记（bulge/半径/扫角/路径串
+弧线命令）、自交/自触、重复顶点、共线退化、坐标
+畸形/别名冲突一律 `unknown` 灰灯不给宽高、不挑子集，
+不把弧线弦包围盒冒充板框。候选恒
+`candidate_only=True`、`feeds_coupon=False`，**永不
+直接喂券判定**（不产生红灯/废券结论，`BRD-SIZE-100`
+只按声明宽高）：与声明 `width_mm`/`height_mm` 冲突
+报黄灯提示核对（宽高互换视为一致）、一致不另报、
+无声明报灰灯；伪造候选自洽复核不过灰灯，双来源
+（预计算+几何现算）不一致灰灯。JSON 板参可带
+`board_outline_geometry` 或预计算
+`board_outline_candidate`；解析器 IR 附候选旁证但
+不进判定输入。板框 POLY 弧线段编码/线宽口径未
+逐字段定版，**待 dot 真机样本**，不宣称真实板框
+检出率。新增 12 测试（合成样本），全套 620 测试，
+MCP 0.77.0。
 
 ## v0.76（对抗硬化第六轮：盘中孔候选 + 密集几何性能）
 

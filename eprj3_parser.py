@@ -4553,6 +4553,27 @@ def parse_project(path):
                 "unknown_reasons": ["candidate_module_error"]}
         ir["stats"]["via_in_pad_candidate_status"] = \
             ir["via_in_pad_candidate"]["status"]
+    # v0.77：板框尺寸几何候选旁证（板框点列/弧线段编码
+    # 未逐字段定版、IR 未保留原始点列，完整性未显式
+    # 确认时恒 unknown）。候选只挂 IR 供核对，不进
+    # board_to_check_input、不喂券判定，待 dot 定版。
+    if ir["board"].get("outline"):
+        try:
+            import board_outline as _outline_mod
+            ir["board_outline_candidate"] = \
+                _outline_mod.candidate_from_geometry({
+                    "points": ir["board"]["outline"].get("points"),
+                    "geometry_complete": False,
+                    "coordinate_unit": "mm"})
+        except Exception:
+            ir["board_outline_candidate"] = {
+                "kind": "board_outline_candidate",
+                "status": "unknown", "width_mm": None,
+                "height_mm": None, "candidate_only": True,
+                "feeds_coupon": False, "layout_unverified": True,
+                "unknown_reasons": ["candidate_module_error"]}
+        ir["stats"]["board_outline_candidate_status"] = \
+            ir["board_outline_candidate"]["status"]
     return ir
 
 

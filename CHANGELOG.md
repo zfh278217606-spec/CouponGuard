@@ -6,6 +6,35 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.77（2026-12-30）
+
+- 板框尺寸几何候选防御：`board_outline.candidate_from_geometry`
+  从板框多边形点列防御计算包围盒宽高/面积/周长候选，
+  仅显式 geometry_complete=True + 坐标单位明确
+  （mm/mil，全角归一）才给数；完整性/单位不明、
+  单位冲突、弧线段标记（bulge/半径/扫角/type=arc/
+  路径串 A/C/Q 命令）、自交/自触（扫描线预筛+
+  审查预算，超预算降灰）、重复顶点、共线退化、
+  坐标畸形/别名冲突、宽高荒谬一律 unknown 灰灯
+  不给宽高、不挑子集
+- 候选恒 candidate_only=True、feeds_coupon=False，
+  永不喂券判定：与声明 width_mm/height_mm 冲突
+  黄灯（宽高互换视为一致）、一致不另报、无声明/
+  声明畸形灰灯，coupon_impact 恒 unknown；
+  伪造候选自洽复核（面积≤包围盒、bbox 与宽高
+  一致、点数设界）不过灰灯；预计算+几何现算
+  双来源不一致灰灯
+- JSON 板参可带 board_outline_geometry 或预计算
+  board_outline_candidate；解析器 IR 附候选旁证
+  （点列未保留/完整性未确认恒 unknown）但不进
+  board_to_check_input 判定输入；板框 POLY 弧线
+  段编码/线宽口径未逐字段定版，待 dot 真机样本，
+  不宣称真实板框检出率
+- 新增 tests/test_board_outline_v077.py 12 例
+  （合成样本）；版本同步 0.77.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），dist pyz+sha256 重建；全套 620 测试
+
 ## v0.76（2026-12-30）
 
 - 对抗硬化第六轮：专打 v0.75 via_in_pad 候选、
