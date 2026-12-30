@@ -537,12 +537,28 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.66 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.67 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.67（SYMBOL 引脚 join 骨架：防御提取、灰灯不猜）
+
+`eprj3_parser.py` 新增 SYMBOL 文档/段 PIN 记录防御性
+提取：关联属性 Pin Name/Pin Number、NAME/NUMBER、
+Pin Type 多形态兼容（ATTR 关联 + 记录内层显式键，
+两路冲突即 unknown）；缺名/缺号/重名/重号/多单元/
+隐藏脚（含隐藏电源脚）一律 unknown 灰灯，不凭数字
+脚猜功能。join 到实例 pins 只认组件 Symbol 引用唯一
+对上者、只标 `candidate_unverified`，对不上计数
+unknown，`pins_complete` 恒 false。PIN 纳入提取率
+分母（只计 SYMBOL 文档/段，name+number 齐全无冲突
+才算已提取），口径随 stats 输出。**PIN 记录布局与
+符号→实例引用字段未逐字段定版，待 dot 真机定版**，
+本版为骨架不宣称真实 join 率。新增 9 测试（合成
+样本），全套 507 测试，MCP 0.67.0。
 
 ## v0.66（对抗硬化第二轮：组合/顺序/重复/注入）
 

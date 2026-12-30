@@ -1405,6 +1405,257 @@ def _epru_components(doc):
     return comps
 
 
+# ------------------------------------------------- SYMBOL PIN（v0.67）
+# dot 2026-12-30 10:04 X86 实测：SYMBOL 库 4138 条 PIN，
+# 关联属性含 Pin Name/Pin Number、NAME/NUMBER、Pin Type，
+# 但 PIN 记录本体布局、属性挂载方式、符号→实例引用字段
+# 均未逐字段定版。本版只做防御性提取骨架：属性键多形态
+# 兼容、冲突/重名/多单元/隐藏脚一律 unknown 灰灯不猜，
+# join 到实例 pins 只标 candidate_unverified，pins_complete
+# 恒 false。待 dot 真机定版后再收紧。
+_SYMBOL_PIN_KEYS = {
+    "pin_name": ("Pin Name", "NAME", "pinName", "pin_name", "Name"),
+    "pin_number": ("Pin Number", "NUMBER", "pinNumber",
+                   "pin_number", "Number", "num"),
+    "pin_type": ("Pin Type", "pinType", "pin_type", "TYPE", "Type"),
+    "unit": ("Unit", "unit", "Part", "part", "Gate", "gate"),
+}
+_SYMBOL_POWER_NAMES = {"VCC", "VDD", "VSS", "GND", "AGND", "DGND",
+                       "VBUS", "VIN", "VOUT", "AVCC", "DVCC"}
+
+
+def _symbol_value(raw):
+    """PIN 属性值归一化：字符串去空白、整数转字符串；
+    bool/容器/空值一律 None（形态不符不猜）。"""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, int):
+        return str(raw)
+    if isinstance(raw, float) and math.isfinite(raw) \
+            and raw == int(raw):
+        return str(int(raw))
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+def _symbol_pin_field(sources, keys):
+    """从多个来源 dict 按候选键收集值：多来源/多键给出
+    不同值即冲突，返回 (值|None, 是否冲突)。"""
+    values = set()
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key in keys:
+            if key in src:
+                val = _symbol_value(src[key])
+                if val is not None:
+                    values.add(val)
+                elif src[key] not in (None, ""):
+                    values.add("__malformed__")
+    if "__malformed__" in values or len(values) > 1:
+        return None, True
+    return (values.pop() if values else None), False
+
+
+def _symbol_hidden(sources):
+    """隐藏判定：Hidden/hidden=true 或 visible/show/display
+    =false。字段缺失返回 None（未确认，不当可见）。"""
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key in ("Hidden", "hidden"):
+            if isinstance(src.get(key), bool):
+                return src[key]
+        for key in ("visible", "show", "display", "Visible"):
+            if isinstance(src.get(key), bool):
+                return not src[key]
+    return None
+
+
+def _finalize_symbol_pins(pins):
+    """同符号内冲突收尾：重号/重名/多单元/隐藏脚标
+    unknown。extracted 只认 name+number 齐全且无任何
+    unknown 原因者（提取率分母口径，见 _extraction_stats）。"""
+    by_symbol = {}
+    for pin in pins:
+        by_symbol.setdefault(pin["symbol_id"], []).append(pin)
+    for group in by_symbol.values():
+        units = {p["unit"] for p in group if p["unit"] is not None}
+        multi_unit = len(units) > 1
+        seen_number, seen_name = {}, {}
+        for pin in group:
+            if pin["pin_number"] is not None:
+                seen_number.setdefault(
+                    pin["pin_number"], []).append(pin)
+            if pin["pin_name"] is not None:
+                seen_name.setdefault(
+                    pin["pin_name"].upper(), []).append(pin)
+        for pin in group:
+            reasons = pin["unknown_reasons"]
+            if pin["pin_name"] is None \
+                    and "conflicting_pin_name" not in reasons:
+                reasons.append("missing_pin_name")
+            if pin["pin_number"] is None \
+                    and "conflicting_pin_number" not in reasons:
+                reasons.append("missing_pin_number")
+            if pin["pin_number"] is not None and len(
+                    seen_number[pin["pin_number"]]) > 1:
+                reasons.append("duplicate_pin_number")
+            if pin["pin_name"] is not None and len(
+                    seen_name[pin["pin_name"].upper()]) > 1:
+                # 重名（含同名不同号/同名同号重复行）：
+                # 功能归属分不清，不猜哪条是权威
+                reasons.append("duplicate_pin_name")
+            if multi_unit:
+                reasons.append("multi_unit_unverified")
+            if pin["hidden"]:
+                power = (pin["pin_type"] or "").lower() == "power" \
+                    or (pin["pin_name"] or "").upper() \
+                    in _SYMBOL_POWER_NAMES
+                reasons.append("hidden_power_pin" if power
+                               else "hidden_pin_unverified")
+            pin["status"] = "unknown" if reasons else "extracted"
+    return pins
+
+
+def _extract_symbol_pins(docs):
+    """防御性提取 SYMBOL 文档/段的 PIN 记录（v0.67 骨架）。
+
+    只认 docType 含 SYMBOL 的 legacy 段与 .epru blob 文档；
+    原理图实例 PIN、封装 PAD 不在此列，避免重复计数。
+    属性来源：ATTR 关联（parentId=PIN id）+ PIN 记录内层/
+    dict 尾巴显式键，两路冲突即 unknown。返回
+    {symbol_pins, extraction}，PIN 进提取率分母。
+    """
+    pins = []
+
+    def add_pin(pin_id, symbol_id, symbol_name, document, sources):
+        entry = {"id": pin_id, "symbol_id": symbol_id,
+                 "symbol_name": symbol_name, "document": document,
+                 "unknown_reasons": []}
+        for field, keys in _SYMBOL_PIN_KEYS.items():
+            value, conflict = _symbol_pin_field(sources, keys)
+            entry[field] = value
+            if conflict:
+                entry["unknown_reasons"].append(
+                    f"conflicting_{field}")
+        entry["hidden"] = _symbol_hidden(sources)
+        pins.append(entry)
+
+    for doc in docs:
+        if doc.get("format") == "epru-array":
+            dtype = re.sub(r"[^A-Z0-9]", "",
+                           str(doc.get("doc_type") or "").upper())
+            if doc["kind"] != "blob" or "SYMBOL" not in dtype:
+                continue
+            attrs_by_parent = _epru_attr_map(doc)
+            for r in _epru_resolved(doc):
+                if r["type"] != "PIN":
+                    continue
+                f = r["fields"]
+                pin_id = f[1] if len(f) > 1 else None
+                add_pin(pin_id, doc["path"], doc.get("title"),
+                        doc["path"],
+                        [attrs_by_parent.get(str(pin_id), {}),
+                         _dict_tail(f)])
+            continue
+        for segment in _doc_segments(doc):
+            dtype = re.sub(r"[^A-Z0-9]", "",
+                           str(segment.get("doc_type") or "").upper())
+            if "SYMBOL" not in dtype:
+                continue
+            symbol_id = segment.get("uuid") or doc["path"]
+            symbol_name = None
+            for r in segment["records"]:
+                if r["type"] != "META":
+                    continue
+                inner = r.get("inner") or {}
+                meta_attrs = inner.get("attributes") \
+                    if isinstance(inner.get("attributes"), dict) \
+                    else {}
+                symbol_name = _symbol_value(
+                    inner.get("title")) or _symbol_value(
+                    meta_attrs.get("Name")) or symbol_name
+            attrs_by_parent = _attr_map(
+                {"_records": segment["records"]})
+            for r in segment["records"]:
+                if r["type"] != "PIN":
+                    continue
+                add_pin(r.get("id"), symbol_id, symbol_name,
+                        doc["path"],
+                        [attrs_by_parent.get(str(r.get("id")), {}),
+                         r.get("inner") or {}])
+    _finalize_symbol_pins(pins)
+    extraction = {}
+    if pins:
+        extraction["PIN"] = {
+            "extracted": sum(1 for p in pins
+                             if p["status"] == "extracted"),
+            "total": len(pins)}
+    return {"symbol_pins": pins, "extraction": extraction}
+
+
+def _join_symbol_pins(components, pins, symbol_pins):
+    """把 SYMBOL PIN 防御性 join 到实例 components/pins。
+
+    实例引用字段未定版：只认组件属性 Symbol/SymbolId/
+    SymbolName 与 symbol_id/symbol_name 唯一对上者；对不上
+    /多义一律 unknown 计数，不按位号/器件名猜。join 成功
+    只标 candidate_unverified（布局未定版），不升级任何
+    完整性标记。返回统计 dict。
+    """
+    stats = {"joined": 0, "join_unknown": 0,
+             "unmatched_symbol_refs": 0}
+    if not symbol_pins:
+        return stats
+    symbols = {}
+    for pin in symbol_pins:
+        symbols.setdefault(pin["symbol_id"], []).append(pin)
+    by_ref = {}
+    for symbol_id, group in symbols.items():
+        by_ref.setdefault(str(symbol_id), set()).add(symbol_id)
+        name = group[0].get("symbol_name")
+        if name:
+            by_ref.setdefault(str(name), set()).add(symbol_id)
+    pins_by_comp = {}
+    for pin in pins or []:
+        pins_by_comp.setdefault(
+            str(pin.get("component_id")), []).append(pin)
+    for comp in components or []:
+        attrs = comp.get("attributes") or {}
+        ref = None
+        for key in ("Symbol", "SymbolId", "SymbolName"):
+            ref = _symbol_value(attrs.get(key))
+            if ref:
+                break
+        if not ref:
+            continue
+        matched = by_ref.get(ref) or set()
+        if len(matched) != 1:
+            comp["symbol_join_status"] = "unknown"
+            stats["unmatched_symbol_refs"] += 1
+            continue
+        group = symbols[next(iter(matched))]
+        comp["symbol_join_status"] = "candidate_unverified"
+        comp["symbol_pin_count"] = len(group)
+        by_number = {p["pin_number"]: p for p in group
+                     if p["pin_number"] is not None}
+        for pin in pins_by_comp.get(str(comp.get("id")), []):
+            cand = by_number.get(str(pin.get("pin")))
+            if cand is not None \
+                    and cand["status"] == "extracted":
+                pin["pin_name"] = cand["pin_name"]
+                pin["pin_type"] = cand["pin_type"]
+                pin["symbol_join_status"] = \
+                    "candidate_unverified"
+                stats["joined"] += 1
+            else:
+                pin["symbol_join_status"] = "unknown"
+                stats["join_unknown"] += 1
+    return stats
+
+
 def _candidate_net(fields, known_nets=()):
     tail = _dict_tail(fields)
     for key in ("net", "netName", "net_name", "network"):
@@ -2601,7 +2852,7 @@ def _extraction_stats(by_type):
     """汇总提取率：已提取/目标记录总数，分母 0 时 rate=None。
 
     分母只含目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/
-    PAD_NET/板框 POLY/LAYER/LAYER_PHYS），辅助记录不进
+    PAD_NET/板框 POLY/LAYER/LAYER_PHYS/PIN），辅助记录不进
     分母；尚未提取的目标类型按 0/n 计入分母（v0.48，
     dot v0.46 复验：native NET/LINE/PAD/VIA 曾漏计分母
     虚高到 99.5%）。口径随 stats 一并输出；这是记录计数
@@ -2621,10 +2872,11 @@ def _extraction_stats(by_type):
             for rtype, e in sorted(by_type.items())},
         "extraction_denominator":
             "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/"
-            "板框POLY/LAYER/LAYER_PHYS；PAD_NET 只计 PCB 文档，"
-            "未提取类型按 0/n 计），不含 DOCHEAD/CANVAS/ATTR/"
-            "TEXT 等辅助记录；记录计数口径，不等于字段完整性/"
-            "DRC/ERC/免费资格",
+            "板框POLY/LAYER/LAYER_PHYS/PIN；PAD_NET 只计 PCB "
+            "文档，PIN 只计 SYMBOL 文档/段且 name+number 齐全"
+            "无冲突才算已提取，未提取类型按 0/n 计），不含 "
+            "DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数"
+            "口径，不等于字段完整性/DRC/ERC/免费资格",
     }
 
 
@@ -2709,6 +2961,9 @@ def parse_project(path):
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     bundle = _extract_epru_bundle(docs, warnings)
     native = _extract_native_bundle(legacy_docs)
+    # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
+    # 冲突/重名/多单元/隐藏脚 unknown，见 _extract_symbol_pins）
+    symbol = _extract_symbol_pins(docs)
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
     outline = _extract_outline(legacy_docs, warnings) or bundle["outline"]
@@ -2910,7 +3165,33 @@ def parse_project(path):
             rtype, {"extracted": 0, "total": 0})
         merged["extracted"] += entry["extracted"]
         merged["total"] += entry["total"]
+    for rtype, entry in symbol["extraction"].items():
+        merged = _by_type.setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        merged["extracted"] += entry["extracted"]
+        merged["total"] += entry["total"]
     ir["stats"].update(_extraction_stats(_by_type))
+    _symbol_pins = symbol["symbol_pins"]
+    ir["stats"]["symbol_pins"] = len(_symbol_pins)
+    ir["stats"]["symbol_pins_extracted"] = sum(
+        1 for p in _symbol_pins if p["status"] == "extracted")
+    ir["stats"]["symbol_pins_unknown"] = sum(
+        1 for p in _symbol_pins if p["status"] != "extracted")
+    if _symbol_pins:
+        ir["symbol_pins"] = _symbol_pins
+        ir["unknowns"].append({
+            "field": "symbol_pin_join",
+            "reason": "SYMBOL PIN 关联属性（Pin Name/Pin "
+                      "Number/NAME/NUMBER/Pin Type）防御性"
+                      f"提取 {len(_symbol_pins)} 条（已提取 "
+                      f"{ir['stats']['symbol_pins_extracted']}、"
+                      "unknown "
+                      f"{ir['stats']['symbol_pins_unknown']}："
+                      "缺名/缺号/冲突/重名/重号/多单元/隐藏脚"
+                      "一律灰灯不猜）；PIN 记录布局与符号→"
+                      "实例引用字段未逐字段定版，join 只标 "
+                      "candidate_unverified，pins_complete "
+                      "恒 false，待 dot 真机定版"})
     # v0.49（dot v0.48 复验）：unextracted_records 与
     # extraction_by_type 同口径——全部格式目标记录的
     # total-extracted。native 旧日志格式曾大量 0/n 但摘要
@@ -3016,6 +3297,15 @@ def parse_project(path):
             "traces": None, "geometry": False,
             "unextracted": ir["stats"]["unextracted_records"],
         }
+    # v0.67：SYMBOL PIN join（只标 candidate_unverified/
+    # unknown，不升级 pins_complete；无 pins 键时只统计
+    # 组件引用对不上，不拿空 pins 冒充 join 过）
+    _join = _join_symbol_pins(ir["components"], ir.get("pins"),
+                              _symbol_pins)
+    ir["stats"]["symbol_join_joined"] = _join["joined"]
+    ir["stats"]["symbol_join_unknown"] = _join["join_unknown"]
+    ir["stats"]["symbol_join_unmatched_refs"] = \
+        _join["unmatched_symbol_refs"]
     return ir
 
 

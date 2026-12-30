@@ -6,6 +6,32 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.67（2026-12-30）
+
+- SYMBOL 引脚 join 骨架：eprj3_parser.py 防御性提取
+  SYMBOL 文档/段 PIN 记录关联属性（Pin Name/Pin
+  Number、NAME/NUMBER、Pin Type；ATTR 关联 + 记录
+  内层显式键，两路冲突 unknown）；缺名/缺号/重名/
+  重号/多单元/隐藏脚（含隐藏电源脚）一律 unknown
+  灰灯不猜；join 到实例 components/pins 只认组件
+  Symbol/SymbolId/SymbolName 引用唯一对上者，只标
+  candidate_unverified，对不上/多义计数 unknown，
+  pins_complete 恒 false
+- 提取率分母口径同步：PIN 纳入目标记录（只计
+  SYMBOL 文档/段，name+number 齐全无冲突才算已
+  提取），extraction_denominator 说明更新；stats
+  新增 symbol_pins/extracted/unknown 与 join 计数，
+  unknowns 新增 symbol_pin_join 灰项
+- PIN 记录布局与符号→实例引用字段未逐字段定版，
+  待 dot 真机定版，不宣称真实 join 率
+- 新增 tests/test_symbol_join_v067.py 9 例（合成
+  样本：正常 join、NAME/NUMBER 别名、重名/重号、
+  多单元、隐藏电源脚、冲突/缺字段、引用对不上、
+  分母口径、.epru SYMBOL、无符号不带键）
+- 版本同步 0.67.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），dist pyz+sha256 重建；
+  全套 507 测试
+
 ## v0.66（2026-12-30）
 
 - 对抗硬化第二轮（组合条件/顺序依赖/重复输入/HTML
