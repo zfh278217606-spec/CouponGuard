@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""板厚候选防御（v0.85，纯标准库）。
+"""板厚候选防御（v0.85，v0.86 对抗硬化，纯标准库）。
 
 从层叠/属性记录防御性提取板厚，作为下单板厚的
 **候选旁证**，不是工程文件定版：
@@ -84,20 +84,45 @@ _TRUE_IS_BAD_KEYS = ("disabled", "hidden", "removed",
                      "board_thickness_disabled",
                      "thickness_removed",
                      "no_thickness", "without_thickness",
-                     "thickness_none", "deprecated",
+                     "thickness_none",
+                     "board_thickness_removed",
+                     "no_board_thickness",
+                     "without_board_thickness",
+                     "board_thickness_none",
+                     "thickness_unknown",
+                     "board_thickness_unknown",
+                     "thickness_pending",
+                     "board_thickness_pending",
+                     "deprecated",
                      "obsolete", "archived", "inactive")
 _FALSE_IS_BAD_KEYS = ("visible", "present", "exists",
                       "active", "enabled", "use",
                       "is_board_thickness",
                       "is_thickness", "thickness_present",
                       "board_thickness_present",
-                      "has_thickness", "thickness_exists")
+                      "has_thickness", "thickness_exists",
+                      "has_board_thickness",
+                      "board_thickness_exists")
 _TOP_BAD_KEYS = ("template", "is_template", "placeholder",
                  "is_placeholder", "incomplete", "partial",
                  "disabled", "hidden", "removed", "deleted",
                  "deprecated", "obsolete", "archived",
                  "inactive", "cancelled", "canceled",
-                 "void", "invalid")
+                 "void", "invalid",
+                 "board_thickness_removed",
+                 "no_board_thickness",
+                 "without_board_thickness",
+                 "board_thickness_none",
+                 "thickness_unknown",
+                 "board_thickness_unknown",
+                 "thickness_pending",
+                 "board_thickness_pending")
+_TOP_FALSE_BAD_KEYS = ("has_board_thickness",
+                       "board_thickness_exists",
+                       "has_thickness",
+                       "thickness_exists",
+                       "is_board_thickness",
+                       "board_thickness_present")
 
 _UNIT_ALIASES = {
     "mm": "mm", "毫米": "mm", "millimeter": "mm",
@@ -269,7 +294,12 @@ def _identity_negated(text):
     if any(m in compact for m in (
             "removed", "deleted", "none", "absent",
             "disabled", "cancelled", "canceled",
-            "invalid", "deprecated", "删除", "已删",
+            "invalid", "deprecated", "unknown",
+            "pending", "missing", "empty",
+            "unconfirmed", "unspecified",
+            "notspecified", "tbd",
+            "删除", "已删", "待定", "未知", "未确认",
+            "缺失", "为空", "待确认", "未做", "暂定",
             "非", "没有", "不存在", "取消", "未定",
             "无")):
         return True
@@ -329,7 +359,7 @@ def _flags_bad(data, reasons):
     return False
 
 
-def _stack_sum_mm(layers, unit_hint, reasons):
+def _stack_sum_mm(layers, unit_hint, reasons, budget=None):
     """层叠逐层厚度求和 -> mm 或 None。
 
     每层须是 dict 且带 thickness/厚度（或自带单位键），
@@ -341,13 +371,42 @@ def _stack_sum_mm(layers, unit_hint, reasons):
     if len(layers) > _MAX_ENTRIES:
         reasons.append("too_many_stackup_layers")
         return None
+    if budget is not None and budget[0] + 2 * len(layers) \
+            > _MAX_TOTAL_FIELDS:
+        # 每层至少 thickness 一字段+层本身，预判超预算
+        # 快速灰灯，不逐层扫描给残缺候选
+        budget[0] = _MAX_TOTAL_FIELDS + 1
+        reasons.append("too_many_thickness_fields")
+        return None
     total = 0.0
     for layer in layers:
         if not isinstance(layer, dict) \
                 or len(layer) > _MAX_ENTRY_KEYS:
             reasons.append("malformed_stackup_layer")
             return None
+        if budget is not None:
+            # 嵌套层叠字段计入总预算，防绕过性能设界
+            budget[0] += len(layer) + 1
+            if budget[0] > _MAX_TOTAL_FIELDS:
+                reasons.append("too_many_thickness_fields")
+                return None
         data, key_conflict = _norm_dict(layer)
+        layer_texts = []
+        for keys in (_NAME_KEYS, _TYPE_KEYS):
+            vals, _ = _collect(data, keys)
+            layer_texts.extend(vals)
+        if any(marker in (_compact(v) or "")
+               for v in layer_texts
+               for marker in (
+                   "removed", "deleted", "template",
+                   "placeholder", "disabled", "cancelled",
+                   "canceled", "invalid", "deprecated",
+                   "obsolete", "archived", "inactive",
+                   "删除", "已删", "模板", "占位",
+                   "禁用", "取消", "无效", "废弃")):
+            # 已删除/模板层参与求和曾冒充成品板厚
+            reasons.append("contradictory_thickness_fields")
+            return None
         if key_conflict or _flags_bad(data, reasons):
             if not reasons:
                 reasons.append(
@@ -387,7 +446,7 @@ def _stack_sum_mm(layers, unit_hint, reasons):
     return total
 
 
-def _entry_values(entry, reasons):
+def _entry_values(entry, reasons, budget=None):
     """单条记录 -> mm 值列表（空=非板厚证据）。
 
     明确板厚来源但数值缺失/未知/冲突时记原因并返回
@@ -407,6 +466,10 @@ def _entry_values(entry, reasons):
             elif key in _THICKNESS_KEYS_MIL:
                 implied = "mil"
             elif key not in _THICKNESS_KEYS:
+                if key is not None and _identity_negated(key):
+                    reasons.append(
+                        "contradictory_thickness_fields")
+                    return None
                 return []
             mm = parse_thickness_mm(entry[8], implied)
             if mm is None:
@@ -464,6 +527,10 @@ def _entry_values(entry, reasons):
             elif only in _THICKNESS_KEYS_MIL:
                 implied = "mil"
             kv_vals = [(v, implied) for v in val_vals]
+    if any(_identity_negated(v) for v in identity_texts):
+        # 否定式板厚记录与有效记录并存曾被静默忽略藏冲突
+        reasons.append("contradictory_thickness_fields")
+        return None
     if not explicit and not kv_vals and not is_record:
         return []  # 非板厚记录，单层 thickness 不冒充
     if any(_identity_negated(v) for v in identity_texts):
@@ -500,7 +567,8 @@ def _entry_values(entry, reasons):
         values.append(mm)
     if has_stack and is_record:
         for layers in stack_vals:
-            total = _stack_sum_mm(layers, unit_hint, reasons)
+            total = _stack_sum_mm(layers, unit_hint, reasons,
+                                  budget)
             if total is None:
                 return None
             values.append(total)
@@ -564,6 +632,12 @@ def _candidate(data):
             if parsed is None or parsed:
                 reasons.append(
                     "contradictory_thickness_fields")
+    for key in _TOP_FALSE_BAD_KEYS:
+        if key in data:
+            parsed = _parse_bool(data[key])
+            if parsed is None or not parsed:
+                reasons.append(
+                    "contradictory_thickness_fields")
     complete_vals, has_complete = _collect(
         data, _COMPLETE_KEYS)
     complete = {_parse_bool(v) for v in complete_vals}
@@ -587,14 +661,17 @@ def _candidate(data):
 
     values = []
     source_count = 0
-    total_fields = 0
+    budget = [0]
     for entry in records:
         if isinstance(entry, dict):
-            total_fields += len(entry)
-            if total_fields > _MAX_TOTAL_FIELDS:
+            budget[0] += len(entry)
+            if budget[0] > _MAX_TOTAL_FIELDS:
                 return _unknown(
                     reasons + ["too_many_thickness_fields"])
-        found = _entry_values(entry, reasons)
+        found = _entry_values(entry, reasons, budget)
+        if budget[0] > _MAX_TOTAL_FIELDS:
+            return _unknown(
+                reasons + ["too_many_thickness_fields"])
         if found is None:
             continue
         if found:

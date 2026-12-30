@@ -122,6 +122,9 @@ v0.85：板厚候选防御（board_thickness.py）：从层叠/
 时给数值，冲突/荒谬/不明恒 unknown 灰灯；候选只作
 旁证永不喂券判定，与声明 board_thickness_mm 冲突
 报黄灯，待 dot 真机定版。
+v0.86：对抗硬化第十一轮。板厚候选待定/未知类否定身份/
+矛盾语义键变体/否定记录并存被藏/层叠已删除模板层求和
+灰灯；嵌套层叠字段计入总预算，组合检查组+券回归断言。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -129,7 +132,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.85.0"
+__version__ = "0.86.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

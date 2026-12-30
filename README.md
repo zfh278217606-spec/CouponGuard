@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（699 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚候选防御与多轮对抗硬化）：
+全套自动化测试（707 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚候选防御与多轮对抗硬化）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 687 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 707 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -537,12 +537,34 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.85 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.86 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.86（对抗硬化第十一轮：板厚候选 + 组合入口）
+
+换一批边界专打 v0.85 板厚候选、组合检查组+券与
+性能大输入，只修真实复现：待定/未知类否定身份
+（板厚待定/未知/未确认/缺失、BoardThicknessUnknown/
+Pending/TBD/Missing 等含板厚子串）曾冒充板厚给候选，
+现身份否定一律灰灯（正常板厚身份不误伤）；矛盾语义
+键变体（has_board_thickness/board_thickness_exists
+=False、board_thickness_removed/no_board_thickness/
+thickness_unknown=True，顶层同类标记）曾照常给候选，
+现灰灯，非矛盾方向不误伤；否定式板厚记录/ATTR 否定
+键与有效记录并存曾被静默忽略只报有效一侧藏冲突，
+现灰灯（无关单层铜厚记录不误伤）；层叠中已删除/
+模板层参与求和曾冒充成品板厚，现灰灯（介质芯层
+`is_copper=False` 是正常层叠不误伤）。组合检查组+券
+合法组合仍可用、形态畸形（checks 嵌套条目、coupon
+非字符串/未知券）明确 isError 不静默忽略；嵌套层叠
+字段计入总预算（200 条×1600 层曾绕过预算逐层扫描
+约 3.5s 给候选，现超预算灰灯返回）、万级正常记录
+候选不变。README 测试数同步实际总数 707。新增 8
+测试（合成样本），全套 707 测试，MCP 0.86.0。
 
 ## v0.85（板厚候选防御）
 

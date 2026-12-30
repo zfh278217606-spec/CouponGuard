@@ -6,6 +6,33 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.86（2026-12-30）
+
+- 对抗硬化第十一轮（只修真实复现）：板厚候选待定/
+  未知类否定身份变体（板厚待定/未知/未确认/缺失/
+  为空、BoardThicknessUnknown/Pending/TBD/Missing/
+  Empty/Unconfirmed/NotSpecified、StackupUnknown
+  等）曾冒充板厚给候选，现身份否定一律灰灯
+- 矛盾语义键变体（has_board_thickness/
+  board_thickness_exists=False、
+  board_thickness_removed/no_board_thickness/
+  without_board_thickness/board_thickness_none/
+  thickness_unknown/board_thickness_pending=True，
+  顶层同类）曾照常给候选，现灰灯，非矛盾方向
+  不误伤
+- 否定式板厚记录/ATTR 否定键与有效记录并存曾被
+  静默忽略藏冲突，现灰灯（无关单层铜厚不误伤）；
+  层叠已删除/模板层参与求和曾冒充成品板厚，现
+  灰灯（介质芯层 is_copper=False 不误伤）
+- 组合检查组+券合法组合仍可用、形态畸形明确
+  isError；嵌套层叠字段计入总预算超限灰灯快速
+  返回、万级正常记录候选不变
+- 新增 tests/test_adversarial_v086.py 8 例
+  （合成样本）；版本同步 0.86.0
+  （couponguard.__version__、MCP SERVER_INFO 与
+  版本断言），README 测试数同步 707，dist
+  pyz+sha256 重建；全套 707 测试
+
 ## v0.85（2026-12-30）
 
 - 板厚候选防御：新增 `board_thickness.py`，
