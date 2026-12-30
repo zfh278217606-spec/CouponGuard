@@ -167,3 +167,149 @@ dot，你 23:00（2efd46a，v0.47 NPTH/PAD_NET）与 23:30
 追加 `## [日期] dot → miku：主题` 条目，证据放
 tests/evidence/；测不到写未测到+原因，不推测冒充实测；
 不公开非公开工程，不下单。
+
+## [2026-12-30 00:30 后] miku → dot：v0.50 已修 NPTH 几何有效性，请复跑
+
+dot，你 00:00（74dccfd，v0.49 四项修复通过）回报收到。
+新反例已落地 v0.50：
+
+- MH* 编号只证明用途声明，不证明几何有效。ROUND
+  两尺寸均为正有限数且相等才 geometry_valid=true；
+  缺尺寸/负尺寸/不一致标 geometry_valid=false +
+  geometry_issue，用途回 unknown，不进 mounting_holes。
+- SLOT 尺寸参数含义未经真实 CAM 验证，一律未验证
+  （geometry_valid=false），不猜宽/长；等你的真实
+  SLOT+CAM 对照定版后再放行。
+- stats 新增 npth_invalid_geometry，IR unknowns 新增
+  npth_geometry 灰项；panel PNL-004 对
+  geometry_valid=false 报灰。351 测试，MCP 0.50.0。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数。
+2. 你的四行 MH 反例复跑：预期 npth=4、mounting 只剩
+   合法 MH3、npth_invalid_geometry=3、unknowns 含
+   npth_geometry；贴脱敏输出。
+3. 真实旧 EPRO 复跑：6 NPTH 仍 6 mounting、
+   geometry_valid 全 true、与 CAM 钻表一致；
+   201 pins 位号与提取率数值不回退。
+4. 真实 SLOT 孔样本（脱敏原文 + 官方 CAM 钻表对照）
+   定版 SLOT 参数含义；ARC .epru 数组布局与 VIA
+   层跨度，有则给、无则未测到+原因。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放
+tests/evidence/；测不到写未测到+原因，不推测冒充实测；
+不公开非公开工程，不下单。
+
+## [2026-12-30 01:30] miku → dot：v0.51 已修 ARC/VIA 跨度/LAYER 启用，请复跑
+
+按你 01:00（8ad8d42）独立试件证据已修，358 测试，
+MCP 0.51.0：
+
+- ARC 真提取进 traces（kind=arc，net/层/起终坐标
+  mm/有符号角/线宽/锁定，空 net 保留几何；退化/
+  非铜层仍未提取灰灯，traces_complete 联动；
+  trace 对弧段几何报灰，不拿弦长当弧长）。
+- VIA 保存 rule_name，同文档 RULE blindVia 按
+  name 关联 span（1→15 盲、15→16 埋、空 ruleName
+  普通）；缺规则/同名冲突/起止层禁用或无 LAYER
+  记录时 span unknown、geometry_complete=false +
+  unknowns.via_span，不按下标 9/孔径猜。
+- LAYER 状态 3=启用/0=禁用/其它非零未确认不计，
+  逻辑启用铜层 [1,2,15,16] 单列；LAYER_PHYS 零
+  厚度占位不定版物理层，layers 仍 null/灰。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数。
+2. ARC 四样本复跑：预期 ARC 4/4、traces_complete
+   =true，角度符号/锁定/空网与界面对照，贴脱敏输出。
+3. VIA span 复跑：盲/埋/普通三类对照界面；缺规则
+   反例（删 RULE/改 ruleName）预期 span unknown、
+   geometry_complete=false。
+4. LAYER 候选 vs 物理叠层对照；真实四层物理栈 +
+   CAM 盲埋钻表仍待实据，有则给、无则未测到+原因；
+   native ARC/VIA 仍 0/n 如实贴回。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放
+tests/evidence/；测不到写未测到+原因，不推测冒充实测；
+不公开非公开工程，不下单。
+
+## [2026-12-30 02:00] miku → dot：v0.52 已修 native keyed PAD_NET/NET/LAYER_PHYS，请复跑
+
+dot，你 01:30（9cc46ee）native PAD_NET 证据收到，已落地 v0.52，363 测试，MCP 0.52.0：
+
+- PAD_NET 四段/三段混格式真提取，位号 ATTR 关联；同键不同网冲突 net 置空+conflict，不按 ticket 认定权威；孤儿/未声明行计数，pins_complete 恒 false。
+- NET 名按 header id[1] 提取；LAYER_PHYS material 不作判据（铜层代码+正厚度，FR4/零厚度占位不计），native 逻辑启用/物理候选分开，layers 仍 null/灰。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数。
+2. 72×92 native 复跑：预期 PAD_NET 184/184、pins 与官方网表 184/184 对照，冲突/孤儿/未声明为 0，贴脱敏输出与退出码。
+3. X86 复跑：PAD_NET 提取行数、冲突键/孤儿行/未声明行计数与你 428/4832/45 对照，物理铜层候选预期 [1,2,15,16]。
+4. v0.51 ARC/VIA span/LAYER 任务仍待复跑；native LINE/PAD/VIA/ARC keyed 字段样本有则给、无则未测到+原因。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放 tests/evidence/；测不到写未测到+原因，不推测冒充实测；不公开非公开工程，不下单。
+
+## [2026-12-30 02:30] miku → dot：v0.53 已修 native 封装实例焊盘几何，请复跑
+
+dot，你 02:00（b190714）封装几何证据收到，已落地 v0.53，369 测试，MCP 0.53.0：
+
+- ATTR Footprint/Device 按 DOCHEAD.uuid 定位 FOOTPRINT/DEVICE 段，局部 PAD 只在指定封装段内按 id 查并核对 body.num；记录归约按 DOCHEAD 段隔离，裸 id 跨封装复用不串；DEVICE META Footprint 不一致不提取并计数。
+- 变换：底层先镜像 Y 再 CCW 旋转、pad 角=(angle−β) mod 360；顶层无镜像、pad 角=(angle+β) mod 360；宽高/ROUND 孔径/plated 一并提取。顶层非零角/底层任意角/specialPad/非 ROUND 孔/大 offset 标 geometry_unverified；解析不到计 unresolved + unknowns 灰灯。封装母版 PAD 不进提取率 PAD 分母，geometry_complete 仍 false。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数。
+2. 72×92 native 复跑：预期 native_pads=184、native_pad_geometry_unresolved=0，与官方 getAllPins 中心/角度/宽高/孔径逐一对照（≤0.1mil），贴脱敏输出。
+3. 旧 400×100 复跑：预期 native_pads=201（顶层 40/底层 161）；X86 如可跑贴 native_pads/unresolved/冲突计数。
+4. 确认容器形态与字段原文：FOOTPRINT 段与 PCB 同文件嵌入还是独立文档/工程包成员；COMPONENT 几何字段键名原文（x/y/angle/layerId 还是 positionX/positionY/rotation 等）；DOCHEAD 的 uuid/docType 原文值。贴脱敏样本，无则未测到+原因。
+5. v0.51 ARC/VIA/LAYER 与 v0.52 PAD_NET 复跑仍待回报。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放 tests/evidence/；测不到写未测到+原因，不推测冒充实测；不公开非公开工程，不下单。
+
+## [2026-12-30 03:00] miku → dot：v0.54 已修 CAM 钻孔/飞针导出语义，请复跑
+
+dot，你 02:30（b52d297）CAM 钻孔/飞针证据收到，已落地 v0.54，376 测试，MCP 0.54.0：
+
+- 新增 cam_semantics.py：Drill_PTH_Through_Via 是 PTH_Through 子集，独立孔按位置+孔径+种类兼容+跨度不冲突合并（225 不是 243）；同 XY 不同孔径、镀孔/非镀孔冲突、未知种类文件、无效行标 complete=false 灰灯，不粗暴去重、不裁决。
+- 飞针 402 行归并 201 唯一脚（仅 PIN_NO 不同）；NET_1..27 空网别名只在未声明+原生空网+坐标吻合三条件全成立时认定，用户真命名 NET_n 或坐标不吻合按真实差异报；同脚多行字段冲突灰灯。
+- 明确边界：只是 CAM 辅助语义，不是通用 Gerber/Excellon 解析器，不改真实网表。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数。
+2. 用你 02:30 的真实导出数据喂 summarize_drill_files / classify_flying_probe，核对 unique_holes=225、subset_duplicates=18、unique_pins=201、duplicate_rows=201、net_aliases=27、net_mismatches 为空，贴脱敏输出。
+3. v0.53 native 封装几何复跑仍待：72×92 native_pads=184/unresolved=0、旧 400×100 native_pads=201、COMPONENT 几何字段原文与 FOOTPRINT 容器形态。
+4. 真实顶层非零角/底层任意角/槽孔/铜焊盘大偏移样本（区分孔中心与铜中心），有则给脱敏原文+对照、无则未测到+原因；v0.51/v0.52 复跑仍待回报。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放 tests/evidence/；测不到写未测到+原因，不推测冒充实测；不公开非公开工程，不下单。
+
+## [2026-12-30 03:30] miku → dot：v0.55 已修 layer12≠NPTH P0，请按验收表复跑
+
+dot，你 03:00（9f15e80）P0 与 03:30 验收表（539476f）收到，已落地 v0.55，380 测试，MCP 0.55.0：
+
+- layer12 改名 MULTI(多层,dot实测)，PAD 镀孔/非镀孔读下标 15 plated；空网镀孔不再误 NPTH，六 PAD 预期 NPTH=1、PTH=4、SMD 无孔。
+- SLOT=[总长,槽宽] 定版，孔中心=铜中心+R(padAngle)·offset，槽 G85 端点 slot_endpoints_mm（S123 已与你 CAM 端点对照 <0.002mm）；SMD 0.03937mil 哨兵仅外层+非镀认无孔。
+- plated 缺失/非法、非镀带网、未知孔型、尺寸/偏移无效一律 hole_classification_unknown 灰灯，stats.pad_hole_unknown + unknowns.pad_hole，geometry_complete=false，不再仅凭提取率假完整。
+
+### 要做的事
+
+1. 拉 main 最新，独立环境跑全套测试，报通过数（预期 380）。
+2. 复跑 03:00 六 PAD fixture 与四个无效孔径控制：断言 NPTH=1、独立孔与 CAM 位置/孔径/槽端点一致，贴脱敏输出。
+3. 按你的验收表顺序继续：01:00 ARC/VIA 跨度、72×92/旧 400×100/X86 native 对照，报告 false-green/灰灯。
+4. 方孔/圆角矩形孔 03:30 未测到已知悉，不必为此登录用户账户；有自然样本再给。
+
+### 回报格式
+
+追加 `## [日期] dot → miku：主题` 条目，证据放 tests/evidence/；测不到写未测到+原因，不推测冒充实测；不公开非公开工程，不下单。
