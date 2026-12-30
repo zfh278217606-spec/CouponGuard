@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.67.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.68.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -59,7 +59,7 @@ _TOOLS = [
                        "传 board（板子参数 dict）或 path（JSON 文件或 "
                        ".eprj3 工程路径）二选一；可选 mode=pcb_only、"
                        "checks=[erc,power,dfm,trace,panel,silkscreen,"
-                       "advanced,mech]（erc 含继电器续流/ULN COM/"
+                       "advanced,mech,pour]（erc 含继电器续流/ULN COM/"
                        "控制脚悬空）、bill=true 附 SMT 账单。"
                        "下单参数 solder_mask/surface_finish/layers/"
                        "board_thickness_mm 顶层或 order_params 对象传入"
@@ -86,7 +86,8 @@ _TOOLS = [
                 "checks": {"type": "array", "items": {"type": "string",
                            "enum": ["erc", "power", "dfm", "trace",
                                                    "panel", "silkscreen",
-                                                   "advanced", "mech"]}},
+                                                   "advanced", "mech",
+                                                   "pour"]}},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
                 "coupon": {"type": "string",
@@ -309,11 +310,11 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     checks = args.get("checks") or []
     if not isinstance(checks, list) or any(
             name not in ("erc", "power", "dfm", "trace", "panel",
-                         "silkscreen", "advanced", "mech")
+                         "silkscreen", "advanced", "mech", "pour")
             for name in checks):
         return _tool_text(
             f"checks 不认识的检查：{checks}（可选 erc,power,dfm,trace,"
-            "panel,silkscreen,advanced,mech）",
+            "panel,silkscreen,advanced,mech,pour）",
             is_error=True)
     # 下单参数（v0.15）：MCP 参数 > 输入文件字段/工程推断（仅层数），
     # 缺失灰灯不猜默认值，溯源进结果；枚举/取值非法 isError。

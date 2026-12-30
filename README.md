@@ -537,12 +537,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.67 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.68 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.68（POUR 提取+孤岛灰灯骨架：防御提取、恒灰不假绿）
+
+`eprj3_parser.py` 新增 POUR/FILL/REGION 防御性提取：
+网络/层/多边形点列多形态兼容（dict 显式键、ATTR
+关联、类 LINE/POLY 数组候选布局、命令式 M/L 点列，
+弧线命令不猜轮廓），冲突/缺失/畸形一律 unknown；
+三类纳入提取率分母（只计 PCB 文档/段）。新增
+`pour.py` 孤岛检查（`--checks pour` / MCP
+`checks=["pour"]`）：几何不完整恒 ⚪ 灰灯
+ERC-POUR-001，如实说明孤岛判定尚未对真实工程
+实现；仅显式声明完整几何（`pours_complete=true`）
+的合成输入才做连通图孤岛判定 ERC-POUR-002
+（同网焊盘/过孔锚点、走线桥接、同网同层搭接；
+孤岛黄灯、锚点层跨度未知灰灯）。**POUR 字段布局
+未逐字段定版，待 dot 真机样本**，提取几何恒
+candidate、`pours_complete` 恒 false。新增 9 测试
+（合成样本），全套 516 测试，MCP 0.68.0。
 
 ## v0.67（SYMBOL 引脚 join 骨架：防御提取、灰灯不猜）
 

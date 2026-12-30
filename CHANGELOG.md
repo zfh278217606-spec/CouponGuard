@@ -6,6 +6,39 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.68（2026-12-30）
+
+- POUR 提取+孤岛灰灯骨架：eprj3_parser.py 防御性
+  提取 POUR/FILL/REGION 记录（只计 PCB 文档/段；
+  网络/层/多边形点列多形态兼容——dict 显式键、
+  ATTR 关联、类 LINE/POLY 数组候选布局、命令式
+  M/L 点列，弧线命令不猜轮廓；多来源冲突/缺网络/
+  缺层/点列畸形一律 unknown）；提取几何只标
+  candidate、geometry_complete 恒 false、IR
+  pours_complete 恒 false，unknowns 新增
+  pour_geometry 灰项，stats 新增 pours/extracted/
+  unknown
+- 提取率分母口径同步：POUR/FILL/REGION 纳入目标
+  记录（网络（REGION 可缺）+层+点列齐全才算已
+  提取），extraction_denominator 说明更新
+- 新增 pour.py 孤岛检查并入新检查组 pour（CLI
+  --checks pour、MCP checks=["pour"] 同口径）：
+  ERC-POUR-001 几何不完整恒灰灯、如实说明孤岛
+  判定尚未对真实工程实现；ERC-POUR-002 仅显式
+  完整几何（pours_complete=true）做连通图判定
+  （同网焊盘/过孔锚点含挖空排除、走线桥接、
+  同网同层搭接；孤岛黄灯、锚点层跨度未知灰灯、
+  REGION 不参与判定）
+- POUR 字段布局未逐字段定版，待 dot 真机样本，
+  不宣称真实孤岛检出
+- 新增 tests/test_pour_v068.py 9 例（合成样本：
+  .epru 位置/dict 形态、弧线/缺网/冲突 unknown、
+  legacy native、孤岛黄/锚定绿、搭接/走线桥接、
+  挖空/span 未知、恒灰口径、CLI/MCP 检查组）
+- 版本同步 0.68.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），dist pyz+sha256 重建；
+  全套 516 测试
+
 ## v0.67（2026-12-30）
 
 - SYMBOL 引脚 join 骨架：eprj3_parser.py 防御性提取

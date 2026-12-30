@@ -1656,6 +1656,268 @@ def _join_symbol_pins(components, pins, symbol_pins):
     return stats
 
 
+# ------------------------------------------- POUR/FILL/REGION（v0.68）
+# 铺铜孤岛是小红书真实问题队列 P0-5，但 POUR/FILL/REGION
+# 记录字段布局尚未逐字段定版（待 dot 真机样本）。本版只做
+# 防御性提取骨架：网络/层/多边形点列多形态兼容（dict 显式
+# 键、ATTR 关联、类 LINE/POLY 的数组候选布局），冲突/缺失/
+# 畸形一律 unknown 灰灯；提取到的几何只标 candidate，
+# geometry_complete 恒 false，孤岛判定不对真实工程启用
+# （见 pour.py ERC-POUR-001）。POUR/FILL/REGION 纳入提取率
+# 分母（只计 PCB 文档/段，网络+层+点列齐全才算已提取，
+# REGION 网络可缺）。
+_POUR_TYPES = ("POUR", "FILL", "REGION")
+_POUR_NET_KEYS = ("net", "netName", "net_name", "network",
+                  "Net", "NetName", "NET")
+_POUR_LAYER_KEYS = ("layerId", "layer_id", "layer",
+                    "LayerId", "Layer")
+_POUR_PATH_KEYS = ("path", "points", "polygon", "outline",
+                   "vertices", "Path", "Points")
+_POUR_HOLE_KEYS = ("holes", "cutouts", "voids", "Holes")
+
+
+def _pour_points_units(raw):
+    """多边形点列（工程单位 mil）多形态归一化。
+
+    认 [[x,y],...]、[{'x':..,'y':..},...]、扁平
+    [x,y,x,y,...]、命令式 [0,0,'L',x,y,...]（只认
+    M/L 直线命令，含弧线等未定版命令返回 None 不拿
+    控制点冒充轮廓）。形态不符/点数不足返回 None。
+    """
+    if not isinstance(raw, (list, tuple)) or not raw \
+            or len(raw) > MAX_PATH_POINTS:
+        return None
+    if all(isinstance(p, (list, tuple)) for p in raw):
+        pts = []
+        for p in raw:
+            if len(p) < 2 or not _is_num(p[0]) or not _is_num(p[1]):
+                return None
+            pts.append((float(p[0]), float(p[1])))
+        return pts if len(pts) >= 3 else None
+    if all(isinstance(p, dict) for p in raw):
+        pts = []
+        for p in raw:
+            if not _is_num(p.get("x")) or not _is_num(p.get("y")):
+                return None
+            pts.append((float(p["x"]), float(p["y"])))
+        return pts if len(pts) >= 3 else None
+    cmds = [t for t in raw if isinstance(t, str)]
+    if cmds and not all(c.strip().upper() in ("M", "L")
+                        for c in cmds):
+        return None  # 弧线等命令未定版，不猜轮廓
+    if any(isinstance(t, (list, dict)) or isinstance(t, bool)
+           for t in raw):
+        return None
+    nums = [float(t) for t in raw if _is_num(t)]
+    if len(nums) < 6 or len(nums) % 2:
+        return None
+    return list(zip(nums[0::2], nums[1::2]))
+
+
+def _pour_area_units(pts):
+    total = 0.0
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        total += x1 * y2 - x2 * y1
+    return abs(total) / 2.0
+
+
+def _pour_field(sources, keys):
+    """多来源显式键收集：不同值即冲突（同 SYMBOL 口径）。"""
+    values = set()
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key in keys:
+            if key in src and src[key] not in (None, ""):
+                val = src[key]
+                if isinstance(val, (str, int, float)) \
+                        and not isinstance(val, bool):
+                    values.add(str(val).strip())
+                else:
+                    values.add("__malformed__")
+    if "__malformed__" in values or len(values) > 1:
+        return None, True
+    return (values.pop() if values else None), False
+
+
+def _finalize_pour(entry):
+    reasons = entry["unknown_reasons"]
+    if entry["record_type"] in ("POUR", "FILL") \
+            and not entry["net"] \
+            and "conflicting_net" not in reasons:
+        reasons.append("missing_net")
+    if entry["layer_code"] is None \
+            and "conflicting_layer" not in reasons:
+        reasons.append("missing_layer")
+    pts = entry["_points_units"] or []
+    if len(pts) < 3 or _pour_area_units(pts) <= 0:
+        if "malformed_points" not in reasons:
+            reasons.append("missing_points")
+    entry["status"] = "unknown" if reasons else "extracted"
+    entry["points_mm"] = [[_epru_mm(x), _epru_mm(y)]
+                          for x, y in pts] if pts else None
+    entry["points_units"] = [[x, y] for x, y in pts] or None
+    entry["area_mm2"] = round(
+        _pour_area_units(pts) * EPRU_UNIT_MM ** 2, 6) if pts else None
+    entry["holes_mm"] = [
+        [[_epru_mm(x), _epru_mm(y)] for x, y in hole]
+        for hole in entry.pop("_holes_units")]
+    del entry["_points_units"]
+    # 字段布局未定版：提取到也只是候选几何，完整性恒
+    # false，孤岛判定不启用（pour.py ERC-POUR-001）
+    entry["geometry_complete"] = False
+    entry["layout_unverified"] = True
+    return entry
+
+
+def _pour_from_sources(rtype, rid, document, sources,
+                       positional=None):
+    """从显式键来源 + 数组位置候选组装一条铺铜记录。"""
+    entry = {"id": rid, "record_type": rtype,
+             "document": document, "unknown_reasons": [],
+             "_points_units": None, "_holes_units": []}
+    net, net_conflict = _pour_field(sources, _POUR_NET_KEYS)
+    layer_raw, layer_conflict = _pour_field(
+        sources, _POUR_LAYER_KEYS)
+    layer = None
+    if layer_raw is not None:
+        try:
+            layer = _layer_code(float(layer_raw))
+        except ValueError:
+            layer = None
+        if layer is None:
+            layer_conflict = True
+    if positional:
+        pos_net, pos_layer, pos_points = positional
+        if pos_net and net and pos_net != net:
+            net_conflict = True
+        net = net or pos_net
+        if pos_layer is not None and layer is not None \
+                and pos_layer != layer:
+            layer_conflict = True
+        layer = layer if layer is not None else pos_layer
+        entry["_points_units"] = pos_points
+    if net_conflict:
+        entry["unknown_reasons"].append("conflicting_net")
+        net = None
+    if layer_conflict:
+        entry["unknown_reasons"].append("conflicting_layer")
+        layer = None
+    entry["net"] = net
+    entry["layer_code"] = layer
+    entry["layer"] = _layer_name(layer)
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key in _POUR_PATH_KEYS:
+            if key in src and entry["_points_units"] is None:
+                pts = _pour_points_units(src[key])
+                if pts is None:
+                    if "malformed_points" \
+                            not in entry["unknown_reasons"]:
+                        entry["unknown_reasons"].append(
+                            "malformed_points")
+                else:
+                    entry["_points_units"] = pts
+        for key in _POUR_HOLE_KEYS:
+            raw_holes = src.get(key)
+            if raw_holes is None:
+                continue
+            if not isinstance(raw_holes, (list, tuple)):
+                entry["unknown_reasons"].append("malformed_holes")
+                continue
+            for raw in raw_holes:
+                hole = _pour_points_units(raw)
+                if hole is None or _pour_area_units(hole) <= 0:
+                    entry["unknown_reasons"].append(
+                        "malformed_holes")
+                else:
+                    entry["_holes_units"].append(hole)
+    return _finalize_pour(entry)
+
+
+def _pour_positional(fields):
+    """数组记录位置候选（未定版，只作防御兼容）。
+
+    A 类 LINE/POLY 形态：[TYPE, id, 0, net, layer, ..., path]
+    B：[TYPE, id, net, layer, path...]
+    C：[TYPE, id, layer, net, path...]
+    点列取记录内第一个可解析为多边形的 list 字段。
+    返回 (net|None, layer|None, points|None)。
+    """
+    f = fields
+    net = layer = None
+    if len(f) >= 5 and _is_num(f[2]) \
+            and (isinstance(f[3], str) or f[3] is None) \
+            and _known_layer_code(f[4]) is not None:
+        net = f[3].strip() if isinstance(f[3], str) \
+            and f[3].strip() else None
+        layer = _known_layer_code(f[4])
+    elif len(f) >= 4 and isinstance(f[2], str) \
+            and _known_layer_code(f[3]) is not None:
+        net = _net_candidate(f[2])
+        layer = _known_layer_code(f[3])
+    elif len(f) >= 4 and _known_layer_code(f[2]) is not None \
+            and isinstance(f[3], str):
+        layer = _known_layer_code(f[2])
+        net = _net_candidate(f[3])
+    points = None
+    for val in f[2:]:
+        if isinstance(val, list):
+            points = _pour_points_units(val)
+            if points:
+                break
+    return net, layer, points
+
+
+def _extract_pours(docs):
+    """防御性提取 POUR/FILL/REGION（v0.68 骨架）。
+
+    只认 PCB 文档（.epru）与 PCB 段（legacy native）；
+    BLOB/封装/原理图里的同名记录不冒充板上铺铜。
+    返回 {pours, extraction}，三类进提取率分母。
+    """
+    pours = []
+    for doc in docs:
+        if doc.get("format") == "epru-array":
+            if doc["kind"] != "pcb":
+                continue
+            attrs_by_parent = _epru_attr_map(doc)
+            for r in _epru_resolved(doc):
+                if r["type"] not in _POUR_TYPES:
+                    continue
+                f = r["fields"]
+                rid = f[1] if len(f) > 1 else None
+                pours.append(_pour_from_sources(
+                    r["type"], rid, doc["path"],
+                    [attrs_by_parent.get(str(rid), {}),
+                     _dict_tail(f)],
+                    positional=_pour_positional(f)))
+            continue
+        if doc.get("kind") != "pcb":
+            continue
+        for segment in _doc_segments(doc):
+            if not _segment_is_pcb(segment):
+                continue
+            attrs_by_parent = _attr_map(
+                {"_records": segment["records"]})
+            for r in segment["records"]:
+                if r["type"] not in _POUR_TYPES:
+                    continue
+                pours.append(_pour_from_sources(
+                    r["type"], r.get("id"), doc["path"],
+                    [attrs_by_parent.get(str(r.get("id")), {}),
+                     r.get("inner") or {}]))
+    extraction = {}
+    for pour in pours:
+        entry = extraction.setdefault(
+            pour["record_type"], {"extracted": 0, "total": 0})
+        entry["total"] += 1
+        if pour["status"] == "extracted":
+            entry["extracted"] += 1
+    return {"pours": pours, "extraction": extraction}
+
+
 def _candidate_net(fields, known_nets=()):
     tail = _dict_tail(fields)
     for key in ("net", "netName", "net_name", "network"):
@@ -2852,7 +3114,8 @@ def _extraction_stats(by_type):
     """汇总提取率：已提取/目标记录总数，分母 0 时 rate=None。
 
     分母只含目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/
-    PAD_NET/板框 POLY/LAYER/LAYER_PHYS/PIN），辅助记录不进
+    PAD_NET/板框 POLY/LAYER/LAYER_PHYS/PIN/POUR/FILL/
+    REGION），辅助记录不进
     分母；尚未提取的目标类型按 0/n 计入分母（v0.48，
     dot v0.46 复验：native NET/LINE/PAD/VIA 曾漏计分母
     虚高到 99.5%）。口径随 stats 一并输出；这是记录计数
@@ -2872,9 +3135,12 @@ def _extraction_stats(by_type):
             for rtype, e in sorted(by_type.items())},
         "extraction_denominator":
             "目标记录（COMPONENT/NET/LINE/PAD/VIA/ARC/PAD_NET/"
-            "板框POLY/LAYER/LAYER_PHYS/PIN；PAD_NET 只计 PCB "
-            "文档，PIN 只计 SYMBOL 文档/段且 name+number 齐全"
-            "无冲突才算已提取，未提取类型按 0/n 计），不含 "
+            "板框POLY/LAYER/LAYER_PHYS/PIN/POUR/FILL/REGION；"
+            "PAD_NET 只计 PCB 文档，PIN 只计 SYMBOL 文档/段"
+            "且 name+number 齐全无冲突才算已提取，POUR/FILL/"
+            "REGION 只计 PCB 文档/段且网络（REGION 可缺）+"
+            "层+点列齐全才算已提取，未提取类型按 0/n 计），"
+            "不含 "
             "DOCHEAD/CANVAS/ATTR/TEXT 等辅助记录；记录计数"
             "口径，不等于字段完整性/DRC/ERC/免费资格",
     }
@@ -2964,6 +3230,9 @@ def parse_project(path):
     # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
     # 冲突/重名/多单元/隐藏脚 unknown，见 _extract_symbol_pins）
     symbol = _extract_symbol_pins(docs)
+    # v0.68：POUR/FILL/REGION 防御性提取（字段布局未
+    # 定版，几何恒 candidate，见 _extract_pours）
+    pour = _extract_pours(docs)
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
     outline = _extract_outline(legacy_docs, warnings) or bundle["outline"]
@@ -3170,7 +3439,35 @@ def parse_project(path):
             rtype, {"extracted": 0, "total": 0})
         merged["extracted"] += entry["extracted"]
         merged["total"] += entry["total"]
+    for rtype, entry in pour["extraction"].items():
+        merged = _by_type.setdefault(
+            rtype, {"extracted": 0, "total": 0})
+        merged["extracted"] += entry["extracted"]
+        merged["total"] += entry["total"]
     ir["stats"].update(_extraction_stats(_by_type))
+    _pours = pour["pours"]
+    ir["stats"]["pours"] = len(_pours)
+    ir["stats"]["pours_extracted"] = sum(
+        1 for p in _pours if p["status"] == "extracted")
+    ir["stats"]["pours_unknown"] = sum(
+        1 for p in _pours if p["status"] != "extracted")
+    if _pours:
+        ir["pours"] = _pours
+        # 字段布局未定版：完整性恒 false，孤岛判定不
+        # 对真实工程启用（pour.py ERC-POUR-001 灰灯）
+        ir["pours_complete"] = False
+        ir["unknowns"].append({
+            "field": "pour_geometry",
+            "reason": "POUR/FILL/REGION 防御性提取 "
+                      f"{len(_pours)} 块（已提取 "
+                      f"{ir['stats']['pours_extracted']}、"
+                      "unknown "
+                      f"{ir['stats']['pours_unknown']}："
+                      "缺网络/缺层/点列畸形/多来源冲突一律"
+                      "灰灯不猜）；记录字段布局未逐字段定版，"
+                      "几何只标 candidate、pours_complete "
+                      "恒 false，孤岛判定尚未对真实工程实现，"
+                      "待 dot 真机样本定版"})
     _symbol_pins = symbol["symbol_pins"]
     ir["stats"]["symbol_pins"] = len(_symbol_pins)
     ir["stats"]["symbol_pins_extracted"] = sum(

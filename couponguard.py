@@ -84,7 +84,7 @@ import argparse, io, json, math, stat, sys
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.67.0"
+__version__ = "0.68.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -865,7 +865,9 @@ def main(argv=None):
                          "advanced（差分对/晶振/热管理/ESD/测试点，"
                          "阈值未核对灰灯）、"
                          "mech（外壳配合/高度开孔/烧录接口，"
-                         "阈值未核对灰灯）；默认不启用")
+                         "阈值未核对灰灯）、"
+                         "pour（铺铜孤岛：几何未定版恒灰灯，"
+                         "显式完整几何才判定）；默认不启用")
     ap.add_argument("--official-drc", action="store_true",
                     help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
                          "命令接口未实机确认前报灰灯，不假绿")
@@ -922,10 +924,10 @@ def main(argv=None):
     extra_checks = [c.strip().lower() for c in args.checks.split(",") if c.strip()]
     invalid = [c for c in extra_checks
                if c not in ("erc", "power", "dfm", "trace", "panel",
-                            "silkscreen", "advanced", "mech")]
+                            "silkscreen", "advanced", "mech", "pour")]
     if invalid:
         print(f"--checks 不认识的检查：{', '.join(invalid)}"
-              "（可选 erc,power,dfm,trace,panel,silkscreen,advanced,mech）",
+              "（可选 erc,power,dfm,trace,panel,silkscreen,advanced,mech,pour）",
               file=sys.stderr)
         return 2
 
