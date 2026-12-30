@@ -92,7 +92,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.75.0"
+__version__ = "0.76.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -393,11 +393,24 @@ def _norm_pkg(pkg):
     return s
 
 
+def _safe_repr(val):
+    """畸形值安全展示：超大整数 repr 曾触发 int->str
+    位数上限崩溃（v0.76），超长文本截断。"""
+    if isinstance(val, int) and not isinstance(val, bool) \
+            and abs(val) >= 10 ** 15:
+        return "<超大整数>"
+    if isinstance(val, str):
+        return repr(val[:80])
+    if isinstance(val, (list, dict, tuple, set)):
+        return f"<{type(val).__name__} len={len(val)}>"
+    return repr(val)[:80]
+
+
 def _norm_bool(val):
     if isinstance(val, bool):
         return val
     if isinstance(val, str):
-        low = val.strip().lower()
+        low = _norm_text(val).strip().lower()
         if low in {"true", "1", "yes"}:
             return True
         if low in {"false", "0", "no"}:
@@ -444,7 +457,8 @@ JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-ERR", "PCB-BLK-2L",
 def filter_for_coupon(findings, coupon_type):
     # v0.74：券种标识全角/空白/大小写归一后判定，
     # 直接 API 传 JIEPEI240 曾不滤嘉立创专属红线
-    if coupon_type and _norm_text(coupon_type).strip() \
+    if isinstance(coupon_type, str) and coupon_type \
+            and _norm_text(coupon_type).strip() \
             .lower().startswith("jiepei"):
         return [f for f in findings if isinstance(f, dict)
                 and f.get("rule_id") not in JLC_ONLY_RULE_IDS
@@ -485,7 +499,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         # v0.66 对抗：mode 写错曾静默跳过 SMT 检查全绿
         out.append({"level": "unknown", "rule_id": "INPUT-ERR",
                     "item": "检查模式",
-                    "detail": f"mode={mode!r} 不认识（可选 smt_econ/"
+                    "detail": f"mode={_safe_repr(mode)} 不认识（可选 smt_econ/"
                               "pcb_only），经济型 SMT 检查未执行，"
                               "结论待确认",
                     "advice": "改对 mode 后复检",
@@ -625,12 +639,42 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 else None)
             try:
                 import via_in_pad as _via_mod
+                has_candidate = "via_in_pad_candidate" in board
+                has_geometry = "via_in_pad_geometry" in board
                 candidate = board.get("via_in_pad_candidate")
-                if candidate is None:
-                    candidate = _via_mod.candidate_from_geometry(
+                if has_candidate and has_geometry:
+                    # 双来源并存曾静默取预计算候选、藏掉
+                    # 几何现算的冲突黄灯（v0.76）：两边
+                    # 不一致/任一待确认一律灰灯
+                    computed = _via_mod.candidate_from_geometry(
                         board.get("via_in_pad_geometry"))
-                finding = _via_mod.candidate_finding(
-                    candidate, declared)
+                    def _key(c):
+                        if not isinstance(c, dict) \
+                                or c.get("status") != "candidate":
+                            return None
+                        return (c.get("via_in_pad"),
+                                c.get("full_count"),
+                                c.get("partial_count"))
+                    if _key(candidate) is None \
+                            or _key(candidate) != _key(computed):
+                        finding = {
+                            "level": "unknown",
+                            "rule_id": "PCB-VIA-IN-PAD-CANDIDATE",
+                            "item": "盘中孔几何候选",
+                            "detail": "预计算候选与几何现算候选"
+                                      "不一致/待确认，双来源冲突"
+                                      "待核对，候选不喂券判定",
+                            "advice": "只保留一处候选来源后复检",
+                            "coupon_impact": "unknown"}
+                    else:
+                        finding = _via_mod.candidate_finding(
+                            candidate, declared)
+                else:
+                    if not has_candidate:
+                        candidate = _via_mod.candidate_from_geometry(
+                            board.get("via_in_pad_geometry"))
+                    finding = _via_mod.candidate_finding(
+                        candidate, declared)
             except Exception:
                 finding = {
                     "level": "unknown",
@@ -683,7 +727,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 if pitch is None or pitch <= 0 or pitch > 10:
                     add("unknown", "SMT-BGA-04",
                         f"{bga_rule['title']} · {name}",
-                        f"球距数据非法（{comp.get('bga_pitch_mm')!r}），待确认",
+                        f"球距数据非法（{_safe_repr(comp.get('bga_pitch_mm'))}），待确认",
                         "补齐合法球距（mm）后复检", "unknown")
                 elif "SMT-BGA-04" in conflicts:
                     if "SMT-BGA-04" not in conflict_reported:
@@ -703,7 +747,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 if pin is None or pin <= 0 or pin > 10:
                     add("unknown", "SMT-PIN-04",
                         f"{pin_rule['title']} · {name}",
-                        f"引脚间距数据非法（{comp.get('pin_pitch_mm')!r}），待确认",
+                        f"引脚间距数据非法（{_safe_repr(comp.get('pin_pitch_mm'))}），待确认",
                         "补齐合法引脚间距（mm）后复检", "unknown")
                 elif "SMT-PIN-04" in conflicts:
                     if "SMT-PIN-04" not in conflict_reported:

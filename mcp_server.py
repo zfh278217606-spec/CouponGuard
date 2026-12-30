@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.75.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.76.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -154,6 +154,18 @@ def _norm_text(val):
                    if ch not in "\u200b\u200c\u200d\ufeff")
 
 
+def _safe_repr(val):
+    """畸形参数安全展示：超大整数 repr 曾崩溃（v0.76）。"""
+    if isinstance(val, int) and not isinstance(val, bool) \
+            and abs(val) >= 10 ** 15:
+        return "<超大整数>"
+    if isinstance(val, str):
+        return repr(val[:80])
+    if isinstance(val, (list, dict, tuple, set)):
+        return f"<{type(val).__name__} len={len(val)}>"
+    return repr(val)[:80]
+
+
 def _log(msg):
     text = str(msg).encode("utf-8", "replace").decode("utf-8")
     text = "".join(" " if ch in "\t\r\n" else
@@ -255,7 +267,7 @@ def _extract_order_params(args):
         if top is not None and inner is not None and top != inner:
             raise ValueError(
                 f"下单参数 {field} 顶层与 order_params 取值冲突"
-                f"（{top!r} vs {inner!r}），请只保留一处")
+                f"（{_safe_repr(top)} vs {_safe_repr(inner)}），请只保留一处")
         val = top if top is not None else inner
         if val is None:
             continue
@@ -263,7 +275,7 @@ def _extract_order_params(args):
             norm = _norm_text(val).strip().lower() if isinstance(val, str) else None
             if norm not in _MASK_ENUM:
                 raise ValueError(
-                    f"solder_mask 枚举非法：{val!r}（可选："
+                    f"solder_mask 枚举非法：{_safe_repr(val)}（可选："
                     f"{'/'.join(_MASK_ENUM)}）")
             val = norm
         elif field == "surface_finish":
@@ -272,7 +284,7 @@ def _extract_order_params(args):
                 norm = norm.upper()
             if norm not in _FINISH_ENUM:
                 raise ValueError(
-                    f"surface_finish 枚举非法：{val!r}（可选："
+                    f"surface_finish 枚举非法：{_safe_repr(val)}（可选："
                     f"{'/'.join(_FINISH_ENUM)}）")
             val = norm
         out[field] = order_params._validate(
@@ -298,7 +310,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         coupon_type = _coupons.resolve_coupon_type(args["coupon"])
         if coupon_type is None:
             return _tool_text(
-                f"coupon 不认识的券种：{args['coupon']!r}"
+                f"coupon 不认识的券种：{_safe_repr(args['coupon'])}"
                 f"（可选 {', '.join(_coupons.coupon_ids())}，"
                 "中文名/别名亦可）", is_error=True)
     board, ir = None, None
@@ -316,23 +328,29 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     if isinstance(mode, str):
         mode = _norm_text(mode).strip().lower()
     if mode not in ("smt_econ", "pcb_only"):
-        return _tool_text(f"mode 非法：{mode}（可选 smt_econ/pcb_only）",
+        return _tool_text(
+            f"mode 非法：{_safe_repr(mode)}（可选 smt_econ/pcb_only）",
                           is_error=True)
     checks = args.get("checks") or []
     # v0.72：与 CLI 同口径大小写/空白归一 + 重复组去重
     # （重复组曾整组 findings 重复）；非法仍 isError
-    if isinstance(checks, list):
-        checks = list(dict.fromkeys(
-            _norm_text(name).strip().lower()
-            if isinstance(name, str)
-            else name for name in checks))
+    # v0.76：条目非字符串（嵌套 list/dict 不可哈希、
+    # 超大整数）曾在去重/报错格式化时崩溃，先校验
     if not isinstance(checks, list) or any(
-            name not in ("erc", "power", "dfm", "trace", "panel",
-                         "silkscreen", "advanced", "mech", "pour")
-            for name in checks):
+            not isinstance(name, str) for name in checks):
         return _tool_text(
-            f"checks 不认识的检查：{checks}（可选 erc,power,dfm,trace,"
+            "checks 必须是字符串数组（可选 erc,power,dfm,trace,"
             "panel,silkscreen,advanced,mech,pour）",
+            is_error=True)
+    checks = list(dict.fromkeys(
+        _norm_text(name).strip().lower() for name in checks))
+    if any(name not in ("erc", "power", "dfm", "trace", "panel",
+                        "silkscreen", "advanced", "mech", "pour")
+           for name in checks):
+        return _tool_text(
+            f"checks 不认识的检查：{_safe_repr(checks)}"
+            "（可选 erc,power,dfm,trace,panel,silkscreen,"
+            "advanced,mech,pour）",
             is_error=True)
     # 下单参数（v0.15）：MCP 参数 > 输入文件字段/工程推断（仅层数），
     # 缺失灰灯不猜默认值，溯源进结果；枚举/取值非法 isError。

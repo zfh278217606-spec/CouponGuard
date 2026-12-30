@@ -38,17 +38,44 @@ import unicodedata
 EPS = 1e-6  # mm，浮点边界容差（与 dfm.py 一致）
 
 _MULTILAYER_CODES = {11}
-_MULTILAYER_NAMES = {"multilayer", "multi-layer", "multi layer"}
+_MULTILAYER_NAMES = {"multilayer"}
+# 已知层名 -> 层代码（与 eprj3_parser EPRU_LAYER_NAMES
+# 同口径；top/bottom 为通用写法）。层名与 layer_code
+# 同时给出且对不上时是冲突，不取先到者（v0.76）。
+_LAYER_NAME_CODES = {
+    "toplayer": 1, "top": 1,
+    "bottomlayer": 2, "bottom": 2,
+    "topsilkscreen": 3, "boardoutline": 7,
+    "multilayer": 11,
+}
+# 几何合理性上限（v0.76）：坐标/半径荒谬值（1e308mm
+# 焊盘、1e-320mm 孔径）曾判红或让网格除法溢出崩溃，
+# 一律按数据不全灰灯，不冒充判定。
+_COORD_LIMIT_MM = 1e6
+_RADIUS_LIMIT_MM = 100.0
+_RADIUS_MIN_MM = 1e-4
+# 配对审查预算（组对检查次数）：密集几何（万级焊盘/
+# 过孔挤在同一格）两两配对曾 O(n²) 卡死（5000×5000
+# 同点 31s）；同几何先分组乘计数，异几何密集超预算
+# 降灰灯/报「至少」，不假装查完（v0.76）。
+_PAIR_BUDGET = 1_500_000
 
 
 def _num(val):
     if isinstance(val, bool) or val is None:
         return None
+    if isinstance(val, int) and abs(val) >= 10 ** 15:
+        return None
     try:
         num = float(val)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return num if math.isfinite(num) else None
+
+
+def _norm_layer_name(name):
+    text = unicodedata.normalize("NFKC", name).strip().lower()
+    return re.sub(r"[\s_\-]+", "", text)
 
 
 def _first(obj, *keys):
@@ -71,19 +98,47 @@ def _radius(obj, radius_keys, diameter_keys):
 
 
 def _layer(obj):
-    """具体图层标识或 None（未知/MultiLayer 视为贯穿）。"""
+    """具体图层标识或 None（未知/MultiLayer 视为贯穿）。
+    已知层名归一到层代码（TopLayer 与 layer_code=1、
+    全角 ＭｕｌｔｉＬａｙｅｒ 与 MultiLayer 同口径）。"""
     code = obj.get("layer_code")
     if isinstance(code, int) and not isinstance(code, bool):
         return None if code in _MULTILAYER_CODES else ("code", code)
     name = obj.get("layer")
     if isinstance(name, str) and name.strip():
-        low = name.strip().lower()
-        return None if low in _MULTILAYER_NAMES else ("name", low)
+        norm = _norm_layer_name(name)
+        if norm in _MULTILAYER_NAMES:
+            return None
+        if norm in _LAYER_NAME_CODES:
+            return ("code", _LAYER_NAME_CODES[norm])
+        return ("name", norm)
     return None
 
 
+def _layer_conflict(obj):
+    """layer_code 与已知层名对不上（含 MultiLayer 与
+    具体层并存）即冲突（v0.76：曾静默取 code，
+    pad layer_code=1/layer=bottom 与 via 2 层不配对
+    假装无盘中孔）。未知自定义层名不判冲突。"""
+    code = obj.get("layer_code")
+    name = obj.get("layer")
+    if not isinstance(code, int) or isinstance(code, bool) \
+            or not isinstance(name, str) or not name.strip():
+        return False
+    known = _LAYER_NAME_CODES.get(_norm_layer_name(name))
+    return known is not None and known != code
+
+
 def _label(obj, idx, prefix):
-    return str(_first(obj, "name", "id", "designator") or f"{prefix}{idx + 1}")
+    raw = _first(obj, "name", "id", "designator")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()[:200]
+    if isinstance(raw, int) and not isinstance(raw, bool) \
+            and abs(raw) < 10 ** 15:
+        return str(raw)
+    if isinstance(raw, float) and math.isfinite(raw):
+        return str(raw)[:200]
+    return f"{prefix}{idx + 1}"
 
 
 def _parse_circles(items, kind):
@@ -104,7 +159,11 @@ def _parse_circles(items, kind):
             r = _radius(obj, ("hole_radius_mm", "radius_mm",
                               "via_radius_mm"),
                         ("hole_diameter_mm", "drill_mm", "diameter_mm"))
-        if x is None or y is None or r is None:
+        if x is None or y is None or r is None \
+                or abs(x) > _COORD_LIMIT_MM \
+                or abs(y) > _COORD_LIMIT_MM \
+                or not _RADIUS_MIN_MM <= r <= _RADIUS_LIMIT_MM \
+                or _layer_conflict(obj):
             incomplete += 1
             continue
         filled = None
@@ -131,30 +190,83 @@ def _finding(level, rule_id, item, detail, advice="", impact="none",
     return out
 
 
-def _overlap_pairs(pads, vias):
-    """空间网格求完全落入/部分重叠对（格宽 = 最大可达
-    圆心距，3x3 邻格必覆盖全部候选，避免 O(n²)）。"""
-    cell = max(p["r"] for p in pads) + max(v["r"] for v in vias)
+def _group_circles(circles, with_filled):
+    """同几何（坐标/半径/层[/填孔]）分组乘计数：
+    万级同点焊盘/过孔不再两两枚举（v0.76）。每组
+    保留至多 20 个标签供报告举例。"""
+    groups = {}
+    for c in circles:
+        key = (c["x"], c["y"], c["r"], c["layer"],
+               c.get("filled") if with_filled else None)
+        group = groups.get(key)
+        if group is None:
+            group = groups[key] = {**c, "count": 0, "labels": []}
+        group["count"] += 1
+        if len(group["labels"]) < 20:
+            group["labels"].append(c["label"])
+    return list(groups.values())
+
+
+def _overlap_summary(pads, vias):
+    """空间网格求完全落入/部分重叠计数与举例。
+
+    格宽 = 最大可达圆心距（下限防极小半径除法溢出），
+    3x3 邻格必覆盖全部候选。组对检查超 _PAIR_BUDGET
+    时 truncated=True：已检出计数是下限，调用方必须
+    降灰/报「至少」，不得假装查完。"""
+    summary = {"full_count": 0, "partial_count": 0,
+               "full_examples": [], "partial_examples": [],
+               "full_filled_unknown": 0, "full_filled_known": 0,
+               "truncated": False}
+    if not pads or not vias:
+        return summary
+    pad_groups = _group_circles(pads, with_filled=False)
+    via_groups = _group_circles(vias, with_filled=True)
+    cell = max(max(p["r"] for p in pad_groups)
+               + max(v["r"] for v in via_groups), 1e-6)
     grid = {}
-    for pad in pads:
-        key = (math.floor(pad["x"] / cell), math.floor(pad["y"] / cell))
+    for pad in pad_groups:
+        key = (math.floor(pad["x"] / cell),
+               math.floor(pad["y"] / cell))
         grid.setdefault(key, []).append(pad)
-    full, partial = [], []
-    for via in vias:
-        cx, cy = math.floor(via["x"] / cell), math.floor(via["y"] / cell)
+    checks = 0
+    for via in via_groups:
+        cx = math.floor(via["x"] / cell)
+        cy = math.floor(via["y"] / cell)
         for gx in (cx - 1, cx, cx + 1):
             for gy in (cy - 1, cy, cy + 1):
                 for pad in grid.get((gx, gy), ()):
+                    checks += 1
+                    if checks > _PAIR_BUDGET:
+                        summary["truncated"] = True
+                        return summary
                     if via["layer"] and pad["layer"] \
                             and via["layer"] != pad["layer"]:
                         continue
                     d = math.hypot(via["x"] - pad["x"],
                                    via["y"] - pad["y"])
+                    pairs = via["count"] * pad["count"]
                     if d + via["r"] <= pad["r"] + EPS:
-                        full.append((via, pad, d))
+                        summary["full_count"] += pairs
+                        if via.get("filled") is None:
+                            summary["full_filled_unknown"] += pairs
+                        elif via.get("filled"):
+                            summary["full_filled_known"] += pairs
+                        _add_examples(summary["full_examples"],
+                                      via, pad, d)
                     elif d < pad["r"] + via["r"] - EPS:
-                        partial.append((via, pad, d))
-    return full, partial
+                        summary["partial_count"] += pairs
+                        _add_examples(summary["partial_examples"],
+                                      via, pad, d)
+    return summary
+
+
+def _add_examples(examples, via, pad, d):
+    for via_label in via["labels"]:
+        for pad_label in pad["labels"]:
+            if len(examples) >= 20:
+                return
+            examples.append((via_label, pad_label, d))
 
 
 def check_via_in_pad(data) -> list[dict]:
@@ -185,43 +297,54 @@ def check_via_in_pad(data) -> list[dict]:
 
     findings = []
     if pads and vias:
-        full, partial = _overlap_pairs(pads, vias)
-        if full:
+        summary = _overlap_summary(pads, vias)
+        full_count = summary["full_count"]
+        partial_count = summary["partial_count"]
+        at_least = "至少 " if summary["truncated"] else ""
+        if summary["truncated"]:
+            problems.append(
+                "几何配对规模超审查预算，未查完（计数为下限）")
+        if full_count:
             examples = "、".join(
-                f"{v['label']}∈{p['label']}" for v, p, _ in full[:5])
+                f"{v}∈{p}" for v, p, _
+                in summary["full_examples"][:5])
             findings.append(_finding(
                 "red", "PCB-VIA-IN-PAD", "盘中孔（几何判定）",
-                f"检出 {len(full)} 处过孔完全落入焊盘（{examples}），"
-                "需要盘中孔/特殊工艺，免费券失效【废券级】",
+                f"检出 {at_least}{full_count} 处过孔完全落入焊盘"
+                f"（{examples}），需要盘中孔/特殊工艺，"
+                "免费券失效【废券级】",
                 "改走线把过孔移出焊盘，或接受特殊工艺付费",
                 "voucher_void",
-                via_in_pad_count=len(full),
-                via_in_pad_pairs=[{"via": v["label"], "pad": p["label"],
+                via_in_pad_count=full_count,
+                via_in_pad_pairs=[{"via": v, "pad": p,
                                    "center_distance_mm": round(d, 6)}
-                                  for v, p, d in full[:20]]))
-            unknown_filled = [v for v, _, _ in full if v["filled"] is None]
-            if unknown_filled:
+                                  for v, p, d
+                                  in summary["full_examples"][:20]]))
+            if summary["full_filled_unknown"]:
                 findings.append(_finding(
                     "unknown", "PCB-VIA-IN-PAD-FILL", "盘中孔填孔状态",
-                    f"{len(unknown_filled)} 处盘中孔的填孔/塞孔状态未知"
-                    "（工程数据未标注 filled），工艺路线与费用待确认",
+                    f"{summary['full_filled_unknown']} 处盘中孔的"
+                    "填孔/塞孔状态未知（工程数据未标注 filled），"
+                    "工艺路线与费用待确认",
                     "在 EDA/下单页确认是否填孔（树脂塞孔/电镀填平）",
                     "unknown"))
-            elif all(v["filled"] for v, _, _ in full):
+            elif summary["full_filled_known"] == full_count:
                 findings.append(_finding(
                     "yellow", "PCB-VIA-IN-PAD-FILL", "盘中孔填孔状态",
                     "盘中孔均标注已填孔；填孔本身是特殊工艺，"
                     "免费券口径以当期下单页为准",
                     "下单页确认填孔工艺费用", "surcharge"))
-        if partial:
+        if partial_count:
             examples = "、".join(
-                f"{v['label']}∩{p['label']}" for v, p, _ in partial[:5])
+                f"{v}∩{p}" for v, p, _
+                in summary["partial_examples"][:5])
             findings.append(_finding(
                 "yellow", "PCB-VIA-PAD-OVERLAP", "过孔与焊盘部分重叠",
-                f"检出 {len(partial)} 处过孔与焊盘部分重叠（{examples}），"
-                "孔咬入焊盘边缘，焊接与工艺风险",
+                f"检出 {at_least}{partial_count} 处过孔与焊盘"
+                f"部分重叠（{examples}），孔咬入焊盘边缘，"
+                "焊接与工艺风险",
                 "把过孔移出焊盘或拉开间距后复检", "unknown",
-                overlap_count=len(partial)))
+                overlap_count=partial_count))
     if problems:
         findings.append(_finding(
             "unknown", "PCB-VIA-IN-PAD", "盘中孔（几何判定）",
@@ -271,8 +394,6 @@ _UNIT_TO_MM = {
     "millimetre": 1.0, "millimetres": 1.0, "毫米": 1.0,
     "mil": 0.0254, "mils": 0.0254, "密耳": 0.0254,
 }
-_COORD_LIMIT_MM = 1e6
-_RADIUS_LIMIT_MM = 100.0
 
 
 def normalize_unit(val):
@@ -331,10 +452,26 @@ def _alias_values(obj, plain_keys, mm_keys, factor):
     return values[0]
 
 
+def _alias_state(obj, plain_keys, mm_keys, factor):
+    """(值, 是否出现过任一别名)：区分缺失与畸形——
+    半径合法但直径写成垃圾时曾把畸形直径当缺失、
+    照常给候选计数（v0.76）。"""
+    present = any(k in obj and obj[k] is not None
+                  for k in plain_keys + mm_keys)
+    return _alias_values(obj, plain_keys, mm_keys, factor), present
+
+
 def _strict_circles(items, kind, factor):
     """严格解析候选几何；返回 (circles, reasons)。任一
     条目畸形即记 reason，调用方整体降 unknown。"""
     circles, reasons, labels = [], [], {}
+    explicit_keys = set()
+    for obj in items:
+        if isinstance(obj, dict):
+            raw = _first(obj, "name", "id", "designator")
+            if isinstance(raw, str) and raw.strip() \
+                    and len(raw) <= 200:
+                explicit_keys.add(_canonical_label(raw))
     for idx, obj in enumerate(items):
         if not isinstance(obj, dict):
             reasons.append(f"malformed_{kind}_entry")
@@ -342,20 +479,24 @@ def _strict_circles(items, kind, factor):
         x = _alias_values(obj, ("x",), ("x_mm",), factor)
         y = _alias_values(obj, ("y",), ("y_mm",), factor)
         if kind == "pad":
-            r = _alias_values(obj, ("radius", "pad_radius"),
-                              ("radius_mm", "pad_radius_mm"), factor)
-            d = _alias_values(obj, ("diameter", "pad_diameter"),
-                              ("diameter_mm", "pad_diameter_mm"),
-                              factor)
+            r, r_present = _alias_state(
+                obj, ("radius", "pad_radius"),
+                ("radius_mm", "pad_radius_mm"), factor)
+            d, d_present = _alias_state(
+                obj, ("diameter", "pad_diameter"),
+                ("diameter_mm", "pad_diameter_mm"), factor)
         else:
-            r = _alias_values(
+            r, r_present = _alias_state(
                 obj, ("hole_radius", "radius", "via_radius"),
                 ("hole_radius_mm", "radius_mm", "via_radius_mm"),
                 factor)
-            d = _alias_values(
+            d, d_present = _alias_state(
                 obj, ("hole_diameter", "drill", "diameter"),
                 ("hole_diameter_mm", "drill_mm", "diameter_mm"),
                 factor)
+        if (r_present and r is None) or (d_present and d is None):
+            reasons.append(f"malformed_{kind}_size")
+            continue
         if d is not None:
             if r is not None and abs(2 * r - d) > EPS:
                 reasons.append(f"conflicting_{kind}_size")
@@ -365,7 +506,7 @@ def _strict_circles(items, kind, factor):
             reasons.append(f"missing_or_conflicting_{kind}_geometry")
             continue
         if abs(x) > _COORD_LIMIT_MM or abs(y) > _COORD_LIMIT_MM \
-                or not 0 < r <= _RADIUS_LIMIT_MM:
+                or not _RADIUS_MIN_MM <= r <= _RADIUS_LIMIT_MM:
             reasons.append(f"absurd_{kind}_geometry")
             continue
         code = obj.get("layer_code")
@@ -377,11 +518,21 @@ def _strict_circles(items, kind, factor):
         if name is not None and not isinstance(name, str):
             reasons.append(f"malformed_{kind}_layer")
             continue
+        if _layer_conflict(obj):
+            reasons.append(f"conflicting_{kind}_layer")
+            continue
         label = _first(obj, "name", "id", "designator")
         if label is not None:
+            # 超大整数 str() 曾崩溃、NaN/inf 曾当标识给
+            # 候选（v0.76）；超长标识同样畸形不进报告
             if isinstance(label, bool) \
                     or not isinstance(label, (str, int, float)) \
-                    or not str(label).strip():
+                    or (isinstance(label, int)
+                        and abs(label) >= 10 ** 15) \
+                    or (isinstance(label, float)
+                        and not math.isfinite(label)) \
+                    or (isinstance(label, str)
+                        and (not label.strip() or len(label) > 200)):
                 reasons.append(f"malformed_{kind}_label")
                 continue
             key = _canonical_label(label)
@@ -389,11 +540,21 @@ def _strict_circles(items, kind, factor):
                 reasons.append(f"duplicate_{kind}_label")
                 continue
             labels[key] = idx
+            label_text = str(label).strip()
+        else:
+            # 生成标签避开显式标识（曾与显式「焊盘2」
+            # 撞名，pairs 举例分不清谁是谁）
+            prefix = "焊盘" if kind == "pad" else "过孔"
+            label_text = f"{prefix}{idx + 1}"
+            suffix = 1
+            while _canonical_label(label_text) in explicit_keys \
+                    or _canonical_label(label_text) in labels:
+                suffix += 1
+                label_text = f"{prefix}{idx + 1}-{suffix}"
+            labels[_canonical_label(label_text)] = idx
         circles.append({"x": x, "y": y, "r": r,
                         "layer": _layer(obj),
-                        "label": str(label) if label is not None
-                        else f"{'焊盘' if kind == 'pad' else '过孔'}"
-                             f"{idx + 1}",
+                        "label": label_text,
                         "filled": None})
     return circles, reasons
 
@@ -411,10 +572,18 @@ def candidate_from_geometry(data):
     complete = data.get("geometry_complete")
     if complete is not True:
         reasons.append("geometry_complete_not_declared")
-    unit = normalize_unit(data.get("coordinate_unit")
-                          or data.get("unit"))
+    unit_values = [normalize_unit(data[key])
+                   for key in ("coordinate_unit", "unit")
+                   if data.get(key) is not None]
+    unit = unit_values[0] if unit_values else None
     if unit is None:
         reasons.append("coordinate_unit_unknown")
+    elif any(u is None or _UNIT_TO_MM[u] != _UNIT_TO_MM[unit]
+             for u in unit_values):
+        # coordinate_unit=mm 与 unit=mil 并存曾静默取
+        # 先到者，坐标按错单位换算给候选（v0.76）
+        reasons.append("coordinate_unit_conflict")
+        unit = None
     pads_raw, vias_raw = data.get("pads"), data.get("vias")
     if not isinstance(pads_raw, list):
         reasons.append("pads_missing")
@@ -438,14 +607,19 @@ def candidate_from_geometry(data):
         return {**base, "status": "unknown", "via_in_pad": None,
                 "full_count": None, "partial_count": None,
                 "pairs": [], "unknown_reasons": sorted(set(reasons))}
-    full, partial = _overlap_pairs(pads, vias) if pads and vias \
-        else ([], [])
+    summary = _overlap_summary(pads, vias)
+    if summary["truncated"]:
+        return {**base, "status": "unknown", "via_in_pad": None,
+                "full_count": None, "partial_count": None,
+                "pairs": [],
+                "unknown_reasons": ["geometry_pair_budget_exceeded"]}
     return {**base, "status": "candidate",
-            "via_in_pad": bool(full),
-            "full_count": len(full), "partial_count": len(partial),
-            "pairs": [{"via": v["label"], "pad": p["label"],
+            "via_in_pad": summary["full_count"] > 0,
+            "full_count": summary["full_count"],
+            "partial_count": summary["partial_count"],
+            "pairs": [{"via": v, "pad": p,
                        "center_distance_mm": round(d, 6)}
-                      for v, p, d in full[:20]],
+                      for v, p, d in summary["full_examples"][:20]],
             "unknown_reasons": []}
 
 
@@ -468,9 +642,15 @@ def _validated_candidate(candidate):
                 "partial_count"):
         val = candidate.get(key)
         if isinstance(val, bool) or not isinstance(val, int) \
-                or val < 0:
+                or val < 0 or val > 100_000_000:
             return None
         counts[key] = val
+    # 计数不得超过焊盘×过孔总对数：1×1 几何伪造
+    # full_count=100/partial=999999 曾复核通过、与
+    # 声明一致时静默放行（v0.76）
+    if counts["full_count"] + counts["partial_count"] \
+            > counts["pad_count"] * counts["via_count"]:
+        return None
     via = candidate.get("via_in_pad")
     if not isinstance(via, bool) \
             or via != (counts["full_count"] > 0):
@@ -482,15 +662,24 @@ def _validated_candidate(candidate):
     if not isinstance(pairs, list) \
             or len(pairs) != min(counts["full_count"], 20):
         return None
+    seen_pairs = set()
     for pair in pairs:
         if not isinstance(pair, dict) \
                 or not isinstance(pair.get("via"), str) \
                 or not pair["via"].strip() \
+                or len(pair["via"]) > 200 \
                 or not isinstance(pair.get("pad"), str) \
-                or not pair["pad"].strip():
+                or not pair["pad"].strip() \
+                or len(pair["pad"]) > 200:
             return None
+        pair_key = (_canonical_label(pair["via"]),
+                    _canonical_label(pair["pad"]))
+        if pair_key in seen_pairs:
+            return None
+        seen_pairs.add(pair_key)
         dist = _strict_num(pair.get("center_distance_mm"))
-        if dist is None or dist < 0:
+        if dist is None or dist < 0 \
+                or dist > 2 * _RADIUS_LIMIT_MM:
             return None
     return via, counts["full_count"], counts["partial_count"]
 
@@ -508,7 +697,7 @@ def candidate_finding(candidate, declared=None):
         if isinstance(candidate, dict):
             raw = candidate.get("unknown_reasons")
             if isinstance(raw, list):
-                reasons = [str(r)[:80] for r in raw
+                reasons = [r[:80] for r in raw[:50]
                            if isinstance(r, str)][:6]
         detail = "盘中孔几何候选待确认"
         if reasons:
@@ -523,7 +712,7 @@ def candidate_finding(candidate, declared=None):
     if declared is not None and not isinstance(declared, bool):
         return _finding(
             "unknown", "PCB-VIA-IN-PAD-CANDIDATE", item,
-            f"声明 via_in_pad 数据非法（{declared!r}），与几何"
+            f"声明 via_in_pad 数据非法（{type(declared).__name__}），与几何"
             f"候选（完全落入 {full} 处）无法比对，待确认；"
             "候选不喂券判定",
             "把 via_in_pad 声明为 true/false 后复检", "unknown")
