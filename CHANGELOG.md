@@ -6,6 +6,31 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.01（2026-12-31）
+
+- 经济型 SMT 三条规则官网核对（嘉立创《SMT贴片：可贴工艺/
+  数量/交期/收费介绍》<https://www.jlc.com/portal/t6i4025.html>，
+  2026-12-31 全文核对）：「局限:不支持潮敏、中低温、沉板与
+  夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径
+  间距＜0.5mm等精密器件。」
+  - SMT-BGA-04：阈值由 ≤0.4 改 <0.5（恰 0.5 支持；0.45/0.49
+    现红，旧版 0.45 假绿）；条件运算符 "<"、`pitch < threshold
+    − EPS`；version 2、effective_from 2026-12-31、回填 verified
+  - SMT-PIN-04（<0.4，恰 0.4 支持）与 SMT-PKG-MICRO（<0402，
+    0201/01005）阈值与官网一致，回填 verified/verified_date/
+    source_url/source_quote
+  - coupons.py `_smt_board_reasons` 自查阈值改为从 rules.toml
+    现读（与规则同源；此前写死 BGA 0.4，两处分叉）
+- 联动：billing 准入在 0.5 边界翻转（0.45→标准型、0.5→经济型）；
+  cost_breakdown 三条改板建议更新为官网口径并去掉「待核对」；
+  coupons smt known_conditions、FAQ/GLOSSARY/PROJECT_PAGE/
+  HANDBOOK（SMT 表重写）/THRESHOLD_TRACEABILITY（10/12 已核对，
+  核对记录加 3 行，边界示例改 0.5）/M1_CHECKLIST/
+  SUBMISSION_COUNTDOWN/README/README.en 同步
+- 规则 12 条中 10 条已核对，剩余 2 条：PCB-ENIG-FEE 工艺费金额、
+  PCB-VIA-IN-PAD；新增 tests/test_smt_admission_v101.py 6 例；
+  版本 1.01.0；dist pyz+sha256 重建；全套 807 测试
+
 ## v1.00（2026-12-31）
 
 - 沉金券沉金面积与单面板条件（嘉立创《PCB免费打样规则及领券

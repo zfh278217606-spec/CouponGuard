@@ -145,9 +145,9 @@ COUPON_CATALOG = [
         "known_conditions": [
             "官网现行 SMT 券为盲盒形式（官网核对，"
             "面额以券面为准）",
-            "经济型 SMT 准入另有红线：BGA 球距 ≤0.4mm、"
-            "引脚间距 <0.4mm、0402 以下封装不支持"
-            "（见 rules.toml SMT-* 规则）",
+            "经济型 SMT 准入另有红线（官网核对 2026-12-31）："
+            "BGA 球径间距 <0.5mm、IC pin 间距 <0.4mm、"
+            "0402 以下片式元件不支持（见 rules.toml SMT-* 规则）",
         ],
         "unknown_conditions": ["盲盒面额/经济型与标准型适用范围/有效期待官网核对"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
@@ -1098,9 +1098,25 @@ def _smt_board_reasons(board):
     曾只看传入 findings：--mode pcb_only + --coupon smt
     时 SMT 检查被模式跳过，0.35mm BGA 仍报券绿；
     直接 API findings=None/[] 同样假绿。现按元件声明
-    独立判定（阈值与 rules.toml 一致），findings 只作
-    补充证据。返回 (red_rule_ids, unknown_details)。"""
+    独立判定（v1.01 起阈值从 rules.toml 现读，与 SMT-BGA-04
+    <0.5 / SMT-PIN-04 <0.4 同源；读不到时回落内置默认），
+    findings 只作补充证据。返回 (red_rule_ids, unknown_details)。"""
     reds, unknowns = set(), []
+    bga_min, pin_min = 0.5, 0.4
+    try:
+        import couponguard as _cg
+        _rules = _cg.load_rules().get("rules", {})
+        for rid, name in (("SMT-BGA-04", "bga"), ("SMT-PIN-04", "pin")):
+            thr = _rules.get(rid, {}).get("condition", {}) \
+                .get("threshold")
+            if isinstance(thr, (int, float)) and not isinstance(thr, bool) \
+                    and thr > 0:
+                if name == "bga":
+                    bga_min = float(thr)
+                else:
+                    pin_min = float(thr)
+    except Exception:
+        pass
     comps = board.get("components") if isinstance(board, dict) \
         else None
     if not isinstance(comps, list) or not comps:
@@ -1127,8 +1143,8 @@ def _smt_board_reasons(board):
                     or not 0 < val <= 10:
                 unknowns.append(f"{rule_id} 数据非法")
                 continue
-            if (val <= 0.4 + 1e-9 if key == "bga_pitch_mm"
-                    else val < 0.4 - 1e-9):
+            if (val < bga_min - 1e-9 if key == "bga_pitch_mm"
+                    else val < pin_min - 1e-9):
                 reds.add(rule_id)
         pkg_raw = comp.get("package")
         pkg = _norm_text(pkg_raw).strip().upper() \

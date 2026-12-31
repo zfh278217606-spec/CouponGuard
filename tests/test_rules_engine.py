@@ -131,21 +131,26 @@ def test_unresolved_conflict_degrades_to_grey():
 def test_pitch_boundary_0_4():
     def board_with(comp):
         return dict(NORMAL, components=[comp])
-    # BGA 球距恰好 0.4mm：经济型不支持，红灯
+    # BGA 球距 0.4mm：经济型不支持（官网核对 <0.5mm 不支持），红灯
     r = check(board_with({"name": "U1", "package": "BGA", "bga_pitch_mm": 0.4}))
     assert _levels(r, "SMT-BGA-04") == ["red"]
-    # 0.41mm 不报红
-    r = check(board_with({"name": "U1", "package": "BGA", "bga_pitch_mm": 0.41}))
+    # 恰 0.5mm 支持（官网下限 0.5mm）；0.49mm 报红
+    r = check(board_with({"name": "U1", "package": "BGA", "bga_pitch_mm": 0.5}))
     assert _levels(r, "SMT-BGA-04") == []
+    r = check(board_with({"name": "U1", "package": "BGA", "bga_pitch_mm": 0.49}))
+    assert _levels(r, "SMT-BGA-04") == ["red"]
     # 引脚间距恰好 0.4mm：支持，不报红；0.399mm 报红
     r = check(board_with({"name": "U1", "package": "QFN", "pin_pitch_mm": 0.4}))
     assert _levels(r, "SMT-PIN-04") == []
     r = check(board_with({"name": "U1", "package": "QFN", "pin_pitch_mm": 0.399}))
     assert _levels(r, "SMT-PIN-04") == ["red"]
-    # 浮点表示误差（0.4 + 5e-10）仍按 0.4 判定，不误判
+    # 浮点表示误差（0.5 - 5e-10）仍按 0.5 判定，不误判
     r = check(board_with({"name": "U1", "package": "BGA",
-                          "bga_pitch_mm": 0.4 + 5e-10}))
-    assert _levels(r, "SMT-BGA-04") == ["red"]
+                          "bga_pitch_mm": 0.5 - 5e-10}))
+    assert _levels(r, "SMT-BGA-04") == []
+    r = check(board_with({"name": "U1", "package": "BGA",
+                          "bga_pitch_mm": 0.5 + 5e-10}))
+    assert _levels(r, "SMT-BGA-04") == []
     r = check(board_with({"name": "U1", "package": "QFN",
                           "pin_pitch_mm": 0.4 - 5e-10}))
     assert _levels(r, "SMT-PIN-04") == []

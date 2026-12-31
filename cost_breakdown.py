@@ -108,21 +108,24 @@ _FIX_DETAIL = {
         "recheck_command": _RECHECK},
     "SMT-BGA-04": {
         "target_param": "bga_pitch_mm（BGA 球距/器件选型）",
-        "suggested": "换球距 >0.4mm 的器件，或改标准型 SMT/"
-                     "自焊（经济型准入待官网核对）",
+        "suggested": "换球距 ≥0.5mm 的器件，或改标准型 SMT/"
+                     "自焊（官网核对 2026-12-31：经济型 "
+                     "BGA 球径间距 <0.5mm 不支持）",
         "side_effects": "换器件牵动原理图/封装/驱动；"
-                        "0.4mm 内圈扇出可能需盘中孔/HDI",
+                        "0.5mm 内圈扇出可能需盘中孔/HDI",
         "recheck_command": _RECHECK},
     "SMT-PIN-04": {
         "target_param": "pin_pitch_mm（引脚间距/封装）",
         "suggested": "换引脚间距 ≥0.4mm 封装，或改标准型 SMT/"
-                     "自焊（经济型准入待官网核对）",
+                     "自焊（官网核对 2026-12-31：经济型 "
+                     "IC pin 间距 <0.4mm 不支持）",
         "side_effects": "封装变大占板面积，可能牵动选型",
         "recheck_command": _RECHECK},
     "SMT-PKG-MICRO": {
         "target_param": "package（最小封装，如 0402 以下）",
         "suggested": "换 0402 及以上封装，或改标准型 SMT/自焊"
-                     "（经济型准入待官网核对）",
+                     "（官网核对 2026-12-31：经济型 片式元件"
+                     "＜0402 不支持）",
         "side_effects": "占板面积变大，布局需重排",
         "recheck_command": _RECHECK},
     "ORDER-PARAMS": {

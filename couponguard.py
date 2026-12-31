@@ -176,6 +176,10 @@ v0.99：阻抗不支持（官网核对）：新规则 PCB-IMPEDANCE（JSON/MCP
 v1.00：沉金面积 ≤20% 与单面板沉金不支持（官网核对）：新规则
 PCB-ENIG-AREA（声明 enig_area_ratio：≤20% 绿、>20% 红、
 非法灰；单面板沉金红；非沉金/未声明不报）；沉金券匹配同步。
+v1.01：经济型 SMT 三条规则官网核对（jlc.com/portal/t6i4025）：
+SMT-BGA-04 阈值 ≤0.4 改 <0.5（恰 0.5 支持，0.45 曾假绿）；
+SMT-PIN-04（<0.4）与 SMT-PKG-MICRO（<0402）回填 verified；
+券种 smt 自查阈值改为从 rules.toml 现读同源。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -183,7 +187,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.00.0"
+__version__ = "1.01.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -191,7 +195,8 @@ DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 # mil→mm 换算、JSON 解析都可能带来 1e-16 量级误差）。比较时用
 # 1e-9mm 容差吸收表示误差——它远小于任何真实工艺尺寸差（0.001mm），
 # 不会把真实超限误判为合格：
-#   BGA 球距 <= 0.4 红灯：pitch <= threshold + EPS，0.4 本身判红；
+#   BGA 球距 < 0.5 红灯：pitch < threshold - EPS，0.5 本身不判红
+#   （v1.01 官网核对：经济型 BGA 球径间距＜0.5mm 不支持）；
 #   引脚间距 < 0.4 红灯：pin < threshold - EPS，0.4 本身不判红；
 #   板框 > 100 红灯：dim > threshold + EPS，100 本身判绿。
 EPS = 1e-9
@@ -1519,11 +1524,13 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                     if "SMT-BGA-04" not in conflict_reported:
                         conflicted("SMT-BGA-04", bga_rule["title"])
                         conflict_reported.add("SMT-BGA-04")
-                elif bga_min is not None and pitch <= bga_min + EPS:
+                # v1.01 官网核对：BGA 球径间距＜0.5mm 不支持经济型
+                # （恰 0.5 支持），pitch < threshold − EPS 判红
+                elif bga_min is not None and pitch < bga_min - EPS:
                     add(bga_rule["severity"], "SMT-BGA-04",
                         f"{bga_rule['title']} · {name}",
                         _fmt(bga_rule["message_zh"],
-                             f"球距 {pitch:g}mm，经济型 SMT 不支持，普通板布不出内圈线、"
+                             f"球距 {pitch:g}mm < {bga_min}mm，经济型 SMT 不支持，普通板布不出内圈线、"
                              "被迫盘中孔/HDI，免费券失效【废券级】",
                              pitch=pitch, threshold=bga_min),
                         bga_rule["fix_hint"], bga_rule["voucher_impact"])

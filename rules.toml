@@ -151,14 +151,18 @@ applies_to = ["pcb", "smt_econ"]
 [[rules]]
 rule_id = "SMT-BGA-04"
 title = "BGA 球距"
-version = "1"
-effective_from = "2026-12-29"
+version = "2"
+effective_from = "2026-12-31"
 effective_to = ""
-source = "嘉立创经济型 SMT 公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/t6i4025.html，2026-12-31 在线核对）：经济型局限 片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/t6i4025.html"
+source_quote = "局限:不支持潮敏、中低温、沉板与夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 severity = "red"
 voucher_impact = "voucher_void"
-condition = { field = "component.bga_pitch_mm", operator = "<=", threshold = 0.4, unit = "mm" }
-message_zh = "球距 {pitch:g}mm，经济型 SMT 不支持，普通板布不出内圈线、被迫盘中孔/HDI，免费券失效【废券级】"
+condition = { field = "component.bga_pitch_mm", operator = "<", threshold = 0.5, unit = "mm" }
+message_zh = "球距 {pitch:g}mm < {threshold}mm，经济型 SMT 不支持，普通板布不出内圈线、被迫盘中孔/HDI，免费券失效【废券级】"
 message_zh_ok = "球距 {pitch:g}mm 在经济型 SMT 支持范围内"
 fix_hint = "优先换 QFN 等大间距封装；非用不可则预算标准型 SMT + 特殊工艺费"
 priority = 100
@@ -170,7 +174,11 @@ title = "引脚间距"
 version = "1"
 effective_from = "2026-12-29"
 effective_to = ""
-source = "嘉立创经济型 SMT 公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/t6i4025.html，2026-12-31 在线核对）：经济型局限 IC pin间距＜0.4mm"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/t6i4025.html"
+source_quote = "局限:不支持潮敏、中低温、沉板与夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 severity = "red"
 voucher_impact = "voucher_void"
 condition = { field = "component.pin_pitch_mm", operator = "<", threshold = 0.4, unit = "mm" }
@@ -186,7 +194,11 @@ title = "元件封装"
 version = "1"
 effective_from = "2026-12-29"
 effective_to = ""
-source = "嘉立创经济型 SMT 公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/t6i4025.html，2026-12-31 在线核对）：经济型局限 片式元件＜0402"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/t6i4025.html"
+source_quote = "局限:不支持潮敏、中低温、沉板与夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 severity = "red"
 voucher_impact = "voucher_void"
 condition = { field = "component.package", operator = "in", threshold = ["0201", "01005"], unit = "" }

@@ -113,7 +113,7 @@ def test_mcp_explain_and_list_rules():
     resp = _rpc("tools/call", {"name": "explain_rule",
                                "arguments": {"rule_id": "SMT-BGA-04"}})
     rule = json.loads(resp["result"]["content"][0]["text"])
-    assert rule["condition"]["threshold"] == 0.4
+    assert rule["condition"]["threshold"] == 0.5
     resp = _rpc("tools/call", {"name": "explain_rule",
                                "arguments": {"rule_id": "NOPE"}})
     assert resp["result"]["isError"] is True
