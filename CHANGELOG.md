@@ -6,6 +6,17 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.20（2026-12-31）
+
+- 图片/PDF/非工程 ZIP 等二进制输入友好拒绝（dot CG026）：新增
+  `detect_binary_input` / `non_json_input_message`（文件头
+  PNG/JPEG/GIF/BMP/WebP/TIFF/PDF/ZIP/GZIP/7z/RAR/ELF/PE/ICO，
+  扩展名兜底）；CLI 与 MCP path 读取前识别并中文说明、exit 2 /
+  isError；CLI 另捕获 UnicodeDecodeError；MCP path 改读字节再
+  解码（保留重复键 hook/非标准常量拒绝）。
+- 测试：新增 tests/test_non_json_input_v120.py 4 例；版本 1.20.0；
+  全套 896 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.19（2026-12-31）
 
 - 真实工程/JSON 输入订单补录声明（dot 15:33 Q28 未关闭项）：

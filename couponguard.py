@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.20：图片/PDF/非工程 ZIP 等二进制输入按文件头识别并友好拒绝
+（中文说明，CLI exit 2 / MCP isError，不暴露 codec 异常）。
 v1.19：真实工程/JSON 订单补录声明（--quantity/--is-panel/--prior-paid/
 --prior-shipped/--eda-native 与 --order-config/MCP 同名键）。
 v1.18：券到期日严格只认 YYYY-MM-DD（拒绝 20271231 / ISO 周日期
@@ -226,7 +228,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.19.0"
+__version__ = "1.20.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -279,6 +281,71 @@ def _reject_duplicate_json_keys(pairs):
             "JSON 对象含重复键（同名键后值会静默覆盖前值，已拒绝）："
             + "、".join(str(k) for k in sorted(dups)[:5]))
     return dict(pairs)
+
+_BINARY_MAGIC = (
+    (b"\xff\xd8\xff", "JPEG 图片"),
+    (b"\x89PNG\r\n\x1a\n", "PNG 图片"),
+    (b"GIF87a", "GIF 图片"),
+    (b"GIF89a", "GIF 图片"),
+    (b"BM", "BMP 图片"),
+    (b"%PDF", "PDF 文档"),
+    (b"PK\x03\x04", "ZIP 压缩包"),
+    (b"PK\x05\x06", "ZIP 压缩包"),
+    (b"PK\x07\x08", "ZIP 压缩包"),
+    (b"\x1f\x8b", "GZIP 压缩包"),
+    (b"7z\xbc\xaf\x27\x1c", "7z 压缩包"),
+    (b"Rar!", "RAR 压缩包"),
+)
+_SUFFIX_KINDS = {".jpg": "JPEG 图片", ".jpeg": "JPEG 图片",
+                 ".png": "PNG 图片", ".gif": "GIF 图片",
+                 ".bmp": "BMP 图片", ".webp": "WebP 图片",
+                 ".tif": "TIFF 图片", ".tiff": "TIFF 图片",
+                 ".zip": "ZIP 压缩包", ".rar": "RAR 压缩包",
+                 ".7z": "7z 压缩包", ".gz": "GZIP 压缩包",
+                 ".pdf": "PDF 文档"}
+
+
+def detect_binary_input(head, suffix=""):
+    """v1.20（CG026）：按文件头识别图片/压缩包/PDF 等非 JSON 输入；
+    识别不到且扩展名是已知二进制类型时按扩展名归类；否则 None。"""
+    head = head or b""
+    for sig, kind in _BINARY_MAGIC:
+        if head.startswith(sig):
+            return kind
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "WebP 图片"
+    if head[:4] in (b"II*\x00", b"MM\x00*"):
+        return "TIFF 图片"
+    if head[:4] == b"\x00\x00\x01\x00":
+        return "ICO 图标"
+    if head[:4] == b"\x7fELF":
+        return "可执行文件（ELF）"
+    if head[:2] == b"MZ":
+        return "可执行文件（PE）"
+    # 文本 JSON/UTF-8 以 { [ 空白 BOM 开头，不像二进制；仅扩展名命中且
+    # 无文本特征时才按扩展名归类（避免把写着 JSON 的 .jpg 误判）
+    stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if stripped[:1] not in (b"", b"{", b"[") \
+            and suffix.lower() in _SUFFIX_KINDS:
+        return _SUFFIX_KINDS[suffix.lower()]
+    return None
+
+
+def non_json_input_message(kind, suffix=""):
+    """CG026 友好拒绝文案：说明是什么、需要什么，不暴露 codec 异常。"""
+    if kind and "压缩包" in kind:
+        return (f"输入是 {kind}，不是板子参数 JSON；若是嘉立创 EDA 工程"
+                "包请保留 .epro 扩展名（或传解压后的工程目录 .eprj3/"
+                ".epcb2/.esch2/.epru），本工具不会解压普通压缩包")
+    if kind and ("图片" in kind or "图标" in kind):
+        return (f"输入是 {kind}，不是板子参数 JSON 或嘉立创 EDA 工程"
+                "（.epro/.eprj3/.epru/.epcb2/.esch2）；截图/照片不能自动"
+                "提取参数，请把参数写成 JSON 或直接传工程文件")
+    if kind:
+        return (f"输入是 {kind}，不是板子参数 JSON 或嘉立创 EDA 工程；"
+                "请传板子参数 JSON 或工程文件")
+    return ("输入不是 UTF-8 文本（二进制文件），无法当作板子参数 JSON；"
+            "请传 JSON 文本或嘉立创 EDA 工程（.epro/.eprj3 等）")
 
 
 # v0.18 安全二轮复审：不可信文本（板名/元件名/规则文案/路径等）
@@ -2009,10 +2076,26 @@ def main(argv=None):
             if path.stat().st_size > 128 * 1024 * 1024:
                 print("输入 JSON 超过 128MB 上限，拒绝解析", file=sys.stderr)
                 return 2
+            with open(path, "rb") as fb:
+                _head = fb.read(4096)
+            # v1.20（CG026）：文本 JSON（{ / [ 开头）不误拒；
+            # 其余按文件头/扩展名识别图片、压缩包、PDF 等并给友好说明
+            _json_text = _head.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] \
+                in (b"{", b"[")
+            _kind = None if _json_text \
+                else detect_binary_input(_head, path.suffix)
+            if _kind is not None:
+                print(non_json_input_message(_kind, path.suffix),
+                      file=sys.stderr)
+                return 2
             with open(path, encoding="utf-8-sig") as f:
                 board = json.load(
                     f, parse_constant=_reject_json_constant,
                     object_pairs_hook=_reject_duplicate_json_keys)
+        except UnicodeDecodeError:
+            _k = detect_binary_input(b"", path.suffix) or "二进制文件"
+            print(non_json_input_message(_k, path.suffix), file=sys.stderr)
+            return 2
         except (OSError, ValueError, RecursionError) as exc:
             print(f"输入读取失败：{safe_text(exc)}", file=sys.stderr)
             return 2

@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.19.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.20.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -262,11 +262,27 @@ def _load_board_from_path(path_str, allowed_roots=None):
         return eprj3_parser.board_to_check_input(ir), ir
     if path.stat().st_size > MAX_INPUT_BYTES:
         raise ValueError("输入 JSON 超过 128MB 上限，拒绝解析")
-    with open(path, encoding="utf-8-sig") as f:
-        board = json.load(
-            f, parse_constant=lambda v: (_ for _ in ()).throw(
-                ValueError(f"非标准 JSON 常量 {v}")),
-            object_pairs_hook=couponguard._reject_duplicate_json_keys)
+    with open(path, "rb") as fb:
+        raw = fb.read(MAX_INPUT_BYTES + 1)
+    if len(raw) > MAX_INPUT_BYTES:
+        raise ValueError("输入 JSON 超过 128MB 上限，拒绝解析")
+    # v1.20（CG026）：图片/压缩包/PDF 等二进制输入友好拒绝，不把
+    # codec 异常原样抛给调用方
+    _kind = couponguard.detect_binary_input(raw[:4096], path.suffix)
+    if _kind and not raw.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] in (
+            b"{", b"["):
+        raise ValueError(couponguard.non_json_input_message(
+            _kind, path.suffix))
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        _k = couponguard.detect_binary_input(b"", path.suffix) or "二进制文件"
+        raise ValueError(couponguard.non_json_input_message(
+            _k, path.suffix))
+    board = json.loads(
+        text, parse_constant=lambda v: (_ for _ in ()).throw(
+            ValueError(f"非标准 JSON 常量 {v}")),
+        object_pairs_hook=couponguard._reject_duplicate_json_keys)
     if not isinstance(board, dict):
         raise ValueError("板子参数 JSON 顶层必须是对象")
     return board, None
