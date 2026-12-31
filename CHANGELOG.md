@@ -6,6 +6,33 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.97（2026-12-31）
+
+- 免费打样适用范围补齐（嘉立创《PCB免费打样规则及领券使用
+  教程》页面更新 2026-11-17，2026-12-31 在线核对）：
+  - 新增规则 BRD-SIZE-MIN：长或宽 <10mm（1cm）不在免费范围，
+    废券级红；恰 10mm 绿（含 EPS 边界）；宽高缺失/非法交由
+    BRD-SIZE-ERR 灰灯，不重复报；旧版 5x5mm 小板曾判绿
+  - 新增规则 PCB-LAYERS-6：免费打样层数 1–6 层（FR-4），
+    >6 层废券级红；1–6 层绿；层数缺失/非法交由 PCB-BLK-2L
+    与入口 ORDER-PARAMS 灰灯，不重复报；旧版 >6 层无规则
+    （仅 --coupon osp 券匹配才红）
+  - BRD-SIZE-100 同步回填 verified/verified_date/source_url/
+    source_quote（阈值与判定不变）
+- 规则 10 条（5 条已核对：BRD-SIZE-100/BRD-SIZE-MIN/PCB-BLK-2L/
+  PCB-THICK-FREE/PCB-LAYERS-6；其余 5 条待核对）；_REQUIRED_
+  RULE_IDS/_THRESHOLD_KIND（BRD-SIZE-MIN positive_number、
+  PCB-LAYERS-6 positive_int）与 JLC_ONLY 同步
+- 账单红灯并入「PCB 打样（免费券失效）」；cost_breakdown
+  新增 BRD-SIZE-MIN / PCB-LAYERS-6 参数级改板建议；
+  benchmark 重算 results_synthetic.json / RESULTS_SYNTHETIC.md
+  （正样本 Finding 34/板组，TP=34/FN=2、Recall 0.944 不变，
+  GRAY 2/1300）
+- MCP list_rules 计数 8→10；THRESHOLD_TRACEABILITY（核对记录
+  表加 3 行）/RULE_VERIFICATION_HANDBOOK/M1_CHECKLIST/
+  SUBMISSION_COUNTDOWN 同步；新增 tests/test_size_layers_free_
+  v097.py 6 例；版本 0.97.0；dist pyz+sha256 重建；全套 779 测试
+
 ## v0.96（2026-12-31）
 
 - 阻焊颜色规则按官网核对重写（PCB-BLK-2L）：嘉立创《PCB

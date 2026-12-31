@@ -345,8 +345,8 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
                 lines.append({"item": "黑色阻焊付费差价", "rule_id": rid,
                               "detail": f.get("detail", ""),
                               "price": price_for("black_mask_fee").to_dict()})
-            elif rid in ("BRD-SIZE-100", "PCB-VIA-IN-PAD",
-                         "PCB-BLK-2L", "PCB-THICK-FREE") \
+            elif rid in ("BRD-SIZE-100", "BRD-SIZE-MIN", "PCB-VIA-IN-PAD",
+                         "PCB-BLK-2L", "PCB-THICK-FREE", "PCB-LAYERS-6") \
                     and f.get("level") == "red":
                 seen.add(rid)
                 lines.append({"item": "PCB 打样（免费券失效）", "rule_id": rid,

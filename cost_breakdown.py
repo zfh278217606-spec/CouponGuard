@@ -68,6 +68,17 @@ _FIX_DETAIL = {
                      "（官网核对免费打样板厚范围）",
         "side_effects": "改板厚牵动阻抗/结构配合；改层数牵动布线",
         "recheck_command": _RECHECK + " --board-thickness 1.6"},
+    "BRD-SIZE-MIN": {
+        "target_param": "width_mm/height_mm（板框）",
+        "suggested": "长宽均 ≥10mm（且 ≤100mm）（官网核对："
+                     "长或宽小于 1cm 不在免费范围）",
+        "side_effects": "放大板框可能超 100mm 上限，需两头兼顾",
+        "recheck_command": _RECHECK},
+    "PCB-LAYERS-6": {
+        "target_param": "layers（层数）",
+        "suggested": "降到 6 层以内（官网核对：免费打样 1–6 层 FR-4）",
+        "side_effects": "降层数牵动布线密度/电源完整性/阻抗",
+        "recheck_command": _RECHECK + " --layers 2"},
     "PCB-ENIG-FEE": {
         "target_param": "surface_finish（表面处理）",
         "suggested": "沉金改喷锡/OSP 等券内工艺"

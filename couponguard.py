@@ -162,6 +162,9 @@ v0.96：阻焊颜色规则按官网核对重写（PCB-BLK-2L）：双面板
 支持杂色；单、四、六层板仅支持绿油——4/6 层红/蓝/白/紫等
 与单层非绿曾假绿，现红（废券级）；2 层任意已知色绿；
 绿油 1–6 层绿；层数 3/5 或 >6 灰。
+v0.97：免费打样适用范围补齐（官网核对）：新增 BRD-SIZE-MIN
+（长或宽 <1cm 不在免费范围，红）与 PCB-LAYERS-6（1–6 层
+FR-4，>6 层红）；BRD-SIZE-100 同步回填 verified。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -169,7 +172,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.96.0"
+__version__ = "0.97.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -188,8 +191,9 @@ THICK_VALID_MIN_MM = 0.05
 THICK_VALID_MAX_MM = 10.0
 
 _REQUIRED_RULE_IDS = {
-    "BRD-SIZE-100", "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-VIA-IN-PAD",
-    "PCB-THICK-FREE", "SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO",
+    "BRD-SIZE-100", "BRD-SIZE-MIN", "PCB-BLK-2L", "PCB-ENIG-FEE",
+    "PCB-VIA-IN-PAD", "PCB-THICK-FREE", "PCB-LAYERS-6",
+    "SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO",
 }
 _REQUIRED_FIELDS = {
     "rule_id", "title", "version", "effective_from", "effective_to",
@@ -250,10 +254,12 @@ def _is_finite_number(val):
 # 已知规则的 threshold 期望类型；未知规则只做通用类型检查
 _THRESHOLD_KIND = {
     "BRD-SIZE-100": "positive_number",
+    "BRD-SIZE-MIN": "positive_number",
     "PCB-BLK-2L": "positive_int",
     "PCB-ENIG-FEE": "nonempty_str",
     "PCB-VIA-IN-PAD": "bool",
     "PCB-THICK-FREE": "number_pair",
+    "PCB-LAYERS-6": "positive_int",
     "SMT-BGA-04": "positive_number",
     "SMT-PIN-04": "positive_number",
     "SMT-PKG-MICRO": "str_list",
@@ -538,8 +544,9 @@ def _fmt(template, fallback, **kwargs):
 # v0.39 dot 回归：选捷配券时不套嘉立创专属红线
 # （100mm 板框/黑板层数/沉金工艺费/经济型 SMT 准入），
 # 捷配按其券面档位/禁用类目判定（coupons.py）。
-JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-ERR", "PCB-BLK-2L",
-                     "PCB-ENIG-FEE", "PCB-THICK-FREE"}
+JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-MIN", "BRD-SIZE-ERR",
+                     "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-THICK-FREE",
+                     "PCB-LAYERS-6"}
 
 
 def filter_for_coupon(findings, coupon_type):
@@ -630,6 +637,33 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             add("green", "BRD-SIZE-100", r["title"],
                 _fmt(r.get("message_zh_ok"), f"{w:g}x{h:g}mm 在免费券范围内",
                      w=w, h=h, threshold=max_mm))
+
+    # 板框尺寸下限（v0.97，官网核对 2026-12-31，页面更新 2026-11-17）：
+    # 免费打样「长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）」。
+    # 旧版只查上限，长或宽 <10mm 的小板仍判绿。
+    r = rule("BRD-SIZE-MIN")
+    if not conflicted("BRD-SIZE-MIN", r["title"]):
+        min_mm = _to_float(threshold("BRD-SIZE-MIN"))
+        w, h = _to_float(board.get("width_mm")), _to_float(board.get("height_mm"))
+        if min_mm is None or min_mm <= 0:
+            add("unknown", "BRD-SIZE-MIN", r["title"],
+                "规则阈值类型非法，板框尺寸下限待确认",
+                "修复 rules.toml 后复检", "unknown")
+        elif w is None or h is None or w <= 0 or h <= 0:
+            pass  # 宽高缺失/非法：BRD-SIZE-ERR 已灰灯
+        elif w < min_mm - EPS or h < min_mm - EPS:
+            add(r["severity"], "BRD-SIZE-MIN", r["title"],
+                _fmt(r["message_zh"],
+                     f"长或宽 {min(w, h):g}mm 小于 {min_mm:g}mm（1cm），"
+                     "官网核对不在免费范围，券不可用【废券级】",
+                     w=w, h=h, min_dim=min(w, h), threshold=min_mm),
+                r["fix_hint"], r["voucher_impact"])
+        else:
+            add("green", "BRD-SIZE-MIN", r["title"],
+                _fmt(r.get("message_zh_ok"),
+                     f"长宽 {w:g}x{h:g}mm 均 ≥{min_mm:g}mm"
+                     "（官网核对：长或宽小于 1cm 不在免费范围）",
+                     w=w, h=h, min_dim=min(w, h), threshold=min_mm))
 
     if "board_outline_candidate" in board \
             or "board_outline_geometry" in board:
@@ -1079,6 +1113,35 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             add(finding["level"], finding["rule_id"],
                 finding["item"], finding["detail"],
                 finding["advice"], finding["coupon_impact"])
+
+    # 层数上限（v0.97，官网核对 2026-12-31，页面更新 2026-11-17）：
+    # 免费打样「层数 1–6 层（FR-4）」。旧版 7 层以上无规则，仅
+    # OSP 券匹配在 --coupon osp 时判红；未声明/非法由其它规则灰灯。
+    r = rule("PCB-LAYERS-6")
+    if not conflicted("PCB-LAYERS-6", r["title"]):
+        max_layers = threshold("PCB-LAYERS-6")
+        if not isinstance(max_layers, int) or isinstance(max_layers, bool) \
+                or max_layers < 1:
+            add("unknown", "PCB-LAYERS-6", r["title"],
+                "规则阈值类型非法，免费层数范围待确认",
+                "修复 rules.toml 后复检", "unknown")
+        else:
+            layers = _parse_layers(board.get("layers"))
+            if layers is None:
+                pass  # 层数缺失/非法：PCB-BLK-2L 与入口 ORDER-PARAMS 灰灯
+            elif layers > max_layers:
+                add(r["severity"], "PCB-LAYERS-6", r["title"],
+                    _fmt(r["message_zh"],
+                         f"{layers} 层超出免费打样 1-{max_layers} 层"
+                         "（FR-4）范围，券不可用【废券级】",
+                         layers=layers, threshold=max_layers),
+                    r["fix_hint"], r["voucher_impact"])
+            else:
+                add("green", "PCB-LAYERS-6", r["title"],
+                    _fmt(r.get("message_zh_ok"),
+                         f"{layers} 层在免费打样 1-{max_layers} 层"
+                         "（FR-4）范围内",
+                         layers=layers, threshold=max_layers))
 
     # 阻焊颜色（v0.96，官网核对 2026-12-31，页面更新 2026-11-17）：
     # 双面板支持杂色；单、四、六层板仅支持绿油（其它颜色券不可用）。

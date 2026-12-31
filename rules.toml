@@ -22,13 +22,57 @@ title = "板框尺寸"
 version = "1"
 effective_from = "2026-12-29"
 effective_to = ""
-source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：免费打样适用范围 尺寸 长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "尺寸：长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）"
 severity = "red"
 voucher_impact = "voucher_void"
 condition = { field = "board.max_dimension_mm", operator = ">", threshold = 100.0, unit = "mm" }
 message_zh = "{w:g}x{h:g}mm 超过免费券 {threshold:.0f}x{threshold:.0f}mm 上限，券失效"
 message_zh_ok = "{w:g}x{h:g}mm 在免费券范围内"
 fix_hint = "缩小板框，或改用不限尺寸的大板渠道"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "BRD-SIZE-MIN"
+title = "板框尺寸下限"
+version = "1"
+effective_from = "2026-12-31"
+effective_to = ""
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：尺寸 长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.min_dimension_mm", operator = "<", threshold = 10.0, unit = "mm" }
+message_zh = "长或宽 {min_dim:g}mm 小于 {threshold:g}mm（1cm），官网核对不在免费范围，券不可用【废券级】"
+message_zh_ok = "长宽 {w:g}x{h:g}mm 均 ≥{threshold:g}mm（官网核对：长或宽小于 1cm 不在免费范围）"
+fix_hint = "放大板框到长宽均 ≥10mm（且 ≤100mm），或换其他渠道/付费"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "PCB-LAYERS-6"
+title = "层数"
+version = "1"
+effective_from = "2026-12-31"
+effective_to = ""
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：免费打样适用范围 层数 1–6 层（FR-4）"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "层数：1–6 层（FR-4）、1–4 层（铝基板）、1–4 层（FPC）"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.layers", operator = ">", threshold = 6, unit = "layers" }
+message_zh = "{layers} 层超出免费打样 1–{threshold} 层（FR-4）范围，券不可用【废券级】"
+message_zh_ok = "{layers} 层在免费打样 1–{threshold} 层（FR-4）范围内"
+fix_hint = "降到 6 层以内，或按付费多层板下单"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
 

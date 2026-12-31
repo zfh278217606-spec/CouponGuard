@@ -16,21 +16,21 @@
   "positives": [
     {
       "name": "normal-2layer-black（合成富集）",
-      "findings": 32,
+      "findings": 34,
       "levels": {
         "red": 0,
         "yellow": 0,
-        "green": 32,
+        "green": 34,
         "unknown": 0
       }
     },
     {
       "name": "variant-4layer-green（合成）",
-      "findings": 32,
+      "findings": 34,
       "levels": {
         "red": 0,
         "yellow": 0,
-        "green": 32,
+        "green": 34,
         "unknown": 0
       }
     }
@@ -437,10 +437,10 @@
     "tp": 34,
     "fp": 0,
     "fn": 2,
-    "tn": 64,
+    "tn": 68,
     "mutant_cases": 36,
     "gray_findings": 2,
-    "total_findings": 1224,
+    "total_findings": 1300,
     "precision": {
       "value": 1.0,
       "k": 34,
@@ -472,19 +472,19 @@
     "fpr": {
       "value": 0.0,
       "k": 0,
-      "n": 64,
+      "n": 68,
       "wilson95": [
         0.0,
-        0.056626022971156334
+        0.05347319658804926
       ]
     },
     "gray_share": {
-      "value": 0.0016339869281045752,
+      "value": 0.0015384615384615385,
       "k": 2,
-      "n": 1224,
+      "n": 1300,
       "wilson95": [
-        0.00044820319465292083,
-        0.005938288352790985
+        0.0004219942449737676,
+        0.005592233250145271
       ]
     }
   }

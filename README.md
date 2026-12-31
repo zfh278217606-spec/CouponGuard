@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（773 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写）：
+全套自动化测试（779 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 773 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 779 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,27 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.96 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.97 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.97（免费打样适用范围补齐：尺寸下限与层数上限）
+
+嘉立创《PCB免费打样规则及领券使用教程》（页面更新
+2026-11-17，2026-12-31 在线核对）：「尺寸：长宽均 ≤10cm
+（长或宽小于 1cm 的板不在免费范围）」「层数：1–6 层（FR-4）」。
+旧版只查板框上限，长或宽 <10mm 的小板判绿；7 层以上无规则
+（仅 `--coupon osp` 券匹配判红）。新增 `BRD-SIZE-MIN`
+（<10mm 废券级红、恰 10mm 绿、宽高缺失/非法交由
+BRD-SIZE-ERR 灰灯）与 `PCB-LAYERS-6`（1–6 层绿、>6 层红、
+层数缺失/非法不重复报）；`BRD-SIZE-100` 与两条新规则均回填
+verified/source_url/source_quote。账单把红灯并入「PCB 打样
+（免费券失效）」，改板建议新增映射；捷配券不套用。规则 10 条
+（5 条已核对），benchmark 重算（TP=34/FN=2、Recall 0.944 不变），
+新增 6 测试，全套 779 测试，MCP 0.97.0。
 
 ## v0.96（阻焊颜色规则按官网核对重写：单/四/六层仅绿油）
 
