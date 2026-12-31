@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.17：阻焊颜色不在免费范围（单/四/六层非绿油）时券种判定自身红
+（消灭 4 层红油券绿/总体红分栏）；2 层杂色仍绿；缺省不新增灰灯。
 v1.16：JSON 同名重复键拒绝（object_pairs_hook，CLI exit 2 / MCP
 -32700 / path 工具 isError，递归全部对象）。
 v1.15：沉金券缺/空 enig_area_ratio → 券灰并点名字段（官网 ≤20% 为
@@ -220,7 +222,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.16.0"
+__version__ = "1.17.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

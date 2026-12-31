@@ -659,6 +659,30 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             f"{layer_lo}-{layer_hi} 层内，此券不适用",
             "改层数到适用范围内，或换其他券种/接受付费",
             "voucher_void")
+    # v1.17（dot 15:33）：阻焊颜色不在免费范围时券种判定自身必须红
+    # （旧版 4 层红油券绿 + PCB-BLK-2L 红，分栏矛盾）。官网 65083：
+    # 双面板支持杂色；单、四、六层板仅支持绿油。声明且可识别才判，
+    # 缺省/未知颜色仍由 PCB-BLK-2L 灰灯提示。
+    _KNOWN_MASKS = {"green", "black", "red", "blue", "yellow", "white",
+                    "purple", "matte black", "matte green",
+                    "绿", "绿色", "黑", "黑色", "哑光黑", "哑黑", "哑黑色",
+                    "红", "红色", "蓝", "蓝色", "黄", "黄色", "白", "白色",
+                    "紫", "紫色"}
+    raw_mask = board.get("solder_mask")
+    color = unicodedata.normalize("NFKC", raw_mask).strip().lower() \
+        if isinstance(raw_mask, str) else ""
+    if color.endswith("油") and len(color) > 1:
+        color = color[:-1]
+    if color and layers is not None:
+        is_green = "green" in color or "绿" in color
+        if color in _KNOWN_MASKS and not is_green and layers in (1, 4, 6):
+            return _finding(
+                coupon, "red",
+                f"阻焊颜色 {color}：官网核对双面板支持杂色，单、四、"
+                f"六层板仅支持绿油；{color} / {layers:g} 层不在免费"
+                f"范围，{name}不适用",
+                "阻焊改绿油（单/四/六层免费范围），或改 2 层板用杂色，"
+                "或按付费下单", "voucher_void")
     width = _num(board, "width_mm")
     height = _num(board, "height_mm")
     if (width is not None and width > 100) \

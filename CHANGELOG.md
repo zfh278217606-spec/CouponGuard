@@ -6,6 +6,16 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.17（2026-12-31）
+
+- 阻焊颜色不在免费范围时券种判定自身红（dot 15:33：4 层红油
+  券绿/总体红分栏）：`_match_pcb_finish` 层数判定后检查已声明且
+  可识别的 solder_mask——单/四/六层非绿油 → red voucher_void
+  （detail 写明层数与绿油要求）；「红油」等中文后缀油归一；
+  2 层杂色、绿油各层仍绿；缺省/未知颜色不新增灰灯。
+- 测试：新增 tests/test_solder_mask_coupon_v117.py 4 例；版本
+  1.17.0；全套 885 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.16（2026-12-31）
 
 - JSON 同名重复键拒绝（dot 15:33：prior_month_shipped false→true
