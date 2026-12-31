@@ -71,7 +71,7 @@ def test_motor_pin_enum_and_evidence_strict():
     good_ev = {"method": "oscilloscope", "probe": "SD",
                "window_start_ms": 0, "window_end_ms": 3,
                "max_voltage_v": 0.05, "low_threshold_v": 0.8,
-               "high_pulse": False}
+               "high_pulse": False, "reset_or_power_up_ms": 3.0}
     f = _en(**dict(base, disable_evidence=good_ev))
     assert f["level"] == "green", f["detail"]
     # 旧文本形态（包括旧版示例）不再判绿

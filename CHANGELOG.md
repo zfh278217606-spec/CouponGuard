@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.45（2026-12-31）
+
+- dot 18:38 完整独审遗留：
+  - motor.py：disable_evidence 字段白名单；必填 reset_or_power_up_ms 且窗口覆盖实际复位/上电时长；measured 非 true 拒；窗口 start<=0；实际 100ms/仅开机后/未知字段全灰；
+  - drc_bridge._coords：真机裸 x/y 顶层 coordinate_unit 与 unit 两容器冲突标 conflict 不写 mm；
+  - eprj3_parser：epru2 多 PCB 未明确选板统一灰；畸形点列表直接 None；包内 UUID 无后缀成员按 _looks_like_epru2 嗅探解析；
+  - 样本 RA6E2/full/viewerfull/reuse 更新为多板灰：20 块 findings 225（灰 217/225=0.964，绿 8）；docs/tests 同步；新增 tests/test_dot_v145_fixes.py 3 例；版本 1.45.0；全套 985。
+
 ## v1.44（2026-12-31）
 
 - 修复 dot 18:31/18:32 两真实 P1：

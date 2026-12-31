@@ -1684,7 +1684,7 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源示例工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的示例工程，未列出应判废券的制造缺陷；本样本用于验证 v1.40 对 .epro2/.epru `{meta}||{data}|` 新格式的初步解析（复用旧 eprj3 防御提取），几何/字段/单位仍待 dot 独立复验，不作完整生产几何或安全放行证据；提取率偏低（49.3%）只反映记录识别口径，不是准确率。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的示例工程，未列出应判废券的制造缺陷；本样本用于验证 v1.40 对 .epro2/.epru `{meta}||{data}|` 新格式的初步解析（复用旧 eprj3 防御提取），几何/字段/单位仍待 dot 独立复验，不作完整生产几何或安全放行证据；提取率偏低（49.3%）只反映记录识别口径，不是准确率。 v1.45（dot 18:38）：包内 4 个 PCB 文档未明确选板，板框不再先到先得；BRD-SIZE-ERR 灰灯（33 灰+1 绿）。",
       "expected_worst_level": "unknown",
       "expected_note": "公开示例工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5",
@@ -1728,20 +1728,12 @@
           }
         },
         {
-          "level": "green",
-          "rule_id": "BRD-SIZE-100",
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
           "item": "板框尺寸",
-          "detail": "56.515x27.051mm 在免费券范围内",
-          "advice": "",
-          "coupon_impact": "none"
-        },
-        {
-          "level": "green",
-          "rule_id": "BRD-SIZE-MIN",
-          "item": "板框尺寸下限",
-          "detail": "长宽 56.515x27.051mm 均 ≥10mm（官网核对：长或宽小于 1cm 不在免费范围）",
-          "advice": "",
-          "coupon_impact": "none"
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
         },
         {
           "level": "green",
@@ -1990,6 +1982,14 @@
           "detail": "盘中孔几何判定数据不全：无 vias 过孔几何；460 个焊盘缺坐标/半径；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
           "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
           "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 0 行坏行、0 个截断文档、1 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "coupon_impact": "unknown"
         }
       ]
     },
@@ -2002,7 +2002,7 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例/开源工程未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的全类型测试工程；无预登记废券缺陷。v1.42 修复 epro2 板框 R 矩形路径（x/y/w/h 曾被当点，3910 mil 宽被算成 4195 mil 导致 106.6mm 假红）；修复后 99.314x95.377mm 在免费范围内，3 绿+10 灰。字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例/开源工程未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的全类型测试工程；无预登记废券缺陷。v1.42 修复 epro2 板框 R 矩形路径（x/y/w/h 曾被当点，3910 mil 宽被算成 4195 mil 导致 106.6mm 假红）；修复后 99.314x95.377mm 在免费范围内，3 绿+10 灰。字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。 v1.45（dot 18:38）：包内 5 个 PCB 文档未明确选板，且 native 混多板元件；板框转 BRD-SIZE-ERR 灰灯（12 灰+1 绿）。",
       "expected_worst_level": "unknown",
       "expected_note": "公开工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2",
@@ -2046,20 +2046,12 @@
           }
         },
         {
-          "level": "green",
-          "rule_id": "BRD-SIZE-100",
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
           "item": "板框尺寸",
-          "detail": "99.314x95.377mm 在免费券范围内",
-          "advice": "",
-          "coupon_impact": "none"
-        },
-        {
-          "level": "green",
-          "rule_id": "BRD-SIZE-MIN",
-          "item": "板框尺寸下限",
-          "detail": "长宽 99.314x95.377mm 均 ≥10mm（官网核对：长或宽小于 1cm 不在免费范围）",
-          "advice": "",
-          "coupon_impact": "none"
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
         },
         {
           "level": "green",
@@ -2139,6 +2131,14 @@
           "item": "盘中孔（几何判定）",
           "detail": "盘中孔几何判定数据不全：无 vias 过孔几何；110 个焊盘缺坐标/半径；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
           "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 0 行坏行、0 个截断文档、1 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
           "coupon_impact": "unknown"
         }
       ]
@@ -2470,7 +2470,7 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的 viewer_fulltest 工程；工程无板框（BRD-SIZE-ERR 灰灯）但元件/封装/网络等可提取，无预登记废券缺陷。v1.43 接入用于覆盖「板框缺失如实灰灯、不编造尺寸」分支；字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的 viewer_fulltest 工程；工程无板框（BRD-SIZE-ERR 灰灯）但元件/封装/网络等可提取，无预登记废券缺陷。v1.43 接入用于覆盖「板框缺失如实灰灯、不编造尺寸」分支；字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。 v1.45（dot 18:38）：多 PCB/无板框，BRD-SIZE-ERR 灰灯（12 灰+1 绿）。",
       "expected_worst_level": "unknown",
       "expected_note": "公开示例工程未预登记废券缺陷；工程输入缺下单选项/部分几何/板框缺失转灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e",
@@ -2600,6 +2600,14 @@
           "detail": "盘中孔几何判定数据不全：无 vias 过孔几何；110 个焊盘缺坐标/半径；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
           "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
           "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 0 行坏行、0 个截断文档、1 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "coupon_impact": "unknown"
         }
       ]
     },
@@ -2612,7 +2620,7 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的复用块示例；工程无板框（BRD-SIZE-ERR 灰灯）、元件记录少，无预登记废券缺陷。v1.43 接入用于覆盖「板框缺失如实灰灯、不编造尺寸」分支；字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的复用块示例；工程无板框（BRD-SIZE-ERR 灰灯）、元件记录少，无预登记废券缺陷。v1.43 接入用于覆盖「板框缺失如实灰灯、不编造尺寸」分支；字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。 v1.45（dot 18:38）：多 PCB/无板框，BRD-SIZE-ERR 灰灯（8 灰）。",
       "expected_worst_level": "unknown",
       "expected_note": "公开示例工程未预登记废券缺陷；工程输入缺下单选项/部分几何/板框缺失转灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0",
@@ -2701,6 +2709,14 @@
           "item": "元件封装/间距",
           "detail": "28 个元件没有可识别的封装/间距信息（未命名元件, U1, REF, R1, C1），经济型 SMT 适配待确认",
           "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 0 行坏行、0 个截断文档、1 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
           "coupon_impact": "unknown"
         }
       ]

@@ -203,8 +203,9 @@ def _check_enable(drv):
                 f"整个窗口 SD 被拉低：{ev_err}（原值 "
                 f"{en.get('disable_evidence')!r}）；结论待确认，不声称"
                 "实测禁能",
-                "补结构化证据（method/probe=SD/window_start_ms/"
-                "window_end_ms 覆盖 0–3ms/max_voltage_v/low_threshold_v"
+                "补结构化证据（method=oscilloscope/示波器/probe=SD/"
+                "window_start_ms<=0/window_end_ms 覆盖 reset_or_power_up_ms/"
+                "max_voltage_v/low_threshold_v"
                 "≤0.8/high_pulse=false）后复检")
         return _finding(
             "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
@@ -212,10 +213,11 @@ def _check_enable(drv):
             f"（高电平使能），结构化证据（用户声明，非独立实测）表明"
             f"所声明窗口 SD 被拉低"
             f"（method={ev_norm['method']}，probe={ev_norm['probe']}，"
-            f"窗口 {ev_norm['window_start_ms']}–{ev_norm['window_end_ms']}ms，"
+            f"窗口 {ev_norm['window_start_ms']}–{ev_norm['window_end_ms']}ms"
+            f"（声明复位/上电时长 {ev_norm['reset_or_power_up_ms']}ms），"
             f"max={ev_norm['max_voltage_v']}V ≤ 阈值 "
             f"{ev_norm['low_threshold_v']}V，high_pulse=false；"
-            f"0–3ms 为声明覆盖窗口非已证实际复位/上电时长；"
+            f"窗口覆盖声明时长但非独立实测；"
             f"外部上下拉/复位引脚状态 {ext}/{reset_state} 不撤销该证据，"
             "非完整硬件安全认证）")
     # ① MCU 复位高阻：SD 默认经内部下拉为低（关断）；外部上拉会
@@ -474,6 +476,20 @@ def _enable_evidence_check(ev):
             "window_start_ms/window_end_ms/max_voltage_v/"
             "low_threshold_v/high_pulse），文本/声明无法核证整个窗口"
             "实测禁能")
+    allowed_keys = {"method", "probe", "window_start_ms",
+                    "window_end_ms", "max_voltage_v",
+                    "low_threshold_v", "high_pulse",
+                    "reset_or_power_up_ms", "measured"}
+    extra_keys = sorted(set(ev.keys()) - allowed_keys)
+    if extra_keys:
+        return None, (
+            "结构化证据含未定义/未定版字段 "
+            f"{extra_keys}，不能以未知字段暗示已覆盖实际复位/上电"
+            "过程，结论待确认")
+    if "measured" in ev and ev.get("measured") is not True:
+        return None, (
+            f"结构化证据 measured={ev.get('measured')!r} 非 true"
+            "（明确未测量/声明不算实测波形），不得判绿")
     method = _text(ev.get("method"))
     if not method:
         return None, "结构化证据缺 method（测量手段）"
@@ -495,10 +511,22 @@ def _enable_evidence_check(ev):
         return None, "结构化证据缺有效数值窗口 window_start_ms/window_end_ms"
     if ws >= we:
         return None, f"结构化证据窗口起点 {ws}ms 不早于终点 {we}ms"
-    if ws > 0 or we < 3:
+    if ws > 0:
         return None, (
-            f"结构化证据窗口 {ws}–{we}ms 未覆盖复位/上电 0–3ms 整个"
-            "窗口，不能证明整个窗口 SD 被拉低")
+            f"结构化证据窗口 {ws}–{we}ms 未从 0ms 前覆盖复位/上电起点"
+            "（仅开机后窗口不能证明复位/上电过程）")
+    rp = _num(ev.get("reset_or_power_up_ms"))
+    if rp is None:
+        return None, (
+            "结构化证据缺显式 reset_or_power_up_ms（实际复位/上电"
+            "时长声明；0–3ms 只是固定范例，不能代替实际时长）")
+    if rp <= 0:
+        return None, (
+            f"结构化证据 reset_or_power_up_ms={rp}ms 须为正")
+    if we < rp:
+        return None, (
+            f"结构化证据窗口 {ws}–{we}ms 未覆盖声明的实际复位/上电"
+            f"时长 {rp}ms，不能证明整个窗口 SD 被拉低")
     vmax = _num(ev.get("max_voltage_v"))
     vth = _num(ev.get("low_threshold_v"))
     if vmax is None or vth is None:
@@ -525,7 +553,8 @@ def _enable_evidence_check(ev):
             f"阈值={vth}V），明确高电平/矛盾不得判绿")
     return ({"method": method, "probe": "SD", "window_start_ms": ws,
              "window_end_ms": we, "max_voltage_v": vmax,
-             "low_threshold_v": vth, "high_pulse": False}, None)
+             "low_threshold_v": vth, "high_pulse": False,
+             "reset_or_power_up_ms": rp}, None)
 
 
 def _group_finding(rule_id, item, group, required, missing_msg, ok_msg,

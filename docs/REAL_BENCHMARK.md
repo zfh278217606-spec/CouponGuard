@@ -29,17 +29,17 @@ source-materials @`87f2af34`，GPL-3.0，811448B，3469/3589，8 灰）与
 ESP32-S3 Brewpiless（sjpilot/ESP32BrewHA @`b57aeef0`，GPL-3.0，
 396967B，1671/1935，8 灰），以及首个 epro2 新格式样本
 EasyEDA Viewer 官方示例 RA6E2（easyeda/easyeda-viewer @`f7d44877`，
-Apache-2.0，1370446B，1650/3348，31 灰+3 绿）、同仓库全类型测试工程
-full-objects（Apache-2.0，1133264B，645/714，3 绿+10 灰）与
+Apache-2.0，1370446B，1650/3348，33 灰+1 绿，v1.45 多板未选板 BRD-SIZE-ERR 灰）、同仓库全类型测试工程
+full-objects（Apache-2.0，1133264B，645/714，v1.45 多板未选板转灰 1 绿+12 灰）与
 SimpleFOCShield v4（simplefoc/Arduino-SimpleFOCShield @`2a5743bc`，
 MIT，581259B，1023/1716，v1.44 板框含 ARC/分段按闭合要求转
 BRD-SIZE-ERR 灰灯，1 绿+33 灰）、viewer_fulltest（882158B，
-606/668，1 绿+11 灰，板框缺失 BRD-SIZE-ERR 灰）与 ReuseBlock_A3967
-（315582B，108/128，7 灰，板框缺失灰）；后三块同属
+606/668，1 绿+12 灰，板框缺失/多板 BRD-SIZE-ERR 灰）与 ReuseBlock_A3967
+（315582B，108/128，8 灰，板框缺失/多板灰）；后三块同属
  easyeda/easyeda-viewer @`f7d44877`（Apache-2.0）；均为 epro2 新格式初步解析，
 字段/几何/单位待 dot 独立复验。
-20 块解析成功 20/20，findings 223 条（灰 211/223，绿 12：IOX 与
-Micro-Profilometer 板框各 2 条、RA6E2 3 条、full-objects 3 条、
+20 块解析成功 20/20，findings 225 条（灰 217/225，绿 8：IOX 与
+Micro-Profilometer 板框各 2 条、RA6E2 1 条、full-objects 1 条、
 SimpleFOC 1 条、viewer_fulltest 1 条），无预登记废券缺陷
 （Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率非准确率。
 其余真实工程（dot 测试工程、作者副屏底板）待接入。
@@ -119,7 +119,7 @@ SimpleFOC 1 条、viewer_fulltest 1 条），无预登记废券缺陷
 | 样本构成 | 2 正样本×18 算子=36 变异体 | 20 块第三方公开工程（12 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer 4 块 epro2、SimpleFOCShield v4 epro2）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 0.946（211/223，Wilson95% [0.908, 0.969]） |
+| GRAY 占比 | 0.003（2/578，合成） | 0.964（217/225，Wilson95% [0.931, 0.982]） |
 | 解析成功率 | 不适用（构造输入） | 1.000（20/20，Wilson95% [0.839, 1.000]） |
 | 最严重灯色与预期一致率 | 不适用（合成） | 1.000（20/20，预期 unknown：无红黄、灰灯主导） |
 | 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=20 区间仍宽，不足以外推） |
@@ -172,11 +172,11 @@ benchmark/real_samples.json` 生成）。
 | third-party-origin-my-user04-dc35d5a8 | 第三方开源（GPL-3.0） | 原点 Origin 主板（My-user04） | 0 | 无 | `74c10524541cc2a24728b5d4127629f433a344ac48e8ce2f5309788952d148dc` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 7357/7820；TP=0/FN=0/FP=0 |
 | third-party-stm32-course-board-87f2af34 | 第三方开源（GPL-3.0） | STM32 电赛开发板（physicsexpert 课程材料） | 0 | 无 | `97d5605edb12055476a354a4312c329a89f9bb1115aa0b1863e5a22f37ca4565` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 3469/3589；TP=0/FN=0/FP=0 |
 | third-party-esp32-brewha-b57aeef0 | 第三方开源（GPL-3.0） | ESP32-S3 Brewpiless 主板（sjpilot） | 0 | 无 | `4b2af96259a174a4bb70e13a89fa8709106f9cae2cb6b998eaabb8f1e163314a` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 1671/1935；TP=0/FN=0/FP=0 |
-| third-party-easyeda-ra6e2-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 官方示例 RA6E2 开发板（epro2） | 0 | 无 | `39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5` | 2026-12-31 | 1.39.0（d824f21） | 解析成功；31 灰+3 绿；提取 1650/3348；TP=0/FN=0/FP=0 |
-| third-party-easyeda-full-objects-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 全类型测试工程（epro2） | 0 | 无 | `b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2` | 2026-12-31 | 1.41.0（63c4661） | 解析成功；10 灰+3 绿；提取 645/714；TP=0/FN=0/FP=0 |
+| third-party-easyeda-ra6e2-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 官方示例 RA6E2 开发板（epro2） | 0 | 无 | `39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5` | 2026-12-31 | 1.39.0（d824f21） | 解析成功；33 灰+1 绿；提取 1650/3348；TP=0/FN=0/FP=0 |
+| third-party-easyeda-full-objects-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 全类型测试工程（epro2） | 0 | 无 | `b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2` | 2026-12-31 | 1.41.0（63c4661） | 解析成功；12 灰+1 绿；提取 645/714；TP=0/FN=0/FP=0 |
 | third-party-simplefoc-shield-v4-epro2-2a5743bc | 第三方开源（MIT） | SimpleFOCShield v4 电机驱动板（epro2） | 0 | 无 | `41992c66e85a8c9cbfba2a75412eff8baac606cf55697e1851e1ba77ac98c9b1` | 2026-12-31 | 1.41.0（63c4661） | 解析成功；33 灰+1 绿；提取 1023/1716；TP=0/FN=0/FP=0 |
-| third-party-easyeda-viewer-fulltest-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer viewer_fulltest（epro2，板框缺失） | 0 | 无 | `3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e` | 2026-12-31 | 1.42.0（39ce190） | 解析成功；11 灰+1 绿；提取 606/668；TP=0/FN=0/FP=0 |
-| third-party-easyeda-reuseblock-a3967-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer ReuseBlock_A3967（epro2，板框缺失） | 0 | 无 | `c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0` | 2026-12-31 | 1.42.0（39ce190） | 解析成功；7 灰；提取 108/128；TP=0/FN=0/FP=0 |
+| third-party-easyeda-viewer-fulltest-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer viewer_fulltest（epro2，板框缺失） | 0 | 无 | `3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e` | 2026-12-31 | 1.42.0（39ce190） | 解析成功；12 灰+1 绿；提取 606/668；TP=0/FN=0/FP=0 |
+| third-party-easyeda-reuseblock-a3967-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer ReuseBlock_A3967（epro2，板框缺失） | 0 | 无 | `c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0` | 2026-12-31 | 1.42.0（39ce190） | 解析成功；8 灰；提取 108/128；TP=0/FN=0/FP=0 |
 
 ### 已接入样本备注
 
@@ -214,26 +214,27 @@ benchmark/real_samples.json` 生成）。
   ESP32-S3 Brewpiless（GPL-3.0，8 灰），均来自新的独立仓库；
   GPL-3.0 样本目录内附上游 LICENSE，不改变 CouponGuard MIT。
 - 新增 1 块（v1.40，首个 epro2）：easyeda/easyeda-viewer 官方示例
-  RA6E2（Apache-2.0，1650/3348，31 灰+3 绿），坏行 11756→0、文档 97、
+  RA6E2（Apache-2.0，1650/3348，v1.45 多板未选板转 33 灰+1 绿），
+  坏行 11756→0、文档 97、
   元件 220；epro2 `.epru` 的 `{meta}||{data}|` 行已初步解析，字段/
   几何/单位仍待 dot 独立复验。其余 epro2（ESP32S31/full-objects/
   viewer_fulltest/ReuseBlock/SimpleFOC 等）虽不再 0/0，但存在可疑
   板框红/异常尺寸或字段待定，暂不入 Benchmark，不以初版解析冒充
   生产几何。
 - 新增 2 块（v1.42，均 epro2）：easyeda-viewer full-objects
-  （Apache-2.0，645/714，3 绿+10 灰）与 SimpleFOCShield v4（MIT，
+  （Apache-2.0，645/714，v1.45 多板转 12 灰+1 绿）与 SimpleFOCShield v4（MIT，
   1023/1716）。修复板框 R 矩形 x/y/w/h 误当点（fullobjects
   106.553→99.314mm 假红消除）；ESP32S31 119.888→114.3mm 仍
   >100mm 真红，未纳样。v1.44 按 dot 要求闭合轮廓与弧极值后，
   SimpleFOC 18 段含 ARC 板框改 BRD-SIZE-ERR 灰灯（1 绿+33 灰），
   不将未闭合/未展开弧的包围盒当已证尺寸。
 - 新增 2 块（v1.43，easyeda-viewer @f7d44877 Apache-2.0）：
-  viewer_fulltest（606/668，1 绿+11 灰）与 ReuseBlock_A3967
-  （108/128，7 灰）；两者无板框，BRD-SIZE-ERR 如实灰灯不编造尺寸，
+  viewer_fulltest（606/668，v1.45 转 1 绿+12 灰）与 ReuseBlock_A3967
+  （108/128，v1.45 转 8 灰）；多板未选板/无板框，BRD-SIZE-ERR 如实灰灯不编造尺寸，
   覆盖板框缺失分支。
 - 局限：样本共 20 块（12 个上游仓库，其中 Kraken-Kit 4 块、ROS-Car
   3 块、easyeda-viewer 4 块，同仓库板卡不独立）、均无预登记缺陷，
-  Recall/Precision 仍无样本；223 条 finding 中 211 灰、12 绿（IOX/
+  Recall/Precision 仍无样本；225 条 finding 中 217 灰、8 绿（IOX/
   Micro-Profilometer/RA6E2/full-objects/viewer_fulltest/SimpleFOC
   部分层规则或闭合板框）说明工程输入缺下单选项/封装/几何时工具如实灰灯
   而非假绿，同时也表明真实工程可用性依赖用户补录订单参数与完整

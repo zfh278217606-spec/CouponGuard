@@ -72,7 +72,7 @@ def test_epro2_sample_and_16_metrics():
     assert abs(s["extraction"]["rate"] - 1650 / 3348) < 1e-6
     from collections import Counter
     lv = Counter(f["level"] for f in s["findings"])
-    assert lv == Counter({"unknown": 31, "green": 3})
+    assert lv == Counter({"unknown": 33, "green": 1})
     d = (ROOT / FILE).parent
     lic = (d / "LICENSE").read_text(encoding="utf-8")
     assert "Apache License" in lic and "Version 2.0" in lic
@@ -89,7 +89,7 @@ def test_epro2_sample_and_16_metrics():
     assert payload["extraction"]["extracted_records"] == 1650
     assert payload["extraction"]["total_records"] == 3348
     lv2 = Counter(f["level"] for f in payload["findings"])
-    assert lv2 == Counter({"unknown": 31, "green": 3})
+    assert lv2 == Counter({"unknown": 33, "green": 1})
     ir = eprj3_parser.parse_project(ROOT / FILE)
     assert ir["stats"]["epru2_documents"] > 0
     assert any(u.get("field") == "epru2_field_layout"

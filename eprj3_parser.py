@@ -729,16 +729,18 @@ def _path_points(path):
     if all(isinstance(p, (list, tuple)) for p in path):
         pts = []
         for p in path:
-            if len(p) >= 2 and _is_finite_num(p[0]) \
-                    and _is_finite_num(p[1]):
-                pts.append((float(p[0]), float(p[1])))
+            if not (len(p) >= 2 and _is_finite_num(p[0]) \
+                    and _is_finite_num(p[1])):
+                return None  # v1.45：畸形点列表不跳过凑数
+            pts.append((float(p[0]), float(p[1])))
         return pts or None
     if all(isinstance(p, dict) for p in path):
         pts = []
         for p in path:
             x, y = p.get("x"), p.get("y")
-            if _is_finite_num(x) and _is_finite_num(y):
-                pts.append((float(x), float(y)))
+            if not (_is_finite_num(x) and _is_finite_num(y)):
+                return None
+            pts.append((float(x), float(y)))
         return pts or None
     # 首元素为矩形命令 R（大小写不敏感）
     if isinstance(path[0], str) and path[0].strip().upper() == "R":
@@ -834,6 +836,15 @@ def _extract_outline(docs, warnings):
     - epro2 (format=epru2-log) 的 layer 7 实际为 TOP_PASTE_MASK，
       只认 layer 11 或 polyType=BOARD_OUTLINE，不再把 7 当板框；
     - 多段闭合链并集包围盒（legacy 兼容 layer 7）。"""
+    pcb_docs = [d for d in docs if d["kind"] == "pcb"]
+    # v1.45（dot 18:38）：多 PCB 文档（epro2 多板/测试变体）未明确选板时
+    # 不允许先到先得/混合包围盒决定券资格与灯色；统一灰灯待选板。
+    if len(pcb_docs) > 1 and any(
+            d.get("format") == "epru2-log" for d in pcb_docs):
+        _warn(warnings, pcb_docs[0]["path"], 0,
+              f"工程含 {len(pcb_docs)} 个 PCB 文档，未明确选板；板框尺寸"
+              "与券资格待确认（不按先到先得/混合包围盒判定）")
+        return None
     for doc in docs:
         if doc["kind"] != "pcb":
             continue
@@ -4201,6 +4212,8 @@ def parse_epro_archive(path):
                             and isinstance(obj[0], str))
                 except (ValueError, TypeError, RecursionError):
                     sniff = False
+                if not sniff and _looks_like_epru2(data):
+                    sniff = True  # v1.45：包内 UUID 无后缀 epru2 成员
                 if not sniff:
                     archive_info["skipped_members"] += 1
                     continue

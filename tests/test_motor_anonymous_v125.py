@@ -66,7 +66,7 @@ def test_enable_reset_default_scenarios():
                       "method": "oscilloscope", "probe": "SD",
                       "window_start_ms": 0, "window_end_ms": 3,
                       "max_voltage_v": 0.05, "low_threshold_v": 0.8,
-                      "high_pulse": False})
+                      "high_pulse": False, "reset_or_power_up_ms": 3.0})
     f = _by(motor.check_motor({"motor_driver": proven}),
             "MOTOR-EN-DEFAULT")[0]
     assert f["level"] == "green" and "禁能通过" in f["detail"]

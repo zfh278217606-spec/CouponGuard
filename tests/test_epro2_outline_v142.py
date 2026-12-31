@@ -83,7 +83,7 @@ def test_epro2_fullobjects_and_simplefoc_samples():
     assert (f["extraction"]["extracted_records"],
             f["extraction"]["total_records"]) == (645, 714)
     assert Counter(x["level"] for x in f["findings"]) == Counter(
-        {"unknown": 10, "green": 3})
+        {"unknown": 12, "green": 1})
     s = by[S_SF]
     assert s["sha256"] == \
         "41992c66e85a8c9cbfba2a75412eff8baac606cf55697e1851e1ba77ac98c9b1"
@@ -124,11 +124,13 @@ def test_epro2_fullobjects_and_simplefoc_samples():
     j = proc2.stdout.find('{\n  "findings"')
     pl2 = json.loads(proc2.stdout[j:])
     assert Counter(x["level"] for x in pl2["findings"]) == Counter(
-        {"unknown": 10, "green": 3})
+        {"unknown": 12, "green": 1})
     brd2 = [x for x in pl2["findings"]
             if x["rule_id"].startswith("BRD-SIZE")]
-    assert all(x["level"] == "green" for x in brd2)
-    assert any("99.314x95.377" in x["detail"] for x in brd2)
+    assert len(brd2) == 1 and brd2[0]["rule_id"] == "BRD-SIZE-ERR"
+    assert brd2[0]["level"] == "unknown"
+    assert not any(x["level"] in ("red", "yellow")
+                   for x in pl2["findings"])
 
 
 def test_18_sample_metrics_and_docs():

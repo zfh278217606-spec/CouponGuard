@@ -40,13 +40,13 @@ def _en(ev):
 def test_motor_method_must_be_oscilloscope():
     good = {"probe": "SD", "window_start_ms": 0, "window_end_ms": 3,
             "max_voltage_v": 0.05, "low_threshold_v": 0.8,
-            "high_pulse": False}
+            "high_pulse": False, "reset_or_power_up_ms": 3.0}
     for m in ("oscilloscope", "示波器"):
         f = _en(dict(good, method=m))
         assert f["level"] == "green", (m, f["detail"])
         assert "结构化证据" in f["detail"]
         assert "用户声明" in f["detail"] and "非独立实测" in f["detail"]
-        assert "声明覆盖窗口" in f["detail"]
+        assert "窗口覆盖声明时长" in f["detail"]
         assert "非完整硬件安全认证" in f["detail"]
     for m in ("unknown", "未测", "simulation", "not measured",
               "multi-meter", "multimeter", "万用表", "declared", "scope",

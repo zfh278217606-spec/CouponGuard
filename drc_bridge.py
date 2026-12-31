@@ -327,6 +327,12 @@ def _coords(entry, raw_units=False):
         if len({_unit_key(u) for _, u in _untrusted}) > 1:
             return None, None, vals, "conflict"
         if _untrusted:
+            # v1.45：真机裸 x/y 顶层 coordinate_unit:mm + unit:mil
+            # 两容器冲突曾静默写 mm；显式坐标单位与泛化 unit 冲突
+            # 必须标 conflict 不换算。
+            if decls and {_unit_key(u) for _, u in decls} != {
+                    _unit_key(_untrusted[0][1])}:
+                return None, None, vals, "conflict"
             untrusted_unit = _untrusted[0][1]
     norms = {_unit_key(u) for _, u in decls}
     if len(norms) > 1:
