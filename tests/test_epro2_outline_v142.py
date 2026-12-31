@@ -65,26 +65,63 @@ def test_rect_rounded_rotation_needs_known_extrema():
         assert math.isclose(w, 2000) and math.isclose(h, 3000)
 
 
+def _parse_outline(tmp_path, paths):
+    file = tmp_path / "outline.epru"
+    rows = ['{"type":"DOCHEAD","ticket":1}||{"docType":"PCB"}|']
+    for i, path in enumerate(paths, 2):
+        header = {"type": "POLY", "ticket": i, "id": str(i)}
+        inner = {"layerId": 11, "path": path}
+        rows.append(json.dumps(header) + "||" + json.dumps(inner) + "|")
+    file.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    ir = eprj3_parser.parse_project(file)
+    sizes = [(f["rule_id"], f["level"]) for f in couponguard.check(ir["board"])
+             if f["rule_id"].startswith("BRD-SIZE")]
+    return ir, sizes
+
+
+def _assert_bad_outline(tmp_path, good, bad):
+    for paths in ([bad], [good, bad], [bad, good]):
+        ir, sizes = _parse_outline(tmp_path, paths)
+        assert ir["board"]["outline"] is None
+        poly = ir["stats"]["extraction_by_type"]["POLY"]
+        assert (poly["extracted"], poly["total"]) == (len(paths) - 1, len(paths))
+        assert sizes == [("BRD-SIZE-ERR", "unknown")], (paths, sizes)
+
+
 def test_rect_bad_record_prevents_partial_green(tmp_path):
     good = ["R", 0, 0, 3000, 2000, 0, 0]
-    file = tmp_path / "outline.epru"
     for bad in (good + [1], good[:-1] + [-1], good[:-1] + [3000]):
-        for paths in ([bad], [good, bad], [bad, good]):
-            rows = ['{"type":"DOCHEAD","ticket":1}||{"docType":"PCB"}|']
-            for i, path in enumerate(paths, 2):
-                header = {"type": "POLY", "ticket": i, "id": str(i)}
-                inner = {"layerId": 11, "path": path}
-                rows.append(json.dumps(header) + "||" + json.dumps(inner) + "|")
-            file.write_text("\n".join(rows) + "\n", encoding="utf-8")
-            ir = eprj3_parser.parse_project(file)
-            assert ir["board"]["outline"] is None
-            poly = ir["stats"]["extraction_by_type"]["POLY"]
-            assert (poly["extracted"], poly["total"]) == (
-                len(paths) - 1, len(paths))
-            findings = couponguard.check(ir["board"])
-            sizes = [(f["rule_id"], f["level"]) for f in findings
-                     if f["rule_id"].startswith("BRD-SIZE")]
-            assert sizes == [("BRD-SIZE-ERR", "unknown")], (paths, sizes)
+        _assert_bad_outline(tmp_path, good, bad)
+
+
+def test_point_array_requires_exactly_two_coordinates():
+    for point in ([0], [0, 0, 1], (0, 0, None), [0, 0, 0, 0], [False, 0]):
+        assert eprj3_parser._path_points([[0, 2000], point, [3000, 0]]) is None
+
+
+def test_point_object_rejects_unverified_attributes():
+    pts = [{"x": 0, "y": 0}, {"x": 3000, "y": 0}, {"x": 0, "y": 2000}]
+    for extra in ({"arc": True}, {"arc": False}, {"bulge": 0.5},
+                  {"z": 0}, {"radius": None}, {"command": "L"}):
+        assert eprj3_parser._path_points([dict(pts[0], **extra), *pts[1:]]) is None
+
+
+def test_point_record_prevents_partial_green(tmp_path):
+    # dot 19:03 的两个反例，单条及混排都不允许只读 x/y 给出尺寸。
+    pairs = [[0, 0], [3000, 0], [3000, 2000], [0, 2000]]
+    objects = [dict(x=x, y=y) for x, y in pairs]
+    _assert_bad_outline(tmp_path, pairs, [*pairs[:-1], [0, 2000, 1]])
+    _assert_bad_outline(tmp_path, objects, [dict(objects[0], arc=True), *objects[1:]])
+
+
+def test_plain_points_keep_size_verdicts(tmp_path):
+    for width, level in ((3000, "green"), (5000, "red")):
+        pairs = [[0, 0], [width, 0], [width, 2000], [0, 2000]]
+        for path in (pairs, [dict(y=y, x=x) for x, y in pairs]):
+            ir, sizes = _parse_outline(tmp_path, [path])
+            assert ir["board"]["width_mm"] == round(width * 0.0254, 3)
+            assert ir["board"]["height_mm"] == 50.8
+            assert dict(sizes) == {"BRD-SIZE-100": level, "BRD-SIZE-MIN": "green"}
 
 
 def test_path_points_rect_arc_and_outline_union():

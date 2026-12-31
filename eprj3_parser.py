@@ -719,7 +719,7 @@ def _path_points(path):
       _rect_path_points，修复 x/y/w/h 误当点导致板框宽度偏大）；
     - 扁平数组混命令字母 [x,y,'L',x,y,...] / [x,y,'ARC',r,x2,y2,...]
       （ARC 只取端点 x2,y2，弧高不展开，估算性质）；
-    - [[x,y],...] 与 [{'x':..,'y':..},...]。
+    - [[x,y],...] 与 [{'x':..,'y':..},...]，仅接受纯二维点。
     未知命令/畸形返回 None，不把非坐标数字硬凑点。
     """
     if not isinstance(path, list) or not path or len(path) > MAX_PATH_POINTS:
@@ -727,15 +727,17 @@ def _path_points(path):
     if all(isinstance(p, (list, tuple)) for p in path):
         pts = []
         for p in path:
-            if not (len(p) >= 2 and _is_finite_num(p[0]) \
-                    and _is_finite_num(p[1])):
-                return None  # v1.45：畸形点列表不跳过凑数
+            if len(p) != 2 or not (_is_finite_num(p[0]) and _is_finite_num(p[1])):
+                return None
             pts.append((float(p[0]), float(p[1])))
         return pts or None
     if all(isinstance(p, dict) for p in path):
         pts = []
         for p in path:
-            x, y = p.get("x"), p.get("y")
+            # arc 等附加字段可能改变曲线极值，不能只取端点估算尺寸。
+            if p.keys() != {"x", "y"}:
+                return None
+            x, y = p["x"], p["y"]
             if not (_is_finite_num(x) and _is_finite_num(y)):
                 return None
             pts.append((float(x), float(y)))
@@ -875,18 +877,22 @@ def _extract_outline(docs, warnings):
             is_rect = isinstance(raw, list) and bool(raw) \
                 and isinstance(raw[0], str) \
                 and raw[0].strip().upper() == "R"
+            is_point_poly = (isinstance(raw, list) and bool(raw)
+                             and isinstance(raw[0], (list, tuple, dict)))
             pts = _path_points(raw)
             if not pts:
-                reason = ("板框 R 矩形参数无效或圆角极值待核对" if is_rect
-                          else "找到板框 POLY 但 path 形状无法识别")
+                if is_rect:
+                    reason = "板框 R 矩形参数无效或圆角极值待核对"
+                elif is_point_poly:
+                    reason = "板框点列无法识别，仅支持两个有限坐标的 [x,y] 或仅含 x、y 的对象"
+                else:
+                    reason = "找到板框 POLY 但 path 形状无法识别"
                 _warn(warnings, doc["path"], r["line_no"],
                       reason + "，板框尺寸待确认")
                 bad = True
                 continue
             # 点列表 [[x,y],...]/[{x,y},...] 按多边形闭合约定（>=3 点）；
             # 扁平 L 命令路径须显式闭合/成链，单线 open 不接受。
-            is_point_poly = isinstance(raw, list) and len(raw) >= 1 \
-                and all(isinstance(x, (list, tuple, dict)) for x in raw)
             if is_point_poly:
                 if len(raw) < 3:
                     _warn(warnings, doc["path"], r["line_no"],
