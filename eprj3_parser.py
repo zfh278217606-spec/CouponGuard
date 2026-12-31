@@ -675,42 +675,40 @@ def _extract_components(doc):
 
 
 def _is_finite_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) \
-        and math.isfinite(v)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:  # JSON 整数可能超出浮点坐标的表示范围
+        return False
 
 
 def _rect_path_points(path):
-    """v1.42：epro2 矩形板框路径 ["R", x, y, w, h, rotation, radius]。
-    旧版把 x/y/w/h 当普通点，导致宽度算成 x+w 或混入 0 原点
-    （ESP32 4500→4720 mil、fullobjects 3910→4195 mil 的假红根源）。
-    只认 w/h 为正的有限数字；rotation 缺省 0，非零时按中心旋转
-    四角返回保守包围盒（R 旋转语义仍待 dot 独立核验）。"""
-    vals = list(path[1:])
-    nums = []
-    for v in vals:
-        if _is_finite_num(v):
-            nums.append(float(v))
-        else:
-            return None
-    if len(nums) < 4:
+    """解析 ["R", x, y, w, h, rotation?, radius?]，无法确定极值时返回 None。"""
+    if not 5 <= len(path) <= 7 or not all(_is_finite_num(v) for v in path[1:]):
         return None
-    x, y, w, h = nums[0], nums[1], nums[2], nums[3]
-    if w <= 0 or h <= 0:
+    x, y, w, h = map(float, path[1:5])
+    rot = path[5] % 360 if len(path) >= 6 else 0
+    radius = path[6] if len(path) == 7 else 0
+    if w <= 0 or h <= 0 or radius < 0 or 2 * radius > min(w, h):
         return None
-    rot = nums[4] if len(nums) >= 5 else 0.0
-    if not math.isfinite(rot):
+    # 圆角矩形斜转后，尖角四顶点不再是实际边界的极值点。
+    if radius and rot % 90:
         return None
-    cx, cy = x + w / 2.0, y + h / 2.0
-    corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-    if rot % 360.0 == 0:
+    x2, y2 = x + w, y + h
+    if not (x < x2 < math.inf and y < y2 < math.inf):
+        return None
+    corners = [(x, y), (x2, y), (x2, y2), (x, y2)]
+    if rot == 0:
         return corners
+    cx, cy = x + w / 2.0, y + h / 2.0
     rad = math.radians(rot)
     c, s = math.cos(rad), math.sin(rad)
     out = []
     for px, py in corners:
         dx, dy = px - cx, py - cy
         out.append((cx + dx * c - dy * s, cy + dx * s + dy * c))
-    return out
+    return out if all(math.isfinite(v) for pt in out for v in pt) else None
 
 
 def _path_points(path):
@@ -874,15 +872,17 @@ def _extract_outline(docs, warnings):
                       "板框含 ARC 圆弧未完整展开极值，板框尺寸待确认")
                 bad = True
                 continue
-            pts = _path_points(raw)
-            if not pts:
-                _warn(warnings, doc["path"], r["line_no"],
-                      "找到板框 POLY 但 path 形状无法识别，板框尺寸待确认")
-                bad = True
-                continue
             is_rect = isinstance(raw, list) and bool(raw) \
                 and isinstance(raw[0], str) \
                 and raw[0].strip().upper() == "R"
+            pts = _path_points(raw)
+            if not pts:
+                reason = ("板框 R 矩形参数无效或圆角极值待核对" if is_rect
+                          else "找到板框 POLY 但 path 形状无法识别")
+                _warn(warnings, doc["path"], r["line_no"],
+                      reason + "，板框尺寸待确认")
+                bad = True
+                continue
             # 点列表 [[x,y],...]/[{x,y},...] 按多边形闭合约定（>=3 点）；
             # 扁平 L 命令路径须显式闭合/成链，单线 open 不接受。
             is_point_poly = isinstance(raw, list) and len(raw) >= 1 \

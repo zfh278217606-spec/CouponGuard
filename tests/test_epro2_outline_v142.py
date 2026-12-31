@@ -14,6 +14,7 @@
 """
 import hashlib
 import json
+import math
 import subprocess
 import sys
 from collections import Counter
@@ -21,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import couponguard  # noqa: E402
 import eprj3_parser  # noqa: E402
 from benchmark import real_samples  # noqa: E402
 
@@ -31,6 +33,58 @@ S_SF = "third-party-simplefoc-shield-v4-epro2-2a5743bc"
 def _bbox(pts):
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     return max(xs) - min(xs), max(ys) - min(ys)
+
+
+def test_rect_arguments_and_radius_bounds():
+    # dot 19:03 的 R 反例。半径按短边校验，横竖方向和小数边界都要覆盖。
+    for w, h in ((3000, 2000), (2000, 3000), (1000.5, 1234)):
+        base = ["R", -220, 50, w, h]
+        limit = min(w, h) / 2
+        for tail in ([], [0], [0, 0], [0, limit]):
+            assert _bbox(eprj3_parser._path_points(base + tail)) == (w, h)
+        for tail in ([0, 0, 1], [0, -1], [0, 3000],
+                     [0, math.nextafter(limit, math.inf)], [0, True],
+                     [0, "0"], [False], [0, None], [0, math.inf]):
+            assert eprj3_parser._path_points(base + tail) is None, tail
+    assert eprj3_parser._path_points(["R", 0, 0, 3000]) is None
+
+
+def test_rect_unrepresentable_coordinates_and_radius():
+    for path in (["R", 0, 0, 3000, 2000, 0, 10**400],
+                 ["R", 1e308, 0, 1e308, 2000],
+                 ["R", 0, 1e30, 3000, 2000]):
+        assert eprj3_parser._path_points(path) is None
+
+
+def test_rect_rounded_rotation_needs_known_extrema():
+    # 300 mil 正方形半径 150 mil 时，按尖角旋转 45° 会误报 10.776 mm。
+    assert eprj3_parser._path_points(["R", 0, 0, 300, 300, 45, 150]) is None
+    for rot in (90, -90, 270):
+        pts = eprj3_parser._path_points(["R", 0, 0, 3000, 2000, rot, 1000])
+        w, h = _bbox(pts)
+        assert math.isclose(w, 2000) and math.isclose(h, 3000)
+
+
+def test_rect_bad_record_prevents_partial_green(tmp_path):
+    good = ["R", 0, 0, 3000, 2000, 0, 0]
+    file = tmp_path / "outline.epru"
+    for bad in (good + [1], good[:-1] + [-1], good[:-1] + [3000]):
+        for paths in ([bad], [good, bad], [bad, good]):
+            rows = ['{"type":"DOCHEAD","ticket":1}||{"docType":"PCB"}|']
+            for i, path in enumerate(paths, 2):
+                header = {"type": "POLY", "ticket": i, "id": str(i)}
+                inner = {"layerId": 11, "path": path}
+                rows.append(json.dumps(header) + "||" + json.dumps(inner) + "|")
+            file.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            ir = eprj3_parser.parse_project(file)
+            assert ir["board"]["outline"] is None
+            poly = ir["stats"]["extraction_by_type"]["POLY"]
+            assert (poly["extracted"], poly["total"]) == (
+                len(paths) - 1, len(paths))
+            findings = couponguard.check(ir["board"])
+            sizes = [(f["rule_id"], f["level"]) for f in findings
+                     if f["rule_id"].startswith("BRD-SIZE")]
+            assert sizes == [("BRD-SIZE-ERR", "unknown")], (paths, sizes)
 
 
 def test_path_points_rect_arc_and_outline_union():
