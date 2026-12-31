@@ -6,6 +6,16 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.07.1（2026-12-31）
+
+- v1.07 余留断言式「券不覆盖」文案收尾：`billing.py` 账单行 item
+  改「沉金工艺费（记录口径：券不覆盖，待结算页核实）」；README
+  图例/案例表、PROJECT_PAGE、AGENT_GUIDE、TUTORIAL、FINAL_CHECKLIST
+  统一为「记录口径…官网称免费沉金，以结算页是否 0 元为准」。
+- 新增 test_enig_fee_provenance_v107.py 第 4 例（账单行 + 三份
+  文档一致性）；版本 1.07.1；全套 840 测试；dist 重建；benchmark
+  无变化。
+
 ## v1.07（2026-12-31）
 
 - 沉金工艺费出处诚实化（不改灯色/金额，避免「记录」冒充「官网

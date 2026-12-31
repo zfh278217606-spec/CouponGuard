@@ -39,7 +39,7 @@ python3 couponguard.py --coupons                # 嘉立创 + 捷配券种目录
 | 灯 | 含义 | 你要做什么 |
 | --- | --- | --- |
 | 🟢 绿 | 该项在免费/可制造范围内 | 不用管 |
-| 🟡 黄 | 能打，但有已知自付项（如沉金工艺费） | 看「不能白嫖的部分」清单决定改不改 |
+| 🟡 黄 | 能打，但有自付项或待核实项（沉金工艺费为记录口径、官网称免费沉金，以结算页是否 0 元为准） | 看「不能白嫖的部分」清单决定改不改 |
 | 🔴 红 | 废券级或电路明显不通 | 改版，或接受付费后去官网计价器核整单价 |
 | ⚪ 灰 | 数据缺失/阈值未核对，**查不了** | 补数据后复检；灰灯不等于通过 |
 
@@ -336,7 +336,7 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 | 案例 | 运行命令 | 预期结果 |
 | --- | --- | --- |
 | 正常板 | `python3 couponguard.py examples/normal.json` | 🟢 全绿，免费范围内，退出码 0 |
-| 0.4mm BGA 板 | `python3 couponguard.py examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费自付，退出码 1 |
+| 0.4mm BGA 板 | `python3 couponguard.py examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费（记录口径，待结算页核实），退出码 1 |
 | 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🔴 四层黑色阻焊（官网核对：单/四/六层仅绿油），退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
 
@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（839 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（840 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 839 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 840 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -564,6 +564,18 @@ bill.admission=standard」，rc=0、19.9 s、26,693 tokens，未用 shell
 证据、命令与失败原文写入 `docs/MCP_EVIDENCE.md`，FAQ「MCP 接入」
 过时表述（「尚未与真实 MCP 客户端完成联调」）同步更正。真实
 `.epro` 经 MCP 调用仍待 dot；本轮 MCP 代码无改动，新增 `tests/test_mcp_evidence_v104.py` 3 例，全套 822 测试，MCP 1.04.0。
+
+## v1.07.1（沉金工艺费文案收尾：账单行与指南同步「待结算页核实」）
+
+v1.07 后仍有余留断言式表述：账单行「沉金工艺费（券不覆盖）」、
+README 图例「已知自付项（如沉金工艺费）」与案例表「🟡 沉金费自付」、
+PROJECT_PAGE「沉金券不覆盖沉金工艺费」、AGENT_GUIDE 黄灯行、
+TUTORIAL「加钱项：券还在但要自付」、FINAL_CHECKLIST 预算两行。
+v1.07.1 统一为「记录口径：券不覆盖，待结算页核实（官网称免费
+沉金，以结算页是否 0 元为准）」；账单行 item 改「沉金工艺费
+（记录口径：券不覆盖，待结算页核实）」。新增
+`test_enig_fee_provenance_v107.py::test_billing_and_guides_consistent_v1071`，
+全套 840 测试；MCP 1.07.1。
 
 ## v1.07（沉金工艺费出处诚实化：记录金额保留黄灯提示，文案改为「待结算页核实」）
 

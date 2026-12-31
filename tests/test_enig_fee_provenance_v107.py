@@ -73,3 +73,24 @@ def test_docs_carry_conflict_note():
     hb = (ROOT / "docs" / "RULE_VERIFICATION_HANDBOOK.md").read_text(
         encoding="utf-8")
     assert "未找到 ¥30/40/50 的官方页面出处" in hb
+
+
+def test_billing_and_guides_consistent_v1071():
+    """v1.07.1：账单行与指南不再写「券不覆盖」断言式表述。"""
+    import billing
+    bill = billing.assess_smt(
+        board={"width_mm": 60, "height_mm": 40, "layers": 2,
+               "solder_mask": "green", "surface_finish": "ENIG",
+               "quantity": 5, "components": [
+                   {"name": "R1", "package": "0402"}]},
+        findings=[{"rule_id": "PCB-ENIG-FEE", "level": "yellow",
+                   "detail": "x"}])
+    items = [ln.get("item", "") for ln in bill.get("lines", [])]
+    enig = [i for i in items if "沉金" in i]
+    assert enig and "待结算页核实" in enig[0], items
+    pg = (ROOT / "docs" / "PROJECT_PAGE.md").read_text(encoding="utf-8")
+    assert "官网「免费沉金」冲突" in pg
+    guide = (ROOT / "docs" / "AGENT_GUIDE.md").read_text(encoding="utf-8")
+    assert "官网称免费沉金" in guide
+    tut = (ROOT / "docs" / "TUTORIAL.md").read_text(encoding="utf-8")
+    assert "以结算页是否 0 元为准" in tut

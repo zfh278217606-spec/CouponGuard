@@ -337,7 +337,7 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
                 continue
             if rid == "PCB-ENIG-FEE" and f.get("level") == "yellow":
                 seen.add(rid)
-                lines.append({"item": "沉金工艺费（券不覆盖）", "rule_id": rid,
+                lines.append({"item": "沉金工艺费（记录口径：券不覆盖，待结算页核实）", "rule_id": rid,
                               "detail": f.get("detail", ""),
                               "price": price_for("enig_fee").to_dict()})
             elif rid == "PCB-BLK-2L" and f.get("level") == "yellow":
