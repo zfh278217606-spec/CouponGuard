@@ -62,7 +62,11 @@ def test_enable_reset_default_scenarios():
     # ② 独立证实整个上电/复位窗口 SD 被拉低（关断）→ 通过
     proven = _drv(external_pull="pull_down",
                   proven_disable_during_reset=True,
-                  disable_evidence="R30 10k to GND；示波器 0–3ms SD<0.1V")
+                  disable_evidence={
+                      "method": "oscilloscope", "probe": "SD",
+                      "window_start_ms": 0, "window_end_ms": 3,
+                      "max_voltage_v": 0.05, "low_threshold_v": 0.8,
+                      "high_pulse": False})
     f = _by(motor.check_motor({"motor_driver": proven}),
             "MOTOR-EN-DEFAULT")[0]
     assert f["level"] == "green" and "禁能通过" in f["detail"]

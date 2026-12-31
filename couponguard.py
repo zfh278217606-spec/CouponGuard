@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.38：motor proven 证据改结构化（method/probe=SD/窗口覆盖 0-3ms/
+max≤low_threshold≤0.8V/high_pulse=false），文本不再判绿；DRC
+同对象多单位别名 unit:mm+units:mil 显式冲突灰。
 v1.37：真实公开样本再补 4 块到 15 块（Micro-Profilometer MIT、
 Origin/STM32 电赛板/ESP32 BrewHA GPL-3.0；15/15 解析、灰 119/123）。
 v1.36：Claude Code 2.1.358 隔离临时配置 mcp get/list Connected，
@@ -275,7 +278,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.37.0"
+__version__ = "1.38.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

@@ -6,6 +6,23 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.38（2026-12-31）
+
+- dot 18:01 P1/安全假绿：
+  - motor.py：删除 _enable_evidence_ok 文本关键词+数字判定，新增
+    _enable_evidence_check 结构化校验（method/probe=SD/window 覆盖
+    0–3ms/max_voltage_v/low_threshold_v≤0.8V 且 max≤阈值/
+    high_pulse=false 布尔）；文本、旧示例、declared/unknown/未测/
+    数字/布尔/列表及 dot 六例（SD=5.0V、SD>2.5V、VCC=12V SD未测、
+    预计<0.1V 尚未实测、仅复位后 0.05V、multimeter motor 12V）一律
+    灰且不声称实测；结构化正控绿；docstring 更新；
+  - drc_bridge.py：_coords 聚合选中容器全部单位别名（unit/units/
+    coord_unit/coordinate_unit）与记录级 unit/units/pos_unit，取消
+    break；同对象/记录级别名冲突返回 conflict，不写 mm；真机裸 xy
+    多别名 mm/mil 也 conflict；
+  - 测试新增 tests/test_motor_drc_v138.py 3 例；v1.25/v1.34 正控改
+    结构化；版本 1.38.0；全套 967；README/CHANGELOG/FAQ 同步。
+
 ## v1.37（2026-12-31）
 
 - 真实公开样本再补 4 块（11→15，N≥15）：

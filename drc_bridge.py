@@ -303,11 +303,12 @@ def _coords(entry, raw_units=False):
         if u:
             decls.append((k, u))
     if source_obj is not None:
+        # v1.38（dot 18:01）：聚合所选容器全部单位别名，不能读第一个
+        # 就 break；同对象 unit:mm + units:mil 等必须显式冲突灰。
         for uk in ("unit", "units", "coord_unit", "coordinate_unit"):
             u = _text(source_obj.get(uk))
             if u:
                 decls.append((f"{source_key}.{uk}", u))
-                break
     untrusted_unit = None
     if kind != "bare" or not real_shape:
         # 坐标对象存在（pos 等）或 legacy 无真机键扁平形态：顶层 unit
@@ -317,13 +318,16 @@ def _coords(entry, raw_units=False):
             u = _text(entry.get(k))
             if u:
                 decls.append((k, u))
-                break
     else:
+        _untrusted = []
         for k in ("unit", "units", "pos_unit"):
             u = _text(entry.get(k))
             if u:
-                untrusted_unit = u
-                break
+                _untrusted.append((k, u))
+        if len({_unit_key(u) for _, u in _untrusted}) > 1:
+            return None, None, vals, "conflict"
+        if _untrusted:
+            untrusted_unit = _untrusted[0][1]
     norms = {_unit_key(u) for _, u in decls}
     if len(norms) > 1:
         return None, None, vals, "conflict"

@@ -66,12 +66,20 @@ def test_motor_pin_enum_and_evidence_strict():
         f = _en(**dict(base, disable_evidence=bad))
         assert f["level"] == "unknown", (bad, f["level"], f["detail"])
         assert "实测" in f["detail"] or "disable_evidence" in f["detail"]
-    # 正控：合法实测证据通过；low+none 绿；low+pull_up / 开漏灰
-    for good in ("示波器 0-3ms SD<0.1V",
-                 "R30 10k to GND；示波器 0–3ms SD<0.1V",
-                 "实测 SD=0.05V"):
-        f = _en(**dict(base, disable_evidence=good))
-        assert f["level"] == "green", (good, f["detail"])
+    # 正控：合法结构化实测证据通过（v1.38 起文本不再作为实测）；
+    # low+none 绿；low+pull_up / 开漏灰
+    good_ev = {"method": "oscilloscope", "probe": "SD",
+               "window_start_ms": 0, "window_end_ms": 3,
+               "max_voltage_v": 0.05, "low_threshold_v": 0.8,
+               "high_pulse": False}
+    f = _en(**dict(base, disable_evidence=good_ev))
+    assert f["level"] == "green", f["detail"]
+    # 旧文本形态（包括旧版示例）不再判绿
+    for text_ev in ("示波器 0-3ms SD<0.1V",
+                    "R30 10k to GND；示波器 0–3ms SD<0.1V",
+                    "实测 SD=0.05V"):
+        f = _en(**dict(base, disable_evidence=text_ev))
+        assert f["level"] == "unknown", (text_ev, f["detail"])
     assert _en(mcu_reset_pin_state="low", external_pull="none")["level"] == "green"
     assert _en(mcu_reset_pin_state="low", external_pull="pull_up")["level"] == "unknown"
     assert _en(mcu_reset_pin_state="low",
