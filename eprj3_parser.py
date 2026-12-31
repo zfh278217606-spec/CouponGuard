@@ -991,11 +991,26 @@ def _extract_outline(docs, warnings):
       只认 layer 11 或 polyType=BOARD_OUTLINE，不再把 7 当板框；
     - 多段闭合链并集包围盒（legacy 兼容 layer 7）。"""
     pcb_docs = [d for d in docs if d["kind"] == "pcb"]
+    # v1.53（dot 00:43）：同文件多个显式 PCB DOCHEAD 段也要按多板灰灯；
+    # 板框只读 PCB 段的记录，不读同文件内嵌 FOOTPRINT/DEVICE 库段。
+    pcb_seg_total = 0
+    doc_pcb_records = {}
+    for d in pcb_docs:
+        segs = [s for s in _doc_segments(d) if _segment_is_pcb(s)]
+        if not segs:
+            segs = [{"records": d.get("_records") or []}]
+        doc_pcb_records[id(d)] = [r for s in segs for r in s["records"]]
+        pcb_seg_total += len(segs)
     # v1.45（dot 18:38）：多 PCB 文档（epro2 多板/测试变体）未明确选板时
     # 不允许先到先得/混合包围盒决定券资格与灯色；统一灰灯待选板。
     if len(pcb_docs) > 1:
         _warn(warnings, pcb_docs[0]["path"], 0,
               f"工程含 {len(pcb_docs)} 个 PCB 文档，未明确选板；板框尺寸"
+              "与券资格待确认（不按先到先得/混合包围盒判定）")
+        return None
+    if pcb_seg_total > 1:
+        _warn(warnings, pcb_docs[0]["path"], 0,
+              f"工程含 {pcb_seg_total} 个 PCB 文档段，未明确选板；板框尺寸"
               "与券资格待确认（不按先到先得/混合包围盒判定）")
         return None
     for doc in docs:
@@ -1011,9 +1026,17 @@ def _extract_outline(docs, warnings):
         path_pts_list = []
         saw_outline = False
         bad = False
-        for r in doc["_records"]:
+        for r in doc_pcb_records.get(id(doc), doc["_records"]):
             inn = r["inner"] or {}
             if not inn:
+                continue
+            # v1.53：LAYER/LAYER_PHYS 等定义类记录的 layerId 是层号，
+            # 不是板框对象；PAD/VIA/ATTR 等也不参与板框非 POLY 冲突。
+            if r["type"] in ("LAYER", "LAYER_PHYS", "DOCHEAD", "CANVAS",
+                             "COMPONENT", "ATTR", "TEXT", "NET",
+                             "PAD_NET", "META", "PAD", "VIA", "PIN",
+                             "WIRE", "NETLABEL", "RULE_SELECTOR",
+                             "DIFFER_ENTAIL"):
                 continue
             layer = inn.get("layerId")
             ptype = str(inn.get("polyType") or "").strip().upper()

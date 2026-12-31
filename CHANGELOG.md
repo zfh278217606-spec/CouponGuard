@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.53.0（2027-01-01）
+
+- dot 00:43 板框段隔离/LAYER 误灰：
+  - _extract_outline 按 _doc_segments 的 PCB 段过滤记录，内嵌 FOOTPRINT 库局部 POLY layer11/LINE 不污染；
+  - 跳过 LAYER/ATTR/PAD/VIA/NET 等非绘图记录，LAYER layerId11 不误灰；
+  - 同文件显式多 PCB 段按段数灰；
+  - 新增 tests/test_dot_v153_segment_outline.py 3 例；版本 1.53.0；全套 1034。
+
 ## v1.52.0（2027-01-01）
 
 - dot 00:43 Q72 新边界：
