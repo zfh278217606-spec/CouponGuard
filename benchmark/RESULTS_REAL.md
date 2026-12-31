@@ -8,12 +8,15 @@
 | third-party-n20-motorhall-16da13a2 | N20-MotorHall 电机霍尔板（RealCorebb，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-kraken-kit-bitpirate-main-38f81bbf | Kraken-Kit BitPirate 主控板（Lab217MX，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-ant-board-rev1-23bd5b40 | Ant Board Rev1 ATSAMD11 开发板（chilly23，CERN-OHL-S-2.0） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-iox-77-devboard-f441a880 | IOX-77 ESP32-C3 + 5×CH32V003 开发板（silkscreen-studio，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-ros-car-stm32-main-fdb5646f | ROS-Car STM32F405 控制板（goatwzz，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-ros-car-rgb-board-fdb5646f | ROS-Car 尾部 RGB 灯板（goatwzz，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 
 ## 真实指标
 
-- 登记合格样本：4 块（已运行计分 4 块，登记不合格拒绝计入 0 块）
+- 登记合格样本：7 块（已运行计分 7 块，登记不合格拒绝计入 0 块）
 - 预登记缺陷检出（Recall）：无样本
 - Precision：无样本
-- GRAY 占比：1.000（32/32，Wilson95% [0.893, 1.000]）
-- 解析成功率：1.000（4/4，Wilson95% [0.510, 1.000]）
-- 最严重灯色与预期一致率：1.000（4/4，Wilson95% [0.510, 1.000]）
+- GRAY 占比：0.965（55/57，Wilson95% [0.881, 0.990]）
+- 解析成功率：1.000（7/7，Wilson95% [0.646, 1.000]）
+- 最严重灯色与预期一致率：1.000（7/7，Wilson95% [0.646, 1.000]）

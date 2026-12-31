@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.33：真实公开样本再补 3 块到 7 块（IOX-77 MIT 首个工程内
+识别 69×42mm 板框 2 绿 7 灰；ROS-Car 控制板/RGB 灯板 MIT 各 8 灰）。
 v1.32：真实公开样本 Benchmark 补量到 4 块（N20-MotorHall MIT、
 Kraken-Kit MIT、Ant Board Rev1 CERN-OHL-S-2.0，均固定提交/
 SHA-256、附上游 LICENSE；4/4 解析、32/32 灰、无预登记缺陷）。
@@ -263,7 +265,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.32.0"
+__version__ = "1.33.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

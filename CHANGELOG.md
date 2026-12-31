@@ -6,6 +6,26 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.33（2026-12-31）
+
+- 真实公开样本再补 3 块（总数 7）：
+  - iox-77-devboard-f441a880（silkscreen-studio/IOX-77-Devboard
+    @f441a880，MIT，2899742B，3236/3551，9 findings：7 灰 + 2 绿
+    BRD-SIZE-100/MIN 69×42mm，exit3）；
+  - ros-car-stm32-main-fdb5646f 与 ros-car-rgb-board-fdb5646f
+    （goatwzz/ROS-Car-STM32-RDKX5 @fdb5646f，MIT，1010596B 9759/10168
+    与 403654B 1580/1626，各 8 灰；随目录保存根 LICENSE 与
+    THIRD_PARTY_NOTICES.md）；
+  - real_samples.json 追加 3 条（run_version 1.32.0 2c45de4 + rules/
+    couponguard SHA-256），RESULTS_REAL.md 重算：7/7 解析成功，灰
+    55/57（0.965，Wilson [0.881,0.990]），worst match 7/7，Recall/
+    Precision 无样本；
+  - REAL_BENCHMARK.md/CROSS_PROMO/COMMENT_REPLIES/DEMO_FALLBACK 计数
+    4→7 同步；
+  - 测试：新增 tests/test_real_samples_v133.py 2 例，更新
+    test_real_benchmark_v065.py / test_real_samples_v132.py；版本
+    1.33.0；全套 953；README/CHANGELOG/FAQ 同步。
+
 ## v1.32（2026-12-31）
 
 - 真实公开样本补量 1→4：

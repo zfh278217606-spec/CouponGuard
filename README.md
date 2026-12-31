@@ -348,10 +348,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（951 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（953 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 951 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 953 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -551,12 +551,32 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.32 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.33 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.33（真实公开样本再补 3 块到 7 块；首个可识别板框尺寸的真实样本）
+
+| 样本 ID | 来源 | 许可 | 大小 | SHA-256 前缀 | 提取（记录识别口径） | 结果 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `third-party-iox-77-devboard-f441a880` | silkscreen-studio/IOX-77-Devboard @`f441a880` | MIT | 2899742 B | `6d9c8764` | 3236/3551=91.13% | 7 灰 + 2 绿（BRD-SIZE-100/MIN），exit 3 |
+| `third-party-ros-car-stm32-main-fdb5646f` | goatwzz/ROS-Car-STM32-RDKX5 @`fdb5646f` | MIT | 1010596 B | `77b27be7` | 9759/10168=95.98% | 8 灰，exit 3 |
+| `third-party-ros-car-rgb-board-fdb5646f` | 同仓库尾部 RGB 灯板（不同板卡） | MIT | 403654 B | `2487ecb3` | 1580/1626=97.17% | 8 灰，exit 3 |
+
+- **IOX-77** 是首个能在真实工程内识别出板框尺寸的公开样本：实际
+  提取 69×42mm，`BRD-SIZE-100`/`BRD-SIZE-MIN` 绿；但层数/板厚/
+  阻焊/表面处理仍缺、其余 7 灰，整体仍 exit 3，不因两项绿冒充可免费。
+- 真实登记 7 块全部解析成功（7/7），findings 57 条（灰 55/57，
+  GRAY 0.965；IOX 2 条绿），预登记缺陷 0，Recall/Precision 仍无样本；
+  `benchmark/RESULTS_REAL.md`、`REAL_BENCHMARK.md` 与各引用计数同步。
+- goatwzz 两样本同仓库不同板卡，固件目录另有 Apache-2.0 第三方许可，
+  硬件工程按仓库根 MIT 登记并随目录保存 `LICENSE` 与
+  `THIRD_PARTY_NOTICES.md`；均未声明废券缺陷，不代表完整验证。
+- 新增 `tests/test_real_samples_v133.py` 2 例并更新 v0.65/v1.32 断言；
+  全套 953 测试；MCP 1.33.0。
 
 ## v1.32（真实公开样本 Benchmark 从 1 块补量到 4 块：均为固定提交/固定 SHA-256/带上游 LICENSE）
 

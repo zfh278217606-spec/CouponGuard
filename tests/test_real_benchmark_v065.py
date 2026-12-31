@@ -49,25 +49,29 @@ def test_empty_registry_reports_not_established():
     registry = real_samples.load_registry(
         root / "benchmark" / "real_samples.json")
     eligible, rejected = real_samples.eligible_samples(registry)
-    # v1.32 起公开真实样本扩到 4 块（RP2350-test + N20-MotorHall +
-    # Kraken-Kit BitPirate + Ant Board Rev1），仍无预登记缺陷
-    assert len(eligible) == 4 and rejected == []
+    # v1.32 起 4 块，v1.33 再补 3 块共 7 块公开真实样本（含首个可
+    # 识别板框尺寸的 IOX-77），仍无预登记缺陷
+    assert len(eligible) == 7 and rejected == []
     for sample in eligible:
         data = (root / sample["file"]).read_bytes()
         assert hashlib.sha256(data).hexdigest() == sample["sha256"]
         assert len(data) == sample["size_bytes"]
     real = real_samples.compute_real_metrics(registry)
-    assert real["established"] is True and real["sample_count"] == 4
+    assert real["established"] is True and real["sample_count"] == 7
     assert real["recall"]["value"] is None and real["tp"] == 0
     assert real["fn"] == 0 and real["fp"] == 0
-    assert real["gray_share"]["k"] == 32 and real["gray_share"]["n"] == 32
+    # 6 块 8 灰 + IOX-77 7 灰 2 绿 = 灰 55/57（灰占比按全部 findings）
+    assert real["gray_share"]["k"] == 55 and real["gray_share"]["n"] == 57
     assert real["parse_success_rate"]["value"] == 1.0
-    assert real["parse_success_rate"]["n"] == 4
+    assert real["parse_success_rate"]["n"] == 7
     rendered = real_samples.render_markdown(registry)
     for sid in ("third-party-rp2350-test-4df05174",
                 "third-party-n20-motorhall-16da13a2",
                 "third-party-kraken-kit-bitpirate-main-38f81bbf",
-                "third-party-ant-board-rev1-23bd5b40"):
+                "third-party-ant-board-rev1-23bd5b40",
+                "third-party-iox-77-devboard-f441a880",
+                "third-party-ros-car-stm32-main-fdb5646f",
+                "third-party-ros-car-rgb-board-fdb5646f"):
         assert sid in rendered
 
 

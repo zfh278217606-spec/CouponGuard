@@ -8,17 +8,19 @@ CouponGuard 现有 benchmark 是**合成变异样本**实测
 对已知缺陷形态的自洽性，**不宣称真实工程检出率**。
 本文件规定真实工程样本如何接入、脱敏、冻结与计分，
 使真实指标与合成指标**并列呈现、互不冒充**。
-当前已登记 4 块第三方公开工程样本（v1.32）：RP2350-test
-（GitHub `DaveKnell/RP2350-test` @`4df05174ee49736884b0b2d1680eb653b8379d81`，
-CC BY 4.0，81345 字节，995/1089）、N20-MotorHall
-（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218 字节，440/460）、
-Kraken-Kit BitPirate 主控板（Lab217MX/Kraken-Kit @`38f81bbf`，MIT，
-415430 字节，630/676）、Ant Board Rev1（chilly23/ant-board-rev1
-@`23bd5b40`，CERN-OHL-S-2.0，76071 字节，857/895）。4 块解析成功
-4/4，每块 8 条 finding 全灰（共 32/32，缺下单选项/封装/几何/解析
-告警），无预登记废券缺陷（Recall/Precision 无样本，不报 0 或 1），
-提取率为记录识别率非准确率。其余真实工程（dot 测试工程、作者
-副屏底板）待接入，不预填数字。
+当前已登记 7 块第三方公开工程样本（v1.33）：RP2350-test（GitHub
+`DaveKnell/RP2350-test` @`4df05174`，CC BY 4.0，81345B，995/1089）、
+N20-MotorHall（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218B，
+440/460）、Kraken-Kit BitPirate 主控板（Lab217MX/Kraken-Kit
+@`38f81bbf`，MIT，415430B，630/676）、Ant Board Rev1
+（chilly23/ant-board-rev1 @`23bd5b40`，CERN-OHL-S-2.0，76071B，857/895）、
+IOX-77 Devboard（silkscreen-studio/IOX-77-Devboard @`f441a880`，MIT，
+2899742B，3236/3551；工程内识别 69×42mm 板框，2 绿 7 灰）、
+ROS-Car STM32F405 控制板与尾部 RGB 灯板（goatwzz/ROS-Car-STM32-RDKX5
+@`fdb5646f`，MIT，1010596B 9759/10168 与 403654B 1580/1626，各 8 灰）。
+7 块解析成功 7/7，findings 57 条（灰 55/57，IOX 2 条绿），无预登记
+废券缺陷（Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率
+非准确率。其余真实工程（dot 测试工程、作者副屏底板）待接入。
 
 ## 样本来源与准入
 
@@ -92,13 +94,13 @@ Kraken-Kit BitPirate 主控板（Lab217MX/Kraken-Kit @`38f81bbf`，MIT，
 
 | 指标 | 合成口径（已有） | 真实口径（待填） |
 | --- | --- | --- |
-| 样本构成 | 2 正样本×18 算子=36 变异体 | 4 块第三方公开工程（RP2350-test CC BY 4.0、N20-MotorHall MIT、Kraken-Kit MIT、Ant Board Rev1 CERN-OHL-S-2.0）已登记；其余待接入 |
+| 样本构成 | 2 正样本×18 算子=36 变异体 | 7 块第三方公开工程（RP2350-test、N20-MotorHall、Kraken-Kit、Ant Board Rev1、IOX-77、ROS-Car 控制板+RGB 灯板）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 1.000（32/32，Wilson95% [0.893, 1.000]） |
-| 解析成功率 | 不适用（构造输入） | 1.000（4/4，Wilson95% [0.510, 1.000]） |
-| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（4/4，预期 unknown：无红黄、灰灯主导） |
-| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=4 区间仍宽，不足以外推） |
+| GRAY 占比 | 0.003（2/578，合成） | 0.965（55/57，Wilson95% [0.881, 0.990]） |
+| 解析成功率 | 不适用（构造输入） | 1.000（7/7，Wilson95% [0.646, 1.000]） |
+| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（7/7，预期 unknown：无红黄、灰灯主导） |
+| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=7 区间仍宽，不足以外推） |
 
 计分规则与合成一致（`benchmark/metrics.py`）：
 
@@ -137,6 +139,9 @@ benchmark/real_samples.json` 生成）。
 | third-party-n20-motorhall-16da13a2 | 第三方开源（MIT） | N20-MotorHall 电机霍尔板（RealCorebb） | 0 | 无 | `47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 440/460；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-bitpirate-main-38f81bbf | 第三方开源（MIT） | Kraken-Kit BitPirate 主控板（Lab217MX） | 0 | 无 | `038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 630/676；TP=0/FN=0/FP=0 |
 | third-party-ant-board-rev1-23bd5b40 | 第三方开源（CERN-OHL-S-2.0） | Ant Board Rev1 ATSAMD11 开发板（chilly23） | 0 | 无 | `a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 857/895；TP=0/FN=0/FP=0 |
+| third-party-iox-77-devboard-f441a880 | 第三方开源（MIT） | IOX-77 ESP32-C3+5×CH32V003 开发板（silkscreen-studio） | 0 | 无 | `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；7 灰 + 2 绿（BRD-SIZE-100/MIN 69×42mm）；提取 3236/3551；TP=0/FN=0/FP=0 |
+| third-party-ros-car-stm32-main-fdb5646f | 第三方开源（MIT） | ROS-Car STM32F405 控制板（goatwzz） | 0 | 无 | `77b27be7b7e4a0a1f36d8ac82c3959f452df8df0a702fae083b0263dfa9b6218` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 9759/10168；TP=0/FN=0/FP=0 |
+| third-party-ros-car-rgb-board-fdb5646f | 第三方开源（MIT） | ROS-Car 尾部 RGB 灯板（goatwzz） | 0 | 无 | `2487ecb376935c1a5e1325201699e27968fa24cfb5d5121088a0d9ac1fcea803` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 1580/1626；TP=0/FN=0/FP=0 |
 
 ### 已接入样本备注
 
@@ -161,22 +166,29 @@ benchmark/real_samples.json` 生成）。
   In development）、chilly23/ant-board-rev1 @`23bd5b40`
   （CERN-OHL-S-2.0，副本仅该样本目录适用）；每块目录附上游
   LICENSE 原文与 `LICENSE_AND_SOURCE.md`（提交/SHA-256/局限）。
-- 局限：样本共 4 块、均无预登记缺陷，Recall/Precision 仍无样本；
-  32 条 finding 全灰说明工程输入缺下单选项/封装/几何时工具如实
-  灰灯而非假绿，同时也表明真实工程可用性依赖用户补录订单参数
-  与完整几何；真实指标不作对外主指标，N≥15 前只作稳健性/灰灯证据。
+- 新增 3 块（v1.33）来源与许可：silkscreen-studio/IOX-77-Devboard
+  @`f441a880`（MIT，2.9MB，工程内识别 69×42mm 板框，2 绿 7 灰）、
+  goatwzz/ROS-Car-STM32-RDKX5 @`fdb5646f`（MIT，控制板与尾部 RGB
+  灯板两块不同板卡，各 8 灰；随目录附根 LICENSE 与
+  THIRD_PARTY_NOTICES.md）。
+- 局限：样本共 7 块、均无预登记缺陷，Recall/Precision 仍无样本；
+  57 条 finding 中 55 灰、2 绿（IOX 板框）说明工程输入缺下单选项/
+  封装/几何时工具如实灰灯而非假绿，同时也表明真实工程可用性依赖
+  用户补录订单参数与完整几何；真实指标不作对外主指标，N≥15 前只作
+  稳健性/灰灯证据。
 
 ## 接入顺序
 
 1. 已接入：第三方公开工程 RP2350-test（CC BY 4.0）、N20-MotorHall
    （MIT）、Kraken-Kit BitPirate 主控板（MIT）、Ant Board Rev1
-   （CERN-OHL-S-2.0），均固定提交与原件 SHA-256、附许可原文——
+   （CERN-OHL-S-2.0）、IOX-77 Devboard（MIT）、ROS-Car 控制板与
+   尾部 RGB 灯板（MIT），均固定提交与原件 SHA-256、附许可原文——
    公开许可可追溯、任何人可复现，先于自有工程登记；结果见上。
 2. 待接入：dot 测试工程与官方示例对照（复跑确认字段布局与
    坐标单位后，只登记脱敏结构摘要与运行输出）。
 3. 待接入：副屏底板工程定版后接自有真实工程，含 0.4mm BGA
    选型踩坑的复盘样本。
-4. 筛选规则定稿后盲选第三方开源工程补量（当前 4 块，仍远未
+4. 筛选规则定稿后盲选第三方开源工程补量（当前 7 块，仍远未
    达到切换主指标门槛 N≥15；新样本声明不预登记为“正确设计”，
    仅作灰灯/解析稳健性与许可可追溯证据）。
 5. 每接一块跑一遍登记命令、填登记表、更新并列指标表；
