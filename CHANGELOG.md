@@ -6,6 +6,20 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.23（2026-12-31）
+
+- 板级适用性与实际资格区分（dot 16:03 残余）：
+  - coupons 新增 `_free_thickness_range`（读 rules.toml
+    PCB-THICK-FREE threshold，缓存）；`_match_pcb_finish` 增加板厚
+    红/灰判定（4/6 层仅 1.6mm；缺/畸形/越界灰点名
+    board_thickness_mm）；
+  - 缺或未知 solder_mask → 券灰点名 solder_mask；缺 width_mm/
+    height_mm → 券灰点名字段；硬拒红仍先于缺声明灰。
+- 测试：新增 tests/test_board_conditions_v123.py 4 例；14 个既有
+  夹具补 width/height/mask/thickness；v1.17 缺阻焊语义测试改为灰；
+  版本 1.23.0；全套 910 测试；dist 重建；benchmark 无变化；
+  README 同步。
+
 ## v1.22（2026-12-31）
 
 - 声明层补齐（dot 16:03 残余）：CLAIM_FIELDS 增 enig_area_ratio /

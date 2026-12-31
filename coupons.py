@@ -589,6 +589,32 @@ def _shipped_state(board):
     return None, True
 
 
+_FREE_THK_CACHE = None
+
+
+def _free_thickness_range():
+    """v1.23：从 rules.toml PCB-THICK-FREE 的 threshold 读免费板厚
+    范围（0.8–1.6mm；4/6 层仅 1.6mm），读不到回落同值，避免与规则
+    漂移（4 层 0.8mm 券绿/总体红的旧分栏）。"""
+    global _FREE_THK_CACHE
+    if _FREE_THK_CACHE is not None:
+        return _FREE_THK_CACHE
+    lo, hi = 0.8, 1.6
+    try:
+        import couponguard as _cg
+        r = (_cg.load_rules() or {}).get("rules", {}).get(
+            "PCB-THICK-FREE", {})
+        th = (r.get("condition") or {}).get("threshold")
+        if isinstance(th, (list, tuple)) and len(th) == 2:
+            a, b = float(th[0]), float(th[1])
+            if 0 < a <= b:
+                lo, hi = a, b
+    except Exception:
+        pass
+    _FREE_THK_CACHE = (lo, hi)
+    return _FREE_THK_CACHE
+
+
 def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                       allowed_layers=None, native_required=True):
     """OSP/沉金券：表面处理 + 层数 + EDA 原生 + 尺寸/数量判定。
@@ -728,6 +754,41 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                 f"{name}：盘中孔声明无法识别（应 true/false），"
                 "适用性待确认",
                 "改为 true/false 后复检", "unknown")
+    # v1.23（dot 16:03）：板厚免费范围并入券种判定——4 层 0.8mm 旧版
+    # 券绿而 PCB-THICK-FREE 红（分栏）；缺板厚/非法板厚不得判券绿。
+    if "board_thickness_mm" in board and board.get("board_thickness_mm") is not None:
+        _thk_raw = board.get("board_thickness_mm")
+    elif "thickness_mm" in board and board.get("thickness_mm") is not None:
+        _thk_raw = board.get("thickness_mm")
+    else:
+        _thk_raw = None
+    thk = _num(board, "board_thickness_mm")
+    if thk is None and "thickness_mm" in board:
+        thk = _num(board, "thickness_mm")
+    _thk_lo, _thk_hi = _free_thickness_range()
+    if _thk_raw is not None and thk is None:
+        return _finding(
+            coupon, "unknown",
+            f"{name}板厚声明无法识别（board_thickness_mm 应为数值，"
+            f"免费范围 {_thk_lo:g}-{_thk_hi:g}mm），适用性待确认",
+            "改为数值后复检（如 1.6）", "unknown")
+    if thk is not None and (thk < 0.05 or thk > 10):
+        return _finding(
+            coupon, "unknown",
+            f"{name}板厚 {thk:g}mm 超出合理界（0.05-10mm），免费板厚"
+            "范围待确认", "修正 board_thickness_mm 后复检", "unknown")
+    if thk is not None and layers is not None:
+        _only_hi = layers in (4, 6)
+        _ok_thk = abs(thk - _thk_hi) <= 1e-9 if _only_hi \
+            else (_thk_lo - 1e-9 <= thk <= _thk_hi + 1e-9)
+        if not _ok_thk:
+            return _finding(
+                coupon, "red",
+                f"板厚 {thk:g}mm 不在免费打样范围（{_thk_lo:g}-"
+                f"{_thk_hi:g}mm；4 层和 6 层只能 {_thk_hi:g}mm 板厚），"
+                f"{name}不适用",
+                "改板厚到免费范围：2 层可 0.8-1.6mm，4/6 层只能 "
+                "1.6mm；或换其他券种/接受付费", "voucher_void")
     qty, qty_bad = quantity
     invalid = []
     if qty_bad:
@@ -747,6 +808,34 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             coupon, "unknown",
             f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
             "修正参数后复检", "unknown")
+    # v1.23（dot 16:03）：板级适用性与实际资格区分——缺板厚 / 缺或
+    # 未知阻焊颜色 / 缺板框尺寸时免费资格无证，不得判券绿，点名
+    # 具体字段判灰（硬拒红与参数非法灰仍在前）。
+    if thk is None:
+        return _finding(
+            coupon, "unknown",
+            f"{name}适用性待确认：缺板厚声明（JSON 字段 "
+            f"board_thickness_mm，免费范围 {_thk_lo:g}-{_thk_hi:g}mm；"
+            f"4/6 层仅 {_thk_hi:g}mm），无法确认免费资格，确认前不要"
+            "当可用",
+            "声明 board_thickness_mm（或 --board-thickness）后复检",
+            "unknown")
+    if not color or color not in _KNOWN_MASKS:
+        return _finding(
+            coupon, "unknown",
+            f"{name}适用性待确认：缺阻焊颜色声明（solder_mask）或颜色"
+            f"无法识别（{color or '缺失'}）；官网免费范围：双面板支持"
+            "杂色，单/四/六层仅绿油，无法确认免费资格，确认前不要当"
+            "可用",
+            "声明 solder_mask（如 green；或 --solder-mask）后复检",
+            "unknown")
+    if width is None or height is None:
+        return _finding(
+            coupon, "unknown",
+            f"{name}适用性待确认：缺板框尺寸声明（JSON 字段 width_mm / "
+            "height_mm），无法确认 10x10cm 上限与长宽 ≥10mm 免费范围，"
+            "确认前不要当可用",
+            "补齐 width_mm/height_mm 后复检", "unknown")
     design_txt = "EDA 原生" if native_required else "不限设计软件"
     missing = []
     if finish is None:

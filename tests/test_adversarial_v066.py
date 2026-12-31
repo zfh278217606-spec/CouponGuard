@@ -28,6 +28,7 @@ import power
 
 _BASE = {"layers": 2, "width_mm": 50, "height_mm": 50, "quantity": 5,
          "solder_mask": "green", "surface_finish": "OSP",
+         "board_thickness_mm": 1.6,
          "via_in_pad": False, "eda_native": True, "is_panel": False}
 
 

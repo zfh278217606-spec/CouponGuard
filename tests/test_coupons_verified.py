@@ -37,7 +37,8 @@ def test_not_found_coupons_labeled():
 def test_enig_layers_and_fee_by_layer():
     base = {"surface_finish": "ENIG", "eda_native": True,
             "quantity": 5, "is_panel": False,
-            "enig_area_ratio": 10}
+            "enig_area_ratio": 10, "width_mm": 60, "height_mm": 40,
+            "solder_mask": "green", "board_thickness_mm": 1.6}
     for layers, fee in ((2, "¥30"), (4, "¥40"), (6, "¥50")):
         f = coupons.match_coupon(dict(base, layers=layers), "enig")
         assert f["level"] == "green" and fee in f["detail"]
@@ -48,7 +49,8 @@ def test_enig_layers_and_fee_by_layer():
 
 def test_size_quantity_sample_cap():
     base = {"layers": 2, "surface_finish": "OSP", "eda_native": True,
-            "quantity": 5, "is_panel": False}
+            "quantity": 5, "is_panel": False, "solder_mask": "green",
+            "board_thickness_mm": 1.6}
     big = dict(base, width_mm=120, height_mm=80)
     assert coupons.match_coupon(big, "osp")["level"] == "red"
     edge = dict(base, width_mm=100, height_mm=100, quantity=5)
@@ -74,7 +76,8 @@ def test_general_terms_filled():
     assert c["validity_days"] == 30
     f = coupons.match_coupon(
         {"prior_month_paid_cny": 25, "prior_month_shipped": True,
-         "surface_finish": "OSP",
+         "surface_finish": "OSP", "width_mm": 60, "height_mm": 40,
+         "solder_mask": "green", "board_thickness_mm": 1.6,
          "layers": 2, "quantity": 5, "is_panel": False}, "general")
     assert f["level"] == "green" and "不限设计软件" in f["detail"]
 

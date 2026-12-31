@@ -70,20 +70,27 @@ def test_other_layers_and_green_mask():
         assert f["level"] == "red", (mask, f["detail"])
 
 
-def test_missing_or_unknown_mask_no_new_grey():
-    # 缺省阻焊：券仍绿（不新增灰灯），PCB-BLK-2L 自身灰
+def test_missing_or_unknown_mask_now_grey():
+    # v1.23（dot 16:03）：缺/未知阻焊颜色无法确认免费资格 → 券灰
+    # 并点名 solder_mask（旧版仍判券绿而 PCB-BLK-2L 灰，分栏）
     b = dict(BASE, layers=4, surface_finish="OSP")
     b.pop("solder_mask")
     f = coupons.match_coupon(b, "osp")
-    assert f["level"] == "green", f["detail"]
+    assert f["level"] == "unknown", f["detail"]
+    assert "solder_mask" in f["detail"]
     fs = couponguard.check(b)
     blk = [x for x in fs if x["rule_id"] == "PCB-BLK-2L"][0]
     assert blk["level"] == "unknown"
-    # 未知颜色（非已知表）：券不判红
+    # 未知颜色（非已知表）：券灰（与 PCB-BLK-2L 同色提示）
     f2 = coupons.match_coupon(
         dict(BASE, layers=4, surface_finish="OSP", solder_mask="rainbow"),
         "osp")
-    assert f2["level"] == "green", f2["detail"]
+    assert f2["level"] == "unknown", f2["detail"]
+    assert "solder_mask" in f2["detail"]
+    # 2 层缺阻焊同样灰（规则侧 PCB-BLK-2L 亦灰）
+    b2 = dict(BASE, layers=2, surface_finish="OSP")
+    b2.pop("solder_mask")
+    assert coupons.match_coupon(b2, "osp")["level"] == "unknown"
 
 
 def test_cli_four_layer_red_mask_exit1_and_coupon_red():

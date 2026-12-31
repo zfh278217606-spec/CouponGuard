@@ -43,6 +43,7 @@ HUGE = 10 ** 400
 _BASE = {"layers": 2, "width_mm": 50, "height_mm": 50,
          "quantity": 5, "solder_mask": "green",
          "surface_finish": "OSP", "via_in_pad": False,
+         "board_thickness_mm": 1.6,
          "eda_native": True, "is_panel": False}
 _SQUARE = [[0, 0], [10, 0], [10, 10], [0, 10]]
 

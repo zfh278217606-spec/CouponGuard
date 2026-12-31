@@ -23,7 +23,8 @@ sys.path.insert(0, str(ROOT))
 import coupons  # noqa: E402
 
 BASE = {"layers": 2, "width_mm": 80, "height_mm": 60,
-        "surface_finish": "OSP", "eda_native": True, "is_panel": False}
+        "surface_finish": "OSP", "eda_native": True, "is_panel": False,
+        "solder_mask": "green", "board_thickness_mm": 1.6}
 
 
 def _run_cli(board, *args):

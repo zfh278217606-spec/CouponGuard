@@ -38,7 +38,9 @@ def test_resolve_aliases():
 
 def test_osp_match_green_red_unknown():
     ok = {"layers": 6, "surface_finish": "OSP", "eda_native": True,
-          "quantity": 5, "is_panel": False}
+          "quantity": 5, "is_panel": False,
+          "width_mm": 60, "height_mm": 40, "solder_mask": "green",
+          "board_thickness_mm": 1.6}
     assert coupons.match_coupon(ok, "osp")["level"] == "green"
     wrong_finish = dict(ok, surface_finish="ENIG")
     f = coupons.match_coupon(wrong_finish, "osp")
@@ -59,7 +61,9 @@ def test_osp_match_green_red_unknown():
 
 def test_enig_applicable_policy_green_fee_unknown_elsewhere():
     ok = {"layers": 4, "surface_finish": "沉金", "eda_native": True,
-          "quantity": 5, "is_panel": False, "enig_area_ratio": 10}
+          "quantity": 5, "is_panel": False, "enig_area_ratio": 10,
+          "width_mm": 60, "height_mm": 40, "solder_mask": "green",
+          "board_thickness_mm": 1.6}
     f = coupons.match_coupon(ok, "enig")
     # v1.12：官网政策符合限定沉金券范围应抵 0 → 券适用绿；
     # 沉金工艺费实际结算未证，单列在 PCB-ENIG-FEE（黄灯 unknown）
@@ -81,7 +85,9 @@ def test_general_prior_month_threshold():
     # v1.05：通用券 = 不限软件的 OSP/沉金免费券，需同时满足板级条件
     ok = {"prior_month_paid_cny": 20, "prior_month_shipped": True,
           "surface_finish": "OSP",
-          "layers": 2, "quantity": 5, "is_panel": False}
+          "layers": 2, "quantity": 5, "is_panel": False,
+          "width_mm": 60, "height_mm": 40, "solder_mask": "green",
+          "board_thickness_mm": 1.6}
     assert coupons.match_coupon(ok, "general")["level"] == "green"
     assert coupons.match_coupon(
         {"prior_month_paid_cny": 20}, "general")["level"] == "unknown"

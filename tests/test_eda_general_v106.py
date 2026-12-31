@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import coupons  # noqa: E402
 
 BASE = {"width_mm": 60, "height_mm": 40, "layers": 2,
-        "surface_finish": "OSP", "quantity": 5, "is_panel": False}
+        "surface_finish": "OSP", "quantity": 5, "is_panel": False,
+        "solder_mask": "green", "board_thickness_mm": 1.6}
 
 
 def _m(cid="osp", **kw):

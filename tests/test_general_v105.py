@@ -15,6 +15,7 @@ import coupons  # noqa: E402
 
 BASE = {"width_mm": 60, "height_mm": 40, "layers": 2,
         "surface_finish": "OSP", "quantity": 5, "panelization": False,
+        "solder_mask": "green", "board_thickness_mm": 1.6,
         "prior_month_paid_cny": 25, "prior_month_shipped": True}
 
 
@@ -80,6 +81,7 @@ def test_general_against_osp_enig_coupon_behavior():
     # v1.06 起 OSP 券也绿（上月 ≥¥20 可领通用券，不限设计软件）
     board = {"width_mm": 60, "height_mm": 40, "layers": 2,
              "surface_finish": "OSP", "quantity": 5, "panelization": False,
+             "solder_mask": "green", "board_thickness_mm": 1.6,
              "prior_month_paid_cny": 25, "prior_month_shipped": True}
     assert coupons.match_coupon(board, "general")["level"] == "green"
     f_osp = coupons.match_coupon(board, "osp")
