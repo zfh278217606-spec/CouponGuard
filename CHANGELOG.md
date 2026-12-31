@@ -6,6 +6,13 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.57.0（2027-01-01）
+
+- dot 01:04 真实基准更新：
+  - IOX-77/Micro-Profilometer 当前实测改为 BRD-SIZE-ERR unknown（8/9 灰），提取 3236/3551、2297/2507 不变；旧 2 绿标为历史测量；
+  - real_samples.json findings/run_version/notes 更新；RESULTS_REAL 重生成 219/223 灰（0.982），绿4；REAL_BENCHMARK/README/其他文档计数同步；
+  - 历史测试 v133/v137/v143 断言更新为当前值；新增 tests/test_dot_v157_real_benchmark.py 2 例；版本 1.57.0；全套 1044。
+
 ## v1.56.0（2027-01-01）
 
 - dot 01:04 库/绑定坏行传播：

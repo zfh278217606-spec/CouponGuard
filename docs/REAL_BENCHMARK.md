@@ -38,9 +38,9 @@ BRD-SIZE-ERR 灰灯，1 绿+33 灰）、viewer_fulltest（882158B，
 （315582B，108/128，8 灰，板框缺失/多板灰）；后三块同属
  easyeda/easyeda-viewer @`f7d44877`（Apache-2.0）；均为 epro2 新格式初步解析，
 字段/几何/单位待 dot 独立复验。
-20 块解析成功 20/20，findings 225 条（灰 217/225，绿 8：IOX 与
-Micro-Profilometer 板框各 2 条、RA6E2 1 条、full-objects 1 条、
-SimpleFOC 1 条、viewer_fulltest 1 条），无预登记废券缺陷
+20 块解析成功 20/20，findings 223 条（灰 219/223=0.982，绿 4：RA6E2、
+full-objects、SimpleFOC、viewer_fulltest 各 1 条；v1.56 当前实测 IOX 与
+Micro-Profilometer 多 PCB 段板框 BRD-SIZE-ERR 灰，旧登记 2 绿仅为历史测量），无预登记废券缺陷
 （Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率非准确率。
 其余真实工程（dot 测试工程、作者副屏底板）待接入。
 
@@ -119,7 +119,7 @@ SimpleFOC 1 条、viewer_fulltest 1 条），无预登记废券缺陷
 | 样本构成 | 2 正样本×18 算子=36 变异体 | 20 块第三方公开工程（12 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer 4 块 epro2、SimpleFOCShield v4 epro2）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 0.964（217/225，Wilson95% [0.931, 0.982]） |
+| GRAY 占比 | 0.003（2/578，合成） | 0.982（219/223，Wilson95% [0.955, 0.993]） |
 | 解析成功率 | 不适用（构造输入） | 1.000（20/20，Wilson95% [0.839, 1.000]） |
 | 最严重灯色与预期一致率 | 不适用（合成） | 1.000（20/20，预期 unknown：无红黄、灰灯主导） |
 | 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=20 区间仍宽，不足以外推） |
@@ -161,14 +161,14 @@ benchmark/real_samples.json` 生成）。
 | third-party-n20-motorhall-16da13a2 | 第三方开源（MIT） | N20-MotorHall 电机霍尔板（RealCorebb） | 0 | 无 | `47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 440/460；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-bitpirate-main-38f81bbf | 第三方开源（MIT） | Kraken-Kit BitPirate 主控板（Lab217MX） | 0 | 无 | `038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 630/676；TP=0/FN=0/FP=0 |
 | third-party-ant-board-rev1-23bd5b40 | 第三方开源（CERN-OHL-S-2.0） | Ant Board Rev1 ATSAMD11 开发板（chilly23） | 0 | 无 | `a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 857/895；TP=0/FN=0/FP=0 |
-| third-party-iox-77-devboard-f441a880 | 第三方开源（MIT） | IOX-77 ESP32-C3+5×CH32V003 开发板（silkscreen-studio） | 0 | 无 | `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；7 灰 + 2 绿（BRD-SIZE-100/MIN 69×42mm）；提取 3236/3551；TP=0/FN=0/FP=0 |
+| third-party-iox-77-devboard-f441a880 | 第三方开源（MIT） | IOX-77 ESP32-C3+5×CH32V003 开发板（silkscreen-studio） | 0 | 无 | `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d` | 2026-12-31 | 1.56.0（141cb7a） | 解析成功；当前 8 灰（BRD-SIZE-ERR unknown，多 PCB 段未明确选板；旧 2 绿为历史测量）；提取 3236/3551；TP=0/FN=0/FP=0 |
 | third-party-ros-car-stm32-main-fdb5646f | 第三方开源（MIT） | ROS-Car STM32F405 控制板（goatwzz） | 0 | 无 | `77b27be7b7e4a0a1f36d8ac82c3959f452df8df0a702fae083b0263dfa9b6218` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 9759/10168；TP=0/FN=0/FP=0 |
 | third-party-ros-car-rgb-board-fdb5646f | 第三方开源（MIT） | ROS-Car 尾部 RGB 灯板（goatwzz） | 0 | 无 | `2487ecb376935c1a5e1325201699e27968fa24cfb5d5121088a0d9ac1fcea803` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 1580/1626；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-ethernet-38f81bbf | 第三方开源（MIT） | Kraken-Kit Ethernet 模块（Lab217MX） | 0 | 无 | `9cb7281264665099b7fac84a0441409b5ebe3c23de895e55fd7fae5e24d9fb2f` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 293/306；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-nfc-38f81bbf | 第三方开源（MIT） | Kraken-Kit NFC 模块（Lab217MX） | 0 | 无 | `84db42a35fc1c0e2f150efca7e28d612a33fc6761fb18e4c887eda5639cf1735` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 241/423；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-subghz-38f81bbf | 第三方开源（MIT） | Kraken-Kit SubGHz 模块（Lab217MX） | 0 | 无 | `cdf24a898903e4f0e9a94aa505bb58884b02fb188cab1438b72bad0896ee11b5` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 288/296；TP=0/FN=0/FP=0 |
 | third-party-ros-car-wireless-serial-fdb5646f | 第三方开源（MIT） | ROS-Car 无线调试串口板（goatwzz） | 0 | 无 | `4152120ae025de3a5dada25e32167495f12c207c1e456ea472c28acd9f3485b6` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 824/915；TP=0/FN=0/FP=0 |
-| third-party-micro-profilometer-2c57b3bb | 第三方开源（MIT） | Micro-Profilometer 主板（Dimsmary） | 0 | 无 | `9c03a1f96d7ed731b9e7b64bd35e7a5d502514eab9f6d95b161175667103575e` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰+2 绿；提取 2297/2507；TP=0/FN=0/FP=0 |
+| third-party-micro-profilometer-2c57b3bb | 第三方开源（MIT） | Micro-Profilometer 微轮廓仪主板（Dimsmary） | 0 | 无 | `9c03a1f96d7ed731b9e7b64bd35e7a5d502514eab9f6d95b161175667103575e` | 2026-12-31 | 1.56.0（141cb7a） | 解析成功；当前 9 灰（BRD-SIZE-ERR unknown，2 个 PCB 段未明确选板；旧 2 绿为历史测量）；提取 2297/2507；TP=0/FN=0/FP=0 |
 | third-party-origin-my-user04-dc35d5a8 | 第三方开源（GPL-3.0） | 原点 Origin 主板（My-user04） | 0 | 无 | `74c10524541cc2a24728b5d4127629f433a344ac48e8ce2f5309788952d148dc` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 7357/7820；TP=0/FN=0/FP=0 |
 | third-party-stm32-course-board-87f2af34 | 第三方开源（GPL-3.0） | STM32 电赛开发板（physicsexpert 课程材料） | 0 | 无 | `97d5605edb12055476a354a4312c329a89f9bb1115aa0b1863e5a22f37ca4565` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 3469/3589；TP=0/FN=0/FP=0 |
 | third-party-esp32-brewha-b57aeef0 | 第三方开源（GPL-3.0） | ESP32-S3 Brewpiless 主板（sjpilot） | 0 | 无 | `4b2af96259a174a4bb70e13a89fa8709106f9cae2cb6b998eaabb8f1e163314a` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 1671/1935；TP=0/FN=0/FP=0 |

@@ -25,7 +25,7 @@ NEW = {
     "third-party-iox-77-devboard-f441a880": {
         "file": "benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA_proj_2026-04-07.epro",
         "sha": "6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d",
-        "size": 2899742, "ext": (3236, 3551), "unknown": 7, "green": 2,
+        "size": 2899742, "ext": (3236, 3551), "unknown": 8, "green": 0,
     },
     "third-party-ros-car-stm32-main-fdb5646f": {
         "file": "benchmark/samples/ros-car-stm32-main-fdb5646f/ros-car-main-control.epro",
@@ -65,13 +65,14 @@ def test_new_three_public_samples_hash_license_findings():
             assert (d / "THIRD_PARTY_NOTICES.md").exists()
             assert "Apache-2.0" in (d / "THIRD_PARTY_NOTICES.md").read_text(
                 encoding="utf-8")
-    # IOX-77：首个真实样本在工程内识别出 69×42mm 板框，两项尺寸规则绿
+    # v1.56 当前实测：IOX-77 多 PCB 段未明确选板，板框 BRD-SIZE-ERR 灰；
+    # 旧 v1.32 的 69×42mm 双绿仅为历史测量，不再当作当前结果。
     iox = by["third-party-iox-77-devboard-f441a880"]
-    greens = {f["rule_id"]: f["detail"] for f in iox["findings"]
-              if f["level"] == "green"}
-    assert set(greens) == {"BRD-SIZE-100", "BRD-SIZE-MIN"}
-    assert "69x42mm" in greens["BRD-SIZE-100"]
-    assert "69x42mm" in greens["BRD-SIZE-MIN"]
+    brd = [f for f in iox["findings"]
+           if f["rule_id"].startswith("BRD-SIZE")]
+    assert len(brd) == 1 and brd[0]["rule_id"] == "BRD-SIZE-ERR"
+    assert brd[0]["level"] == "unknown"
+    assert not any(f["level"] == "green" for f in iox["findings"])
     assert any(f["rule_id"] == "ORDER-PARAMS"
                and "层数" in f["detail"] and "板厚" in f["detail"]
                for f in iox["findings"])

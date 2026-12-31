@@ -3,7 +3,7 @@
 - 两块均来自 easyeda/easyeda-viewer @f7d44877（Apache-2.0），无板框
   但元件/封装/网络等可提取；覆盖「板框缺失如实 BRD-SIZE-ERR 灰灯、
   不编造尺寸」分支，无红/黄，exit3。
-- 20 块来自 12 个上游仓库，findings 223 条（灰 217/225=0.964，绿 8），
+- 20 块来自 12 个上游仓库，findings 223 条（灰 219/223=0.982，绿 4；v1.56 当前实测），
   解析 20/20，worst 20/20，预登记缺陷 0，Recall/Precision 仍无样本。
 """
 import hashlib
@@ -73,8 +73,8 @@ def test_20_sample_metrics_and_docs():
     reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
     m = real_samples.compute_real_metrics(reg)
     assert m["sample_count"] == m["scored_count"] == 20
-    assert m["gray_share"]["k"] == 217 and m["gray_share"]["n"] == 225
-    assert abs(m["gray_share"]["value"] - 217 / 225) < 1e-9
+    assert m["gray_share"]["k"] == 219 and m["gray_share"]["n"] == 223
+    assert abs(m["gray_share"]["value"] - 219 / 223) < 1e-9
     assert m["parse_success_rate"]["value"] == 1.0
     assert m["parse_success_rate"]["n"] == 20
     assert m["worst_level_match"]["value"] == 1.0
@@ -83,4 +83,4 @@ def test_20_sample_metrics_and_docs():
     assert len(repos) == 12, repos
     md = (ROOT / "benchmark" / "RESULTS_REAL.md").read_text(encoding="utf-8")
     assert md == real_samples.render_markdown(reg, m)
-    assert "登记合格样本：20 块" in md and "217/225" in md
+    assert "登记合格样本：20 块" in md and "219/223" in md

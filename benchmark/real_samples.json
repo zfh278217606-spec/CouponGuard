@@ -449,14 +449,14 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据作者 README 与仓库公开说明；不代表完整验证）。作者 README 未列出应判废券的已知制造缺陷；本样本是首个可在工程内识别出板框尺寸的公开真实样本（提取 69×42mm，BRD-SIZE-100/BRD-SIZE-MIN 绿），但层数/板厚/阻焊/表面处理仍缺，整体灰灯。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据作者 README 与仓库公开说明；不代表完整验证）。v1.56.0 当前实测：板框 BRD-SIZE-ERR unknown（工程含多 PCB 文档段/旋转边界保守灰），旧登记 v1.32 的 2 条板框绿仅为历史测量，不当作当前测量；提取 3236/3551 不变（提取率不是准确率）；层数/板厚/阻焊/表面处理仍缺，整体灰灯。",
       "expected_worst_level": "unknown",
-      "expected_note": "公开开源工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "expected_note": "公开开源工程未预登记废券缺陷；v1.56.0 当前实测板框 BRD-SIZE-ERR unknown，工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d",
       "size_bytes": 2899742,
       "file": "benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA_proj_2026-04-07.epro",
       "frozen_date": "2026-12-31",
-      "run_version": "1.32.0 (2c45de4; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 947f624c7f5d6eb255c2cc9d4a831989756057e5ace668f0bf97c80a50601c70)",
+      "run_version": "1.56.0 (141cb7a; rules.toml sha256 f38482e02a02296d9fafa8f98766f018ba2835d3851c6617cc205e5b07739421; couponguard.py sha256 e09cbdfc16c11578af652644117bb77bceaa3012253d003385ea085febd32633)",
       "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA_proj_2026-04-07.epro --json",
       "parse_ok": true,
       "extraction": {
@@ -493,20 +493,12 @@
           }
         },
         {
-          "level": "green",
-          "rule_id": "BRD-SIZE-100",
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
           "item": "板框尺寸",
-          "detail": "69x42mm 在免费券范围内",
-          "advice": "",
-          "coupon_impact": "none"
-        },
-        {
-          "level": "green",
-          "rule_id": "BRD-SIZE-MIN",
-          "item": "板框尺寸下限",
-          "detail": "长宽 69x42mm 均 ≥10mm（官网核对：长或宽小于 1cm 不在免费范围）",
-          "advice": "",
-          "coupon_impact": "none"
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
         },
         {
           "level": "unknown",
@@ -552,7 +544,7 @@
           "level": "unknown",
           "rule_id": "IR-PARSE-WARNINGS",
           "item": "工程解析完整性",
-          "detail": "解析有 23 行坏行、0 个截断文档、27 条警告，提取可能不完整，结论待确认",
+          "detail": "解析有 23 行坏行、0 个截断文档、34 条警告，提取可能不完整，结论待确认",
           "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
           "coupon_impact": "unknown"
         }
@@ -1227,14 +1219,14 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库与作者说明；未逐条审查全部文档，不代表完整验证）。公开仓库未列出可确认的应判废券制造缺陷；板框 2 条绿为宽高规则，不声明无缺陷，未做完整功能/制造验证。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库与作者说明；未逐条审查全部文档，不代表完整验证）。v1.56.0 当前实测：板框 BRD-SIZE-ERR unknown（工程含 2 个 PCB 文档段未明确选板），旧登记 v1.37 的 2 条板框绿仅为历史测量，不当作当前测量；提取 2297/2507 不变（提取率不是准确率）；不声明无缺陷，未做完整功能/制造验证。",
       "expected_worst_level": "unknown",
-      "expected_note": "公开开源工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "expected_note": "公开开源工程未预登记废券缺陷；v1.56.0 当前实测板框 BRD-SIZE-ERR unknown，工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "9c03a1f96d7ed731b9e7b64bd35e7a5d502514eab9f6d95b161175667103575e",
       "size_bytes": 375118,
       "file": "benchmark/samples/micro-profilometer-2c57b3bb/ProPrj_Micro-Profilometer.epro",
       "frozen_date": "2026-12-31",
-      "run_version": "1.36.0 (97762ac; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 3606a4cdc9f666ca85a8b16b9aed087bb8fa56777363cd568f7a664dd04a2582)",
+      "run_version": "1.56.0 (141cb7a; rules.toml sha256 f38482e02a02296d9fafa8f98766f018ba2835d3851c6617cc205e5b07739421; couponguard.py sha256 e09cbdfc16c11578af652644117bb77bceaa3012253d003385ea085febd32633)",
       "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/micro-profilometer-2c57b3bb/ProPrj_Micro-Profilometer.epro --json",
       "parse_ok": true,
       "extraction": {
@@ -1271,20 +1263,12 @@
           }
         },
         {
-          "level": "green",
-          "rule_id": "BRD-SIZE-100",
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
           "item": "板框尺寸",
-          "detail": "99.568x99.695mm 在免费券范围内",
-          "advice": "",
-          "coupon_impact": "none"
-        },
-        {
-          "level": "green",
-          "rule_id": "BRD-SIZE-MIN",
-          "item": "板框尺寸下限",
-          "detail": "长宽 99.568x99.695mm 均 ≥10mm（官网核对：长或宽小于 1cm 不在免费范围）",
-          "advice": "",
-          "coupon_impact": "none"
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
         },
         {
           "level": "unknown",
@@ -1339,7 +1323,7 @@
           "level": "unknown",
           "rule_id": "IR-PARSE-WARNINGS",
           "item": "工程解析完整性",
-          "detail": "解析有 4 行坏行、0 个截断文档、13 条警告，提取可能不完整，结论待确认",
+          "detail": "解析有 4 行坏行、0 个截断文档、22 条警告，提取可能不完整，结论待确认",
           "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
           "coupon_impact": "unknown"
         }

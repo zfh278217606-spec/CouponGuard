@@ -3,8 +3,8 @@
 Brewpiless（GPL-3.0），均来自此前未登记的新独立上游仓库。
 
 15 块来自 10 个上游仓库（Kraken-Kit 4、ROS-Car 3、其余 8 个仓库各 1），
-findings 123 条（灰 119，绿 4：IOX-77 与 Micro-Profilometer 各 2 条
-板框绿），无预登记废券缺陷，Recall/Precision 仍无样本。GPL-3.0
+findings 123 条（历史 v1.37；v1.56 当前实测 Micro-Profilometer
+板框为 BRD-SIZE-ERR 灰，见 REAL_BENCHMARK），无预登记废券缺陷，Recall/Precision 仍无样本。GPL-3.0
 样本目录内附上游 LICENSE 原文，仅约束该样本目录，CouponGuard 自身
 仍 MIT；未做完整功能/制造/安全验证，不声明无缺陷。
 """
@@ -23,7 +23,7 @@ NEW = {
         "sha": "9c03a1f96d7ed731b9e7b64bd35e7a5d502514eab9f6d95b161175667103575e",
         "size": 375118, "ext": (2297, 2507), "rate": 0.916235,
         "commit": "2c57b3bb5997a91e25be6bd6449e965900434c4d",
-        "levels": {"unknown": 8, "green": 2}, "license": "MIT"},
+        "levels": {"unknown": 9}, "license": "MIT"},
     "third-party-origin-my-user04-dc35d5a8": {
         "dir": "origin-my-user04-dc35d5a8",
         "file": "benchmark/samples/origin-my-user04-dc35d5a8/ProPrj_Origin.epro",
