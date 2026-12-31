@@ -306,7 +306,12 @@ python3 couponguard.py board.json --coupon jiepei240 \
 立创商城/活动参赛等券种与额度、有效期、叠加规则仍来自
 2026-12 账号领券/活动页记录，标「待官网核对」，不编造金额/日期。
 下单前以各平台当期页面与你券包里的券面为准，核对流程见
-[THRESHOLD_TRACEABILITY.md](THRESHOLD_TRACEABILITY.md)。
+[THRESHOLD_TRACEABILITY.md](THRESHOLD_TRACEABILITY.md)。另据官方
+2026-12-16 通知（《PCB免费打样规则变更通知 | 相关限制取消》，
+<https://www.jlc.com/portal/factoryVisitDetails/65741>）：已取消
+「1-4 层板领取沉金券需完成嘉立创题库考试」与「6 层板（沉金+
+盘中孔工艺）强制晒图」两项要求；65083 页面与券面文案仍写
+晒图/考试，按较新的通知执行，账号额度维度本工具不判。
 
 **数量不是 5 片会怎样？** 官网 Q5 排查顺序写明「数量是否为 5…
 任一项超出，券即不可用」，免费范围表与 6 层券规则也都是「数量
