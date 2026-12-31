@@ -77,6 +77,7 @@ COUPON_CATALOG = [
             "长或宽小于 1cm 不在免费范围（官网核对 2026-12-31）",
             "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
             "阻抗不支持（官网核对 2026-12-31）",
+            "沉金面积 ≤ 整板 20%，超出不享受免费；单面板不支持沉金免费（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
         ],
@@ -464,6 +465,27 @@ def parse_impedance(val):
     return None
 
 
+def parse_enig_area_ratio(val):
+    """沉金面积占整板百分比（v1.00）：0–100 数值或 "15%"/"15％"
+    串；bool/NaN/越界/其余类型一律 None（非法待确认）。"""
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        num = float(val)
+    elif isinstance(val, str):
+        text = unicodedata.normalize("NFKC", val).strip()
+        text = text.replace("%", "").strip()
+        try:
+            num = float(text)
+        except ValueError:
+            return None
+    else:
+        return None
+    if math.isnan(num) or math.isinf(num) or num < 0 or num > 100:
+        return None
+    return num
+
+
 def _jlc_panel_state(board):
     """JLC 券匹配用拼板声明状态（v0.98）：True 拼板 / False 显式
     单片 / None 非法或冲突。
@@ -666,6 +688,25 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             f"{name}方向适用，但 {qty:g} 片超官网核对免费"
             "数量 5 片，超出部分大概率自付",
             "接受超出自付，或减到 5 片", "surcharge")
+    # v1.00 官网核对：沉金券「沉金面积 ≤ 整板 20%」，超出不享受
+    # 免费；声明才判，缺失不要求（仍走沉金工艺费黄灯）
+    if coupon["id"] == "enig" and "enig_area_ratio" in board \
+            and board.get("enig_area_ratio") is not None:
+        ratio = parse_enig_area_ratio(board.get("enig_area_ratio"))
+        if ratio is None:
+            return _finding(
+                coupon, "unknown",
+                f"{name}沉金面积声明无法识别或越界（应为 0–100 百分比），"
+                "适用性待确认",
+                "改为 0–100 的百分比数值（如 15 或 \"15%\"）后复检",
+                "unknown")
+        if ratio > 20:
+            return _finding(
+                coupon, "red",
+                f"沉金面积 {ratio:g}% 超过整板 20%，官网核对沉金券"
+                "不享受免费，此券不适用",
+                "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
+                "voucher_void")
     if coupon["id"] == "enig":
         fee = _ENIG_FEE_CNY.get(int(layers)) \
             if float(layers).is_integer() else None

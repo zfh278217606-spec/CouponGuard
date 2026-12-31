@@ -6,6 +6,32 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.00（2026-12-31）
+
+- 沉金券沉金面积与单面板条件（嘉立创《PCB免费打样规则及领券
+  使用教程》页面更新 2026-11-17，2026-12-31 在线核对）：
+  表面处理「沉金（沉金券，沉金面积 ≤ 整板 20%）」；Q7「沉金
+  面积不得超过整板面积的 20%，超出则不享受免费；单面板不支持
+  沉金免费」
+- 新规则 PCB-ENIG-AREA（rules.toml，verified，effective_from
+  2026-12-31，threshold 20.0%）：沉金板（ENIG/沉金/化金）——
+  单面板直接红「单面板不支持沉金免费」；声明 `enig_area_ratio`
+  （0–100 数值或 "15%"/"15％"）≤20% 绿、>20% 废券级红、
+  非法/越界灰；非沉金板与未声明面积不新增发现（沉金工艺费
+  PCB-ENIG-FEE 仍黄灯）
+- coupons.py 新增 parse_enig_area_ratio（couponguard 共用）；
+  沉金券匹配：面积 >20% 红 voucher_void、非法灰、≤20% 与
+  未声明仍走工艺费黄灯（¥30/¥40/¥50）；OSP 券不看沉金面积；
+  known_conditions 补「沉金面积 ≤ 整板 20%，超出不享受免费；
+  单面板不支持沉金免费」
+- billing：PCB-ENIG-AREA 红灯并入「PCB 打样（免费券失效）」；
+  cost_breakdown 新增参数级改板建议；捷配券不套用
+- 规则 12 条（7 条已核对：+PCB-ENIG-AREA），MCP list_rules 12；
+  THRESHOLD_TRACEABILITY/HANDBOOK/M1_CHECKLIST/
+  SUBMISSION_COUNTDOWN/README.en/FAQ/GLOSSARY 同步
+- 新增 tests/test_enig_area_free_v100.py 7 例；版本 1.00.0；
+  dist pyz+sha256 重建；全套 801 测试
+
 ## v0.99（2026-12-31）
 
 - 阻抗不支持（嘉立创《PCB免费打样规则及领券使用教程》

@@ -173,6 +173,9 @@ v0.98：券种匹配（coupons.py）补「单片出货（不拼板）」与
 v0.99：阻抗不支持（官网核对）：新规则 PCB-IMPEDANCE（JSON/MCP
 声明 impedance：true 红、false 绿、非法灰、未声明不报）；
 券种匹配同步；parse_impedance 共用。
+v1.00：沉金面积 ≤20% 与单面板沉金不支持（官网核对）：新规则
+PCB-ENIG-AREA（声明 enig_area_ratio：≤20% 绿、>20% 红、
+非法灰；单面板沉金红；非沉金/未声明不报）；沉金券匹配同步。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -180,7 +183,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.99.0"
+__version__ = "1.00.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -200,8 +203,8 @@ THICK_VALID_MAX_MM = 10.0
 
 _REQUIRED_RULE_IDS = {
     "BRD-SIZE-100", "BRD-SIZE-MIN", "PCB-BLK-2L", "PCB-ENIG-FEE",
-    "PCB-VIA-IN-PAD", "PCB-THICK-FREE", "PCB-LAYERS-6",
-    "PCB-IMPEDANCE",
+    "PCB-ENIG-AREA", "PCB-VIA-IN-PAD", "PCB-THICK-FREE",
+    "PCB-LAYERS-6", "PCB-IMPEDANCE",
     "SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO",
 }
 _REQUIRED_FIELDS = {
@@ -266,6 +269,7 @@ _THRESHOLD_KIND = {
     "BRD-SIZE-MIN": "positive_number",
     "PCB-BLK-2L": "positive_int",
     "PCB-ENIG-FEE": "nonempty_str",
+    "PCB-ENIG-AREA": "positive_number",
     "PCB-VIA-IN-PAD": "bool",
     "PCB-THICK-FREE": "number_pair",
     "PCB-LAYERS-6": "positive_int",
@@ -555,8 +559,8 @@ def _fmt(template, fallback, **kwargs):
 # （100mm 板框/黑板层数/沉金工艺费/经济型 SMT 准入），
 # 捷配按其券面档位/禁用类目判定（coupons.py）。
 JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-MIN", "BRD-SIZE-ERR",
-                     "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-THICK-FREE",
-                     "PCB-LAYERS-6", "PCB-IMPEDANCE"}
+                     "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-ENIG-AREA",
+                     "PCB-THICK-FREE", "PCB-LAYERS-6", "PCB-IMPEDANCE"}
 
 
 def filter_for_coupon(findings, coupon_type):
@@ -1250,6 +1254,61 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
                 "下单时确认表面处理，沉金需自付工艺费", "unknown")
+
+    # 沉金面积 ≤20% 与单面板（v1.00，官网核对 2026-12-31，页面
+    # 更新 2026-11-17）：沉金券「沉金面积 ≤ 整板 20%」；Q7 超出
+    # 则不享受免费、单面板不支持沉金免费。面积比例不在工程文件
+    # 里：JSON/MCP 声明 enig_area_ratio（0–100 百分比）才判；
+    # 未声明不新增灰灯（PCB-ENIG-FEE 仍黄灯提示工艺费自付）。
+    r = rule("PCB-ENIG-AREA")
+    if not conflicted("PCB-ENIG-AREA", r["title"]):
+        max_pct = _to_float(threshold("PCB-ENIG-AREA"))
+        fin_raw = board.get("surface_finish")
+        fin_txt = _norm_text(fin_raw).strip().upper() \
+            if isinstance(fin_raw, str) else ""
+        is_enig = fin_txt == "ENIG" or (
+            isinstance(fin_raw, str)
+            and _norm_text(fin_raw).strip() in ("沉金", "化金"))
+        if max_pct is None or max_pct <= 0:
+            add("unknown", "PCB-ENIG-AREA", r["title"],
+                "规则阈值类型非法，沉金面积上限待确认",
+                "修复 rules.toml 后复检", "unknown")
+        elif is_enig:
+            layers = _parse_layers(board.get("layers"))
+            ratio_raw = board.get("enig_area_ratio")
+            if layers == 1:
+                reason = "单面板不支持沉金免费"
+                add(r["severity"], "PCB-ENIG-AREA", r["title"],
+                    _fmt(r["message_zh"],
+                         f"官网核对：{reason}，沉金券不享受免费【废券级】",
+                         reason=reason, threshold=max_pct),
+                    r["fix_hint"], r["voucher_impact"])
+            elif ratio_raw is not None:
+                import coupons as _enig_coupons
+                ratio = _enig_coupons.parse_enig_area_ratio(ratio_raw)
+                if ratio is None:
+                    add("unknown", "PCB-ENIG-AREA", r["title"],
+                        f"enig_area_ratio 声明无法识别或越界"
+                        f"（{repr(ratio_raw)[:40]}；应为 0–100 百分比"
+                        "数值），沉金面积是否 ≤20% 待确认",
+                        "改为 0–100 的百分比数值（如 15 或 \"15%\"）后复检",
+                        "unknown")
+                elif ratio > max_pct + EPS:
+                    reason = (f"沉金面积 {ratio:g}% 超整板 "
+                              f"{max_pct:g}%")
+                    add(r["severity"], "PCB-ENIG-AREA", r["title"],
+                        _fmt(r["message_zh"],
+                             f"官网核对：{reason}，沉金券不享受免费"
+                             "【废券级】",
+                             reason=reason, ratio=ratio,
+                             threshold=max_pct),
+                        r["fix_hint"], r["voucher_impact"])
+                else:
+                    add("green", "PCB-ENIG-AREA", r["title"],
+                        _fmt(r.get("message_zh_ok"),
+                             f"沉金面积 {ratio:g}% ≤ 整板 {max_pct:g}%"
+                             "（官网核对 2026-12-31）",
+                             ratio=ratio, threshold=max_pct))
 
     # 板厚免费范围（v0.95，嘉立创免费打样规则 2026-11-17 更新页）：
     # 板厚 0.8-1.6mm，4 层和 6 层只能是 1.6mm 板厚。只认显式声明

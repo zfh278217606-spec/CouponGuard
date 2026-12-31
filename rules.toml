@@ -215,3 +215,23 @@ message_zh_ok = "未要求阻抗（官网核对：免费打样不支持阻抗）
 fix_hint = "取消阻抗控制要求（按普通板下单），或按付费阻抗板下单"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "PCB-ENIG-AREA"
+title = "沉金面积与单面板"
+version = "1"
+effective_from = "2026-12-31"
+effective_to = ""
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：表面处理 沉金（沉金券，沉金面积 ≤ 整板 20%）；Q7 沉金面积不得超过整板面积的 20%，超出则不享受免费；单面板不支持沉金免费"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "沉金（沉金券，沉金面积 ≤ 整板 20%）；Q7 沉金面积不得超过整板面积的 20%，超出则不享受免费；单面板不支持沉金免费"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.enig_area_ratio_pct", operator = ">", threshold = 20.0, unit = "%" }
+message_zh = "官网核对：{reason}，沉金券不享受免费【废券级】"
+message_zh_ok = "沉金面积 {ratio:g}% ≤ 整板 {threshold:g}%（官网核对 2026-12-31）"
+fix_hint = "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券；单面板改双面或用 OSP"
+priority = 100
+applies_to = ["pcb", "smt_econ"]

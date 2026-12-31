@@ -119,7 +119,7 @@ def test_mcp_explain_and_list_rules():
     assert resp["result"]["isError"] is True
     resp = _rpc("tools/call", {"name": "list_rules", "arguments": {}})
     payload = json.loads(resp["result"]["content"][0]["text"])
-    assert len(payload["rules"]) == 11
+    assert len(payload["rules"]) == 12
 
 
 def test_mcp_protocol_errors():

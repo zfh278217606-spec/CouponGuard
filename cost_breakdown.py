@@ -86,6 +86,13 @@ _FIX_DETAIL = {
         "side_effects": "需要阻抗的射频/高速信号需改按付费阻抗板"
                         "或另选工艺",
         "recheck_command": _RECHECK},
+    "PCB-ENIG-AREA": {
+        "target_param": "enig_area_ratio（沉金面积占比）/ layers",
+        "suggested": "沉金面积压到整板 ≤20%（官网核对），或改 OSP "
+                     "用 OSP 券；单面板改双面或 OSP",
+        "side_effects": "缩小露金面积影响焊接/接触可靠性；改 OSP "
+                        "失去沉金平整度",
+        "recheck_command": _RECHECK + " --surface-finish OSP"},
     "PCB-ENIG-FEE": {
         "target_param": "surface_finish（表面处理）",
         "suggested": "沉金改喷锡/OSP 等券内工艺"
