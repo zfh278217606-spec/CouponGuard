@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（901 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（906 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 901 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 906 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,41 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.21 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.22 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.22（声明层补齐：enig_area_ratio / impedance / via_in_pad 可经 CLI、TOML、MCP 补录）
+
+dot 16:03 残余：v1.15/v1.21 加入沉金面积必需条件后，真实工程无合法
+`--enig-area-ratio`/TOML/MCP 入口（实 RP2350 ENIG 缺面积灰、CLI 该
+flag exit 2）；阻抗与盘中孔也无声明层。v1.22 把三项加入订单补录
+`CLAIM_FIELDS`（优先级 CLI > `--order-config` > 输入文件；缺失不新增
+灰灯，幂等展示于 `ORDER-CLAIMS` 溯源）：
+
+| 字段 | CLI | 校验 |
+| --- | --- | --- |
+| `enig_area_ratio` | `--enig-area-ratio 10`（CLI 另收 `15%`） | 0–100；TOML/MCP 只收数值 |
+| `impedance` | `--impedance true\|false` | 布尔；TOML/MCP 严格布尔（`0`/字符串不收） |
+| `via_in_pad` | `--via-in-pad true\|false` | 同上 |
+
+- 真实工程目录（`--mode pcb_only --surface-finish ENIG --solder-mask
+  green --layers 2 --board-thickness 1.6 --eda-native true --quantity 5
+  --is-panel false --coupon enig`）：缺面积 `COUPON-ENIG` ⚪ 点名
+  `enig_area_ratio`；补 `--enig-area-ratio 10` → 🟢；21 → 🔴；溯源
+  显示 `CLI --enig-area-ratio`。
+- JSON 输入：`--impedance true` → 🔴 阻抗；`--via-in-pad true` →
+  2 层盘中孔红；`false` → 绿；`--enig-area-ratio abc` → exit 2；
+  重复不同值 exit 2。
+- TOML 严格类型：`enig_area_ratio="15%"`、`impedance=0`、
+  `via_in_pad="false"`、`enig_area_ratio=120` → exit 2；MCP 同理
+  `isError`。
+
+新增 `tests/test_declaration_layers_v122.py` 5 例；全套 906 测试；
+MCP 1.22.0。
 
 ## v1.21（dot 16:03 验收 P1：拼板 fallback、硬拒次序、重复参数、逐来源类型、补录溯源可见）
 

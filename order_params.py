@@ -50,11 +50,16 @@ CLAIM_FIELDS = {
     "prior_month_paid_cny": ("上月 PCB 实付（元）", "--prior-paid"),
     "prior_month_shipped": ("上月订单已发货", "--prior-shipped"),
     "eda_native": ("嘉立创 EDA 原生设计", "--eda-native"),
+    "enig_area_ratio": ("沉金面积占比（%）", "--enig-area-ratio"),
+    "impedance": ("需要阻抗控制", "--impedance"),
+    "via_in_pad": ("盘中孔", "--via-in-pad"),
 }
 _CLAIM_ALIASES = {"qty": "quantity", "panels": "is_panel",
                   "prior_paid": "prior_month_paid_cny",
                   "prior_month_paid": "prior_month_paid_cny",
-                  "shipped": "prior_month_shipped"}
+                  "shipped": "prior_month_shipped",
+                  "enig_area": "enig_area_ratio",
+                  "impedance_control": "impedance"}
 # v0.95：板厚合理界与 board_thickness 候选模块同一口径
 # （只挡荒谬值，不冒充工艺限值；免费打样名义档位另见
 # rules.toml PCB-THICK-FREE）。此前 0-20mm 界与候选
@@ -121,7 +126,8 @@ def _validate_claim(field, val, source_desc, allow_bool_text=False,
             raise OrderConfigError(
                 f"{source_desc} 的{label}必须是 1-10000 的整数：{val!r}")
         return int(val)
-    if field in ("is_panel", "prior_month_shipped", "eda_native"):
+    if field in ("is_panel", "prior_month_shipped", "eda_native",
+                 "impedance", "via_in_pad"):
         if isinstance(val, bool):
             return val
         if allow_bool_text and isinstance(val, str):
@@ -133,6 +139,25 @@ def _validate_claim(field, val, source_desc, allow_bool_text=False,
         raise OrderConfigError(
             f"{source_desc} 的{label}必须是 true/false 布尔值"
             f"（不接受 {type(val).__name__}）：{val!r}")
+    if field == "enig_area_ratio":
+        # v1.22（dot 16:03）：沉金面积声明层——TOML/MCP 只收 0–100
+        # 数值；CLI 文本模式另收 "15"/"15%"。
+        num = None
+        if isinstance(val, bool):
+            num = None
+        elif isinstance(val, (int, float)) and _finite(val):
+            num = float(val)
+        elif allow_bool_text and isinstance(val, str):
+            s = unicodedata.normalize("NFKC", val).strip()
+            s = s.replace("%", "").strip()
+            try:
+                num = float(s)
+            except ValueError:
+                num = None
+        if num is None or not (0 <= num <= 100):
+            raise OrderConfigError(
+                f"{source_desc} 的{label}必须是 0-100 的百分比数值：{val!r}")
+        return num
     # prior_month_paid_cny
     if isinstance(val, bool) or not isinstance(val, (int, float)) \
             or not _finite(val) or val < 0 or val > 1e9:

@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.22：声明层补齐 enig_area_ratio / impedance / via_in_pad（CLI
+--enig-area-ratio/--impedance/--via-in-pad、--order-config、MCP
+同名键；TOML/MCP 严格类型）。
 v1.21：拼板 parser 失败不 fallback；通用券未发货红先于实付非法灰；
 CLI 重复参数不同值拒；MCP/TOML 逐来源严格类型后再比较；订单补录
 溯源 ORDER-CLAIMS 对外可见。
@@ -231,7 +234,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.21.0"
+__version__ = "1.22.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1993,11 +1996,24 @@ def main(argv=None):
                     metavar="true|false",
                     help="是否嘉立创 EDA 原生设计（v1.19 订单补录：工程"
                          "输入未声明时需补录；原生用 EDA 专用券/通用券）")
+    ap.add_argument("--enig-area-ratio", action="append", default=None,
+                    metavar="PCT",
+                    help="沉金面积占整板百分比 0-100（v1.22 声明层："
+                         "官网沉金券要求 ≤20%；工程输入需补录）")
+    ap.add_argument("--impedance", action="append", default=None,
+                    metavar="true|false",
+                    help="是否需要阻抗控制（v1.22 声明层：官网免费打样"
+                         "不支持阻抗；工程输入需补录）")
+    ap.add_argument("--via-in-pad", action="append", default=None,
+                    metavar="true|false",
+                    help="是否有盘中孔（v1.22 声明层：2/4 层盘中孔不在"
+                         "免费券范围；工程输入需补录）")
     ap.add_argument("--order-config", default=None, metavar="PATH",
                     help="下单参数 TOML（solder_mask/surface_finish/"
                          "layers/board_thickness_mm，v1.19 起还可写 "
                          "quantity/is_panel/prior_month_paid_cny/"
-                         "prior_month_shipped/eda_native）；优先级 "
+                         "prior_month_shipped/eda_native，v1.22 起 "
+                         "enig_area_ratio/impedance/via_in_pad）；优先级 "
                          "CLI > 配置 > 输入文件/工程推断")
     args = ap.parse_args(argv)
     # v0.74：--mode 全角写法归一，非法仍退出码 2
@@ -2155,7 +2171,12 @@ def main(argv=None):
                                                    "--prior-paid"),
                  "prior_month_shipped": _one_flag(args.prior_shipped,
                                                   "--prior-shipped"),
-                 "eda_native": _one_flag(args.eda_native, "--eda-native")},
+                 "eda_native": _one_flag(args.eda_native, "--eda-native"),
+                 "enig_area_ratio": _one_flag(args.enig_area_ratio,
+                                              "--enig-area-ratio"),
+                 "impedance": _one_flag(args.impedance, "--impedance"),
+                 "via_in_pad": _one_flag(args.via_in_pad,
+                                         "--via-in-pad")},
             config=config, config_path=args.order_config)
     except order_params.OrderConfigError as exc:
         print(f"订单声明错误：{safe_text(exc)}", file=sys.stderr)

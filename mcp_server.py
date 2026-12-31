@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.21.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.22.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -129,6 +129,13 @@ _TOOLS = [
                                                        "（通用券门槛；v1.19 订单补录）"},
                 "eda_native": {"type": "boolean",
                                "description": "是否嘉立创 EDA 原生设计（v1.19 订单补录）"},
+                "enig_area_ratio": {"type": "number", "minimum": 0,
+                                    "maximum": 100,
+                                    "description": "沉金面积占整板百分比 0-100（v1.22 声明层；沉金券要求 ≤20）"},
+                "impedance": {"type": "boolean",
+                              "description": "是否需要阻抗控制（v1.22 声明层：免费打样不支持）"},
+                "via_in_pad": {"type": "boolean",
+                               "description": "是否有盘中孔（v1.22 声明层：2/4 层不在免费券范围）"},
                 "order_params": {
                     "type": "object",
                     "description": "下单参数对象（与顶层字段等价，"
@@ -149,6 +156,11 @@ _TOOLS = [
                                                  "minimum": 0},
                         "prior_month_shipped": {"type": "boolean"},
                         "eda_native": {"type": "boolean"},
+                        "enig_area_ratio": {"type": "number",
+                                            "minimum": 0,
+                                            "maximum": 100},
+                        "impedance": {"type": "boolean"},
+                        "via_in_pad": {"type": "boolean"},
                     },
                     "additionalProperties": False,
                 },

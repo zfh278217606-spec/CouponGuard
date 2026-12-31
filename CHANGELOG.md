@@ -6,6 +6,17 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.22（2026-12-31）
+
+- 声明层补齐（dot 16:03 残余）：CLAIM_FIELDS 增 enig_area_ratio /
+  impedance / via_in_pad（别名 enig_area、impedance_control）；
+  `_validate_claim` 增 enig_area_ratio 0–100 校验（CLI 文本模式
+  另收百分号串；TOML/MCP 严格数值）；布尔组增 impedance/via_in_pad；
+  CLI 新增 --enig-area-ratio/--impedance/--via-in-pad（append +
+  冲突检测）；MCP schema 顶层与 order_params 同名键同步。
+- 测试：新增 tests/test_declaration_layers_v122.py 5 例；版本 1.22.0；
+  全套 906 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.21（2026-12-31）
 
 - dot 16:03 验收 P1：
