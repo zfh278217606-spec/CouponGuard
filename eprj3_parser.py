@@ -927,6 +927,53 @@ def _outline_segment_relation(a, b, c, d, eps=1e-9):
 def _outline_chain_error(path_pts_list, tol=0.05):
     """直线板框须配平端点、无重边/零边、无自交或零面积。"""
     open_chain = "板框为开放/不闭合轮廓"
+    # v1.58（dot 01:04）：两块同高/同宽矩形共享一整条共线边时，
+    # 其并集仍是单个简单矩形（合法相邻共线矩形）；共享边是内部边，
+    # 不应与同一轮廓内的重复边/往返重合混为一谈。仅接受恰好两块
+    # 轴对齐矩形、共享一条完整边且位于共享边两侧；其余重复/重叠仍拒绝。
+    if len(path_pts_list) == 2:
+        def _axis_rect(pts):
+            if len(pts) < 4:
+                return None
+            q = list(pts)
+            if abs(q[0][0] - q[-1][0]) <= tol and \
+                    abs(q[0][1] - q[-1][1]) <= tol:
+                q = q[:-1]
+            if len(q) != 4:
+                return None
+            xs = sorted({round(v[0], 9) for v in q})
+            ys = sorted({round(v[1], 9) for v in q})
+            if len(xs) != 2 or len(ys) != 2:
+                return None
+            if any(min(abs(v[0] - xs[0]), abs(v[0] - xs[1])) > tol or
+                   min(abs(v[1] - ys[0]), abs(v[1] - ys[1])) > tol
+                   for v in q):
+                return None
+            return (min(v[0] for v in q), min(v[1] for v in q),
+                    max(v[0] for v in q), max(v[1] for v in q))
+        ra, rb = _axis_rect(path_pts_list[0]), _axis_rect(path_pts_list[1])
+        if ra is not None and rb is not None:
+            ax0, ay0, ax1, ay1 = ra
+            bx0, by0, bx1, by1 = rb
+            merged = None
+            # 左右相邻：x 边界相接且 y 区间完全相同（共享完整竖边）
+            if abs(ax1 - bx0) <= tol and abs(ay0 - by0) <= tol \
+                    and abs(ay1 - by1) <= tol and ax0 < ax1 < bx1:
+                merged = (ax0, ay0, bx1, by1)
+            elif abs(bx1 - ax0) <= tol and abs(ay0 - by0) <= tol \
+                    and abs(ay1 - by1) <= tol and bx0 < bx1 < ax1:
+                merged = (bx0, ay0, ax1, ay1)
+            # 上下相邻：y 边界相接且 x 区间完全相同（共享完整横边）
+            elif abs(ay1 - by0) <= tol and abs(ax0 - bx0) <= tol \
+                    and abs(ax1 - bx1) <= tol and ay0 < ay1 < by1:
+                merged = (ax0, ay0, ax1, by1)
+            elif abs(by1 - ay0) <= tol and abs(ax0 - bx0) <= tol \
+                    and abs(ax1 - bx1) <= tol and by0 < by1 < ay1:
+                merged = (bx0, by0, ax1, ay1)
+            if merged is not None:
+                x0, y0, x1, y1 = merged
+                path_pts_list = [[(x0, y0), (x1, y0), (x1, y1),
+                                  (x0, y1), (x0, y0)]]
     joined = {}
 
     def join(a, b):
