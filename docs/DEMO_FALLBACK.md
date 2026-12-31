@@ -30,9 +30,10 @@
 4. 真实工程（若 dot 复跑已定版）：跑 `.epro` + 官方 DRC
    聚合；未定版就如实说部分验证、灰灯在哪，不硬演。
 5. 局限与下一步：阈值/价格待官网核对、真实样本
-   Benchmark 已有 11 块公开工程登记（6 个上游仓库：RP2350-test CC BY 4.0、
-   N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77 MIT、Ant Board
-   Rev1 CERN-OHL-S-2.0，
+   Benchmark 已有 15 块公开工程登记（10 个上游仓库：RP2350-test CC BY 4.0、
+   N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer
+   MIT、Ant Board Rev1 CERN-OHL-S-2.0、Origin/STM32 电赛板/ESP32 BrewHA
+   GPL-3.0，
    全灰、无预登记缺陷），自有副屏底板待接入，见 README
    安全与局限。
 

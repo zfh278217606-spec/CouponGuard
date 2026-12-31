@@ -15,12 +15,16 @@
 | third-party-kraken-kit-nfc-38f81bbf | Kraken-Kit BitPirate NFC 模块板（Lab217MX，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-kraken-kit-subghz-38f81bbf | Kraken-Kit BitPirate SubGHz 模块板（Lab217MX，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-ros-car-wireless-serial-fdb5646f | ROS-Car 无线调试串口板（goatwzz，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-micro-profilometer-2c57b3bb | Micro-Profilometer 微轮廓仪主板（Dimsmary，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-origin-my-user04-dc35d5a8 | 原点 Origin 主板（My-user04，GPL-3.0） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-stm32-course-board-87f2af34 | STM32 电赛单片机开发板（physicsexpert 课程开源材料，GPL-3.0） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-esp32-brewha-b57aeef0 | ESP32-S3 Brewpiless 主板（sjpilot/ESP32BrewHA，GPL-3.0） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 
 ## 真实指标
 
-- 登记合格样本：11 块（已运行计分 11 块，登记不合格拒绝计入 0 块）
+- 登记合格样本：15 块（已运行计分 15 块，登记不合格拒绝计入 0 块）
 - 预登记缺陷检出（Recall）：无样本
 - Precision：无样本
-- GRAY 占比：0.978（87/89，Wilson95% [0.922, 0.994]）
-- 解析成功率：1.000（11/11，Wilson95% [0.741, 1.000]）
-- 最严重灯色与预期一致率：1.000（11/11，Wilson95% [0.741, 1.000]）
+- GRAY 占比：0.967（119/123，Wilson95% [0.919, 0.987]）
+- 解析成功率：1.000（15/15，Wilson95% [0.796, 1.000]）
+- 最严重灯色与预期一致率：1.000（15/15，Wilson95% [0.796, 1.000]）

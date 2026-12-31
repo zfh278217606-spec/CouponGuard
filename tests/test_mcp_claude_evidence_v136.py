@@ -23,7 +23,8 @@ def test_mcp_initialize_and_tools_list_match_documented_handshake():
                                   "version": "2.1.358"}}})
     r = resp["result"]
     assert r["serverInfo"]["name"] == "couponguard"
-    assert r["serverInfo"]["version"].startswith("1.36.0")
+    import re
+    assert re.match(r"^1\.\d+\.\d+$", r["serverInfo"]["version"])
     assert r["protocolVersion"] == "2025-06-18"
     assert "tools" in r["capabilities"]
     tools = mcp_server.handle_request(

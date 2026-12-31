@@ -90,9 +90,9 @@ v0.23 起有 `--checks panel`（拼板结构/邮票孔/板边/
 不报这种数。benchmark 是合成变异样本口径（缺陷按
 已知规则形态注入），只验证逻辑自洽，数字必须带样本
 构成/分母/定义/局限一起看，见 benchmark/ 与
-REAL_BENCHMARK.md；真实口径已登记 11 块公开工程（6 个上游仓库；RP2350-test CC BY 4.0、
-N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77 MIT、Ant Board
-Rev1 CERN-OHL-S-2.0；87/89 灰、无预登记
+REAL_BENCHMARK.md；真实口径已登记 15 块公开工程（10 个上游仓库；RP2350-test CC BY 4.0、
+N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer
+MIT、Ant Board Rev1/Origin/STM32 电赛板/ESP32 BrewHA；119/123 灰、无预登记
 缺陷，见 benchmark/RESULTS_REAL.md），样本量不足以外推，
 不冒充。
 

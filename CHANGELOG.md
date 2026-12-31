@@ -6,6 +6,21 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.37（2026-12-31）
+
+- 真实公开样本再补 4 块（11→15，N≥15）：
+  - micro-profilometer @2c57b3bb（MIT，375118B，2297/2507，8 灰+2 绿）；
+  - origin @dc35d5a8（GPL-3.0，678953B，7357/7820，8 灰）；
+  - stm32 电赛开发板 @87f2af34（GPL-3.0，811448B，3469/3589，8 灰）；
+  - esp32-brewha @b57aeef0（GPL-3.0，396967B，1671/1935，8 灰）；
+  - 各目录附 LICENSE/LICENSE_AND_SOURCE.md（GPL-3.0 仅样本目录）；
+    real_samples.json 15 条、RESULTS_REAL.md 重算：15/15 解析成功，
+    灰 119/123（0.967），worst match 15/15，Recall/Precision 无样本；
+  - 10 个上游仓库，仍注明同仓库多板卡不独立；
+  - 测试新增 test_real_samples_v137.py 2 例，v1.33/v1.35 断言泛化；
+    全套 964；版本 1.37.0；README/CHANGELOG/FAQ/REAL_BENCHMARK/
+    CROSS_PROMO/COMMENT_REPLIES/DEMO_FALLBACK 同步。
+
 ## v1.36（2026-12-31）
 
 - Claude Code 2.1.358 真客户端 MCP 连接证据（隔离临时配置）：

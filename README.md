@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（962 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（964 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 962 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 964 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,31 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.36 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.37 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.37（真实公开样本再补 4 块到 15 块，达到 N≥15 门槛）
+
+| 样本 ID | 来源 | 许可 | 大小 | SHA-256 前缀 | 提取 | 结果 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `third-party-micro-profilometer-2c57b3bb` | Dimsmary/Micro-Profilometer @`2c57b3bb` | MIT | 375118 B | `9c03a1f9` | 2297/2507=91.62% | 8 灰 + 2 绿，exit 3 |
+| `third-party-origin-my-user04-dc35d5a8` | My-user04/Origin @`dc35d5a8` | GPL-3.0 | 678953 B | `74c10524` | 7357/7820=94.08% | 8 灰，exit 3 |
+| `third-party-stm32-course-board-87f2af34` | physicsexpert 课程开源材料 @`87f2af34` | GPL-3.0 | 811448 B | `97d5605e` | 3469/3589=96.66% | 8 灰，exit 3 |
+| `third-party-esp32-brewha-b57aeef0` | sjpilot/ESP32BrewHA @`b57aeef0` | GPL-3.0 | 396967 B | `4b2af962` | 1671/1935=86.36% | 8 灰，exit 3 |
+
+- 真实登记 15 块，来自 10 个上游仓库（Kraken-Kit 4 块、ROS-Car 3 块、
+  其余 8 个仓库各 1 块）；15/15 解析成功，findings 123 条（灰 119/123，
+  GRAY 0.967，绿 4 条为 IOX-77 与 Micro-Profilometer 的板框规则），
+  预登记缺陷 0，Recall/Precision 仍无样本；虽达到 N≥15 数量门槛，
+  但覆盖问题类别仍以灰灯为主，不切换主指标、不报准确率。
+- GPL-3.0 样本仅在各自目录附上游 LICENSE 原文，不改变 CouponGuard
+  代码 MIT；`RESULTS_REAL.md`、`REAL_BENCHMARK.md` 与各引用计数同步。
+- 新增 `tests/test_real_samples_v137.py` 2 例；v1.33/v1.35 断言泛化；
+  全套 964 测试；MCP 1.37.0。
 
 ## v1.36（Claude Code 2.1.358 真客户端 MCP 连接与握手证据）
 
