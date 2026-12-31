@@ -225,26 +225,70 @@ def _categorize(raw_category):
         (slug.lower() or "unknown")
 
 
-def _coords(entry):
-    """只认显式 mm 坐标（x_mm/y_mm 或 position 等容器里的 x_mm/y_mm）。
+_MM_UNITS = ("mm", "millimeter", "millimetre", "millimeters",
+             "millimetres", "毫米")
 
-    真机叶子的 pos{x,y} 单位未经证据确认，不在这里冒充 mm；
-    pos 原样保留在 Finding 的 pos 字段，detail 标注原始单位。
-    旧扁平演示形态的 x/y 按既有约定视为 mm（v0.8 兼容）。
+
+def _coords(entry, raw_units=False):
+    """拆出 (x_mm, y_mm, raw_xy, unit)。
+
+    v1.24（dot 14:46）：官方 reopen-drc 真机 wrapper 的原始位置
+    (8338.58, 2557.09) 被旧版 _coords 把顶层 x/y 当 mm 误标
+    （与 72×92 板完全不符）。现在只有显式 x_mm/y_mm，或显式
+    unit=mm 才写成 mm；真机形态（wrapper / pos{x,y} / 带 errorType
+    等真机叶子键）的原始 x/y、pos{x,y} 一律保留原值并记单位
+    「未声明/原厂单位」，不换算、禁止猜比例。
+    旧扁平演示形态（无真机叶子键、非 wrapper）的 x/y 与
+    position:[x,y] 仍按 v0.8 约定视为 mm（兼容既有测试）。
     """
-    x = _num(_first(entry, "x_mm", "x"))
-    y = _num(_first(entry, "y_mm", "y"))
-    if x is None or y is None:
-        for key in ("position", "location", "coord", "point"):
-            pos = entry.get(key)
-            if isinstance(pos, dict):
-                x = _num(_first(pos, "x_mm", "x"))
-                y = _num(_first(pos, "y_mm", "y"))
-            elif isinstance(pos, (list, tuple)) and len(pos) >= 2:
-                x, y = _num(pos[0]), _num(pos[1])
-            if x is not None and y is not None:
-                break
-    return x, y
+    unit = _text(_first(entry, "unit", "units", "coord_unit",
+                        "coordinate_unit", "pos_unit"))
+    expx = _num(entry.get("x_mm"))
+    expy = _num(entry.get("y_mm"))
+    if expx is not None and expy is not None:
+        return expx, expy, None, "mm"
+    for key in ("position", "location", "coord", "point"):
+        pos = entry.get(key)
+        if isinstance(pos, dict):
+            px = _num(pos.get("x_mm"))
+            py = _num(pos.get("y_mm"))
+            if px is not None and py is not None:
+                return px, py, None, "mm"
+            if not unit:
+                unit = _text(_first(pos, "unit", "units", "coord_unit"))
+    raw = None
+    poss = []
+    if isinstance(entry.get("pos"), (dict, list, tuple)):
+        poss.append(entry["pos"])
+    for key in ("position", "location", "coord", "point"):
+        if isinstance(entry.get(key), (dict, list, tuple)):
+            poss.append(entry[key])
+    for pos in poss:
+        if isinstance(pos, dict):
+            px, py = _num(pos.get("x")), _num(pos.get("y"))
+        elif len(pos) >= 2:
+            px, py = _num(pos[0]), _num(pos[1])
+        else:
+            px = py = None
+        if px is not None and py is not None:
+            raw = (px, py)
+            break
+    if raw is None:
+        tx, ty = _num(entry.get("x")), _num(entry.get("y"))
+        if tx is not None and ty is not None:
+            raw = (tx, ty)
+    if raw is None:
+        return None, None, None, unit
+    real_shape = raw_units or any(
+        k in entry for k in ("errorType", "errorObjType", "errorInfo",
+                             "globalIndex", "pos"))
+    if isinstance(entry.get("pos"), dict) or ("pos" in entry):
+        real_shape = True
+    if unit and unit.strip().lower() in _MM_UNITS:
+        return raw[0], raw[1], None, "mm"
+    if not real_shape:
+        return raw[0], raw[1], None, "mm"  # v0.8 旧扁平演示兼容
+    return None, None, raw, unit or "unknown"
 
 
 def _search_objs(objs, keys, depth=0):
@@ -267,9 +311,10 @@ def _search_objs(objs, keys, depth=0):
     return None
 
 
-def _normalize_entry(entry, category_path=()):
+def _normalize_entry(entry, category_path=(), raw_units=False):
     """单条叶子归一化。category_path 为嵌套分类树路径（真机形态），
-    分类优先取最内层分类名，其次叶子 errorType/旧扁平类别字段。"""
+    分类优先取最内层分类名，其次叶子 errorType/旧扁平类别字段。
+    raw_units=True 表示来自官方 wrapper 上下文：x/y 不当 mm。"""
     if isinstance(entry, str):
         entry = {"message": entry}
     if not isinstance(entry, dict):
@@ -296,7 +341,7 @@ def _normalize_entry(entry, category_path=()):
     layer = _text(_first(entry, "layer", "layer_name")
                   or _search_objs(objs, ("layer", "layerName",
                                          "layer_name")))
-    x, y = _coords(entry)
+    x, y, raw_xy, coord_unit = _coords(entry, raw_units=raw_units)
     # 真机叶子字段原样保留（限深限长且可 JSON 序列化）
     extra = {}
     if category_path:
@@ -328,10 +373,22 @@ def _normalize_entry(entry, category_path=()):
     if layer:
         parts.append(f"层 {layer}")
     if pos_xy is not None:
-        parts.append(f"坐标 pos=({pos_xy[0]:g}, {pos_xy[1]:g})"
-                     "（官方原始单位，未换算）")
-    elif x is not None and y is not None:
+        extra["pos"] = _sanitize({"x": pos_xy[0], "y": pos_xy[1]})
+        extra["coordinate_raw"] = {"x": pos_xy[0], "y": pos_xy[1],
+                                   "unit": coord_unit or "unknown"}
+    if x is not None and y is not None:
         parts.append(f"坐标 ({x:g}, {y:g})mm")
+    elif raw_xy is not None:
+        extra["coordinate_raw"] = {"x": raw_xy[0], "y": raw_xy[1],
+                                   "unit": coord_unit or "unknown"}
+        if coord_unit and coord_unit != "unknown":
+            parts.append(
+                f"坐标 ({raw_xy[0]:g}, {raw_xy[1]:g}) 原厂单位 "
+                f"{coord_unit}（未换算，禁止猜换算比例）")
+        else:
+            parts.append(
+                f"坐标 ({raw_xy[0]:g}, {raw_xy[1]:g})（原始单位"
+                "未声明，未换算，不按毫米处理；禁止猜换算比例）")
     if extra.get("global_index") is not None:
         parts.append(f"globalIndex={extra['global_index']}")
     measured = _num(_first(entry, "measured_mm", "measured", "actual_mm"))
@@ -402,8 +459,51 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 break
         return recognized, leaves
     if not isinstance(node, dict):
-        out.append(_normalize_entry(node, category_path))
+        out.append(_normalize_entry(node, category_path,
+                                    raw_units=bool(state.get("official_wrapper"))))
         return False, 0
+    # v1.24（dot 14:46 真机证据）：官方 CLI reopen-drc 原始 wrapper
+    # {ok, value:{board, result}} 直接喂/只取 value 曾被判
+    # OFFICIAL-UNKNOWN 灰；这里自动解包 ok→value→result 并回放。
+    # 真机 wrapper 内的原始坐标不再当 mm（见 _coords）。
+    if "ok" in node and "value" in node \
+            and isinstance(node.get("value"), (dict, list)):
+        okv = node.get("ok")
+        if okv is False:
+            detail = _text(_first(node, "error", "message", "msg",
+                                  "errorInfo"))
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-WRAPPER-ERROR", "官方 DRC",
+                "官方结果 wrapper ok=false（命令失败或未返回结果）"
+                + (f"：{detail[:200]}" if detail else "")
+                + "，结论待确认",
+                "重跑官方 DRC 并核对 wrapper 后复检",
+                reason=REASON_UNRECOGNIZED, category="drc"))
+            return False, 0
+        if okv is not True:
+            out.append(_finding(
+                "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                f"官方结果 wrapper 的 ok 非布尔值（{okv!r}），"
+                "结果是否有效无法确认，结论待确认",
+                "核对官方结果格式后复检",
+                reason=REASON_UNRECOGNIZED, category="unknown"))
+            return False, 0
+        state["official_wrapper"] = True
+        val = node["value"]
+        if isinstance(val, dict) and "result" in val:
+            return _flatten_official(val["result"], category_path, out,
+                                     state, depth + 1)
+        return _flatten_official(val, category_path, out, state, depth + 1)
+    if "value" in node and isinstance(node.get("value"), dict) \
+            and "result" in node["value"] and "board" in node["value"]:
+        state["official_wrapper"] = True
+        return _flatten_official(node["value"]["result"], category_path,
+                                 out, state, depth + 1)
+    if "result" in node and "board" in node \
+            and isinstance(node.get("result"), (dict, list)):
+        state["official_wrapper"] = True
+        return _flatten_official(node["result"], category_path, out,
+                                 state, depth + 1)
     # 真机顶层：{passed, details}
     if "details" in node or "passed" in node:
         details = node.get("details")
@@ -462,7 +562,9 @@ def _flatten_official(node, category_path, out, state, depth=0):
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
             return True, 1
         state["leaf_total"] = state.get("leaf_total", 0) + 1
-        out.append(_normalize_entry(node, category_path))
+        out.append(_normalize_entry(
+            node, category_path,
+            raw_units=bool(state.get("official_wrapper"))))
         return True, 1
     # 无法识别的 dict：灰灯，不当没问题
     out.append(_finding(

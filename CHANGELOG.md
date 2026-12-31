@@ -6,6 +6,21 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.24（2026-12-31）
+
+- 官方 DRC wrapper 与坐标单位（dot 14:46 残余）：
+  - drc_bridge._flatten_official 新增 wrapper 解包：{ok,value}（ok
+    必须为 true，否则灰 OFFICIAL-DRC-WRAPPER-ERROR / OFFICIAL-UNKNOWN）、
+    value 内 {board,result}、{board,result} 直接形态；wrapper 上下文
+    记 state["official_wrapper"]；
+  - `_coords(entry, raw_units)` 返回 (x_mm,y_mm,raw_xy,unit)：仅
+    显式 x_mm/y_mm 或 unit=mm 记 mm；真机形态原始 x/y、pos{x,y}
+    不记 x_mm/y_mm，detail 标原始单位未声明/原厂单位与禁止猜比例，
+    extra 增 coordinate_raw；旧扁平演示 x/y、position:[x,y] 保持 mm；
+  - `_normalize_entry` 增 raw_units 参数并传入 detail/extra。
+- 测试：新增 tests/test_official_wrapper_v124.py 5 例；版本 1.24.0；
+  全套 915 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.23（2026-12-31）
 
 - 板级适用性与实际资格区分（dot 16:03 残余）：

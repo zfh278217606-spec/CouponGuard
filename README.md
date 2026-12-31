@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（910 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（915 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 910 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 915 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,38 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.23 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.24 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.24（官方 DRC wrapper `{ok,value:{board,result}}` 自动解包；原厂坐标不再冒充 mm）
+
+dot 14:46 真机证据：官方 CLI `reopen-drc` raw wrapper
+`{ok, value:{board, result}}` 含 2 个 No Connection；旧版直接喂
+wrapper 或只取 `value` 均报 `OFFICIAL-UNKNOWN` / exit 3，只有显式
+取 `value.result` 才回放 2 红；原始位置 `(8338.58, 2557.09)` 被
+旧 `_coords` 把顶层 `x/y` 当 mm 误标（与 72×92 板不符）。
+
+- **自动解包**：`normalize_official_findings` 支持 wrapper、`value`、
+  `value.result`（以及 `{board,result}`）三种喂法，结果等价回放
+  2 红；`ok=false` → ⚪ `OFFICIAL-DRC-WRAPPER-ERROR`（带 error 摘要），
+  `ok` 非布尔 → ⚪；`ok=true` 且无报错 → 🟢 `OFFICIAL-DRC`。
+- **坐标单位**：真机形态（wrapper 上下文 / `pos{x,y}` / 带
+  `errorType` 等真机叶子键）的原始 `x/y`、`pos{x,y}` 不再写
+  `x_mm/y_mm`，detail 标「原始单位未声明，未换算，不按毫米处理；
+  禁止猜换算比例」，原值保留于 `pos` 与 `coordinate_raw`；仅显式
+  `x_mm/y_mm` 或显式 `unit=mm` 记 mm；显式其它单位（如 mil）原样
+  保留并标「原厂单位 mil（未换算）」。
+- **兼容**：旧扁平演示形态（无真机叶子键）的 `x/y`、
+  `position:[x,y]` 仍按 v0.8 约定视为 mm。
+- CLI 实测：`--official-drc-json wrapper.json` → exit 1，
+  `OFFICIAL-CONNECTION` ×2，无 `OFFICIAL-UNKNOWN`，坐标无 mm 误标。
+
+新增 `tests/test_official_wrapper_v124.py` 5 例；全套 915 测试；
+MCP 1.24.0。
 
 ## v1.23（板级适用性与实际资格区分：板厚并入券判定；缺 width/mask/thickness 判灰）
 

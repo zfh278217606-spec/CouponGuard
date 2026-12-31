@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.24：官方 DRC wrapper {ok,value:{board,result}} 自动解包，
+ok=false 灰灯；真机原始 x/y、pos 不再冒充 mm（仅显式 x_mm/
+y_mm 或 unit=mm 记 mm），禁止猜换算比例。
 v1.23：板厚并入券判定（0.8-1.6mm，4/6 层仅 1.6，读 rules.toml）；
 缺/未知 mask、缺板厚、缺宽高判券灰并点名字段；4 层 0.8mm 券红。
 v1.22：声明层补齐 enig_area_ratio / impedance / via_in_pad（CLI
@@ -236,7 +239,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.23.0"
+__version__ = "1.24.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
