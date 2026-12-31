@@ -17,11 +17,9 @@
   * MCU 复位高阻 + 外部上拉（SD 高=使能）→ 黄灯：该复位/上电
     窗口未证明硬件禁能，且不能由此断定电机运动；复位高阻且无
     上拉（无外部件/下拉）→ 内部下拉默认关断，绿灯（静态声明）；
-  * 独立证据表明整个上电/复位窗口 SD 被拉低 → 绿灯通过；v1.38
-    起须结构化 disable_evidence（method/probe=SD/窗口覆盖 0–3ms/
-    max_voltage_v≤low_threshold_v≤0.8V/high_pulse=false），文本/
-    关键词/数字不作为实测；证据退化为开漏释放/未知或与 high/上拉
-    矛盾 → 撤销/矛盾灰灯；
+  * 测量声明只从 enable.disable_evidence 读取，窗口须覆盖声明的
+    复位/上电时长。与外层声明冲突或证据不完整时不得回退到静态
+    绿灯。通过只说明用户声明符合检查条件，未独立实测。
   * 复位窗口 MCU 输出低或外部下拉拉低 → 关断有效绿灯；输出高
     → 黄灯未证明硬件禁能；
   * 已证实风险不被其它 unknown 掩掉（每条规则独立输出）。
@@ -70,7 +68,10 @@ def _num(v):
     if isinstance(v, bool) or v is None:
         return None
     if isinstance(v, (int, float)):
-        return float(v) if math.isfinite(v) else None
+        try:
+            return float(v) if math.isfinite(v) else None
+        except OverflowError:  # JSON 整数可能超出浮点范围
+            return None
     return None
 
 
@@ -168,15 +169,27 @@ def _check_enable(drv):
             "外部上下拉证据无法确认，结论待确认",
             "改为 none/pull_up/pull_down 后复检")
     proven = en.get("proven_disable_during_reset")
-    evidence = _text(en.get("disable_evidence"))
-    if proven is not None and not isinstance(proven, bool):
+    if "proven_disable_during_reset" in en and not isinstance(proven, bool):
         return _finding(
             "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             f"proven_disable_during_reset 必须是 true/false 布尔值"
             f"（不接受 {type(proven).__name__}：{proven!r}），复位窗口"
             "禁能结论待确认", "改为 true/false 后复检")
-    # ② 独立证据表明整个上电/复位窗口 SD 被拉低（关断）→ 绿；
-    # 开漏释放/未知或与 high/上拉矛盾 → 撤销/灰，不沿用通过。
+    # 测量字段只能放在 disable_evidence 内，不能跨层挑选有利值。
+    allowed = {"pin", "polarity", "mcu_reset_pin_state", "external_pull",
+               "proven_disable_during_reset", "disable_evidence"}
+    extra = [key for key in en if key not in allowed]
+    if proven is not True:
+        static = _static_enable(model, facts, reset_state, ext)
+        # 保留已有风险警告。仅在没有额外证据或未定义字段时沿用静态绿灯。
+        if static["level"] != "green" or (not extra and "disable_evidence" not in en):
+            return static
+    if extra:
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"enable 含未定义的同级字段 {extra!r}，无法排除与 "
+            "disable_evidence 的冲突，复位窗口禁能待确认",
+            "核对原始记录，只在 enable.disable_evidence 中填写测量声明")
     if proven is True:
         if reset_state == "high" or ext == "pull_up":
             return _finding(
@@ -195,31 +208,38 @@ def _check_enable(drv):
                 f"{reset_state!r}（开漏释放/未知不保证整个窗口 SD 被"
                 "拉低），复位窗口禁能结论撤回，待确认",
                 "补整个上电/复位窗口 SD 保持低电平的独立证据后复检")
-        ev_norm, ev_err = _enable_evidence_check(en.get("disable_evidence"))
-        if ev_err:
-            return _finding(
-                "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-                "声明已证实复位窗口禁能但 disable_evidence 不足以核证"
-                f"整个窗口 SD 被拉低：{ev_err}（原值 "
-                f"{en.get('disable_evidence')!r}）；结论待确认，不声称"
-                "实测禁能",
-                "补结构化证据（method=oscilloscope/示波器/probe=SD/"
-                "window_start_ms<=0/window_end_ms 覆盖 reset_or_power_up_ms/"
-                "max_voltage_v/low_threshold_v"
-                "≤0.8/high_pulse=false）后复检")
+    ev_norm, ev_err = _enable_evidence_check(en.get("disable_evidence"))
+    if ev_err:
         return _finding(
-            "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-            f"复位/上电窗口禁能通过：{model} {facts['pin']} 低电平关断"
-            f"（高电平使能），结构化证据（用户声明，非独立实测）表明"
-            f"所声明窗口 SD 被拉低"
-            f"（method={ev_norm['method']}，probe={ev_norm['probe']}，"
-            f"窗口 {ev_norm['window_start_ms']}–{ev_norm['window_end_ms']}ms"
-            f"（声明复位/上电时长 {ev_norm['reset_or_power_up_ms']}ms），"
-            f"max={ev_norm['max_voltage_v']}V ≤ 阈值 "
-            f"{ev_norm['low_threshold_v']}V，high_pulse=false；"
-            f"窗口覆盖声明时长但非独立实测；"
-            f"外部上下拉/复位引脚状态 {ext}/{reset_state} 不撤销该证据，"
-            "非完整硬件安全认证）")
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"disable_evidence 无法证明整个复位窗口 SD 保持低电平。{ev_err}。"
+            "结论待确认，不声称实测禁能",
+            "补结构化证据（method=oscilloscope/示波器/probe=SD/"
+            "window_start_ms<=0/window_end_ms 覆盖 reset_or_power_up_ms/"
+            "max_voltage_v/low_threshold_v"
+            "≤0.8/high_pulse=false）后复检")
+    if proven is not True:
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            "已提供 disable_evidence，但 proven_disable_during_reset "
+            "为 false 或缺失，不能据静态电平判定整个复位窗口禁能",
+            "核对复位窗口实测记录与禁能声明是否一致")
+    return _finding(
+        "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+        f"复位/上电窗口禁能通过：{model} {facts['pin']} 低电平关断"
+        f"（高电平使能），结构化证据（用户声明，非独立实测）表明"
+        f"所声明窗口 SD 被拉低"
+        f"（method={ev_norm['method']}，probe={ev_norm['probe']}，"
+        f"窗口 {ev_norm['window_start_ms']}–{ev_norm['window_end_ms']}ms"
+        f"（声明复位/上电时长 {ev_norm['reset_or_power_up_ms']}ms），"
+        f"max={ev_norm['max_voltage_v']}V ≤ 阈值 "
+        f"{ev_norm['low_threshold_v']}V，high_pulse=false；"
+        f"窗口覆盖声明时长但非独立实测；"
+        f"外部上下拉/复位引脚状态 {ext}/{reset_state} 不撤销该证据，"
+        "非完整硬件安全认证）")
+
+
+def _static_enable(model, facts, reset_state, ext):
     # ① MCU 复位高阻：SD 默认经内部下拉为低（关断）；外部上拉会
     # 把 SD 拉高变为使能 → 未证明硬件禁能（黄灯，风险记录）。
     if reset_state == "high_z":
@@ -261,7 +281,7 @@ def _check_enable(drv):
         return _finding(
             "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             f"复位窗口 MCU 输出低电平到 SD（{model} {facts['pin']} 低="
-            "关断），该窗口硬件禁能成立")
+            "关断），该窗口硬件禁能成立（仅静态声明，未验证实机波形）")
     if reset_state == "high":
         if ext == "pull_down":
             return _finding(
@@ -457,12 +477,13 @@ def _enable_evidence_check(ev):
     独立证据必须是结构化声明，不得再由关键词+数字的文本形态断言
     整个窗口实测禁能。返回 (normalized, error)。
 
-    结构（全部必填）：
+    结构（除 measured 外均必填）：
       method: 测量手段，仅接受 oscilloscope/示波器（v1.44：
     unknown/未测/simulation/not measured/multimeter 全部拒绝灰灯）
       probe: 测点，必须为 SD（VCC/motor 等其它测点拒绝）
-      window_start_ms / window_end_ms: 实际测量窗口，须覆盖复位/
-        上电 0–3ms（start <= 0 且 end >= 3，且 start < end）
+      reset_or_power_up_ms: 声明的复位/上电时长，必须大于零
+      window_start_ms / window_end_ms: 须覆盖从零到上述时长的窗口
+      measured: 若填写则只接受布尔值 true
       max_voltage_v: 窗口内 SD 最大电压（V）
       low_threshold_v: 判低阈值（V），须 >0 且不高于 IR2104
         数据手册 VSD,TH- 0.8V
@@ -474,7 +495,7 @@ def _enable_evidence_check(ev):
         return None, (
             "disable_evidence 须为结构化对象（method/probe/"
             "window_start_ms/window_end_ms/max_voltage_v/"
-            "low_threshold_v/high_pulse），文本/声明无法核证整个窗口"
+            "low_threshold_v/high_pulse/reset_or_power_up_ms），文本无法核证整个窗口"
             "实测禁能")
     allowed_keys = {"method", "probe", "window_start_ms",
                     "window_end_ms", "max_voltage_v",

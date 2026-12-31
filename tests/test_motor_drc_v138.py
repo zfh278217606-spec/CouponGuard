@@ -126,6 +126,87 @@ def test_motor_structured_evidence_cli_mcp_agree():
             assert f2["level"] == expect, (expect, f2)
 
 
+def _enable_finding(findings):
+    [f] = [row for row in findings if row["rule_id"] == "MOTOR-EN-DEFAULT"]
+    return f
+
+
+def _check_enable(**fields):
+    return _enable_finding(motor.check_motor({"motor_driver": _drv(**fields)}))
+
+
+def test_motor_evidence_has_one_authoritative_location():
+    # v1.45.3：同级的复位/测量信息不能被内层看似完备的声明掩盖。
+    proof = dict(proven_disable_during_reset=True,
+                 disable_evidence=dict(GOOD_EV, measured=True))
+    for key, value in (("actual_reset_ms", 100), ("power_up_only", True),
+                       ("reset_or_power_up_ms", 100), ("measured", False),
+                       ("window_start_ms", 1), ("max_voltage_v", 5),
+                       ("high_pulse", True)):
+        for fields in (proof, {}):
+            f = _check_enable(**fields, **{key: value})
+            assert f["level"] == "unknown" and key in f["detail"], f
+    f = _check_enable(**proof)
+    assert f["level"] == "green" and "非独立实测" in f["detail"]
+
+
+def test_motor_counterevidence_blocks_static_green_with_any_proof_flag():
+    for state in ("low", "high_z"):
+        for pull in ("none", "pull_down"):
+            for flag in ({}, {"proven_disable_during_reset": False},
+                         {"proven_disable_during_reset": True}):
+                for ev, reason in ((dict(GOOD_EV, max_voltage_v=5), "最大电压"),
+                                   (dict(GOOD_EV, high_pulse=True), "高脉冲")):
+                    f = _check_enable(mcu_reset_pin_state=state, external_pull=pull,
+                                      disable_evidence=ev, **flag)
+                    assert f["level"] == "unknown" and reason in f["detail"], f
+                    assert "硬件禁能成立" not in f["detail"]
+
+
+def test_motor_unpaired_declarations_and_static_controls():
+    for flag in ({}, {"proven_disable_during_reset": False}):
+        for ev in (GOOD_EV, None, {}, "SD=5V", dict(GOOD_EV, measured=False),
+                   dict(GOOD_EV, max_voltage_v=10 ** 400)):
+            f = _check_enable(disable_evidence=ev, **flag)
+            assert f["level"] == "unknown" and "disable_evidence" in f["detail"]
+        for state in ("low", "high_z"):
+            assert _check_enable(mcu_reset_pin_state=state, **flag)["level"] == "green"
+        # 明确的高电平或外部上拉风险仍要显示。
+        for fields in ({"mcu_reset_pin_state": "high"}, {"external_pull": "pull_up"}):
+            f = _check_enable(disable_evidence=dict(GOOD_EV, high_pulse=True),
+                              **fields, **flag)
+            assert f["level"] == "yellow" and "未证明硬件禁能" in f["detail"]
+    assert _check_enable(proven_disable_during_reset=None)["level"] == "unknown"
+
+
+def test_motor_conflicts_agree_in_cli_zipapp_and_mcp(tmp_path):
+    bp = tmp_path / "motor.json"
+    for fields in (dict(proven_disable_during_reset=True, measured=False,
+                        disable_evidence=GOOD_EV),
+                   dict(proven_disable_during_reset=False,
+                        disable_evidence=dict(GOOD_EV, max_voltage_v=5)),
+                   dict(mcu_reset_pin_state="low",
+                        disable_evidence=dict(GOOD_EV, high_pulse=True))):
+        board = {"motor_driver": _drv(**fields)}
+        expected = _check_enable(**fields)
+        assert expected["level"] == "unknown"
+        bp.write_text(json.dumps(board), encoding="utf-8")
+        for entry in ("couponguard.py", "dist/couponguard.pyz"):
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / entry), str(bp), "--checks", "motor", "--json"],
+                capture_output=True, text=True, encoding="utf-8", timeout=30)
+            assert proc.returncode == 3, (entry, proc.stderr)
+            start = proc.stdout.index('{\n  "findings"')
+            assert _enable_finding(json.loads(proc.stdout[start:])["findings"]) == expected
+        result = mcp_server.handle_request({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "check_board",
+                       "arguments": {"board": board, "checks": ["motor"]}}})["result"]
+        assert not result["isError"]
+        text = result["content"][0]["text"]
+        assert _enable_finding(json.loads(text[text.index("{"):])["findings"]) == expected
+
+
 def test_drc_same_object_and_entry_unit_alias_conflict():
     def first(leaf):
         return drc_bridge.normalize_official_findings(
