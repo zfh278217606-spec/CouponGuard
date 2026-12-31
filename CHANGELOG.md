@@ -6,6 +6,21 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.25（2026-12-31）
+
+- CG026 匿名合成电机驱动诊断切片（dot 15:02/15:13 需求 B–E）：
+  - 新增 motor.py（check_motor）：MOTOR-EN-DEFAULT（IR2104 已核
+    事实 + 复位窗口场景 ①②③ + 已证实风险优先）、MOTOR-BOOTSTRAP
+    （每桥臂连续高边导通/开关节点低电平刷新、独立高侧电源阴性
+    对照、已证实风险优先于缺证灰）、MOTOR-LOAD/COPPER/BUS/STACKUP
+    证据灰灯、MOTOR-SCOPE 边界声明；coupon_impact 永不为
+    voucher_void；
+  - CLI --checks 允许 motor 并补 help；MCP checks enum/校验/错误
+    文案同步；
+  - 新增 examples/motor_driver_anonymous.json。
+- 测试：新增 tests/test_motor_anonymous_v125.py 6 例；版本 1.25.0；
+  全套 921 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.24（2026-12-31）
 
 - 官方 DRC wrapper 与坐标单位（dot 14:46 残余）：

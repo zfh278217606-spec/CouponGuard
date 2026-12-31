@@ -1,0 +1,39 @@
+{
+  "name": "CG026 匿名合成电机驱动（独立虚构数据，非真实工程）",
+  "width_mm": 60,
+  "height_mm": 40,
+  "layers": 2,
+  "solder_mask": "green",
+  "surface_finish": "OSP",
+  "board_thickness_mm": 1.6,
+  "quantity": 5,
+  "is_panel": false,
+  "eda_native": true,
+  "components": [{"package": "0402"}],
+  "motor_driver": {
+    "model": "IR2104",
+    "assembly_verified": true,
+    "enable": {
+      "pin": "SD",
+      "polarity": "active_high",
+      "mcu_reset_pin_state": "high_z",
+      "external_pull": "none"
+    },
+    "bridges": [
+      {
+        "name": "A",
+        "high_side_supply": "bootstrap",
+        "pwm_freq_hz": 20000,
+        "duty": 0.9,
+        "decay_mode": "fast",
+        "high_side_continuous_on_us": 90.0,
+        "switch_node_low_refresh_us": 10.0
+      }
+    ],
+    "load": {
+      "supply_v": 24,
+      "rated_power_w": 200,
+      "power_scope": "output"
+    }
+  }
+}

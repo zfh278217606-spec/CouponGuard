@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.25：--checks motor CG026 匿名合成电机驱动切片（使能/复位
+默认禁能、自举刷新、负载/铜/母线/叠层证据灰灯、静态 DRC 边界；
+IR2104 SD 高电平关断，缺证灰不猜极性，独立高侧电源阴性对照）。
 v1.24：官方 DRC wrapper {ok,value:{board,result}} 自动解包，
 ok=false 灰灯；真机原始 x/y、pos 不再冒充 mm（仅显式 x_mm/
 y_mm 或 unit=mm 记 mm），禁止猜换算比例。
@@ -239,7 +242,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.24.0"
+__version__ = "1.25.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1956,8 +1959,10 @@ def main(argv=None):
                          "mech（外壳配合/高度开孔/烧录接口，"
                          "阈值未核对灰灯）、"
                          "pour（铺铜孤岛/地回流：几何未定版恒灰灯，"
-                         "显式完整几何才判定，缝合密度只报实测）；"
-                         "默认不启用")
+                         "显式完整几何才判定，缝合密度只报实测）、"
+                         "motor（匿名合成电机驱动：使能/复位默认禁能、"
+                         "自举刷新、负载/铜/母线/叠层证据灰灯，静态 "
+                         "DRC 不冒充功能/热/安全）；默认不启用")
     ap.add_argument("--official-drc", action="store_true",
                     help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
                          "命令接口未实机确认前报灰灯，不假绿")
@@ -2073,11 +2078,12 @@ def main(argv=None):
         if c.strip()))
     invalid = [c for c in extra_checks
                if c not in ("erc", "power", "dfm", "trace", "panel",
-                            "silkscreen", "advanced", "mech", "pour")]
+                            "silkscreen", "advanced", "mech", "pour",
+                            "motor")]
     if invalid:
         print(f"--checks 不认识的检查：{', '.join(invalid)}"
-              "（可选 erc,power,dfm,trace,panel,silkscreen,advanced,mech,pour）",
-              file=sys.stderr)
+              "（可选 erc,power,dfm,trace,panel,silkscreen,advanced,mech,"
+              "pour,motor）", file=sys.stderr)
         return 2
 
     path = Path(args.input)

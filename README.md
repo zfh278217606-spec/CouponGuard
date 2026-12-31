@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（915 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（921 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 915 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 921 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,48 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.24 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.25 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.25（CG026 匿名合成电机驱动诊断切片：`--checks motor`）
+
+dot 15:02/15:13 匿名需求 B–E 的可复验小切片（A 图片/非工程 ZIP
+拒绝已在 v1.20）。入口 `--checks motor` 或 MCP `checks: ["motor"]`，
+只读调用方显式提供的匿名 `motor_driver` 声明（示例
+`examples/motor_driver_anonymous.json`），不读第三方截图/私信/私有
+工程，不作真实 benchmark。
+
+- **MOTOR-EN-DEFAULT（使能/复位默认禁能）**：已核型号表 IR2104
+  （数据手册 Figure 1/3：SD 高电平关断，阈值 3V/0.8V；SD 未被拉高
+  默认允许驱动）。
+  - 缺型号/未核型号/`assembly_verified` 非 true/缺 `enable`/极性
+    未知或与已核不一致 → ⚪ 禁止据 SD 引脚名猜。
+  - MCU 复位高阻 + 无额外禁能 → 🟡 指出 SD 默认允许驱动、该窗口未
+    证明硬件禁能，且不能据此断定电机运动。
+  - 独立证据证明整个上电/复位窗口 SD 被拉低（`proven_disable_
+    during_reset=true` + `disable_evidence`）→ 🟢；改为开漏释放/
+    未知 → ⚪ 撤销通过结论；缺证据字段 → ⚪。
+  - 外部上拉拉高 / 复位窗口 MCU 输出高 → 🟢；复位窗口输出低 →
+    🟡；上下拉冲突或状态未知 → ⚪。
+- **MOTOR-BOOTSTRAP（自举刷新）**：按每条桥臂最长连续高边导通与
+  开关节点实际低电平刷新窗口判定；独立高侧电源为阴性对照 🟢（不因
+  90% 占空比判红）；仅 90% 占空比或缺 PWM/衰减/窗口 → ⚪；刷新窗口
+  为 0 或小于 `refresh_low_min_us` → 🔴 且优先于缺证灰灯。
+- **MOTOR-LOAD / MOTOR-COPPER / MOTOR-BUS / MOTOR-STACKUP**：堵转/
+  峰值/实际负荷、最窄铜段/铜厚/过孔载流、母线储能/去耦/制动能量、
+  叠层/回流缺证 ⚪；功率口径非输入时不得把 200W/24V=8.33A 当输入
+  电流，仅 `power_scope="input"` 时给条件估算并注明不代表启动/堵转
+  峰值；证据齐全才 🟢。
+- **MOTOR-SCOPE**：🟡 声明本组为静态 DRC/证据清单，不冒充实际功能、
+  热或电气安全；外层铜色不作网名/断铜证据；券判定与电气判定分开
+  （本组 finding `coupon_impact` 不为 `voucher_void`）。
+
+新增 `tests/test_motor_anonymous_v125.py` 6 例；全套 921 测试；
+MCP 1.25.0。
 
 ## v1.24（官方 DRC wrapper `{ok,value:{board,result}}` 自动解包；原厂坐标不再冒充 mm）
 
