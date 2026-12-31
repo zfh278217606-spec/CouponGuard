@@ -465,6 +465,13 @@ def parse_impedance(val):
     return None
 
 
+def parse_via_in_pad(val):
+    """盘中孔声明解析（v1.02）：与 parse_impedance 同一布尔口径，
+    true/1/yes/需要/是/有/盘中孔… → True，false/0/no/不需要/否/无… →
+    False，其余（含 bool 以外的畸形/NaN/容器）→ None。"""
+    return parse_impedance(val)
+
+
 def parse_enig_area_ratio(val):
     """沉金面积占整板百分比（v1.00）：0–100 数值或 "15%"/"15％"
     串；bool/NaN/越界/其余类型一律 None（非法待确认）。"""
@@ -624,6 +631,33 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             return _finding(
                 coupon, "unknown",
                 f"{name}阻抗声明无法识别（应 true/false），"
+                "适用性待确认",
+                "改为 true/false 后复检", "unknown")
+    # v1.02 官网核对：盘中孔分层——双面/四层盘中孔属收费服务项
+    # （2026-12-22 通知暂停接单）→ 券不适用；6 层及以上为出厂标配
+    # 且免费（2026-12-16 通知）→ 不阻挡；其它层数灰。声明才判。
+    if "via_in_pad" in board and board.get("via_in_pad") is not None:
+        via_state = parse_via_in_pad(board.get("via_in_pad"))
+        if via_state is True:
+            if layers is not None and layers >= 6:
+                pass
+            elif layers in (2, 4):
+                return _finding(
+                    coupon, "red",
+                    f"{name}：{layers:g} 层板盘中孔属收费服务项（官网"
+                    " 2026-12-22 通知暂停接单），此券不适用",
+                    "把过孔移出焊盘，或改 6 层板（盘中孔免费标配）、"
+                    "按付费下单", "voucher_void")
+            else:
+                return _finding(
+                    coupon, "unknown",
+                    f"{name}：盘中孔层数口径待确认（仅 6 层及以上免费"
+                    "标配、双面/四层收费已核对），适用性待确认",
+                    "声明板子层数（layers）后复检", "unknown")
+        elif via_state is None:
+            return _finding(
+                coupon, "unknown",
+                f"{name}：盘中孔声明无法识别（应 true/false），"
                 "适用性待确认",
                 "改为 true/false 后复检", "unknown")
     qty, qty_bad = _num_alias(board, "quantity", "pieces")

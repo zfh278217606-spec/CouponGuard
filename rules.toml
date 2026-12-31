@@ -135,16 +135,20 @@ applies_to = ["pcb", "smt_econ"]
 [[rules]]
 rule_id = "PCB-VIA-IN-PAD"
 title = "盘中孔"
-version = "1"
-effective_from = "2026-12-29"
+version = "2"
+effective_from = "2026-12-31"
 effective_to = ""
-source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+source = "官网核对 2026-12-31：嘉立创《PCB免费打样规则变更通知 | 相关限制取消》（2026-12-16，jlc.com/portal/factoryVisitDetails/65741）「嘉立创在6层及以上的所有板子中全部采用盘中孔制作」「6层板沉金+盘中孔免费打样」；《关于暂停“双面/四层板树脂塞孔+电镀盖帽盘中孔”接单服务的通知》（2026-12-22，jlc.com/portal/factoryVisitDetails/62081）「暂停开放收费服务项｛双面、四层板树脂塞孔+电镀盖帽盘中孔｝的接单服务」。v1.02 起按层数分档：6 层及以上绿（标配免费）、双面/四层红（收费项）、其它灰"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/factoryVisitDetails/65741"
+source_quote = "嘉立创在6层及以上的所有板子中全部采用盘中孔制作；行业内仅有嘉立创提供免费沉金打样,同时也是唯一提供6层板沉金+盘中孔免费打样服务的平台（2026-12-16）；因产能有限,自即日起,暂停开放收费服务项｛双面、四层板树脂塞孔+电镀盖帽盘中孔｝的接单服务（2026-12-22，factoryVisitDetails/62081）"
 severity = "red"
 voucher_impact = "voucher_void"
 condition = { field = "board.via_in_pad", operator = "==", threshold = true, unit = "" }
-message_zh = "需要盘中孔/特殊工艺，免费券失效【废券级】"
-message_zh_ok = "无需盘中孔"
-fix_hint = "改布局避开，或接受特殊工艺付费"
+message_zh = "需要盘中孔；双面/四层板盘中孔属收费服务项（官网 2026-12-22 通知暂停接单），免费券失效【废券级】"
+message_zh_ok = "需要盘中孔；6 层及以上盘中孔为出厂标配且免费（官网核对 2026-12-16），不构成废券项"
+fix_hint = "双面/四层板把过孔移出焊盘，或改 6 层板（盘中孔免费标配）/接受付费"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
 

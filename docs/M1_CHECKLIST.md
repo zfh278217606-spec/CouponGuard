@@ -29,7 +29,7 @@ commit/截图路径；判定三档：✅ 达标 / ⚠️ 部分（写缺口）/
 
 ## 官方核对
 
-- [ ] rules.toml 12 条规则逐条官网核对并回填 verified（10 条 2026-12-31 已核对：板框上限/下限、阻焊颜色、板厚、层数、阻抗、沉金面积与单面板、经济型 SMT BGA/引脚/封装；剩余 2 条待核对：PCB-ENIG-FEE 工艺费金额、PCB-VIA-IN-PAD）
+- [ ] rules.toml 12 条规则逐条官网核对并回填 verified（11 条 2026-12-31 已核对：板框上限/下限、阻焊颜色、板厚、层数、阻抗、沉金面积与单面板、盘中孔分层、经济型 SMT BGA/引脚/封装；剩余 1 条待核对：PCB-ENIG-FEE 工艺费金额）
       （按 RULE_VERIFICATION_HANDBOOK，截图存档）
       证据：____ 判定：__
 - [ ] SMT/沉金价格快照 verified 回填（按 PRICE_CHECK_SOP）

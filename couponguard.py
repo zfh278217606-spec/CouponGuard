@@ -180,6 +180,11 @@ v1.01：经济型 SMT 三条规则官网核对（jlc.com/portal/t6i4025）：
 SMT-BGA-04 阈值 ≤0.4 改 <0.5（恰 0.5 支持，0.45 曾假绿）；
 SMT-PIN-04（<0.4）与 SMT-PKG-MICRO（<0402）回填 verified；
 券种 smt 自查阈值改为从 rules.toml 现读同源。
+v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
+6 层及以上盘中孔为出厂标配且免费（绿）、双面/四层属收费服务项
+且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
+声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
+6 层板免费券（沉金+盘中孔标配）会假红。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -187,7 +192,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.01.0"
+__version__ = "1.02.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1409,14 +1414,33 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                     "是否要求阻抗待确认",
                     "改为 true/false 后复检", "unknown")
 
-    # 盘中孔
+    # 盘中孔（v1.02 官网核对分层：6 层及以上标配免费，双面/四层收费）
     r = rule("PCB-VIA-IN-PAD")
     if not conflicted("PCB-VIA-IN-PAD", r["title"]):
         via = _norm_bool(board.get("via_in_pad"))
         if via is True:
-            add(r["severity"], "PCB-VIA-IN-PAD", r["title"],
-                _fmt(r["message_zh"], "需要盘中孔/特殊工艺，免费券失效【废券级】"),
-                r["fix_hint"], r["voucher_impact"])
+            _via_layers = _parse_layers(board.get("layers"))
+            if _via_layers is not None and _via_layers >= 6:
+                add("green", "PCB-VIA-IN-PAD", r["title"],
+                    _fmt(r.get("message_zh_ok"),
+                         "需要盘中孔；6 层及以上盘中孔为出厂标配且免费"
+                         "（官网核对 2026-12-16），不构成废券项"))
+            elif _via_layers in (2, 4):
+                add(r["severity"], "PCB-VIA-IN-PAD", r["title"],
+                    _fmt(r["message_zh"],
+                         "需要盘中孔；双面/四层板盘中孔属收费服务项"
+                         "（官网 2026-12-22 通知暂停接单），"
+                         "免费券失效【废券级】"),
+                    r["fix_hint"], r["voucher_impact"])
+            elif _via_layers == 1:
+                add("unknown", "PCB-VIA-IN-PAD", r["title"],
+                    "单面板盘中孔无标准口径，待确认",
+                    "确认工艺路线后复检", "unknown")
+            else:
+                add("unknown", "PCB-VIA-IN-PAD", r["title"],
+                    "盘中孔层数口径待确认（仅 6 层及以上免费标配、"
+                    "双面/四层收费已核对），不判红不假绿",
+                    "声明板子层数（layers）后复检", "unknown")
         elif via is None and "via_in_pad" in board:
             add("unknown", "PCB-VIA-IN-PAD", r["title"], "盘中孔状态无法确认",
                 "导出工程后复核", "unknown")
@@ -1951,7 +1975,7 @@ def main(argv=None):
         try:
             import via_in_pad
             geometry = via_in_pad.check_via_in_pad(
-                ir if ir is not None else board)
+                ir if ir is not None else board, layers=board.get("layers"))
             results = via_in_pad.merge_via_findings(results, geometry)
         except ImportError:
             print("找不到 via_in_pad.py：盘中孔几何判定需要它与 "

@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.01.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.02.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -426,7 +426,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         try:
             import via_in_pad
             geometry = via_in_pad.check_via_in_pad(
-                ir if ir is not None else board)
+                ir if ir is not None else board, layers=board.get("layers"))
             findings = via_in_pad.merge_via_findings(findings, geometry)
         except Exception as exc:  # 几何异常降灰灯，不崩不假绿
             findings.append({

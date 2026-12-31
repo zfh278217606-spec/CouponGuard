@@ -181,7 +181,8 @@ PAD = {"name": "U1.1", "x_mm": 10.0, "y_mm": 10.0, "pad_diameter_mm": 0.6}
 
 
 def test_via_fully_in_pad_red_and_fill_unknown_grey():
-    data = {"pads": [PAD],
+    # v1.02：双面/四层盘中孔为收费服务项 → 红；补 layers 声明
+    data = {"pads": [PAD], "layers": 2,
             "vias": [{"name": "V1", "x_mm": 10.05, "y_mm": 10.0,
                       "hole_diameter_mm": 0.2}]}
     out = via_in_pad.check_via_in_pad(data)
@@ -194,7 +195,7 @@ def test_via_fully_in_pad_red_and_fill_unknown_grey():
 
 
 def test_via_filled_known_no_fill_grey():
-    data = {"pads": [PAD],
+    data = {"pads": [PAD], "layers": 2,
             "vias": [{"x_mm": 10.0, "y_mm": 10.0,
                       "hole_diameter_mm": 0.2, "filled": True}]}
     out = via_in_pad.check_via_in_pad(data)
@@ -244,7 +245,7 @@ def test_via_layer_mismatch_skipped_multilayer_pairs():
     assert [f["level"] for f in out] == ["green"]
     via_multi = dict(via_bottom, layer_code=11)
     out = via_in_pad.check_via_in_pad(
-        {"pads": [pad_top], "vias": [via_multi]})
+        {"pads": [pad_top], "vias": [via_multi], "layers": 2})
     assert any(f["level"] == "red" for f in out)
 
 

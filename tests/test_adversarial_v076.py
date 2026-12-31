@@ -66,6 +66,7 @@ def test_huge_and_nan_labels_unknown_not_crash():
                   "pad_diameter_mm": 0.6}],
         "vias": [{"x_mm": 10, "y_mm": 10,
                   "hole_diameter_mm": 0.2}],
+        "layers": 2,
         "geometry_complete": True})
     assert any(f["level"] == "red" for f in out)
 

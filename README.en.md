@@ -30,14 +30,16 @@ be extracted is reported as "to confirm", never as a false green.
   members rejected). Pure Python standard library, zero
   dependencies (Python 3.11+ for `tomllib`).
 - Coupon/process rules externalised in `rules.toml` (12 rules:
-  thresholds, wording, coupon impact; 10 verified against official
+  thresholds, wording, coupon impact; 11 verified against official
   JLC pages on 2026-12-31 — free-prototyping scope: board size
   ≤100 mm, size ≥1 cm, layers 1–6, thickness 0.8–1.6 mm with
   1.6 mm only for 4/6 layers, mask colours, no impedance control,
-  ENIG area ≤20% / no single-sided ENIG; economy SMT: BGA pitch
-  <0.5 mm, pin pitch <0.4 mm, packages below 0402 — and the rest
-  marked "to verify"), with conflict resolution and grey
-  degradation on corrupt rule files.
+  ENIG area ≤20% / no single-sided ENIG; via-in-pad free and
+  standard on 6+ layers but a charged service on 2/4 layers
+  (suspended 2026-12-22); economy SMT: BGA pitch <0.5 mm, pin
+  pitch <0.4 mm, packages below 0402 — and the rest marked
+  "to verify" — with conflict resolution and grey degradation
+  on corrupt rule files.
 - Optional checks via `--checks`: ERC (I2C address conflicts,
   pull-ups, power shorts, floating pins), static power checks
   (IPC-2221 trace width, voltage drop, decoupling distance),

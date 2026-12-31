@@ -22,9 +22,19 @@ CouponGuard 的每条规则、每个阈值、每个价格都必须能回答三�
   按嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》
   （<https://www.jlc.com/portal/t6i4025.html>）全文核对并回填
   （BGA 阈值由 ≤0.4 改为 <0.5，pin <0.4、片式元件 <0402 不变）；
-  其余 2 条（PCB-ENIG-FEE 工艺费金额、PCB-VIA-IN-PAD）数值
-  来自 2026-12 实际下单踩坑与公开规则整理，`source` 字段如实
-  写明「待与官网当期下单页逐条核对」，尚未逐条核对【待核对】。
+  **PCB-VIA-IN-PAD** 已于 2026-12-31 按嘉立创《PCB免费打样规则
+  变更通知 | 相关限制取消》（2026-12-16，
+  <https://www.jlc.com/portal/factoryVisitDetails/65741>：6 层及
+  以上全部采用盘中孔、6 层板沉金+盘中孔免费打样）与《关于暂停
+  “双面/四层板树脂塞孔+电镀盖帽盘中孔”接单服务的通知》
+  （2026-12-22，<https://www.jlc.com/portal/factoryVisitDetails/62081>：
+  该工艺为收费服务项并暂停接单）核对并回填，规则改为按层数分档
+  （≥6 层绿、双面/四层红、其余灰）；其余 1 条（PCB-ENIG-FEE
+  工艺费金额）数值来自 2026-12 实际下单踩坑与公开规则整理，
+  `source` 字段如实写明「待与官网当期下单页逐条核对」，尚未
+  逐条核对【待核对】；注：2026-12-16 官方通知称「6 层板沉金+
+  盘中孔免费打样」与本仓「6 层沉金工艺费 ¥50 自付」口径待真机
+  下单核实，金额暂不改。
 - DFM 几何阈值（盘中孔孔边距、环宽、阻焊桥、MARK 点）模块内
   不内置任何数字，未核对时 strict 灰灯只报实测值。
 - SMT/沉金价格无经核对的数字，账单一律待确认，不冒充 0。
@@ -118,9 +128,10 @@ effective 区间/snapshot_id），过期自动降级，不手工改金额绕过�
   `GRAY(UNVERIFIED_RULE)`，只报实测值，阻断绿灯与退出码 0。
 - 未核对价格：一律未知价/待确认，禁止用 0 或估算值冒充，
   账单合计随任一未知行变未知。
-- 未核对规则数值（rules.toml 12 条中 5 条；BRD-SIZE-100/
-  BRD-SIZE-MIN/PCB-BLK-2L/PCB-THICK-FREE/PCB-LAYERS-6/
-  PCB-IMPEDANCE/PCB-ENIG-AREA 已核对）：
+- 未核对规则数值（rules.toml 12 条中 1 条：PCB-ENIG-FEE 工艺费
+  金额；其余 11 条已核对：BRD-SIZE-100/BRD-SIZE-MIN/PCB-BLK-2L/
+  PCB-THICK-FREE/PCB-LAYERS-6/PCB-IMPEDANCE/PCB-ENIG-AREA/
+  PCB-VIA-IN-PAD/SMT-BGA-04/SMT-PIN-04/SMT-PKG-MICRO）：
   判定照常运行（来自真实下单踩坑），但 `source` 必须保留
   待核对标注，对外材料（README/FAQ/视频/发布帖）引用数值时
   同步标【待核对】，不宣称「官方规定」。
@@ -142,5 +153,6 @@ effective 区间/snapshot_id），过期自动降级，不手工改金额绕过�
 | SMT-BGA-04 | 经济型 SMT：BGA 球径间距 <0.5mm 不支持（恰 0.5 支持；v1.01 由 ≤0.4 改 <0.5） | 嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》<https://www.jlc.com/portal/t6i4025.html> | 2026-12-31 |
 | SMT-PIN-04 | 经济型 SMT：IC pin 间距 <0.4mm 不支持（恰 0.4 支持） | 同上 | 2026-12-31 |
 | SMT-PKG-MICRO | 经济型 SMT：片式元件 <0402（0201/01005）不支持 | 同上 | 2026-12-31 |
+| PCB-VIA-IN-PAD | 盘中孔按层数分档：6 层及以上为出厂标配且免费（绿）；双面/四层属收费服务项且 2026-12-22 起暂停接单（红废券级）；单层/3/5 层/缺失灰 | 嘉立创《PCB免费打样规则变更通知 \| 相关限制取消》（2026-12-16）<https://www.jlc.com/portal/factoryVisitDetails/65741>；《关于暂停“双面/四层板树脂塞孔+电镀盖帽盘中孔”接单服务的通知》（2026-12-22）<https://www.jlc.com/portal/factoryVisitDetails/62081>；旁证 2026-05-16 页 server_guide_40532「6 层板含沉金+盘中孔工艺」「盘中孔免费」 | 2026-12-31 |
 
-（其余 2 条规则、DFM 阈值与价格均待核对。）
+（其余 1 条规则 PCB-ENIG-FEE 工艺费金额、DFM 阈值与价格均待核对。）

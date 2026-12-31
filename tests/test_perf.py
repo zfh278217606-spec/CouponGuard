@@ -77,7 +77,8 @@ def test_via_in_pad_geometry_perf():
         else:
             vias.append({"x": x + 1.0, "y": y + 1.0,
                          "radius_mm": 0.15, "label": f"V{i}"})
-    data = {"pads": pads, "vias": vias, "geometry_complete": True}
+    data = {"pads": pads, "vias": vias, "layers": 2,
+            "geometry_complete": True}
     start = time.perf_counter()
     findings = via_in_pad.check_via_in_pad(data)
     elapsed = time.perf_counter() - start

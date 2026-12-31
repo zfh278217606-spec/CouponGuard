@@ -6,6 +6,41 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.02（2026-12-31）
+
+- 盘中孔按层数分档（官网通知全文核对 2026-12-31）：
+  - 嘉立创《PCB免费打样规则变更通知 | 相关限制取消》
+    <https://www.jlc.com/portal/factoryVisitDetails/65741>
+    （2026-12-16）：「行业内仅有嘉立创提供免费沉金打样，同时也是
+    唯一提供 6 层板沉金+盘中孔免费打样服务的平台」「嘉立创在
+    6 层及以上的所有板子中全部采用盘中孔制作」；同时取消 1-4 层
+    沉金券题库考试与 6 层板（沉金+盘中孔）强制晒图。
+  - 《关于暂停“双面/四层板树脂塞孔+电镀盖帽盘中孔”接单服务的
+    通知》<https://www.jlc.com/portal/factoryVisitDetails/62081>
+    （2026-12-22）：「暂停开放收费服务项｛双面、四层板树脂塞孔+
+    电镀盖帽盘中孔｝的接单服务」——双面/四层盘中孔为收费服务项。
+  - `PCB-VIA-IN-PAD`（rules.toml version 2，回填 verified）与
+    `via_in_pad.check_via_in_pad`、申报路径、券匹配统一分层：
+    6 层及以上 → 绿（出厂标配、免费；不再附填孔灰/黄灯）；
+    双面/四层 → 红 `voucher_void`（收费项、2026-12-22 起暂停
+    接单）；单层、3/5 层、>32、缺失/非法层数 → 灰灯待确认。
+    旧版逢盘中孔一律红：6 层免费券（沉金+盘中孔标配）真机假红。
+  - `check_via_in_pad(data, layers=None)` 新增层数参数（缺省读
+    data["layers"]）；CLI 与 MCP 调用方传 board["layers"]。
+  - `coupons._match_pcb_finish` 新增 `via_in_pad` 声明门 +
+    `parse_via_in_pad`（同 parse_impedance 布尔口径）：双面/四层
+    红、6 层不阻挡、其它/畸形灰。
+- 联动：billing 账单 PCB-VIA-IN-PAD 行只对双面/四层出现；
+  cost_breakdown 改板建议改 6 层或移孔；FAQ/GLOSSARY/PROJECT_PAGE/
+  HANDBOOK/THRESHOLD_TRACEABILITY（11/12 已核对，核对记录加行）/
+  M1_CHECKLIST/SUBMISSION_COUNTDOWN/README/README.en 同步。
+- 遗留口径冲突（不改金额，记档待 dot 真机下单核对）：本仓
+  `PCB-ENIG-FEE` 记 6 层沉金工艺费 ¥50 自付（2026-12-29 下单页），
+  而 2026-12-16 官方通知称「6 层板沉金+盘中孔免费打样」；二者
+  可能分别指券面免板费而工艺费另计/或 6 层券已含沉金，待实测。
+- 新增 tests/test_via_in_pad_layers_v102.py 7 例；旧几何用例补
+  layers 声明；版本 1.02.0；dist pyz+sha256 重建；全套 814 测试。
+
 ## v1.01（2026-12-31）
 
 - 经济型 SMT 三条规则官网核对（嘉立创《SMT贴片：可贴工艺/

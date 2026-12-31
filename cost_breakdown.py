@@ -102,7 +102,10 @@ _FIX_DETAIL = {
         "recheck_command": _RECHECK + " --surface-finish <工艺>"},
     "PCB-VIA-IN-PAD": {
         "target_param": "via_in_pad（盘中孔/填孔）",
-        "suggested": "过孔移出焊盘，或确认填孔工艺并接受加价",
+        "suggested": "双面/四层板过孔移出焊盘，或改 6 层板"
+                     "（官网核对 2026-12-16：6 层及以上盘中孔"
+                     "为出厂标配且免费；双面/四层为收费服务项，"
+                     "2026-12-22 通知暂停接单）",
         "side_effects": "移孔可能拉长走线/占布线通道；"
                         "不填孔有漏锡虚焊风险",
         "recheck_command": _RECHECK},

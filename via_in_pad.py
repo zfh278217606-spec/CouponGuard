@@ -269,15 +269,52 @@ def _add_examples(examples, via, pad, d):
             examples.append((via_label, pad_label, d))
 
 
-def check_via_in_pad(data) -> list[dict]:
+def _via_layers_state(layers):
+    """盘中孔层数口径（v1.02 官网核对 2026-12-16 / 2026-12-22）。
+
+    - "free6"：6 层及以上。官网 2026-12-16 通知「嘉立创在 6 层及以上
+      的所有板子中全部采用盘中孔制作」「6 层板沉金+盘中孔免费打样」，
+      2026-05-16 页「6 层板含沉金+盘中孔工艺」「盘中孔（树脂塞孔+
+      电镀盖帽）免费」→ 盘中孔是标配，不构成废券项；
+    - "charged"：双面/四层。官网 2026-12-22 通知称
+      「双面、四层板树脂塞孔+电镀盖帽盘中孔」为收费服务项并暂停
+      接单 → 免费券失效（废券级）；
+    - "unknown"：单层、3/5 层、>32、非法/缺失层数，口径未核对。
+    """
+    val = None
+    if isinstance(layers, bool) or layers is None:
+        return "unknown"
+    if isinstance(layers, int):
+        val = layers
+    elif isinstance(layers, float) and math.isfinite(layers) \
+            and layers.is_integer():
+        val = int(layers)
+    elif isinstance(layers, str) and layers.strip().isdigit():
+        val = int(layers.strip())
+    if val is None or val < 1 or val > 32:
+        return "unknown"
+    if val >= 6:
+        return "free6"
+    if val in (2, 4):
+        return "charged"
+    return "unknown"
+
+
+def check_via_in_pad(data, layers=None) -> list[dict]:
     """对含 pads/vias 的 IR/JSON dict 做盘中孔几何判定。
 
     返回 findings 列表；data 无 pads 且无 vias 键时返回 []
     （无几何输入，不表态——调用方保留原有灰灯/自报语义）。
+    v1.02：完全落入焊盘的结论按层数分档（_via_layers_state）：
+    6 层及以上 green（标配免费）、双面/四层 red（收费项、暂停接单）、
+    其它灰灯待确认；layers 参数由调用方传板子层数，缺省读
+    data["layers"]。
     """
     if not isinstance(data, dict) or ("pads" not in data
                                       and "vias" not in data):
         return []
+    layer_src = layers if layers is not None else data.get("layers")
+    layers_state = _via_layers_state(layer_src)
     pads_raw, vias_raw = data.get("pads"), data.get("vias")
     problems = []
     if not isinstance(pads_raw, list):
@@ -308,32 +345,57 @@ def check_via_in_pad(data) -> list[dict]:
             examples = "、".join(
                 f"{v}∈{p}" for v, p, _
                 in summary["full_examples"][:5])
-            findings.append(_finding(
-                "red", "PCB-VIA-IN-PAD", "盘中孔（几何判定）",
-                f"检出 {at_least}{full_count} 处过孔完全落入焊盘"
-                f"（{examples}），需要盘中孔/特殊工艺，"
-                "免费券失效【废券级】",
-                "改走线把过孔移出焊盘，或接受特殊工艺付费",
-                "voucher_void",
-                via_in_pad_count=full_count,
-                via_in_pad_pairs=[{"via": v, "pad": p,
-                                   "center_distance_mm": round(d, 6)}
-                                  for v, p, d
-                                  in summary["full_examples"][:20]]))
-            if summary["full_filled_unknown"]:
+            if layers_state == "free6":
                 findings.append(_finding(
-                    "unknown", "PCB-VIA-IN-PAD-FILL", "盘中孔填孔状态",
-                    f"{summary['full_filled_unknown']} 处盘中孔的"
-                    "填孔/塞孔状态未知（工程数据未标注 filled），"
-                    "工艺路线与费用待确认",
-                    "在 EDA/下单页确认是否填孔（树脂塞孔/电镀填平）",
-                    "unknown"))
-            elif summary["full_filled_known"] == full_count:
+                    "green", "PCB-VIA-IN-PAD", "盘中孔（几何判定）",
+                    f"检出 {at_least}{full_count} 处过孔完全落入焊盘"
+                    f"（{examples}）：{layer_src if isinstance(layer_src, (int, str)) else '≥6'} "
+                    "层板免费打样标配沉金+盘中孔，盘中孔（树脂塞孔+"
+                    "电镀盖帽）免费，不构成废券项"
+                    "（官网核对 2026-12-16 / 2026-05-16）",
+                    "无需改板；按 6 层券条件（1.6mm、绿油、≤10cm、"
+                    "5 片、不拼板、沉金面积 ≤20%）下单",
+                    "none",
+                    via_in_pad_count=full_count))
+            elif layers_state == "charged":
                 findings.append(_finding(
-                    "yellow", "PCB-VIA-IN-PAD-FILL", "盘中孔填孔状态",
-                    "盘中孔均标注已填孔；填孔本身是特殊工艺，"
-                    "免费券口径以当期下单页为准",
-                    "下单页确认填孔工艺费用", "surcharge"))
+                    "red", "PCB-VIA-IN-PAD", "盘中孔（几何判定）",
+                    f"检出 {at_least}{full_count} 处过孔完全落入焊盘"
+                    f"（{examples}）；双面/四层板盘中孔属收费服务项"
+                    "（官网 2026-12-22 通知暂停接单），"
+                    "免费券失效【废券级】",
+                    "改走线把过孔移出焊盘，或改 6 层板（盘中孔免费"
+                    "标配）/接受付费",
+                    "voucher_void",
+                    via_in_pad_count=full_count,
+                    via_in_pad_pairs=[{"via": v, "pad": p,
+                                       "center_distance_mm": round(d, 6)}
+                                      for v, p, d
+                                      in summary["full_examples"][:20]]))
+            else:
+                findings.append(_finding(
+                    "unknown", "PCB-VIA-IN-PAD", "盘中孔（几何判定）",
+                    f"检出 {at_least}{full_count} 处过孔完全落入焊盘"
+                    f"（{examples}），但层数口径待确认（仅 6 层及以上"
+                    "免费标配、双面/四层收费已核对；当前 "
+                    f"layers={layer_src!r}），不判红不假绿",
+                    "声明板子层数（layers）后复检",
+                    "unknown", via_in_pad_count=full_count))
+            if layers_state == "charged":
+                if summary["full_filled_unknown"]:
+                    findings.append(_finding(
+                        "unknown", "PCB-VIA-IN-PAD-FILL", "盘中孔填孔状态",
+                        f"{summary['full_filled_unknown']} 处盘中孔的"
+                        "填孔/塞孔状态未知（工程数据未标注 filled），"
+                        "工艺路线与费用待确认",
+                        "在 EDA/下单页确认是否填孔（树脂塞孔/电镀填平）",
+                        "unknown"))
+                elif summary["full_filled_known"] == full_count:
+                    findings.append(_finding(
+                        "yellow", "PCB-VIA-IN-PAD-FILL", "盘中孔填孔状态",
+                        "盘中孔均标注已填孔；填孔本身是特殊工艺，"
+                        "免费券口径以当期下单页为准",
+                        "下单页确认填孔工艺费用", "surcharge"))
         if partial_count:
             examples = "、".join(
                 f"{v}∩{p}" for v, p, _
