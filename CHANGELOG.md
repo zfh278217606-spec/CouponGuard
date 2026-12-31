@@ -6,6 +6,11 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.65.0（2027-01-01）
+
+- EVIDENCE.md 更新 MCP（Claude Code 2.1.358 握手/Cursor 部分配置、端到端未测）与真实 Benchmark（20 块 219/223 灰、IOX/Micro 当前灰/历史绿标注、不计算准确率）。
+- 新增 tests/test_dot_v165_evidence_docs.py 1 例；版本 1.65.0；全套 1058。
+
 ## v1.64.0（2027-01-01）
 
 - docs/REGRESSION_STATUS.md 更新为 v1.64 当前状态（1057/1057、CI #305、219/223 灰、20/20、IOX/Micro 当前 BRD-SIZE-ERR、未关闭项）；v0.58 降为历史基线。

@@ -92,41 +92,46 @@ dot 拿真实板（400×100mm、54 器件）与各版本做回归，
 全套 324 个测试通过；v0.42 修复效果待 dot 再复跑，
 未回报前不宣称「真实板全绿」。
 
-## 4. MCP 接入（部分验证）
+## 4. MCP 接入（部分验证，v1.65 当前口径）
 
 - 已实现：纯标准库 JSON-RPC over stdio，工具
   `check_board` / `explain_rule` / `list_rules`，支持
   下单参数、券种参数与各检查组；路径白名单
-  （`--allow-root`）、单行请求上限、错误走 isError
-- 已验证：协议层与工具逻辑有自动化测试覆盖
-  （含 MCP 与 CLI 同输入同结论对照）；v0.43 本地
-  stdio 真客户端冒烟实测跑通 initialize →
-  tools/list → check_board（合成 BGA 样本 🔴，
-  方法与结果见 `docs/MCP_EVIDENCE.md`）
-- **待确认**：stdio 冒烟不等于第三方客户端联调——
-  尚未与 Cursor / Claude Code 等真实 MCP 客户端
-  联调，真实 `.epro` 经 MCP 调用未测；协议版本
-  待与官方规范逐项核对。联调前不宣称
-  「开箱即用接入任意智能体」
+  （`--allow-root`）、单行请求上限、错误走 isError；
+  MCP 与 CLI 同输入同结论有自动化测试覆盖（含版本/
+  协议/UTF-8/官方 DRC/订单参数等专项）。
+- 真实客户端证据：v1.36 在隔离 `CLAUDE_CONFIG_DIR` 下用
+  Claude Code 2.1.358 注册本地 stdio MCP，`claude mcp get/list`
+  显示 Connected，透明日志代理捕获 `server/discover`（未实现
+  返回 -32601）与协议握手；Cursor 侧完成部分配置发现记录。
+  证据测试见 `tests/test_mcp_claude_evidence_v136.py` 与
+  `docs/MCP_EVIDENCE.md`。
+- **待确认**：上述为配置/握手层证据，尚未在登录的真实客户端内
+  完成一次端到端工具调用链路；真实 `.epro` 经 MCP 调用未测；
+  协议版本仍待与官方规范逐项核对。联调完成前不宣称
+  「开箱即用接入任意智能体」，也不冒充实机/硬件安全认证。
 
-## 5. Benchmark（合成口径，真实待填）
+## 5. Benchmark（合成口径与真实口径分开，v1.65 当前）
 
-- 已实测（合成变异样本，`benchmark/RESULTS_SYNTHETIC.md`）：
+- 合成变异样本（`benchmark/RESULTS_SYNTHETIC.md`）：
   36 个变异样本 TP=34 / FN=2 / FP=0 / TN=30，
   Precision 1.000、Recall 0.944（Wilson 95% CI 见结果文件）；
-  2 个漏检均为 stub 阈值未核对的 strict 灰灯，如实计入
-- **口径声明**：缺陷按已知规则形态注入，只验证逻辑自洽，
-  **不宣称真实工程检出率**
-- 真实样本（与合成分开计分，`benchmark/RESULTS_REAL.md`）：
-  已登记 1 块第三方公开工程 GitHub `DaveKnell/RP2350-test`
-  @`4df05174`（CC BY 4.0，原件 SHA-256 `7222b33f…`，
-  81345 字节）：解析成功 1/1，8 条 finding 全灰（缺下单
-  选项/封装/几何/解析告警），无预登记废券缺陷（Recall/
-  Precision 无样本，不报 0 或 1），GRAY 占比 8/8，提取
-  995/1089=91.37% 为记录识别率非准确率；作者自述 USB 未
-  阻抗匹配属信号完整性，不在券规则范围，作范围备注。
-  规范见 `docs/REAL_BENCHMARK.md`；后续待接入：作者副屏
-  底板（预案 `docs/BASEBOARD_TEST_PLAN.md`，结果未预设）
+  2 个漏检均为 stub 阈值未核对的 strict 灰灯，如实计入。
+  缺陷按已知规则形态注入，只验证逻辑自洽，**不宣称真实工程检出率**。
+- 真实公开样本（与合成分开计分，`benchmark/RESULTS_REAL.md`）：
+  已登记 **20 块**第三方公开工程（12 个上游仓库，固定提交/
+  SHA-256/许可，原件未改写）；当前实测 findings **223 条**
+  （灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），
+  解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，
+  Recall/Precision 无样本（不报 0/1），**不计算准确率**；
+  提取率为记录识别口径而非准确率。
+- 多 PCB 段样本当前实测：IOX-77 8 条 finding 全灰
+  （`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；
+  Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，
+  提取 2297/2507 不变）；旧 v1.32/v1.37 板框双绿仅为历史
+  测量，已在 `benchmark/real_samples.json` 备注标明。
+- 规范见 `docs/REAL_BENCHMARK.md`；其余真实工程/作者副屏底板
+  待接入（预案 `docs/BASEBOARD_TEST_PLAN.md`，结果未预设）。
 
 ## 6. 其他待确认清单（工具里一律灰灯）
 
