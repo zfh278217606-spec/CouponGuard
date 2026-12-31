@@ -4040,6 +4040,12 @@ def _legacy_extraction(docs):
     return by_type
 
 
+class ProjectInputError(ValueError):
+    """v1.28（dot 16:34 残余）：输入类型错误（如普通 ZIP 改名 .epro，
+    包内没有任何嘉立创 EDA 工程文档）；调用方友好拒绝 exit 2 /
+    MCP isError，不再产出误导性「解析完整性」灰灯。"""
+
+
 def parse_project(path):
     """解析工程并返回 BoardIR dict。
 
@@ -4057,6 +4063,25 @@ def parse_project(path):
             parse_epro_archive(path)
         root = path.parent
         source_kind = "epro-archive"
+        # v1.28：普通 ZIP 改名 .epro（包内无任何可解析工程文档且无
+        # 索引）拒绝为输入类型错误，不冒充工程解析灰灯（旧版输出
+        # 「解析有 0 行坏行、0 截断、1 条警告，提取可能不完整」，
+        # 类型提示与实际不符）。
+        if not docs and not index_files and len(warnings) == 1 \
+                and "工程包内没找到可解析的 .epru 文档" in str(
+                    warnings[0].get("message", "")):
+            exts = archive_info.get("member_extensions") or {}
+            shown = "、".join(
+                f"{k}×{v}" for k, v in sorted(
+                    exts.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
+            ) or "空压缩包"
+            raise ProjectInputError(
+                f"输入是普通 ZIP 压缩包（成员扩展名：{shown}），即使扩展名"
+                "为 .epro 包内也没有任何嘉立创 EDA 工程文档"
+                "（.epru/.eprj3/.epcb2/.esch2/.epan2，或 DOCHEAD/CANVAS "
+                "内容的 UUID 成员）；不是有效 .epro 工程包，本工具不会"
+                "把普通 ZIP 当工程解析。请传真实 .epro 工程包、解压后的"
+                "工程目录，或板子参数 JSON")
     elif path.is_file() and suffix == ".eprj2":
         name, root, index_files, docs = path.stem, path.parent, [], []
         warnings = []

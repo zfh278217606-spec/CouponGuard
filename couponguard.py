@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.28：普通 ZIP 改名 .epro 按输入类型错误 exit 2（ProjectInputError，
+不再输出误导性解析完整性灰灯）；Cursor 配置发现证据记入 docs。
 v1.27：板框宽高人工声明层 --width-mm/--height-mm（TOML/MCP 同名），
 0<值<=10000 严格数值、来源写 ORDER-CLAIMS、覆盖旧值显式标注；
 与板框几何候选冲突报黄，不伪造工程解析。
@@ -249,7 +251,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.27.0"
+__version__ = "1.28.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2126,7 +2128,13 @@ def main(argv=None):
             print("找不到 eprj3_parser.py：解析工程文件需要它与 couponguard.py 同目录",
                   file=sys.stderr)
             return 2
-        ir = eprj3_parser.parse_project(path)
+        try:
+            ir = eprj3_parser.parse_project(path)
+        except eprj3_parser.ProjectInputError as exc:
+            # v1.28：普通 ZIP 伪 .epro 明确按输入类型错误拒绝（exit 2），
+            # 与 v1.20 普通 .zip 拒绝同口径，不输出误导性灰灯报告。
+            print(f"输入类型错误：{safe_text(exc)}", file=sys.stderr)
+            return 2
         board = eprj3_parser.board_to_check_input(ir)
         print(ir_summary(ir))
         print()

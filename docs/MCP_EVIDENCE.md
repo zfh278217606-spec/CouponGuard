@@ -48,6 +48,20 @@
   Antigravity CLI 会先探 `server/discover`（2026-07-28 草案），
   服务端回 `-32601 未知方法` 后自动退回 `initialize`，流程正常。
   冒烟中 `initialize` 未传客户端版本时回退到 `2025-06-18`。
+- **部分（Cursor 3.36.4 配置发现，2026-12-31 v1.28）**：以
+  `--user-data-dir` 指向隔离临时 profile 启动本机 Cursor 3.36.4，
+  打开含 `.cursor/mcp.json`（`couponguard` stdio 服务，绝对路径
+  `python.exe` + `mcp_server.py --allow-root <repo>`）的工作区；
+  Cursor `window1/exthost/.../Cursor Structured Logs.log` 记录
+  `[MCPService] Found 2 servers on startup` 与
+  `Server status update: project-0-cg_cursor_ws-couponguard -> disconnected`、
+  `State transition: project-0-cg_cursor_ws-couponguard none → disconnected`
+  （metadata `serverName: couponguard`）——即 Cursor 已从项目配置
+  发现并注册该 server，但临时 profile 未登录、未发起 Agent 请求，
+  客户端停在 disconnected，未启动子进程，未进入 `initialize` /
+  `tools/list` / `tools/call`；未改动用户日常 Cursor profile，进程
+  已退出清理。本项只算「配置被发现」的部分证据，不计入真客户端
+  工具调用成功；Claude Code 本机未安装，未测试。
 
 ## 冒烟方法（可复现）
 
@@ -150,6 +164,12 @@ UTF-8；`PYTHONIOENCODING=gbk` 下同请求不再崩、中文入参正确
 
 ## 待补证据
 
+- [x] Cursor 3.36.4 项目配置发现记录（部分，v1.28）：隔离临时
+  profile 下 MCPService 发现并注册 `project-...-couponguard`
+  （status disconnected，未握手/未工具调用，不计入端到端成功）
+- [ ] Claude Code / Cursor 已登录 Agent 会话内自动选工具并
+  `tools/call check_board` 成功记录（本机：Cursor 仅 GUI/agent
+  终端入口无无头 CLI，Claude Code 未安装）
 - [x] 一家真实 MCP 客户端配置接入日志：官方 MCP Inspector CLI
   的 `tools/list` 与 `tools/call check_board` 退出码 0 记录；
   Antigravity CLI 协议握手/工具列表/`tools/call` 请求记录

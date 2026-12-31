@@ -217,8 +217,12 @@ python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
   或 Claude Code 的 `.mcp.json` 即可；工程不在
   `--allow-root` 目录内时 `path` 会被白名单拒绝，
   可重复追加多个 `--allow-root`。该示例的启动参数形状
-  已本地冒烟验证（见 v0.44 节），但尚未在 Cursor /
-  Claude Code 真机联调，不宣称开箱即用
+  已本地冒烟验证（见 v0.44 节）。Cursor 3.36.4 已记录
+  配置发现（v1.28：隔离临时 profile 打开工作区，
+  MCPService 日志显示发现并注册 project 级
+  `couponguard` server，但状态 disconnected，未进入
+  initialize/tools 握手；详见 `docs/MCP_EVIDENCE.md`），
+  Claude Code 本机未安装未测；不宣称开箱即用
 
 每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
 `source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
@@ -344,10 +348,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（932 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（935 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 932 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 935 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -547,12 +551,32 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.27 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.28 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.28（普通 ZIP 伪 .epro 类型提示一致 + Cursor 配置发现证据）
+
+- **普通 ZIP 改名 `.epro`**：旧版当工程包解析，只报笼统灰灯
+  「解析有 0 行坏行、0 个截断文档、1 条警告，提取可能不完整」
+  并附带 7 条无关灰灯，类型提示与实际不符；现新增
+  `eprj3_parser.ProjectInputError`：包内无可解析工程文档且无索引时
+  CLI 按输入类型错误 exit 2、MCP `isError`，文案给出 ZIP 成员扩展名
+  与所需工程文档（`.epru/.eprj3/.epcb2/.esch2/.epan2` 或
+  DOCHEAD/CANVAS UUID 成员），不再输出误导性报告；空 ZIP 同拒；
+  真实 `.epro`（含 UUID 无扩展名成员嗅探）不受影响。
+- **MCP 真客户端（Cursor）部分证据**：本机 Cursor 3.36.4 以隔离
+  临时 profile 打开含 `.cursor/mcp.json` 的工作区，MCPService 日志
+  记录发现 `project-0-cg_cursor_ws-couponguard`（serverName
+  `couponguard`）并注册为 project 级 server，但状态 `disconnected`，
+  未进入 `initialize`/`tools/list`/`tools/call`（临时 profile 未登录、
+  未发起 Agent 请求）；已如实写入 `docs/MCP_EVIDENCE.md`「部分」
+  条目，不计入端到端成功证据；Claude Code 本机未安装未测。
+
+新增 `tests/test_fake_epro_v128.py` 3 例；全套 935 测试；MCP 1.28.0。
 
 ## v1.27（板框宽高人工声明层：真实工程缺宽高时合法补录并写入溯源）
 

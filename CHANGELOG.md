@@ -6,6 +6,23 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.28（2026-12-31）
+
+- dot 16:34 残余「非工程 ZIP 伪 .epro：grey 但类型提示不一致」：
+  - eprj3_parser：新增 ProjectInputError；parse_project 在
+    epro-archive 且 docs/index_files 为空、唯一警告为「工程包内
+    没找到可解析的 .epru 文档」时抛错，文案列成员扩展名（空包
+    标「空压缩包」）与所需工程文档，不把普通 ZIP 当工程解析；
+  - couponguard：parse_project 捕获 ProjectInputError → stderr
+    「输入类型错误：…」exit 2，与 v1.20 普通 .zip 拒收同口径，
+    不再输出误导性 IR-PARSE-WARNINGS 灰灯报告。
+- Cursor 3.36.4 配置发现证据（部分）：隔离临时 profile 打开含
+  `.cursor/mcp.json` 的工作区，MCPService 日志显示发现并注册
+  project-0-...-couponguard（status disconnected），未握手/未调用；
+  docs/MCP_EVIDENCE.md 与 README 如实记录，不计入端到端成功。
+- 测试：新增 tests/test_fake_epro_v128.py 3 例；版本 1.28.0；
+  全套 935；README/CHANGELOG/FAQ 同步。
+
 ## v1.27（2026-12-31）
 
 - dot 16:34 残余 Q41/Q42：真实工程提取缺板框宽高时旧版 flags/TOML/
