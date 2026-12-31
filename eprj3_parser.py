@@ -827,8 +827,41 @@ def _outline_path_arc_free(raw):
     return True
 
 
+def _outline_segment_relation(a, b, c, d, eps=1e-9):
+    """线段 ab 与 cd 关系：0 不相交、1 端点接触、2 交叉/重叠/内部相交。"""
+    def cross(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - \
+            (q[1] - p[1]) * (r[0] - p[0])
+
+    scale = max(1.0, abs(b[0] - a[0]), abs(b[1] - a[1]),
+                abs(d[0] - c[0]), abs(d[1] - c[1]))
+    tol = eps * scale * scale
+    c1, c2 = cross(a, b, c), cross(a, b, d)
+    c3, c4 = cross(c, d, a), cross(c, d, b)
+    if ((c1 > tol and c2 < -tol) or (c1 < -tol and c2 > tol)) and \
+            ((c3 > tol and c4 < -tol) or (c3 < -tol and c4 > tol)):
+        return 2
+    if abs(c1) <= tol and abs(c2) <= tol and \
+            abs(c3) <= tol and abs(c4) <= tol:
+        # 共线：投影区间重叠（含反向重叠/同线折返）
+        def on(p, q, r):
+            return min(p[0], q[0]) - tol <= r[0] <= max(p[0], q[0]) + tol \
+                and min(p[1], q[1]) - tol <= r[1] <= max(p[1], q[1]) + tol
+        if on(a, b, c) or on(a, b, d) or on(c, d, a) or on(c, d, b):
+            return 2
+        return 0
+    def touches(p, q, r):
+        return abs(cross(p, q, r)) <= tol and \
+            min(p[0], q[0]) - tol <= r[0] <= max(p[0], q[0]) + tol and \
+            min(p[1], q[1]) - tol <= r[1] <= max(p[1], q[1]) + tol
+    if touches(a, b, c) or touches(a, b, d) or \
+            touches(c, d, a) or touches(c, d, b):
+        return 1
+    return 0
+
+
 def _outline_chain_error(path_pts_list, tol=0.05):
-    """直线板框须配平端点且无重边。接合容差只用于识别顶点，不改包围盒。"""
+    """直线板框须配平端点、无重边/零边、无自交或零面积。"""
     open_chain = "板框为开放/不闭合轮廓"
     joined = {}
 
@@ -862,13 +895,52 @@ def _outline_chain_error(path_pts_list, tol=0.05):
 
     # 端点配平也可能只是 A→B→A。跨 POLY 按无向边检查，不能只看首尾。
     seen = set()
-    for pts in path_pts_list:
-        for a, b in pairwise(pts):
+    edges = []  # (a, b, path_idx, edge_idx)
+    for pi, pts in enumerate(path_pts_list):
+        for ei, (a, b) in enumerate(pairwise(pts)):
             a, b = joined.get(a, a), joined.get(b, b)
+            if abs(a[0] - b[0]) <= tol and abs(a[1] - b[1]) <= tol:
+                return "板框含重复顶点/零长度直线边"
             edge = (a, b) if a < b else (b, a)
             if edge in seen:
                 return "板框含重复直线边（同向重复或往返重合）"
             seen.add(edge)
+            edges.append((a, b, pi, ei))
+    # v1.48（dot 23:34 旧4拓扑）：自交/蝴蝶结/4度触点在边长证据
+    # 上不能作为制造轮廓；保守灰灯。
+    for i in range(len(edges)):
+        a, b, pi, ei = edges[i]
+        for j in range(i + 1, len(edges)):
+            c, d, pj, ej = edges[j]
+            # 同一闭合路径的相邻边共享端点合法（仅此情况）
+            adjacent = (pi == pj and (abs(ei - ej) == 1 or
+                        {ei, ej} == {0, len(path_pts_list[pi]) - 2}))
+            rel = _outline_segment_relation(a, b, c, d)
+            if rel == 2:
+                return "板框轮廓自交/边重叠"
+            if rel == 1 and not adjacent:
+                # 不同 POLY 段共用链端点允许；其余端点接触（4度等）拒绝
+                shared = ({a, b} & {c, d})
+                if len(shared) != 1 or pi == pj:
+                    return "板框轮廓自交/重复顶点接触（4度）"
+    if not edges:
+        return None  # 仅 R 矩形：由 _rect_path_points 保证闭合
+    # 零面积（共线/退化）拒绝：用点集最大三角形面积判断，
+    # 不依赖分段方向，避免多段合法矩形有向面积相消误拒。
+    all_pts = []
+    for a, b, _pi, _ei in edges:
+        if a not in all_pts:
+            all_pts.append(a)
+        if b not in all_pts:
+            all_pts.append(b)
+    p0 = all_pts[0]
+    p1 = max(all_pts, key=lambda q: (q[0] - p0[0]) ** 2 +
+             (q[1] - p0[1]) ** 2)
+    max_tri = max(abs((p1[0] - p0[0]) * (q[1] - p0[1]) -
+                      (p1[1] - p0[1]) * (q[0] - p0[0]))
+                  for q in all_pts)
+    if max_tri <= 1e-6:
+        return "板框轮廓面积为 0（共线/退化）"
     return None
 
 
@@ -974,10 +1046,13 @@ def _extract_outline(docs, warnings):
             return None
         xs, ys = [p[0] for p in doc_pts], [p[1] for p in doc_pts]
         w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
-        if not (math.isfinite(w_mil) and math.isfinite(h_mil)
-                and w_mil > 0 and h_mil > 0):
+        if not (math.isfinite(w_mil) and math.isfinite(h_mil)):
             _warn(warnings, doc["path"], 0,
                   "板框坐标跨度溢出/非有限，不能存为尺寸，板框尺寸待确认")
+            return None
+        if w_mil <= 0 or h_mil <= 0:
+            _warn(warnings, doc["path"], 0,
+                  "板框宽或高为 0（共线/退化轮廓），板框尺寸待确认")
             return None
         max_abs = max(max(abs(v) for v in xs), max(abs(v) for v in ys))
         if max_abs > 1e10 * max(1.0, w_mil, h_mil):
