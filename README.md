@@ -399,9 +399,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   白名单根目录（默认当前工作目录 + 本文件目录，`--allow-root`
   可扩展）内的文件，符号链接解析后判定，`../` 与绝对路径
   穿越一律拒绝；单行请求有长度上限。
-- **benchmark 口径**：`benchmark/` 的检出率是合成变异样本
+- **benchmark 口径**：`benchmark/` 的合成检出率是合成变异样本
   实测（缺陷按已知规则形态注入），只验证逻辑自洽，
-  不宣称真实工程检出率；真实工程结果表为空表待填。
+  不宣称真实工程检出率。真实样本口径单独计分、单独呈现：
+  已登记 1 块第三方公开工程（GitHub `DaveKnell/RP2350-test`
+  @`4df05174`，CC BY 4.0，SHA-256 `7222b33f…`，解析成功、
+  8 条 finding 全灰、无预登记缺陷；提取 995/1089=91.37% 为
+  记录识别率非准确率），登记表与指标见
+  `benchmark/real_samples.json` / `benchmark/RESULTS_REAL.md`
+  与 `docs/REAL_BENCHMARK.md`；样本量 1 不足以外推，真实指标
+  不作主指标。
 
 ## 维护承诺
 
@@ -451,7 +458,8 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   核实标待确认，数字不编造
 - [真实样本 Benchmark 接入规范](docs/REAL_BENCHMARK.md)：
   真实样本来源/预登记/脱敏/hash 冻结，指标与合成并列
-  不冒充，真实表为空表待填
+  不冒充；已登记 1 块公开 CC BY 4.0 样本（RP2350-test），
+  其余真实工程待接入
 - [演示视频素材清单](docs/VIDEO_ASSETS.md)：现在能录/
   等 dot 复跑/截图逐张清单/3 分钟分镜
 - [v1.0 路线图](docs/ROADMAP.md)：v1.0 定义（7 条验收

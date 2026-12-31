@@ -1,0 +1,114 @@
+{
+  "samples": [
+    {
+      "sample_id": "third-party-rp2350-test-4df05174",
+      "name": "RP2350-test 公开测试板（Dave Knell，CC BY 4.0）",
+      "source": "GitHub DaveKnell/RP2350-test @4df05174ee49736884b0b2d1680eb653b8379d81，作者 Dave Knell，许可 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）",
+      "source_url": "https://github.com/DaveKnell/RP2350-test/tree/4df05174ee49736884b0b2d1680eb653b8379d81",
+      "source_category": "third_party",
+      "desensitization_status": "not_required",
+      "desensitization_note": "公开开源工程原件（CC BY 4.0），作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
+      "annotated_issues": [],
+      "annotation_note": "无应判废券的已知制造/连接缺陷（运行前登记，依据作者 README 与公开工程描述）。作者 README 自述唯一已知限制为 USB 差分线未做阻抗匹配；该项属信号完整性，CouponGuard 免费打样券/制造资格规则集不含 USB 阻抗匹配检查（PCB-IMPEDANCE 仅对显式下单声明 impedance=true 判），作为范围备注不计入预登记缺陷与 Recall 分母。",
+      "expected_worst_level": "unknown",
+      "expected_note": "公开参考设计未预登记废券缺陷；工程输入缺下单选项（阻焊/表面处理/板厚/层数待确认）与部分几何/封装提取灰灯，预期无红/黄 → 按严格计分最严重灯色为 unknown（灰灯主导）。",
+      "sha256": "7222b33f153a68373f02c2cd9cedd0afefb49770cc607fb050c527b924ec71b7",
+      "size_bytes": 81345,
+      "file": "benchmark/samples/rp2350-test-4df05174/RP2350.epro",
+      "frozen_date": "2026-12-31",
+      "run_version": "1.25.0 (eabd16e; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 3dd14567b527c7be913fc1dc448d01a037c2f350ccc916d9e0291a687640cccf)",
+      "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/rp2350-test-4df05174/RP2350.epro --json",
+      "parse_ok": true,
+      "extraction": {
+        "rate": 0.913682,
+        "extracted_records": 995,
+        "total_records": 1089,
+        "note": "提取率=记录识别口径 995/1089，不是准确率；字段完整性/DRC/ERC/免费资格另见局限"
+      },
+      "findings": [
+        {
+          "level": "unknown",
+          "rule_id": "ORDER-PARAMS",
+          "item": "下单参数",
+          "detail": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失/非法项不猜默认值，相关结论待确认",
+          "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐/改正后复检",
+          "coupon_impact": "unknown",
+          "provenance": {
+            "solder_mask": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "surface_finish": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "layers": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "board_thickness_mm": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            }
+          }
+        },
+        {
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
+          "item": "板框尺寸",
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-BLK-2L",
+          "item": "阻焊颜色",
+          "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+          "advice": "下单时确认颜色与层数组合",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-ENIG-FEE",
+          "item": "表面处理",
+          "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+          "advice": "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-THICK-FREE",
+          "item": "板厚",
+          "detail": "板厚未声明（空值），免费板厚范围待确认",
+          "advice": "用 --board-thickness 声明板厚后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-COMP-UNKNOWN",
+          "item": "元件封装/间距",
+          "detail": "55 个元件没有可识别的封装/间距信息（未命名元件, U1, L1, C1, C2），经济型 SMT 适配待确认",
+          "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-VIA-IN-PAD",
+          "item": "盘中孔（几何判定）",
+          "detail": "盘中孔几何判定数据不全：无 pads 焊盘几何；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
+          "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 12 行坏行、0 个截断文档、16 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
+    }
+  ]
+}

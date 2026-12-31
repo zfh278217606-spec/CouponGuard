@@ -90,7 +90,10 @@ v0.23 起有 `--checks panel`（拼板结构/邮票孔/板边/
 不报这种数。benchmark 是合成变异样本口径（缺陷按
 已知规则形态注入），只验证逻辑自洽，数字必须带样本
 构成/分母/定义/局限一起看，见 benchmark/ 与
-REAL_BENCHMARK.md；真实工程表还是空表待填，不冒充。
+REAL_BENCHMARK.md；真实口径已登记 1 块公开工程
+（RP2350-test，CC BY 4.0，8 条 finding 全灰、无预登记
+缺陷，见 benchmark/RESULTS_REAL.md），样本量不足以外推，
+不冒充。
 
 ### 「AI 写的吧 / 套壳？」
 

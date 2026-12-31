@@ -42,6 +42,26 @@ def test_empty_registry_reports_not_established():
     markdown = real_samples.render_markdown([])
     assert "真实样本 0，指标未建立" in markdown
     assert "（待接入）" in markdown
+    # 已登记公开真实样本（v1.25 后）：登记表 JSON 可加载、合格、
+    # 冻结 hash 与仓库原件一致，指标如实建立且不编造 Recall
+    import hashlib
+    root = Path(__file__).resolve().parent.parent
+    registry = real_samples.load_registry(
+        root / "benchmark" / "real_samples.json")
+    eligible, rejected = real_samples.eligible_samples(registry)
+    assert len(eligible) == 1 and rejected == []
+    sample = eligible[0]
+    data = (root / sample["file"]).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == sample["sha256"]
+    assert len(data) == sample["size_bytes"]
+    real = real_samples.compute_real_metrics(registry)
+    assert real["established"] is True and real["sample_count"] == 1
+    assert real["recall"]["value"] is None and real["tp"] == 0
+    assert real["fn"] == 0 and real["fp"] == 0
+    assert real["gray_share"]["k"] == 8 and real["gray_share"]["n"] == 8
+    assert real["parse_success_rate"]["value"] == 1.0
+    rendered = real_samples.render_markdown(registry)
+    assert "third-party-rp2350-test-4df05174" in rendered
 
 
 def test_missing_annotation_rejected():
