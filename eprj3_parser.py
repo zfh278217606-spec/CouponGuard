@@ -146,6 +146,31 @@ def _warn(warnings, source, line, message):
     warnings.append({"source": str(source), "line": line, "message": message})
 
 
+def _line_outline_hint(line, warn=None):
+    """v1.50：判断坏行是否与板框相关，用解码后的 header/type 与
+    去 \\uXXXX 转义的原文，不把 META 标题 POLY 等普通文本误判。"""
+    if isinstance(warn, dict) and warn.get("rec_type"):
+        if str(warn.get("rec_type")).strip().upper() == "POLY":
+            return True
+    try:
+        raw = re.sub(r"\\u([0-9a-fA-F]{4})",
+                     lambda m: chr(int(m.group(1), 16)), str(line))
+    except (ValueError, TypeError):
+        raw = str(line)
+    low = raw.lower()
+    if re.search(r'"type"\s*:\s*"poly"', low):
+        return True
+    if re.search(r'"type"\s*:\s*"board_outline"', low):
+        return True
+    # layerId 数字或字符串 11（板框层），不扫任意 POLY 文本
+    if re.search(r'"layerid"\s*:\s*"?11"?\b', low):
+        return True
+    if '"board_outline"' in low and re.search(
+            r'"(?:polytype|layerid)"\s*:\s*"?', low):
+        return True
+    return False
+
+
 def parse_record_line(line, source="", line_no=0):
     """解析一行记录，返回 (record|None, warning|None)。
 
@@ -181,13 +206,15 @@ def parse_record_line(line, source="", line_no=0):
             inner = _loads(body_s)
         except (ValueError, TypeError, RecursionError) as e:
             w = {"source": str(source), "line": line_no,
-                 "message": "内层 JSON 解析失败，已跳过该行"}
+                 "message": "内层 JSON 解析失败，已跳过该行",
+                 "rec_type": head["type"]}
             if "重复键" in str(e):
                 w["dup_key"] = True
             return None, w
         if not isinstance(inner, dict):
             return None, {"source": str(source), "line": line_no,
-                          "message": "内层不是 JSON 对象，已跳过该行"}
+                          "message": "内层不是 JSON 对象，已跳过该行",
+                          "rec_type": head["type"]}
         return ({"type": head["type"], "id": head.get("id"),
                  "ticket": head.get("ticket"), "inner": inner,
                  "deleted": False, "line_no": line_no}, None)
@@ -280,6 +307,7 @@ def parse_document(path, root=None):
     total_chars = 0
     saw_replacement = False
     strict_json_errors = 0
+    outline_parse_error = False
     if path.exists() and not _is_regular_file(path):
         truncated = True
         _warn(warnings, path, 0,
@@ -308,6 +336,8 @@ def parse_document(path, root=None):
                     bad += 1
                     if warn.get("dup_key"):
                         strict_json_errors += 1
+                    if _line_outline_hint(line, warn):
+                        outline_parse_error = True
                     warnings.append(warn)
                 if rec:
                     records.append(rec)
@@ -340,6 +370,7 @@ def parse_document(path, root=None):
         "bad_lines": bad, "deleted_records": deleted,
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "strict_json_errors": strict_json_errors,
+        "outline_parse_error": outline_parse_error,
         "_records": resolved,
     }
 
@@ -1803,6 +1834,7 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
     canvas = None
     saw_replacement = False
     strict_json_errors = 0
+    outline_parse_error = False
     for i, line in enumerate(lines, 1):
         if not isinstance(line, str):
             line = str(line)
@@ -1829,6 +1861,8 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
             bad += 1
             if "重复键" in str(e):
                 strict_json_errors += 1
+            if _line_outline_hint(line):
+                outline_parse_error = True
             _warn(warnings, source, i, "JSON 解析失败，已跳过该行")
             continue
         if isinstance(obj, dict) and isinstance(obj.get("type"), str):
@@ -1945,6 +1979,7 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
         "bad_lines": bad, "deleted_records": 0,
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "strict_json_errors": strict_json_errors,
+        "outline_parse_error": outline_parse_error,
         "uuid": doc_uuid, "_records": [], "_array_records": records,
     }
 
@@ -3949,6 +3984,12 @@ def _extract_epru_bundle(docs, warnings):
                 else:
                     doc_enabled_copper.discard(parsed_layer["code"])
         outline_pts = []
+        outline_paths = []
+        outline_bad = bool(doc.get("outline_parse_error"))
+        if outline_bad:
+            _warn(warnings, doc["path"], 0,
+                  "板框相关记录存在 JSON 解析失败，不能忽略坏行后用"
+                  "局部尺寸判绿，板框尺寸待确认")
         for r in _epru_resolved(doc):
             f = r["fields"]
             rid = f[1] if len(f) > 1 else None
@@ -3991,8 +4032,18 @@ def _extract_epru_bundle(docs, warnings):
                 if parsed["layer_code"] is not None:
                     bundle["layer_codes_used"].add(parsed["layer_code"])
                 if parsed["layer_code"] == EPRU_BOARD_OUTLINE_LAYER:
-                    outline_pts.extend(
-                        tuple(p) for p in parsed["points_units"])
+                    # v1.50：旧数组板框层 LINE 须构成闭合链并由
+                    # _outline_chain_error 统一验拓扑；开放/混排 ARC
+                    # 等保守灰灯（保持旧闭合 4 LINE 样本兼容）。
+                    pts_line = [tuple(p) for p in parsed["points_units"]]
+                    if len(pts_line) >= 2:
+                        outline_paths.append(pts_line)
+                        outline_pts.extend(pts_line)
+                    else:
+                        outline_bad = True
+                        _warn(warnings, doc["path"], r["line_no"],
+                              "旧数组板框层 LINE 坐标无效，板框尺寸"
+                              "待确认")
                     continue
                 trace = {"id": rid, "document": doc["path"], **parsed}
                 bundle["traces"].append(trace)
@@ -4023,11 +4074,24 @@ def _extract_epru_bundle(docs, warnings):
                 # 11 误当板框。
                 if layer in EPRU_BOARD_OUTLINE_LAYERS:
                     pts = _poly_points_units(f)
+                    # 旧数组点列多边形按闭合约定补首点；扁平 L 路径
+                    # 不补，开放链仍由 _outline_chain_error 判灰。
+                    tail_path = f[-1] if f and isinstance(
+                        f[-1], (list, tuple)) else None
+                    if pts and tail_path and isinstance(
+                            tail_path[0], (list, tuple)) and len(pts) >= 3 \
+                            and tuple(pts[0]) != tuple(pts[-1]):
+                        pts = list(pts) + [tuple(pts[0])]
                     note_extraction("POLY", bool(pts))
                     if pts:
                         outline_pts.extend(pts)
+                        outline_paths.append([tuple(p) for p in pts])
                     else:
                         note_unextracted(doc, "POLY")
+                        outline_bad = True
+                        _warn(warnings, doc["path"], r["line_no"],
+                              "旧数组板框 POLY 无法提取坐标，板框尺寸"
+                              "待确认")
                 elif layer is None:
                     # 图层都识别不了：无法判定是否为板框，
                     # 计入分母未提取，不虚高提取率。已识别的
@@ -4042,6 +4106,11 @@ def _extract_epru_bundle(docs, warnings):
                 if parsed is None:
                     note_unextracted(doc, "ARC")
                     continue
+                if parsed["layer_code"] in EPRU_BOARD_OUTLINE_LAYERS:
+                    outline_bad = True
+                    _warn(warnings, doc["path"], r["line_no"],
+                          "旧数组板框层含 ARC 记录（极值未展开），"
+                          "板框尺寸待确认")
                 bundle["layer_codes_used"].add(parsed["layer_code"])
                 bundle["traces"].append(
                     {"id": rid, "document": doc["path"], **parsed})
@@ -4117,11 +4186,19 @@ def _extract_epru_bundle(docs, warnings):
                 if net:
                     note_net(net, "PAD_NET", doc["path"])
                     net_map[net]["pin_count"] += 1
+        if outline_paths and not outline_bad:
+            problem = _outline_chain_error(outline_paths)
+            if problem:
+                outline_bad = True
+                _warn(warnings, doc["path"], 0,
+                      problem + "，板框尺寸待确认")
         if outline_pts:
-            outlines.append((doc["path"], outline_pts))
+            outlines.append((doc["path"], outline_pts, outline_bad))
     bundle["copper_layer_codes_used"] = {
         c for c in bundle["layer_codes_used"] if c in EPRU_COPPER_LAYERS}
-    for outline_source, outline_pts in outlines:
+    for outline_source, outline_pts, outline_bad in outlines:
+        if outline_bad:
+            continue
         xs = [p[0] for p in outline_pts]
         ys = [p[1] for p in outline_pts]
         w_units, h_units = max(xs) - min(xs), max(ys) - min(ys)
@@ -4242,11 +4319,9 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
             if warn.get("dup_key"):
                 strict_json_errors += 1
             warnings.append(warn)
-            # v1.46：只传播板框相关坏行（POLY/BOARD_OUTLINE/layerId 11），
-            # 不把无关 META 坏行一刀切为板框失败。
-            low = line.lower()
-            if '"poly"' in low or '"board_outline"' in low \
-                    or re.search(r'"layerid"\s*:\s*11\b', low):
+            # v1.50：解码后的 rec_type/去转义原文判断板框相关坏行，
+            # 不把 META 标题 POLY 等普通文本误判为板框失败。
+            if _line_outline_hint(line, warn):
                 outline_parse_error = True
         if rec:
             records.append(rec)

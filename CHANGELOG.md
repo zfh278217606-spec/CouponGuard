@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.50.0（2027-01-01）
+
+- dot 00:04 板框权威/坏行归属：
+  - parse_record_line 告警 rec_type + _line_outline_hint 解码/去转义判定，parse_document/parse_epru_lines 记 outline_parse_error；
+  - parse_epru2_lines 不再任意 POLY 文本误杀 META；坏 META 标题 POLY 保持绿；
+  - 旧 array 板框 LINE/POLY 经 _outline_chain_error 验闭合拓扑，ARC 阻断；点列隐式闭合兼容；
+  - 新增 tests/test_dot_v150_outline_authority.py 3 例；版本 1.50.0；全套 1026。
+
 ## v1.49.0（2027-01-01）
 
 - dot 00:01 P1 精确几何值与外部声明权威拆开：

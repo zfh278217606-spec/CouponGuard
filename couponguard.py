@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.49.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.50.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -205,6 +205,9 @@ v1.48：dot 23:34 旧 4 拓扑——往返重边/共线闭环/自交蝴蝶结/
 v1.49：dot 00:01 P1——BRD-SIZE 规则只读权威 width_mm/height_mm，
 外部 width_mm_exact 不能洗绿；解析器内部精确值以 width_mm 透传；
 声明覆盖报 ORDER-GEOMETRY 黄灯并按声明真实红；临界文案保精度。
+v1.50：dot 00:04——板框坏行按解码类型/去转义原文归属，META 标题
+POLY 不误杀；legacy/旧 array 板框坏行与 ARC 阻断；BRD-SIZE 与券
+评估共享权威 width_mm/height_mm。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -312,7 +315,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.49.0"
+__version__ = "1.50.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
