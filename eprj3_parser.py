@@ -956,6 +956,13 @@ def _outline_chain_error(path_pts_list, tol=0.05):
                     return "板框轮廓自交/重复顶点接触（4度）"
     if not edges:
         return None  # 仅 R 矩形：由 _rect_path_points 保证闭合
+    # 顶点度 >2（两三角形共顶点 4 条不同方向边）拒绝
+    deg = {}
+    for a, b, _pi, _ei in edges:
+        deg[a] = deg.get(a, 0) + 1
+        deg[b] = deg.get(b, 0) + 1
+    if any(v > 2 for v in deg.values()):
+        return "板框轮廓存在 4 度接触/顶点度 >2"
     # 零面积（共线/退化）拒绝：用点集最大三角形面积判断，
     # 不依赖分段方向，避免多段合法矩形有向面积相消误拒。
     all_pts = []
@@ -1060,7 +1067,15 @@ def _extract_outline(docs, warnings):
                     continue
                 if pts[-1] != pts[0]:
                     pts.append(pts[0])  # 点列隐式闭合边也要查重
-            if not is_rect:
+            # v1.52（dot 00:43）：R 矩形也纳入统一拓扑检查（闭合
+            # 边集），R+R/R+L 重复、R 与 POLY 相交/重叠均保守灰。
+            # 非 R 的开放多段轮廓不在此补首点（由端点配平验链）。
+            if is_rect:
+                topo_pts = list(pts)
+                if len(topo_pts) >= 3 and topo_pts[0] != topo_pts[-1]:
+                    topo_pts.append(topo_pts[0])
+                path_pts_list.append(topo_pts)
+            else:
                 path_pts_list.append(pts)
             doc_pts.extend(pts)
         if bad:

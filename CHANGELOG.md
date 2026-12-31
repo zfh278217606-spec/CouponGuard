@@ -6,6 +6,13 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.52.0（2027-01-01）
+
+- dot 00:43 Q72 新边界：
+  - _extract_outline 将 R 矩形闭合路径纳入统一拓扑，R+R/R+L 重复与 R 相交 POLY 均灰；
+  - _outline_chain_error 增加顶点度 >2 拒绝（两三角形共顶点 4 边灰）；
+  - 新增 tests/test_dot_v152_r_topology.py 2 例；版本 1.52.0；全套 1031。
+
 ## v1.51.0（2027-01-01）
 
 - dot 00:43 v1.49 验收 P1：
