@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（755 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化）：
+全套自动化测试（765 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 755 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 765 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.94 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.95 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.95（板厚统一校验 + 免费打样板厚范围：CG023 残留）
+
+dot v0.85 CG023 遗留：原始 JSON/MCP board 的
+`board_thickness_mm` 为 −1、0、False、banana、[]、20.1 或
+0.0001 时 ORDER-PARAMS 照判绿、免费判定 true、CLI 退出码 0。
+现输入文件字段与 CLI/TOML/MCP 同口径校验（合理界
+0.05–10.0mm，与 `board_thickness` 候选同一口径），非法值
+ORDER-PARAMS 灰灯（退出码 3、`free_possible` 待确认），
+不采用也不猜默认。按嘉立创《PCB免费打样规则及领券使用教程》
+（页面更新 2026-11-17，2026-12-31 在线核对）新增规则
+`PCB-THICK-FREE`：免费打样板厚 0.8–1.6mm，4 层和 6 层只能
+是 1.6mm——2 层 0.8–1.6mm 绿、界外红；4/6 层 1.6mm 绿、
+1.2mm 等红（废券级）；层数不在 1–6 或未知灰；捷配券不套用
+（嘉立创专属规则）。规则 8 条，新增规则已回填
+`verified/verified_date/source_url/source_quote`，新增 10 测试，
+全套 765 测试，MCP 0.95.0。
 
 ## v0.94（MCP 协议规范逐项核对修复）
 

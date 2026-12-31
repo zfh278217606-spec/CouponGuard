@@ -13,7 +13,7 @@
 # 因此不附具体出处链接，避免编造；核对后在此补官方链接与核对日期。
 
 [meta]
-version = "2026-12-29"
+version = "2026-12-31"
 description = "嘉立创免费打样券 + 经济型 SMT 工艺风险规则"
 
 [[rules]]
@@ -61,6 +61,26 @@ condition = { field = "board.surface_finish", operator = "==", threshold = "ENIG
 message_zh = "沉金券不覆盖沉金工艺费，需自付（随面积/层数浮动，以当期下单页为准）"
 message_zh_ok = "{finish} 无额外工艺费风险"
 fix_hint = "预算敏感可改 OSP（免费券下 ¥0）"
+priority = 100
+applies_to = ["pcb", "smt_econ"]
+
+[[rules]]
+rule_id = "PCB-THICK-FREE"
+title = "板厚"
+version = "1"
+effective_from = "2026-12-31"
+effective_to = ""
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：免费打样适用范围 板厚 0.8-1.6mm（4层和6层只能是1.6mm板厚）"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "板厚：0.8-1.6mm（4层和6层只能是1.6mm板厚）"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.board_thickness_mm", operator = "in_range", threshold = [0.8, 1.6], unit = "mm" }
+message_zh = "板厚 {thickness:g}mm 不在免费打样范围（{lo:g}-{hi:g}mm；4 层和 6 层只能 {hi:g}mm 板厚），券不可用【废券级】"
+message_zh_ok = "板厚 {thickness:g}mm 在免费打样范围（{lo:g}-{hi:g}mm；4/6 层仅 {hi:g}mm）内（{layers} 层），此项合规，其余免费条件另看其它规则"
+fix_hint = "改板厚到免费范围：2 层可 0.8-1.6mm，4/6 层只能 1.6mm；或换其他券种/接受付费"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
 

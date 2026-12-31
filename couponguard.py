@@ -154,6 +154,10 @@ v0.93：对抗硬化第十五轮。五候选模块文本字符总量计入
 v0.94：MCP 协议规范逐项核对（2025-06-18）：无 id 通知不再
 回 id:null 响应；非法请求 id（null/bool/小数/容器）回
 -32600；核对记录见 docs/MCP_PROTOCOL_CHECK.md。
+v0.95：板厚统一校验 + 免费打样板厚范围：输入文件字段与
+CLI/TOML/MCP 同口径（合理界 0.05–10.0mm），非法值
+ORDER-PARAMS 灰灯不再假绿（CG023 残留）；新增官网核对规则
+PCB-THICK-FREE：免费打样板厚 0.8–1.6mm、4/6 层仅 1.6mm。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -161,8 +165,8 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.94.0"
-RULE_VERSION = "2026-12-29"
+__version__ = "0.95.0"
+RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
 # 浮点边界容差：0.4mm 这类阈值在二进制浮点下并不精确（如工程文件
@@ -173,10 +177,15 @@ DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 #   引脚间距 < 0.4 红灯：pin < threshold - EPS，0.4 本身不判红；
 #   板框 > 100 红灯：dim > threshold + EPS，100 本身判绿。
 EPS = 1e-9
+# v0.95：下单板厚合理界，与 order_params._THICK_MIN_MM/MAX_MM、
+# board_thickness._MIN_MM/_MAX_MM 同一口径（只挡荒谬值，不冒充
+# 工艺限值）；tests/test_thickness_free_v095.py 断言三处一致。
+THICK_VALID_MIN_MM = 0.05
+THICK_VALID_MAX_MM = 10.0
 
 _REQUIRED_RULE_IDS = {
     "BRD-SIZE-100", "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-VIA-IN-PAD",
-    "SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO",
+    "PCB-THICK-FREE", "SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO",
 }
 _REQUIRED_FIELDS = {
     "rule_id", "title", "version", "effective_from", "effective_to",
@@ -240,6 +249,7 @@ _THRESHOLD_KIND = {
     "PCB-BLK-2L": "positive_int",
     "PCB-ENIG-FEE": "nonempty_str",
     "PCB-VIA-IN-PAD": "bool",
+    "PCB-THICK-FREE": "number_pair",
     "SMT-BGA-04": "positive_number",
     "SMT-PIN-04": "positive_number",
     "SMT-PKG-MICRO": "str_list",
@@ -289,6 +299,11 @@ def _validate_rule_types(rule):
         return f"规则 {rid} 的 threshold 必须是非空字符串：{thr!r}"
     if kind == "bool" and not isinstance(thr, bool):
         return f"规则 {rid} 的 threshold 必须是布尔值：{thr!r}"
+    if kind == "number_pair" and not (
+            isinstance(thr, list) and len(thr) == 2
+            and all(_is_finite_number(x) and x > 0 for x in thr)
+            and thr[0] <= thr[1]):
+        return f"规则 {rid} 的 threshold 必须是 [下限, 上限] 两个正数：{thr!r}"
     if kind == "str_list" and not (
             isinstance(thr, list) and thr
             and all(isinstance(x, str) and x.strip() for x in thr)):
@@ -520,7 +535,7 @@ def _fmt(template, fallback, **kwargs):
 # （100mm 板框/黑板层数/沉金工艺费/经济型 SMT 准入），
 # 捷配按其券面档位/禁用类目判定（coupons.py）。
 JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-ERR", "PCB-BLK-2L",
-                     "PCB-ENIG-FEE"}
+                     "PCB-ENIG-FEE", "PCB-THICK-FREE"}
 
 
 def filter_for_coupon(findings, coupon_type):
@@ -1135,6 +1150,74 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
                 "下单时确认表面处理，沉金需自付工艺费", "unknown")
+
+    # 板厚免费范围（v0.95，嘉立创免费打样规则 2026-11-17 更新页）：
+    # 板厚 0.8-1.6mm，4 层和 6 层只能是 1.6mm 板厚。只认显式声明
+    # board_thickness_mm（候选旁证永不喂券）；未声明时由入口层
+    # ORDER-PARAMS 灰灯负责，check() 不重复报，保持旧输入兼容。
+    r = rule("PCB-THICK-FREE")
+    if not conflicted("PCB-THICK-FREE", r["title"]):
+        pair = threshold("PCB-THICK-FREE")
+        bounds_ok = (isinstance(pair, list) and len(pair) == 2
+                     and all(_is_finite_number(x) and x > 0 for x in pair)
+                     and pair[0] <= pair[1])
+        has_key = "board_thickness_mm" in board or "thickness_mm" in board
+        raw_t = board.get("board_thickness_mm")
+        if raw_t is None:
+            raw_t = board.get("thickness_mm")
+        # 板厚只认数值类型（字符串 "1.6"/bool/容器都算非法，
+        # 与 order_params 输入文件校验同口径）；layers 仍沿用
+        # _parse_layers 的数字字符串宽容。
+        t = float(raw_t) if isinstance(raw_t, (int, float)) \
+            and not isinstance(raw_t, bool) \
+            and _is_finite_number(raw_t) else None
+        layers = _parse_layers(board.get("layers"))
+        if not bounds_ok:
+            add("unknown", "PCB-THICK-FREE", r["title"],
+                "规则阈值类型非法，板厚免费范围待确认",
+                "修复 rules.toml 后复检", "unknown")
+        elif not has_key:
+            pass  # 未声明板厚：入口层 ORDER-PARAMS 已灰灯
+        elif raw_t is None:
+            add("unknown", "PCB-THICK-FREE", r["title"],
+                "板厚未声明（空值），免费板厚范围待确认",
+                "用 --board-thickness 声明板厚后复检", "unknown")
+        elif t is None or not (THICK_VALID_MIN_MM <= t
+                               <= THICK_VALID_MAX_MM):
+            add("unknown", "PCB-THICK-FREE", r["title"],
+                f"板厚值非法或超出合理界（{THICK_VALID_MIN_MM:g}-"
+                f"{THICK_VALID_MAX_MM:g}mm），免费板厚范围待确认",
+                "修正板厚后复检", "unknown")
+        elif layers is None or layers > 6:
+            add("unknown", "PCB-THICK-FREE", r["title"],
+                f"层数 {layers if layers is not None else '未知/非法'} "
+                "不在免费打样 1-6 层（FR-4）范围内或待确认，"
+                "板厚免费范围待确认",
+                "补齐层数后复检", "unknown")
+        else:
+            lo, hi = float(pair[0]), float(pair[1])
+            only_hi = layers in (4, 6)
+            in_range = abs(t - hi) <= EPS if only_hi \
+                else (lo - EPS <= t <= hi + EPS)
+            if in_range:
+                add("green", "PCB-THICK-FREE", r["title"],
+                    _fmt(r.get("message_zh_ok"),
+                         f"板厚 {t:g}mm 在免费打样范围"
+                         f"（{lo:g}-{hi:g}mm；4/6 层仅 {hi:g}mm）内"
+                         f"（{layers} 层），此项合规，"
+                         "其余免费条件另看其它规则",
+                         thickness=t, layers=layers, lo=lo, hi=hi,
+                         threshold=hi),
+                    "", "none")
+            else:
+                add(r["severity"], "PCB-THICK-FREE", r["title"],
+                    _fmt(r["message_zh"],
+                         f"板厚 {t:g}mm 不在免费打样范围"
+                         f"（{lo:g}-{hi:g}mm；4 层和 6 层只能 "
+                         f"{hi:g}mm 板厚），券不可用【废券级】",
+                         thickness=t, layers=layers, lo=lo, hi=hi,
+                         threshold=hi),
+                    r["fix_hint"], r["voucher_impact"])
 
     # 盘中孔
     r = rule("PCB-VIA-IN-PAD")

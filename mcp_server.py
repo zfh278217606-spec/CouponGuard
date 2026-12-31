@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.94.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.95.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -112,8 +112,8 @@ _TOOLS = [
                 "layers": {"type": "integer", "minimum": 1, "maximum": 32,
                            "description": "下单层数"},
                 "board_thickness_mm": {"type": "number",
-                                       "exclusiveMinimum": 0, "maximum": 20,
-                                       "description": "下单板厚（mm）"},
+                                       "minimum": 0.05, "maximum": 10,
+                                       "description": "下单板厚（mm）；合理界 0.05-10mm（只挡荒谬值），免费打样范围 0.8-1.6mm / 4、6 层仅 1.6mm 另见规则"},
                 "order_params": {
                     "type": "object",
                     "description": "下单参数对象（与顶层四字段等价，"
@@ -125,8 +125,8 @@ _TOOLS = [
                         "layers": {"type": "integer",
                                    "minimum": 1, "maximum": 32},
                         "board_thickness_mm": {"type": "number",
-                                               "exclusiveMinimum": 0,
-                                               "maximum": 20},
+                                               "minimum": 0.05,
+                                               "maximum": 10},
                     },
                     "additionalProperties": False,
                 },

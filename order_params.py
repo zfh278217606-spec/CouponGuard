@@ -21,6 +21,12 @@
 
 未知键/错类型/非法值一律报错（调用方退出码 2），不静默忽略——
 拼错键名若被忽略，用户会以为参数已生效，是假绿灯的一种。
+
+v0.95：输入文件字段与 CLI/TOML/MCP 同口径校验（板厚合理界
+0.05-10.0mm，与 board_thickness 候选同一口径）；输入文件字段
+值非法时不采用、不猜默认，ORDER-PARAMS 灰灯（退出码 3），
+不再假绿（CG023 残留：原始 −1/0/False/banana/[]/20.1/0.0001
+曾全部绿）。
 """
 import io, math, stat, unicodedata
 from pathlib import Path
@@ -35,6 +41,12 @@ FIELDS = {
 # TOML/JSON 里可接受的别名键 -> 标准字段
 _ALIASES = {"board_thickness": "board_thickness_mm",
             "thickness_mm": "board_thickness_mm"}
+# v0.95：板厚合理界与 board_thickness 候选模块同一口径
+# （只挡荒谬值，不冒充工艺限值；免费打样名义档位另见
+# rules.toml PCB-THICK-FREE）。此前 0-20mm 界与候选
+# 0.05-10mm 不一致：0.0001 三入口绿而候选自身拒。
+_THICK_MIN_MM = 0.05
+_THICK_MAX_MM = 10.0
 
 
 def _finite(val):
@@ -69,9 +81,12 @@ def _validate(field, val, source_desc):
         return int(val)
     # board_thickness_mm
     if isinstance(val, bool) or not isinstance(val, (int, float)) \
-            or not _finite(val) or not 0 < val <= 20:
+            or not _finite(val) \
+            or not (_THICK_MIN_MM <= val <= _THICK_MAX_MM):
         raise OrderConfigError(
-            f"{source_desc} 的板厚必须是 0-20mm 的正数：{val!r}")
+            f"{source_desc} 的板厚必须是 {_THICK_MIN_MM}-"
+            f"{_THICK_MAX_MM}mm 的数值（只挡荒谬值，非工艺限值）："
+            f"{val!r}")
     return float(val)
 
 
@@ -174,7 +189,7 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
             cli[field] = _validate(field, val, f"CLI {FIELDS[field][1]}")
     exact_layers, lower_layers = _project_layer_inference(ir)
     effective = dict(board)
-    provenance, missing, inferred = {}, [], []
+    provenance, missing, inferred, malformed = {}, [], [], []
     for field, (label, cli_name) in FIELDS.items():
         if cli.get(field) is not None:
             value = cli[field]
@@ -190,35 +205,57 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
             if raw is None and field == "board_thickness_mm":
                 raw = board.get("thickness_mm")
             if raw is not None and raw != "":
-                # 输入文件字段不做硬校验：非法值交给 check() 灰灯，
-                # 与 v0.9 脏数据降级语义一致；此处只记溯源。
-                value, source = raw, "输入文件"
+                # v0.95：输入文件字段与 CLI/TOML/MCP 同口径校验。
+                # 非法值不采用也不猜默认（原值保留进溯源便于定位），
+                # ORDER-PARAMS 记灰灯；曾 −1/0/False/banana/[]/20.1
+                # 原始板厚全部 ORDER-PARAMS 绿、免费判定 true。
+                try:
+                    value = _validate(field, raw, "输入文件")
+                except OrderConfigError as exc:
+                    malformed.append((field, str(exc)))
+                    value, source = raw, "输入文件（值非法，未采用）"
+                else:
+                    source = "输入文件"
             else:
                 value, source = None, "缺失（未提供，不猜默认值）"
                 missing.append(field)
         effective[field] = value
         provenance[field] = {"value": value, "source": source}
+    malformed_fields = {f for f, _ in malformed}
 
     def _desc(field):
         p = provenance[field]
         val = p["value"]
-        shown = f"{val:g}mm" if field == "board_thickness_mm" \
-            and isinstance(val, (int, float)) else \
-            f"{val}层" if field == "layers" and val is not None else \
-            str(val) if val is not None else "缺失"
+        if field in malformed_fields:
+            shown = str(val)
+            if len(shown) > 40:
+                shown = shown[:37] + "..."
+            shown += "（非法）"
+        else:
+            shown = f"{val:g}mm" if field == "board_thickness_mm" \
+                and isinstance(val, (int, float)) \
+                and not isinstance(val, bool) else \
+                f"{val}层" if field == "layers" and val is not None else \
+                str(val) if val is not None else "缺失"
         return f"{FIELDS[field][0]}={shown}（{p['source']}）"
 
     summary = "；".join(_desc(f) for f in FIELDS)
     findings = []
-    if missing:
-        names = "、".join(FIELDS[f][0] for f in missing)
+    if missing or malformed:
+        parts = []
+        if missing:
+            names = "、".join(FIELDS[f][0] for f in missing)
+            parts.append(f"下单参数缺失：{names}")
+        if malformed:
+            parts.append("输入文件下单参数值非法："
+                         + "；".join(r for _, r in malformed))
         findings.append({
             "level": "unknown", "rule_id": "ORDER-PARAMS",
             "item": "下单参数",
-            "detail": f"下单参数缺失：{names}。{summary}。"
-                      "缺失项不猜默认值，相关结论待确认",
+            "detail": f"{'；'.join(parts)}。{summary}。"
+                      "缺失/非法项不猜默认值，相关结论待确认",
             "advice": "用 --solder-mask/--surface-finish/--layers/"
-                      "--board-thickness 或 --order-config 补齐后复检",
+                      "--board-thickness 或 --order-config 补齐/改正后复检",
             "coupon_impact": "unknown", "provenance": provenance})
     elif inferred:
         findings.append({
@@ -240,7 +277,9 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
     # 判定仍按胜出值（下单以用户确认为准），冲突不静默吞掉。
     layers = provenance["layers"]["value"]
     layers_src = provenance["layers"]["source"]
-    if isinstance(layers, int) and not layers_src.startswith("工程推断"):
+    if isinstance(layers, int) and not isinstance(layers, bool) \
+            and "layers" not in malformed_fields \
+            and not layers_src.startswith("工程推断"):
         if lower_layers and layers < lower_layers:
             findings.append({
                 "level": "unknown", "rule_id": "ORDER-LAYERS-CONFLICT",

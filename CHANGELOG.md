@@ -6,6 +6,30 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.95（2026-12-31）
+
+- CG023 残留修复（只修真复现）：原始 JSON/MCP board 的
+  `board_thickness_mm` = −1、0、False、banana、[]、20.1、
+  0.0001 时 ORDER-PARAMS 照判绿、free_possible=true、CLI 0；
+  现输入文件字段与 CLI/TOML/MCP 同口径校验（合理界
+  0.05–10.0mm，与 board_thickness 候选同一口径），非法值
+  ORDER-PARAMS 灰灯（退出码 3、free_possible 待确认），
+  不采用也不猜默认；合法 10k 以上正常值行为不变
+- 新增规则 PCB-THICK-FREE（rules.toml，第 8 条，已回填
+  verified/verified_date/source_url/source_quote）：嘉立创
+  《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，
+  2026-12-31 在线核对）免费打样板厚 0.8–1.6mm，4 层和 6 层
+  只能是 1.6mm 板厚；2 层等 0.8–1.6 绿、界外红；4/6 层
+  1.6 绿、1.2 等红（废券级）；层数不在 1–6 或未知灰；未声明
+  时由 ORDER-PARAMS 灰灯（check() 不重复报）；捷配券不套用
+- 规则引擎：threshold 新类型 number_pair（[下限, 上限] 两正数
+  且下限 ≤ 上限，类型错整体灰灯）；rules.toml meta 版本与
+  RULE_VERSION 2026-12-31；MCP board_thickness_mm schema
+  0.05–10
+- 新增 tests/test_thickness_free_v095.py 10 例；README/
+  THRESHOLD_TRACEABILITY/M1_CHECKLIST/SUBMISSION_COUNTDOWN
+  同步；版本 0.95.0；dist pyz+sha256 重建；全套 765 测试
+
 ## v0.94（2026-12-31）
 
 - MCP 协议规范逐项核对（2025-06-18 基础协议 / 生命周期 /
