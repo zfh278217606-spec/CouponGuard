@@ -41,6 +41,20 @@ FIELDS = {
 # TOML/JSON 里可接受的别名键 -> 标准字段
 _ALIASES = {"board_thickness": "board_thickness_mm",
             "thickness_mm": "board_thickness_mm"}
+# v1.19（dot 15:33）：真实工程/JSON 输入不含的订单补录声明——工程
+# 文件里没有 quantity/is_panel/上月实付/发货状态，旧版三入口都拒，
+# 真实 .epro 永远拿不到券绿/红结论。CLI > --order-config > 输入文件。
+CLAIM_FIELDS = {
+    "quantity": ("订单默认片数", "--quantity"),
+    "is_panel": ("是否拼板（单片出货=false）", "--is-panel"),
+    "prior_month_paid_cny": ("上月 PCB 实付（元）", "--prior-paid"),
+    "prior_month_shipped": ("上月订单已发货", "--prior-shipped"),
+    "eda_native": ("嘉立创 EDA 原生设计", "--eda-native"),
+}
+_CLAIM_ALIASES = {"qty": "quantity", "panels": "is_panel",
+                  "prior_paid": "prior_month_paid_cny",
+                  "prior_month_paid": "prior_month_paid_cny",
+                  "shipped": "prior_month_shipped"}
 # v0.95：板厚合理界与 board_thickness 候选模块同一口径
 # （只挡荒谬值，不冒充工艺限值；免费打样名义档位另见
 # rules.toml PCB-THICK-FREE）。此前 0-20mm 界与候选
@@ -90,6 +104,59 @@ def _validate(field, val, source_desc):
     return float(val)
 
 
+def _validate_claim(field, val, source_desc):
+    """校验订单补录声明字段，返回规范化值；非法抛 OrderConfigError。"""
+    label = CLAIM_FIELDS[field][0]
+    if field == "quantity":
+        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+                or not _finite(val) or val != int(val) \
+                or not 1 <= val <= 10000:
+            raise OrderConfigError(
+                f"{source_desc} 的{label}必须是 1-10000 的整数：{val!r}")
+        return int(val)
+    if field in ("is_panel", "prior_month_shipped", "eda_native"):
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, str):
+            s = unicodedata.normalize("NFKC", val).strip().lower()
+            if s in ("true", "yes", "1"):
+                return True
+            if s in ("false", "no", "0"):
+                return False
+        raise OrderConfigError(
+            f"{source_desc} 的{label}必须是 true/false：{val!r}")
+    # prior_month_paid_cny
+    if isinstance(val, bool) or not isinstance(val, (int, float)) \
+            or not _finite(val) or val < 0 or val > 1e9:
+        raise OrderConfigError(
+            f"{source_desc} 的{label}必须是 0-1e9 的金额（元）：{val!r}")
+    return float(val)
+
+
+def resolve_claim_fields(board, cli=None, config=None, config_path=None):
+    """v1.19：合并订单补录声明（CLI > 配置 > 输入），返回
+    (effective_board, provenance)；未提供不改 board；非法抛
+    OrderConfigError。只补已提供的字段，不新增灰灯。"""
+    cli = cli or {}
+    config = config or {}
+    out = dict(board)
+    prov = {}
+    for field, (_label, cli_name) in CLAIM_FIELDS.items():
+        if cli.get(field) is not None:
+            val = _validate_claim(field, cli[field], f"CLI {cli_name}")
+            src = f"CLI {cli_name}"
+        elif config.get(field) is not None:
+            val = _validate_claim(
+                field, config[field],
+                f"下单配置 {config_path}" if config_path else "下单配置")
+            src = f"下单配置 {config_path}" if config_path else "下单配置"
+        else:
+            continue
+        out[field] = val
+        prov[field] = {"value": val, "source": src}
+    return out, prov
+
+
 def load_order_config(path):
     """读 --order-config TOML，返回 {field: value}（已校验）。
 
@@ -133,18 +200,24 @@ def load_order_config(path):
         for key, val in scope.items():
             if scope_name == "顶层" and key == "order":
                 continue
-            field = _ALIASES.get(key, key)
-            if field not in FIELDS:
+            field = _ALIASES.get(key, _CLAIM_ALIASES.get(key, key))
+            if field not in FIELDS and field not in CLAIM_FIELDS:
                 raise OrderConfigError(
                     f"下单参数配置 {p} 有未知键 {key!r}（可用："
-                    f"{', '.join(sorted(FIELDS))}），拒绝静默忽略")
+                    f"{', '.join(sorted(list(FIELDS) + list(CLAIM_FIELDS)))}），"
+                    "拒绝静默忽略")
             if field in merged and merged[field] != val:
                 raise OrderConfigError(
                     f"下单参数配置 {p} 中 {field} 在顶层与 [order] "
                     "取值冲突，请只保留一处")
             merged[field] = val
-    return {field: _validate(field, val, f"配置 {p}")
-            for field, val in merged.items()}
+    out = {}
+    for field, val in merged.items():
+        if field in FIELDS:
+            out[field] = _validate(field, val, f"配置 {p}")
+        else:
+            out[field] = _validate_claim(field, val, f"配置 {p}")
+    return out
 
 
 def _project_layer_inference(ir):

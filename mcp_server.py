@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.18.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.19.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -114,9 +114,24 @@ _TOOLS = [
                 "board_thickness_mm": {"type": "number",
                                        "minimum": 0.05, "maximum": 10,
                                        "description": "下单板厚（mm）；合理界 0.05-10mm（只挡荒谬值），免费打样范围 0.8-1.6mm / 4、6 层仅 1.6mm 另见规则"},
+                "quantity": {"type": "integer", "minimum": 1,
+                             "maximum": 10000,
+                             "description": "订单默认片数（v1.19 订单补录："
+                                            "path 工程输入不含片数；免费券 5 片）"},
+                "is_panel": {"type": "boolean",
+                             "description": "是否拼板（v1.19 订单补录：单片出货 "
+                                            "false）"},
+                "prior_month_paid_cny": {"type": "number", "minimum": 0,
+                                         "description": "上月 PCB 实付金额（元，"
+                                                        "通用券门槛 ≥¥20；v1.19 订单补录）"},
+                "prior_month_shipped": {"type": "boolean",
+                                        "description": "上月 PCB 实付订单是否已发货"
+                                                       "（通用券门槛；v1.19 订单补录）"},
+                "eda_native": {"type": "boolean",
+                               "description": "是否嘉立创 EDA 原生设计（v1.19 订单补录）"},
                 "order_params": {
                     "type": "object",
-                    "description": "下单参数对象（与顶层四字段等价，"
+                    "description": "下单参数对象（与顶层字段等价，"
                                    "同字段两处取值冲突报错）",
                     "properties": {
                         "solder_mask": {"type": "string", "enum": _MASK_ENUM},
@@ -127,6 +142,13 @@ _TOOLS = [
                         "board_thickness_mm": {"type": "number",
                                                "minimum": 0.05,
                                                "maximum": 10},
+                        "quantity": {"type": "integer", "minimum": 1,
+                                     "maximum": 10000},
+                        "is_panel": {"type": "boolean"},
+                        "prior_month_paid_cny": {"type": "number",
+                                                 "minimum": 0},
+                        "prior_month_shipped": {"type": "boolean"},
+                        "eda_native": {"type": "boolean"},
                     },
                     "additionalProperties": False,
                 },
@@ -263,11 +285,12 @@ def _extract_order_params(args):
     if nested is not None and not isinstance(nested, dict):
         raise ValueError("order_params 必须是对象")
     nested = nested or {}
-    unknown = [k for k in nested if k not in _ORDER_FIELDS]
+    _allowed = tuple(_ORDER_FIELDS) + tuple(order_params.CLAIM_FIELDS)
+    unknown = [k for k in nested if k not in _allowed]
     if unknown:
         raise ValueError(
             f"order_params 有未知键 {unknown}（可用："
-            f"{', '.join(_ORDER_FIELDS)}），拒绝静默忽略")
+            f"{', '.join(_allowed)}），拒绝静默忽略")
     out = {}
     for field in _ORDER_FIELDS:
         top, inner = args.get(field), nested.get(field)
@@ -299,6 +322,28 @@ def _extract_order_params(args):
     return out
 
 
+def _extract_claim_fields(args):
+    """v1.19：提取 MCP 订单补录声明（quantity/is_panel/
+    prior_month_paid_cny/prior_month_shipped），顶层与 order_params
+    对象等价，冲突/非法抛 ValueError。"""
+    import order_params
+    nested = args.get("order_params")
+    nested = nested if isinstance(nested, dict) else {}
+    out = {}
+    for field in order_params.CLAIM_FIELDS:
+        top, inner = args.get(field), nested.get(field)
+        if top is not None and inner is not None and top != inner:
+            raise ValueError(
+                f"订单声明 {field} 顶层与 order_params 取值冲突"
+                f"（{_safe_repr(top)} vs {_safe_repr(inner)}），请只保留一处")
+        val = top if top is not None else inner
+        if val is None:
+            continue
+        out[field] = order_params._validate_claim(
+            field, val, "MCP check_board 参数")
+    return out
+
+
 def _call_check_board(args, rules_path, allowed_roots=None):
     import couponguard
     if not isinstance(args, dict):
@@ -309,9 +354,10 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     # v0.78：顶层未知键明确报错（拼错 checks/coupon
     # 曾静默忽略=假绿，与 order_params 未知键同纪律）；
     # coupon_expiry 无 coupon 同样不静默吞。
+    import order_params as _op
     _known = {"board", "path", "mode", "checks", "bill",
               "coupon", "coupon_expiry", "order_params",
-              *_ORDER_FIELDS}
+              *_ORDER_FIELDS, *_op.CLAIM_FIELDS}
     _unknown = [k for k in args if k not in _known]
     if _unknown:
         return _tool_text(
@@ -417,6 +463,14 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                 cli_source="MCP check_board 参数")
     except order_params.OrderConfigError as exc:
         return _tool_text(f"下单参数错误：{exc}", is_error=True)
+    try:
+        mcp_claim = _extract_claim_fields(args)
+        board, claim_prov = order_params.resolve_claim_fields(
+            board, cli=mcp_claim)
+    except Exception as exc:
+        return _tool_text(f"订单声明错误：{exc}", is_error=True)
+    if claim_prov:
+        board["_claim_provenance"] = claim_prov
     board["_order_provenance"] = provenance
     ruleset = couponguard.load_rules(rules_path)
     findings = couponguard.check(board, mode=mode, rules=ruleset)

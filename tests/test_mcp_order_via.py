@@ -176,4 +176,7 @@ def test_mcp_tools_list_schema_has_order_params():
     assert "ENIG" in props["surface_finish"]["enum"]
     nested = props["order_params"]
     assert nested["additionalProperties"] is False
-    assert set(nested["properties"]) == set(FULL)
+    assert set(FULL) <= set(nested["properties"])
+    assert {"quantity", "is_panel", "prior_month_paid_cny",
+            "prior_month_shipped", "eda_native"} <= \
+        set(nested["properties"])

@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.19：真实工程/JSON 订单补录声明（--quantity/--is-panel/--prior-paid/
+--prior-shipped/--eda-native 与 --order-config/MCP 同名键）。
 v1.18：券到期日严格只认 YYYY-MM-DD（拒绝 20271231 / ISO 周日期
 等 fromisoformat 宽松形态，判格式非法灰灯）。
 v1.17：阻焊颜色不在免费范围（单/四/六层非绿油）时券种判定自身红
@@ -224,7 +226,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.18.0"
+__version__ = "1.19.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1901,9 +1903,26 @@ def main(argv=None):
                     help="下单层数（正整数）；与工程推断不一致报冲突")
     ap.add_argument("--board-thickness", type=float, default=None,
                     metavar="MM", help="下单板厚（mm，如 1.6）；缺失报灰灯")
+    ap.add_argument("--quantity", type=int, default=None, metavar="N",
+                    help="订单默认片数（v1.19 订单补录：工程输入不含片数；"
+                         "官网免费券为 5 片）")
+    ap.add_argument("--is-panel", default=None, metavar="true|false",
+                    help="是否拼板（v1.19 订单补录：单片出货填 false；"
+                         "工程输入不含拼板选择）")
+    ap.add_argument("--prior-paid", type=float, default=None, metavar="CNY",
+                    help="上月 PCB 实付金额（元，通用券门槛 ≥¥20；"
+                         "v1.19 订单补录）")
+    ap.add_argument("--prior-shipped", default=None, metavar="true|false",
+                    help="上月 PCB 实付订单是否已发货（通用券门槛；"
+                         "v1.19 订单补录）")
+    ap.add_argument("--eda-native", default=None, metavar="true|false",
+                    help="是否嘉立创 EDA 原生设计（v1.19 订单补录：工程"
+                         "输入未声明时需补录；原生用 EDA 专用券/通用券）")
     ap.add_argument("--order-config", default=None, metavar="PATH",
                     help="下单参数 TOML（solder_mask/surface_finish/"
-                         "layers/board_thickness_mm）；优先级 "
+                         "layers/board_thickness_mm，v1.19 起还可写 "
+                         "quantity/is_panel/prior_month_paid_cny/"
+                         "prior_month_shipped/eda_native）；优先级 "
                          "CLI > 配置 > 输入文件/工程推断")
     args = ap.parse_args(argv)
     # v0.74：--mode 全角写法归一，非法仍退出码 2
@@ -2022,6 +2041,21 @@ def main(argv=None):
     except order_params.OrderConfigError as exc:
         print(f"下单参数错误：{safe_text(exc)}", file=sys.stderr)
         return 2
+    # v1.19：订单补录声明（真实工程/JSON 输入之外的订单选项字段）
+    try:
+        board, _claim_prov = order_params.resolve_claim_fields(
+            board,
+            cli={"quantity": args.quantity,
+                 "is_panel": args.is_panel,
+                 "prior_month_paid_cny": args.prior_paid,
+                 "prior_month_shipped": args.prior_shipped,
+                 "eda_native": args.eda_native},
+            config=config, config_path=args.order_config)
+    except order_params.OrderConfigError as exc:
+        print(f"订单声明错误：{safe_text(exc)}", file=sys.stderr)
+        return 2
+    if _claim_prov:
+        board["_claim_provenance"] = _claim_prov
     board["_order_provenance"] = provenance
     ruleset = load_rules(args.rules)
     if ruleset["error"]:

@@ -6,6 +6,19 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.19（2026-12-31）
+
+- 真实工程/JSON 输入订单补录声明（dot 15:33 Q28 未关闭项）：
+  order_params 新增 CLAIM_FIELDS（quantity/is_panel/
+  prior_month_paid_cny/prior_month_shipped/eda_native）、
+  `_validate_claim`、`resolve_claim_fields`（CLI > 配置 > 输入，未提供
+  不改 board）；`load_order_config` 接受这些键（未知键仍拒）。
+  CLI 新增 --quantity/--is-panel/--prior-paid/--prior-shipped/
+  --eda-native；MCP check_board 顶层或 order_params 同名键，冲突/
+  非法 isError；schema 同步。
+- 测试：新增 tests/test_claim_fields_v119.py 4 例；更新 schema 断言；
+  版本 1.19.0；全套 892 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.18（2026-12-31）
 
 - 券到期日严格只认 YYYY-MM-DD（dot P2 日期格式统一）：`apply_expiry`
