@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（1034 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（1037 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1034 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1037 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,19 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.53.0 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.54.0 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.54（dot 01:04：正交旋转精确边长、临界文案可往返、极端值不丢红）
+
+- **正交旋转精确边长**：`_rect_path_points` 0/180° 直接返回原角点、90/270° 用精确边长互换；`_extract_outline` 对单 R 使用原始 w/h 解析尺寸（任意角用 `w|cos|+h|sin|`，90/270 精确互换），100×50 R 在 0/90/180/270° 下 BRD-SIZE 与 COUPON-OSP 全绿，不再因 sin/cos 尾巴 100.00000000000001 双误红。
+- **临界文案可往返**：`_dim_text`（couponguard/coupons）改用 `repr(float)` 去 `.0` 尾，nextafter(100,+inf)/nextafter(10,-inf) 红且显示 `100.00000000000001`/`9.999999999999998`，不再舍入成假 100/10。
+- **极端值不丢红**：`drc_bridge` 及 `advanced/dfm/mech/panel/silkscreen/trace` 的 `_num` 捕获 `OverflowError`（10**400 不抛）；`_dedupe_key` 新增 `_coord_quant`，1e308 坐标乘 100 不再溢出，不同巨大坐标不误合并，dedupe 保留两条红。
+- 新增 `tests/test_dot_v154_rotation_overflow.py` 3 例；版本 1.54.0；全套 1037 测试。
 
 ## v1.53（dot 00:43：板框只读 PCB 段、正常 LAYER 不误灰、内嵌库段不污染、同文件多 PCB 段灰）
 

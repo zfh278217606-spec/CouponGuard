@@ -166,7 +166,7 @@ def _num(val):
         return None
     try:
         num = float(val)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return num if math.isfinite(num) else None
 
@@ -1278,13 +1278,25 @@ def _own_category(finding):
     return category
 
 
+def _coord_quant(v):
+    """v1.54（dot 01:04 Q67）：巨大有限坐标不因 *100/round 溢出
+    丢 finding；可量化按 0.01mm，不可量化保留原值键。"""
+    try:
+        prod = v * 100.0
+        if not math.isfinite(prod):
+            return ("raw", repr(v))
+        return ("q", round(prod))
+    except (OverflowError, ValueError):
+        return ("raw", repr(v))
+
+
 def _dedupe_key(finding):
     category = _own_category(finding)
     layer = _text(finding.get("layer")) or ""
     x, y = _num(finding.get("x_mm")), _num(finding.get("y_mm"))
     if x is not None and y is not None:
         # 坐标量化到 0.01mm：同一位置的官方/自有报告视为同一问题
-        return (category, layer, round(x * 100), round(y * 100))
+        return (category, layer, _coord_quant(x), _coord_quant(y))
     # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
     # 避免同分类同网络的不同叶子被误合并丢条
     if finding.get("global_index") is not None:

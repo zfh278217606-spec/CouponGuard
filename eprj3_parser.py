@@ -1026,6 +1026,8 @@ def _extract_outline(docs, warnings):
         path_pts_list = []
         saw_outline = False
         bad = False
+        outline_geom_count = 0
+        single_r_dims = None
         for r in doc_pcb_records.get(id(doc), doc["_records"]):
             inn = r["inner"] or {}
             if not inn:
@@ -1100,6 +1102,28 @@ def _extract_outline(docs, warnings):
                 path_pts_list.append(topo_pts)
             else:
                 path_pts_list.append(pts)
+            outline_geom_count += 1
+            if is_rect and outline_geom_count == 1:
+                try:
+                    rw, rh = float(raw[3]), float(raw[4])
+                    rrot = float(raw[5]) % 360 if len(raw) >= 6 else 0.0
+                except (TypeError, ValueError, IndexError):
+                    rw = rh = rrot = None
+                if rw is not None and math.isfinite(rw) and \
+                        math.isfinite(rh) and math.isfinite(rrot):
+                    rmod = rrot % 360
+                    if rmod in (0.0, 180.0):
+                        single_r_dims = (rw, rh)
+                    elif rmod in (90.0, 270.0):
+                        single_r_dims = (rh, rw)
+                    else:
+                        rad = math.radians(rrot)
+                        c, s = abs(math.cos(rad)), abs(math.sin(rad))
+                        # v1.54：旋转矩形解析极值，避免大偏置坐标相消；
+                        # 90/270 用精确边长互换，其余角度解析式仍有
+                        # 浮点误差，后续按接近阈值保守处理。
+                        single_r_dims = (rw * c + rh * s,
+                                         rw * s + rh * c)
             doc_pts.extend(pts)
         if bad:
             return None
@@ -1114,7 +1138,10 @@ def _extract_outline(docs, warnings):
                   "板框尺寸待确认")
             return None
         xs, ys = [p[0] for p in doc_pts], [p[1] for p in doc_pts]
-        w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
+        if outline_geom_count == 1 and single_r_dims is not None:
+            w_mil, h_mil = single_r_dims
+        else:
+            w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
         if not (math.isfinite(w_mil) and math.isfinite(h_mil)):
             _warn(warnings, doc["path"], 0,
                   "板框坐标跨度溢出/非有限，不能存为尺寸，板框尺寸待确认")

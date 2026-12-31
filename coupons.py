@@ -455,8 +455,11 @@ def _finish(board):
 def _dim_text(v):
     """券评估尺寸文案保精度（v1.51 dot 00:43：临界值不显示假 100/10）。"""
     try:
-        s = f"{float(v):.12f}".rstrip("0").rstrip(".")
-        return s if s not in ("", "-0") else "0"
+        fv = float(v)
+        s = repr(fv)
+        if s.endswith(".0"):
+            s = s[:-2]
+        return s if s not in ("", "-0", "-0.0") else "0"
     except (TypeError, ValueError):
         return "?"
 

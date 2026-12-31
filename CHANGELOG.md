@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.54.0（2027-01-01）
+
+- dot 01:04 v1.52 验收：
+  - R 0/180 原角点、90/270 精确边长互换；单 R 用原始 w/h 解析尺寸，100×50 正交四向 BRD/OSP 全绿；
+  - _dim_text 用 repr 可往返；nextafter 临界红且文案显示原值；
+  - drc_bridge 等 _num 捕 OverflowError，_coord_quant 防 1e308*100 溢出丢 finding；
+  - 新增 tests/test_dot_v154_rotation_overflow.py 3 例；版本 1.54.0；全套 1037。
+
 ## v1.53.0（2027-01-01）
 
 - dot 00:43 板框段隔离/LAYER 误灰：
