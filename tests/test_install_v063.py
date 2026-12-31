@@ -26,12 +26,12 @@ def _load_builder():
 
 def test_version_flag():
     import couponguard
-    assert couponguard.__version__ == "1.54.0"
+    assert couponguard.__version__ == "1.55.0"
     proc = subprocess.run(
         [sys.executable, str(REPO_DIR / "couponguard.py"), "--version"],
         capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stderr
-    assert "CouponGuard 1.54.0" in proc.stdout
+    assert "CouponGuard 1.55.0" in proc.stdout
     assert couponguard.RULE_VERSION in proc.stdout
 
 
@@ -85,7 +85,7 @@ def test_zipapp_demo_and_version_exit_codes(tmp_path):
     proc = subprocess.run([sys.executable, str(target), "--version"],
                           capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stderr
-    assert "CouponGuard 1.54.0" in proc.stdout
+    assert "CouponGuard 1.55.0" in proc.stdout
 
 
 def test_renamed_archive_without_suffix_still_reads_embedded_rules(tmp_path):

@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.55.0（2027-01-01）
+
+- dot 01:04 旧 array 板框归属：
+  - _line_outline_hint 捕获 literal 数组坏 POLY / ARC / LINE 层7/11；
+  - ARC 分支先按 f[4] 层码判 7/11 再阻断，不依赖 _parse_arc_record 铜层门；
+  - LINE 板框层改为 EPRU_BOARD_OUTLINE_LAYERS(7/11)；
+  - 新增 tests/test_dot_v155_array_outline.py 3 例；版本 1.55.0；全套 1040。
+
 ## v1.54.0（2027-01-01）
 
 - dot 01:04 v1.52 验收：

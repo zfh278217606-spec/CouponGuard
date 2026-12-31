@@ -168,6 +168,14 @@ def _line_outline_hint(line, warn=None):
     if '"board_outline"' in low and re.search(
             r'"(?:polytype|layerid)"\s*:\s*"?', low):
         return True
+    # v1.55（dot 01:04）：旧 array literal 坏行（["POLY"... /
+    # ["ARC"... / ["LINE"...），无 dict type 字段也要捕获；仅数组首元素
+    # 为命令且层码 7/11（或 POLY 板框记录）时判板框相关。
+    if re.search(r'\[\s*"poly"\s*,', low):
+        return True
+    if re.search(r'\[\s*"(?:arc|line)"\s*,', low) and re.search(
+            r'(?:,\s*|:\s*)"?(?:7|11)"?\s*(?:,|\])', low):
+        return True
     return False
 
 
@@ -4108,8 +4116,8 @@ def _extract_epru_bundle(docs, warnings):
                     continue
                 if parsed["layer_code"] is not None:
                     bundle["layer_codes_used"].add(parsed["layer_code"])
-                if parsed["layer_code"] == EPRU_BOARD_OUTLINE_LAYER:
-                    # v1.50：旧数组板框层 LINE 须构成闭合链并由
+                if parsed["layer_code"] in EPRU_BOARD_OUTLINE_LAYERS:
+                    # v1.50/v1.55：旧数组板框层 LINE（7/11）须构成闭合链并由
                     # _outline_chain_error 统一验拓扑；开放/混排 ARC
                     # 等保守灰灯（保持旧闭合 4 LINE 样本兼容）。
                     pts_line = [tuple(p) for p in parsed["points_units"]]
@@ -4175,6 +4183,20 @@ def _extract_epru_bundle(docs, warnings):
                     # 非板框 POLY（铺铜等）非本版目标，不计。
                     note_extraction("POLY", False)
             elif r["type"] == "ARC":
+                # v1.55（dot 01:04）：先辨记录归属——_parse_arc_record
+                # 只收铜层，板框层 7/11 的 ARC 会先被拒而漏掉板框灰；
+                # 在解析前直接按 ARC 的 layer 字段（f[4]）判板框层。
+                arc_layer = None
+                if len(f) > 4:
+                    arc_layer = _known_layer_code(f[4])
+                if arc_layer in EPRU_BOARD_OUTLINE_LAYERS:
+                    note_extraction("ARC", False)
+                    note_unextracted(doc, "ARC")
+                    outline_bad = True
+                    _warn(warnings, doc["path"], r["line_no"],
+                          "旧数组板框层含 ARC 记录（极值未展开），"
+                          "板框尺寸待确认")
+                    continue
                 # v0.51 dot 定版布局真提取进 traces（kind=arc）；
                 # 退化/非定版形态仍按未提取进分母灰灯（v0.48
                 # 口径不变），traces_complete 随之联动。
