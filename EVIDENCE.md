@@ -92,7 +92,7 @@ dot 拿真实板（400×100mm、54 器件）与各版本做回归，
 全套 324 个测试通过；v0.42 修复效果待 dot 再复跑，
 未回报前不宣称「真实板全绿」。
 
-## 4. MCP 接入（部分验证，v1.65 当前口径）
+## 4. MCP 接入（部分验证，v1.65 当前口径）（v1.66 修正端到端证据分级）
 
 - 已实现：纯标准库 JSON-RPC over stdio，工具
   `check_board` / `explain_rule` / `list_rules`，支持
@@ -100,16 +100,37 @@ dot 拿真实板（400×100mm、54 器件）与各版本做回归，
   （`--allow-root`）、单行请求上限、错误走 isError；
   MCP 与 CLI 同输入同结论有自动化测试覆盖（含版本/
   协议/UTF-8/官方 DRC/订单参数等专项）。
-- 真实客户端证据：v1.36 在隔离 `CLAUDE_CONFIG_DIR` 下用
-  Claude Code 2.1.358 注册本地 stdio MCP，`claude mcp get/list`
-  显示 Connected，透明日志代理捕获 `server/discover`（未实现
-  返回 -32601）与协议握手；Cursor 侧完成部分配置发现记录。
-  证据测试见 `tests/test_mcp_claude_evidence_v136.py` 与
-  `docs/MCP_EVIDENCE.md`。
-- **待确认**：上述为配置/握手层证据，尚未在登录的真实客户端内
-  完成一次端到端工具调用链路；真实 `.epro` 经 MCP 调用未测；
-  协议版本仍待与官方规范逐项核对。联调完成前不宣称
-  「开箱即用接入任意智能体」，也不冒充实机/硬件安全认证。
+- 真实客户端证据（按层级区分，互不冒充）：
+  - **官方 MCP Inspector CLI 2.21.0（v1.04 复验）**：作为外部客户端
+    跑通 `tools/list`（3 工具）与 `tools/call check_board`
+    （`examples/bga-trap.json`、`coupon=enig`、`bill=true`，rc=0，
+    返回含 emoji 的 🔴 报告与 `bill`/`cost_breakdown`）。
+  - **Codex CLI 0.166.0（model gpt-6.3-astra，无头 `codex exec`，v1.04）**：
+    注册本地 stdio MCP 后模型自行发起
+    `mcp: couponguard/check_board started → completed`，返回
+    「🔴 免费券大概率失效 / 必须改版或付费；SMT-BGA-04 level=red；
+    bill.admission=standard」，rc=0，约 19.9 s；属模型自动选工具
+    的端到端真客户端成功。无头 `approval: never` 曾自动拒绝 MCP 调用，
+    在 `[mcp_servers.couponguard]` 设 `default_tools_approval_mode="approve"`
+    后放行（仅该服务工具），根因与修复见 `docs/MCP_EVIDENCE.md`。
+  - **Antigravity CLI（v0.91 修复）**：曾发出 `initialize`/`tools/list`/
+    `tools/call` 但 v0.90 在 Windows cp936 stdout 写 emoji 崩溃；v0.91
+    改 UTF-8 字节后因账号配额耗尽只复验到 `initialize`+`tools/list`，
+    `tools/call` 未复跑；gemini CLI 同样只完成 `initialize`+`tools/list`。
+  - **Claude Code 2.1.358（v1.36）**：隔离 `CLAUDE_CONFIG_DIR` 注册后
+    `claude mcp get/list` 显示 `√ Connected`，日志代理捕获
+    `initialize`（clientInfo claude-code 2.1.358，请求协议 2025-11-25，
+    服务端回 2025-06-18）→ `notifications/initialized` → `tools/list`
+    （3 工具）；未登录（`no_credential`）未完成模型自动 `tools/call`，
+    不计端到端模型调用成功。证据见 `tests/test_mcp_claude_evidence_v136.py`。
+  - **Cursor 3.36.4（v1.28）**：隔离 profile + `.cursor/mcp.json` 下
+    结构化日志记录 `Found 2 servers on startup`、`couponguard -> disconnected`，
+    仅证明配置被发现/注册；临时 profile 未登录、未启动子进程、未进入
+    `initialize`，进程退出清理，未动日常 profile。
+- **待确认**：Cursor / Claude Code 尚未在登录的真实客户端内完成
+  端到端模型工具调用；真实 `.epro` 经 MCP 调用未测；协议版本仍待
+  与官方规范逐项核对。联调完成前不宣称「开箱即用接入任意智能体」，
+  也不冒充实机/硬件安全认证。
 
 ## 5. Benchmark（合成口径与真实口径分开，v1.65 当前）
 

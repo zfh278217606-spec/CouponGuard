@@ -6,6 +6,11 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.66.0（2027-01-01）
+
+- 修正 MCP 证据分级：EVIDENCE 记录 Inspector CLI 与 Codex CLI 模型自动 tools/call 端到端成功、Antigravity/gemini 部分、Claude Code 握手、Cursor 配置发现；REGRESSION_STATUS 同步；明确 Cursor/Claude Code 端到端与真实 .epro MCP 未测。
+- 新增 tests/test_dot_v166_mcp_evidence_tiers.py 1 例；版本 1.66.0；全套 1059。
+
 ## v1.65.0（2027-01-01）
 
 - EVIDENCE.md 更新 MCP（Claude Code 2.1.358 握手/Cursor 部分配置、端到端未测）与真实 Benchmark（20 块 219/223 灰、IOX/Micro 当前灰/历史绿标注、不计算准确率）。

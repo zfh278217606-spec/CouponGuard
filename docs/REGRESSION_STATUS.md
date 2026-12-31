@@ -6,7 +6,7 @@
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
 - **本轮已关闭的 dot 01:04 项**：正交 100×50 R 四向板框/券全绿；nextafter 临界红且文案可往返；10**400/1e308 极端值不丢红（`_num` 捕 OverflowError、`_coord_quant` 防去重键溢出）；旧 array ARC 7/11 层先行归属、LINE 11 纳入板框链、literal 坏 JSON 捕获；绑定关键坏行（PAD/META/DOCHEAD/ATTR）阻断旧坐标；相邻共线矩形同高/异高（L/T 形）union 通过；非正交旋转 R 带误差界、100/10mm 临界保守灰；嵌套元数据 type POLY 不误灰；motor_driver 父层错放禁能反证撤绿。
-- **仍未关闭/未声明**：原厂 EDA 官方 DRC 端到端调用未做（仅离线 JSON 回放）；未做真实下单/制造/硬件安全认证；MCP 真实客户端证据为有限配置/握手记录，未完成实际登录客户端工具调用全链路；promo 准备待维护者确认；`board` 级低可信父层边界与部分位置数组剩余待 dot 复验反馈。
+- **仍未关闭/未声明**：原厂 EDA 官方 DRC 端到端调用未做（仅离线 JSON 回放）；未做真实下单/制造/硬件安全认证；MCP 已有官方 Inspector CLI（tools/list/call rc0）与 Codex CLI 0.166.0 模型自动 tools/call 成功证据；Cursor/Claude Code 仅配置发现/握手（尚未在登录客户端完成端到端工具调用），真实 `.epro` 经 MCP 未测；promo 准备待维护者确认；`board` 级低可信父层边界与部分位置数组剩余待 dot 复验反馈。
 
 ## 历史基线（v0.58，2026-12-30；仅作历史记录，不代表当前测量）
 
