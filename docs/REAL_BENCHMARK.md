@@ -8,7 +8,7 @@ CouponGuard 现有 benchmark 是**合成变异样本**实测
 对已知缺陷形态的自洽性，**不宣称真实工程检出率**。
 本文件规定真实工程样本如何接入、脱敏、冻结与计分，
 使真实指标与合成指标**并列呈现、互不冒充**。
-当前已登记 15 块第三方公开工程样本（v1.37）：RP2350-test（GitHub
+当前已登记 16 块第三方公开工程样本（v1.40）：RP2350-test（GitHub
 `DaveKnell/RP2350-test` @`4df05174`，CC BY 4.0，81345B，995/1089）、
 N20-MotorHall（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218B，
 440/460）、Kraken-Kit BitPirate 主控板（Lab217MX/Kraken-Kit
@@ -27,11 +27,14 @@ GPL-3.0，678953B，7357/7820，8 灰）、STM32 电赛开发板
 （physicsexpert/Master-chapter-EasyEDA-Professional-Edition-course-open-
 source-materials @`87f2af34`，GPL-3.0，811448B，3469/3589，8 灰）与
 ESP32-S3 Brewpiless（sjpilot/ESP32BrewHA @`b57aeef0`，GPL-3.0，
-396967B，1671/1935，8 灰）。
-15 块解析成功 15/15，findings 123 条（灰 119/123，IOX 与
-Micro-Profilometer 各 2 条绿），无预登记废券缺陷（Recall/Precision
-无样本，不报 0 或 1），提取率为记录识别率非准确率。其余真实工程
-（dot 测试工程、作者副屏底板）待接入。
+396967B，1671/1935，8 灰），以及首个 epro2 新格式样本
+EasyEDA Viewer 官方示例 RA6E2（easyeda/easyeda-viewer @`f7d44877`，
+Apache-2.0，1370446B，1650/3348，31 灰+3 绿；epru2 日志行初步解析，
+字段/几何/单位待 dot 独立复验）。
+16 块解析成功 16/16，findings 157 条（灰 150/157，绿 7：IOX 与
+Micro-Profilometer 板框各 2 条、RA6E2 3 条），无预登记废券缺陷
+（Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率非准确率。
+其余真实工程（dot 测试工程、作者副屏底板）待接入。
 
 ## 样本来源与准入
 
@@ -105,13 +108,13 @@ Micro-Profilometer 各 2 条绿），无预登记废券缺陷（Recall/Precision
 
 | 指标 | 合成口径（已有） | 真实口径（待填） |
 | --- | --- | --- |
-| 样本构成 | 2 正样本×18 算子=36 变异体 | 15 块第三方公开工程（10 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA）已登记；其余待接入 |
+| 样本构成 | 2 正样本×18 算子=36 变异体 | 16 块第三方公开工程（11 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer RA6E2 epro2）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 0.967（119/123，Wilson95% [0.919, 0.987]） |
-| 解析成功率 | 不适用（构造输入） | 1.000（15/15，Wilson95% [0.796, 1.000]） |
-| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（15/15，预期 unknown：无红黄、灰灯主导） |
-| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=15 区间仍宽，不足以外推） |
+| GRAY 占比 | 0.003（2/578，合成） | 0.955（150/157，Wilson95% [0.911, 0.978]） |
+| 解析成功率 | 不适用（构造输入） | 1.000（16/16，Wilson95% [0.806, 1.000]） |
+| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（16/16，预期 unknown：无红黄、灰灯主导） |
+| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=16 区间仍宽，不足以外推） |
 
 计分规则与合成一致（`benchmark/metrics.py`）：
 
@@ -161,6 +164,7 @@ benchmark/real_samples.json` 生成）。
 | third-party-origin-my-user04-dc35d5a8 | 第三方开源（GPL-3.0） | 原点 Origin 主板（My-user04） | 0 | 无 | `74c10524541cc2a24728b5d4127629f433a344ac48e8ce2f5309788952d148dc` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 7357/7820；TP=0/FN=0/FP=0 |
 | third-party-stm32-course-board-87f2af34 | 第三方开源（GPL-3.0） | STM32 电赛开发板（physicsexpert 课程材料） | 0 | 无 | `97d5605edb12055476a354a4312c329a89f9bb1115aa0b1863e5a22f37ca4565` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 3469/3589；TP=0/FN=0/FP=0 |
 | third-party-esp32-brewha-b57aeef0 | 第三方开源（GPL-3.0） | ESP32-S3 Brewpiless 主板（sjpilot） | 0 | 无 | `4b2af96259a174a4bb70e13a89fa8709106f9cae2cb6b998eaabb8f1e163314a` | 2026-12-31 | 1.36.0（97762ac） | 解析成功；8 灰；提取 1671/1935；TP=0/FN=0/FP=0 |
+| third-party-easyeda-ra6e2-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 官方示例 RA6E2 开发板（epro2） | 0 | 无 | `39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5` | 2026-12-31 | 1.39.0（d824f21） | 解析成功；31 灰+3 绿；提取 1650/3348；TP=0/FN=0/FP=0 |
 
 ### 已接入样本备注
 
@@ -197,19 +201,20 @@ benchmark/real_samples.json` 生成）。
   Origin（GPL-3.0，8 灰）、STM32 电赛开发板（GPL-3.0，8 灰）、
   ESP32-S3 Brewpiless（GPL-3.0，8 灰），均来自新的独立仓库；
   GPL-3.0 样本目录内附上游 LICENSE，不改变 CouponGuard MIT。
-- 局限：样本共 15 块（10 个上游仓库，其中 Kraken-Kit 4 块、ROS-Car
+- 新增 1 块（v1.40，首个 epro2）：easyeda/easyeda-viewer 官方示例
+  RA6E2（Apache-2.0，1650/3348，31 灰+3 绿），坏行 11756→0、文档 97、
+  元件 220；epro2 `.epru` 的 `{meta}||{data}|` 行已初步解析，字段/
+  几何/单位仍待 dot 独立复验。其余 epro2（ESP32S31/full-objects/
+  viewer_fulltest/ReuseBlock/SimpleFOC 等）虽不再 0/0，但存在可疑
+  板框红/异常尺寸或字段待定，暂不入 Benchmark，不以初版解析冒充
+  生产几何。
+- 局限：样本共 16 块（11 个上游仓库，其中 Kraken-Kit 4 块、ROS-Car
   3 块，同仓库板卡不独立）、均无预登记缺陷，Recall/Precision 仍无
-  样本；123 条 finding 中 119 灰、4 绿（IOX 与 Micro-Profilometer
-  板框）说明工程输入缺下单选项/封装/几何时工具如实灰灯而非假绿，
-  同时也表明真实工程可用性依赖用户补录订单参数与完整几何；虽达到
-  N≥15 数量门槛，覆盖问题类别仍单一，真实指标不作对外主指标，只作
-  稳健性/灰灯证据。
-- 已知格式缺口（v1.39 记录）：新 `.epro2` 格式 ZIP 内 `.epru` 为
-  `{meta}||{data}|` 行（如 easyeda/easyeda-viewer Apache-2.0 的
-  RA6E2/ESP32S31/full-objects/viewer_fulltest/ReuseBlock 与
-  SimpleFOC/EasyPill/HVCCPS），当前按单 JSON 解析失败（0/0 记录并
-  报大量坏行），未登记入 15 块样本，也不计入解析成功率；后续需
-  评估 epru2 适配，不以 0/0 冒充成功。
+  样本；157 条 finding 中 150 灰、7 绿（IOX/Micro-Profilometer/
+  RA6E2 板框及层规则）说明工程输入缺下单选项/封装/几何时工具如实
+  灰灯而非假绿，同时也表明真实工程可用性依赖用户补录订单参数与
+  完整几何；虽达到 N≥15 数量门槛，覆盖问题类别仍单一，真实指标
+  不作对外主指标，只作稳健性/灰灯证据。
 
 ## 接入顺序
 
@@ -222,7 +227,7 @@ benchmark/real_samples.json` 生成）。
    坐标单位后，只登记脱敏结构摘要与运行输出）。
 3. 待接入：副屏底板工程定版后接自有真实工程，含 0.4mm BGA
    选型踩坑的复盘样本。
-4. 筛选规则定稿后盲选第三方开源工程补量（当前 15 块，达到 N≥15
+4. 筛选规则定稿后盲选第三方开源工程补量（当前 16 块，达到 N≥15
    数量门槛但问题类别覆盖仍单一；新样本声明不预登记为“正确设计”，
    仅作灰灯/解析稳健性与许可可追溯证据）。
 5. 每接一块跑一遍登记命令、填登记表、更新并列指标表；

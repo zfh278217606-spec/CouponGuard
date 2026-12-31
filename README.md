@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（969 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（971 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 969 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 971 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.39 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.40 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.40（.epro2/.epru 新格式初步支持；首个 epro2 官方 Apache-2.0 样本入 Benchmark 到 16 块）
+
+- **`.epro2` / `.epru` 新格式**：`.epru` 为 `{meta}||{data}|` 日志行，
+  旧版按单 JSON 解析失败（0/0 记录、万级坏行）。现在
+  `parse_epro_archive` 检测首行 epru2 形态后走
+  `parse_epru2_bytes_multi`：按 DOCHEAD 行头拆多文档段，复用旧
+  eprj3 `parse_record_line`/`resolve_records` 与 native 防御提取
+  （COMPONENT/FOOTPRINT/PAD/NET/outline 等），`format="epru2-log"`，
+  `parse_project` 增加 `epru2_field_layout` 待复验灰灯与
+  `stats.epru2_documents`；旧 `.epro` JSON Lines 路径不变。
+- **首个 epro2 样本**：`easyeda/easyeda-viewer` 官方示例
+  `samples/RA6E2-epro2/RA6E2.epro2` @`f7d44877`（Apache-2.0，
+  1370446 B，SHA-256 `39a1686a…`），坏行 11756→0，文档 97，
+  元件 220，提取 1650/3348=49.28%，findings 31 灰 + 3 绿
+  （BRD-SIZE-100/MIN、PCB-LAYERS-6），无红/黄，exit 3；提取率
+  仅记录识别口径，字段/几何/单位仍待 dot 独立复验，不作生产
+  几何或安全放行证据。
+- **Benchmark**：16 块来自 11 个上游仓库，findings 157 条（灰 150，
+  绿 7，GRAY 0.955），解析 16/16，worst 16/16，Recall/Precision
+  仍无样本；同步 `RESULTS_REAL.md`/`REAL_BENCHMARK.md` 与引用计数。
+- 新增 `tests/test_epro2_v140.py` 2 例（检测/合成分段 + 真实样本
+  CLI 重跑与 16 块指标）；v1.37 断言泛化；全套 971 测试；MCP 1.40.0。
 
 ## v1.39（dot 18:05：DRC wrapper value 兄弟元数据不再吞；单位冲突全量聚合）
 

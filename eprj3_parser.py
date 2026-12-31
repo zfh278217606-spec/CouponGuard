@@ -3762,6 +3762,140 @@ def _zip_member_safe(name):
     return normalized
 
 
+def _looks_like_epru2(data):
+    """v1.40：epro2 新格式 .epru 为 `{meta}||{data}|` 行；旧 .epro
+    为单行 JSON 数组。只看首个非空行头部是否含 || 与 JSON type。"""
+    head = data[:4096].decode("utf-8-sig", "ignore")
+    for line in head.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if "||" not in s or not s.startswith("{"):
+            return False
+        try:
+            obj = _loads(s.split("||", 1)[0])
+        except (ValueError, TypeError, RecursionError):
+            return False
+        return isinstance(obj, dict) and isinstance(obj.get("type"), str)
+    return False
+
+
+def _split_epru2_sections(lines):
+    """按 epru2 行头 `{...DOCHEAD...}||...` 拆多文档段。"""
+    sections, current = [], []
+    for line in lines:
+        s = line.strip() if isinstance(line, str) else ""
+        is_head = False
+        if "||" in s and s.startswith("{"):
+            try:
+                h = _loads(s.split("||", 1)[0])
+                is_head = isinstance(h, dict) and str(
+                    h.get("type", "")).upper() == "DOCHEAD"
+            except (ValueError, TypeError, RecursionError):
+                is_head = False
+        if is_head and any(str(x).strip() for x in current):
+            sections.append(current)
+            current = []
+        current.append(line)
+    if current or not sections:
+        sections.append(current)
+    return sections
+
+
+def parse_epru2_lines(lines, source="", name="", kind_hint=None):
+    """v1.40：解析 epro2 .epru 日志行 `{meta}||{inner}|`（同旧 eprj3
+    记录格式），按 DOCHEAD 段隔离归约，输出兼容 legacy_docs 的文档，
+    复用既有 native 防御提取（COMPONENT/FOOTPRINT/PAD/NET/outline 等）。
+    坏行/截断计告警，kind 按 DOCHEAD docType 分类，不猜。"""
+    warnings, records, bad = [], [], 0
+    truncated = False
+    total_chars = 0
+    saw_replacement = False
+    for i, line in enumerate(lines, 1):
+        if not isinstance(line, str):
+            line = str(line)
+        total_chars += len(line)
+        if i > MAX_LINES_PER_DOC or total_chars > MAX_FILE_BYTES:
+            truncated = True
+            _warn(warnings, source, i,
+                  f"文档超过解析上限（{MAX_FILE_BYTES // 1024 // 1024}MB/"
+                  f"{MAX_LINES_PER_DOC} 行），已截断，结论待确认")
+            break
+        if len(line) > MAX_LINE_CHARS:
+            bad += 1
+            _warn(warnings, source, i,
+                  f"单行超过 {MAX_LINE_CHARS // 1024 // 1024}MB 上限，"
+                  "已跳过该行")
+            continue
+        if "\ufffd" in line:
+            saw_replacement = True
+        rec, warn = parse_record_line(line, source=source, line_no=i)
+        if warn:
+            bad += 1
+            warnings.append(warn)
+        if rec:
+            records.append(rec)
+    if saw_replacement:
+        _warn(warnings, source, 0, "文件含无法按 UTF-8 解码的字节，已替换处理")
+    resolved, superseded, deleted = resolve_records(records)
+
+    def counts(recs):
+        out = {}
+        for r in recs:
+            out[r["type"]] = out.get(r["type"], 0) + 1
+        return dict(sorted(out.items()))
+
+    doc_type = title = doc_uuid = None
+    for r in resolved:
+        if r["type"] == "DOCHEAD" and r.get("inner"):
+            doc_type = r["inner"].get("docType") or doc_type
+            doc_uuid = r["inner"].get("uuid") or doc_uuid
+        if r["type"] == "META" and r.get("inner"):
+            title = r["inner"].get("title") or title
+    dtype = re.sub(r"[^A-Z0-9]", "", str(doc_type or "").upper())
+    if "PCB" in dtype:
+        kind = "pcb"
+    elif "SCH" in dtype:
+        kind = "sch"
+    elif "PANEL" in dtype:
+        kind = "panel"
+    elif any(k in dtype for k in
+             ("BLOB", "SYMBOL", "FOOTPRINT", "LIBRARY", "LIB")):
+        kind = "blob"
+    else:
+        kind = "other"
+    return {
+        "path": str(source), "kind": kind,
+        "name": name or Path(str(source)).stem,
+        "doc_type": doc_type, "title": title, "uuid": doc_uuid,
+        "format": "epru2-log",
+        "record_counts": counts(records),
+        "resolved_counts": counts(resolved),
+        "bad_lines": bad, "deleted_records": deleted,
+        "superseded_records": superseded, "truncated": truncated,
+        "warnings": warnings, "_records": resolved,
+    }
+
+
+def parse_epru2_bytes_multi(data, source="", name="", kind_hint=None):
+    if len(data) > MAX_FILE_BYTES:
+        doc = parse_epru2_lines([], source=source, name=name,
+                                kind_hint=kind_hint)
+        doc["truncated"] = True
+        _warn(doc["warnings"], source, 0,
+              f".epru 超过 {MAX_FILE_BYTES // 1024 // 1024}MB 上限，"
+              "已拒绝解析，结论待确认")
+        return [doc]
+    text = data.decode("utf-8-sig", errors="replace")
+    sections = _split_epru2_sections(text.splitlines())
+    if len(sections) == 1:
+        return [parse_epru2_lines(sections[0], source=source, name=name,
+                                  kind_hint=kind_hint)]
+    return [parse_epru2_lines(
+        sec, source=f"{source}#doc{i + 1}", name=name,
+        kind_hint=kind_hint) for i, sec in enumerate(sections)]
+
+
 def parse_epro_archive(path):
     """安全读取 .epro/.epro2 ZIP 工程包（只读成员，绝不落盘）。
 
@@ -3884,9 +4018,14 @@ def parse_epro_archive(path):
             if seen_names[safe] > 1:
                 _warn(warnings, path, 0,
                       f"成员名重复：{safe}（第 {seen_names[safe]} 份）")
-            docs.extend(parse_epru_bytes_multi(
-                data, source=display,
-                name=PurePosixPath(safe).stem, kind_hint=safe))
+            if _looks_like_epru2(data):
+                docs.extend(parse_epru2_bytes_multi(
+                    data, source=display,
+                    name=PurePosixPath(safe).stem, kind_hint=safe))
+            else:
+                docs.extend(parse_epru_bytes_multi(
+                    data, source=display,
+                    name=PurePosixPath(safe).stem, kind_hint=safe))
         if not docs:
             _warn(warnings, path, 0,
                   "工程包内没找到可解析的 .epru 文档，"
@@ -4105,6 +4244,7 @@ def parse_project(path):
         warnings.extend(d["warnings"])
     legacy_docs = [d for d in docs if d.get("format") != "epru-array"]
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
+    epru2_docs = [d for d in docs if d.get("format") == "epru2-log"]
     bundle = _extract_epru_bundle(docs, warnings)
     native = _extract_native_bundle(legacy_docs)
     # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
@@ -4165,6 +4305,14 @@ def parse_project(path):
                      "reason": "阻焊颜色是下单选项，不在工程文件里"})
     unknowns.append({"field": "surface_finish",
                      "reason": "表面处理是下单选项，不在工程文件里"})
+    if epru2_docs:
+        unknowns.append({
+            "field": "epru2_field_layout",
+            "reason": "epro2 .epru 新格式（{meta}||{data}| 行）已按旧 "
+                      "eprj3 日志记录管线解析并复用 native 防御提取，"
+                      "COMPONENT/FOOTPRINT/PAD/NET/outline 等为初步"
+                      "提取；字段形态/几何变换/单位仍待 dot 独立复验，"
+                      "不得当完整生产几何或安全放行绿灯"})
     if epru_docs:
         # 坐标单位已定版 1 mil（dot 实测），不再报单位待确认；
         # 字段布局完整性仍如实灰灯。
@@ -4269,6 +4417,7 @@ def parse_project(path):
             "records_resolved": sum(sum(d["resolved_counts"].values())
                                     for d in docs),
             "epru_documents": len(epru_docs),
+            "epru2_documents": len(epru2_docs),
             "nets": len({n["name"] for n in bundle["nets"]}
                         | {n["name"] for n in native["nets"]}),
             "traces": len(bundle["traces"]),

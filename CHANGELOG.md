@@ -6,6 +6,25 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.40（2026-12-31）
+
+- epro2 新格式初步支持：
+  - eprj3_parser.py 新增 _looks_like_epru2 / _split_epru2_sections /
+    parse_epru2_lines / parse_epru2_bytes_multi；parse_epro_archive
+    按首行检测 epru2 并路由，按 DOCHEAD 行头拆段，parse_record_line
+    + resolve_records 归约，format=epru2-log；parse_project 增
+    epru2_field_layout 未知灰灯与 stats.epru2_documents；
+  - 新增官方 easyeda/easyeda-viewer @f7d44877 RA6E2.epro2 样本
+    （Apache-2.0，1370446B，SHA 39a1686a…）为第 16 块：坏行 0，
+    97 文档/220 元件，提取 1650/3348=49.28%，31 灰+3 绿，exit3；
+    其余 epro2 候选有可疑红/异常板框，暂不入 Benchmark；
+  - real_samples.json 16 条、RESULTS_REAL.md 重算：16/16 解析，
+    灰 150/157（0.955），worst 16/16，11 上游仓库，Recall/Precision
+    无样本；REAL_BENCHMARK/README/CHANGELOG/FAQ/CROSS_PROMO/
+    COMMENT_REPLIES/DEMO_FALLBACK 同步；
+  - 测试新增 tests/test_epro2_v140.py 2 例，v1.37 断言泛化；版本
+    1.40.0；全套 971。
+
 ## v1.39（2026-12-31）
 
 - dot 18:05 DRC 残余：
