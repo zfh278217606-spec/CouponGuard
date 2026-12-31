@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.21：拼板 parser 失败不 fallback；通用券未发货红先于实付非法灰；
+CLI 重复参数不同值拒；MCP/TOML 逐来源严格类型后再比较；订单补录
+溯源 ORDER-CLAIMS 对外可见。
 v1.20：图片/PDF/非工程 ZIP 等二进制输入按文件头识别并友好拒绝
 （中文说明，CLI exit 2 / MCP isError，不暴露 codec 异常）。
 v1.19：真实工程/JSON 订单补录声明（--quantity/--is-panel/--prior-paid/
@@ -228,7 +231,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.20.0"
+__version__ = "1.21.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1970,19 +1973,24 @@ def main(argv=None):
                     help="下单层数（正整数）；与工程推断不一致报冲突")
     ap.add_argument("--board-thickness", type=float, default=None,
                     metavar="MM", help="下单板厚（mm，如 1.6）；缺失报灰灯")
-    ap.add_argument("--quantity", type=int, default=None, metavar="N",
+    ap.add_argument("--quantity", action="append", type=int, default=None,
+                    metavar="N",
                     help="订单默认片数（v1.19 订单补录：工程输入不含片数；"
                          "官网免费券为 5 片）")
-    ap.add_argument("--is-panel", default=None, metavar="true|false",
+    ap.add_argument("--is-panel", action="append", default=None,
+                    metavar="true|false",
                     help="是否拼板（v1.19 订单补录：单片出货填 false；"
                          "工程输入不含拼板选择）")
-    ap.add_argument("--prior-paid", type=float, default=None, metavar="CNY",
+    ap.add_argument("--prior-paid", action="append", type=float,
+                    default=None, metavar="CNY",
                     help="上月 PCB 实付金额（元，通用券门槛 ≥¥20；"
                          "v1.19 订单补录）")
-    ap.add_argument("--prior-shipped", default=None, metavar="true|false",
+    ap.add_argument("--prior-shipped", action="append", default=None,
+                    metavar="true|false",
                     help="上月 PCB 实付订单是否已发货（通用券门槛；"
                          "v1.19 订单补录）")
-    ap.add_argument("--eda-native", default=None, metavar="true|false",
+    ap.add_argument("--eda-native", action="append", default=None,
+                    metavar="true|false",
                     help="是否嘉立创 EDA 原生设计（v1.19 订单补录：工程"
                          "输入未声明时需补录；原生用 EDA 专用券/通用券）")
     ap.add_argument("--order-config", default=None, metavar="PATH",
@@ -2125,20 +2133,37 @@ def main(argv=None):
         print(f"下单参数错误：{safe_text(exc)}", file=sys.stderr)
         return 2
     # v1.19：订单补录声明（真实工程/JSON 输入之外的订单选项字段）
+    # v1.21：同参数重复传不同值（--quantity 6 --quantity 5 等）拒绝，
+    # 不再最后值静默覆盖；同值重复可接受。
+    def _one_flag(vals, flag):
+        if not vals:
+            return None
+        uniq = []
+        for v in vals:
+            if v not in uniq:
+                uniq.append(v)
+        if len(uniq) > 1:
+            raise order_params.OrderConfigError(
+                f"{flag} 重复传入且取值不同：{uniq}；拒绝猜测，请只传一次")
+        return vals[0]
     try:
         board, _claim_prov = order_params.resolve_claim_fields(
             board,
-            cli={"quantity": args.quantity,
-                 "is_panel": args.is_panel,
-                 "prior_month_paid_cny": args.prior_paid,
-                 "prior_month_shipped": args.prior_shipped,
-                 "eda_native": args.eda_native},
+            cli={"quantity": _one_flag(args.quantity, "--quantity"),
+                 "is_panel": _one_flag(args.is_panel, "--is-panel"),
+                 "prior_month_paid_cny": _one_flag(args.prior_paid,
+                                                   "--prior-paid"),
+                 "prior_month_shipped": _one_flag(args.prior_shipped,
+                                                  "--prior-shipped"),
+                 "eda_native": _one_flag(args.eda_native, "--eda-native")},
             config=config, config_path=args.order_config)
     except order_params.OrderConfigError as exc:
         print(f"订单声明错误：{safe_text(exc)}", file=sys.stderr)
         return 2
     if _claim_prov:
         board["_claim_provenance"] = _claim_prov
+        order_findings.append(
+            order_params.claim_provenance_finding(_claim_prov))
     board["_order_provenance"] = provenance
     ruleset = load_rules(args.rules)
     if ruleset["error"]:

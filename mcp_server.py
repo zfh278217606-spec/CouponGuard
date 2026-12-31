@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.20.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.21.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -340,23 +340,37 @@ def _extract_order_params(args):
 
 def _extract_claim_fields(args):
     """v1.19：提取 MCP 订单补录声明（quantity/is_panel/
-    prior_month_paid_cny/prior_month_shipped），顶层与 order_params
-    对象等价，冲突/非法抛 ValueError。"""
+    prior_month_paid_cny/prior_month_shipped/eda_native），顶层与
+    order_params 对象等价，冲突/非法抛 ValueError。
+    v1.21（dot 16:03）：逐来源严格类型验证后再比较——布尔只收
+    真 bool（0/1/null/"true" 不收），数量只收 int；明确冲突拒绝。"""
     import order_params
     nested = args.get("order_params")
-    nested = nested if isinstance(nested, dict) else {}
+    if nested is not None and not isinstance(nested, dict):
+        raise ValueError("order_params 必须是对象")
+    nested = nested or {}
     out = {}
     for field in order_params.CLAIM_FIELDS:
-        top, inner = args.get(field), nested.get(field)
-        if top is not None and inner is not None and top != inner:
-            raise ValueError(
-                f"订单声明 {field} 顶层与 order_params 取值冲突"
-                f"（{_safe_repr(top)} vs {_safe_repr(inner)}），请只保留一处")
-        val = top if top is not None else inner
-        if val is None:
+        vals = []
+        for src, container in (("顶层", args), ("order_params", nested)):
+            if field not in container:
+                continue
+            raw = container[field]
+            if raw is None:
+                raise ValueError(
+                    f"订单声明 {field}（{src}）不接受 null，请显式给"
+                    "true/false 或数值")
+            vals.append((src, order_params._validate_claim(
+                field, raw, f"MCP {src} {field}", strict_int=True)))
+        if not vals:
             continue
-        out[field] = order_params._validate_claim(
-            field, val, "MCP check_board 参数")
+        first = vals[0][1]
+        for src, v in vals[1:]:
+            if v != first:
+                raise ValueError(
+                    f"订单声明 {field} 顶层与 order_params 取值冲突"
+                    f"（{_safe_repr(first)} vs {_safe_repr(v)}），请只保留一处")
+        out[field] = first
     return out
 
 
@@ -482,11 +496,13 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     try:
         mcp_claim = _extract_claim_fields(args)
         board, claim_prov = order_params.resolve_claim_fields(
-            board, cli=mcp_claim)
+            board, cli=mcp_claim, cli_source="MCP check_board 参数")
     except Exception as exc:
         return _tool_text(f"订单声明错误：{exc}", is_error=True)
     if claim_prov:
         board["_claim_provenance"] = claim_prov
+        order_findings.append(
+            order_params.claim_provenance_finding(claim_prov))
     board["_order_provenance"] = provenance
     ruleset = couponguard.load_rules(rules_path)
     findings = couponguard.check(board, mode=mode, rules=ruleset)

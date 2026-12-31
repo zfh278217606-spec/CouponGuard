@@ -513,31 +513,6 @@ def parse_enig_area_ratio(val):
     return num
 
 
-def _panel_dim_conflict(v):
-    """拼板行列声明是否与「单片」矛盾（v1.14）。None/0/1/空串 → False；
-    >1、无法解析、其他类型 → True（按冲突/未知处理）。"""
-    if v is None:
-        return False
-    if isinstance(v, bool):
-        return True
-    if isinstance(v, (int, float)):
-        return v > 1
-    if isinstance(v, str):
-        s = v.strip().lower()
-        if not s:
-            return False
-        for sep in ("x", "×", "*", "行", "列", "款"):
-            s = s.replace(sep, " ")
-        for tok in s.split():
-            try:
-                if float(tok) > 1:
-                    return True
-            except ValueError:
-                return True
-        return False
-    return True
-
-
 def _jlc_panel_state(board):
     """JLC 券匹配用拼板声明状态（v0.98）：True 拼板 / False 显式
     单片 / None 缺失、非法或冲突。
@@ -546,6 +521,10 @@ def _jlc_panel_state(board):
     rows/cols 的 dict 都认拼板；{enabled: false} 为单片；
     enabled:false 但 rows/cols>1 冲突为未知），统一
     panelization/panel/is_panel 三处声明。
+    v1.21（dot 16:03 Q33）：删除 parser 失败后的本地 fallback——
+    parse_panelization 返回 None 的 dict（enabled:false+rows:0/
+    designs:2/is_panel:true/separation:v-cut 等矛盾/畸形组合）
+    一律未知灰灯，不再局部补丁猜单片。
     """
     states = []
     for key in ("panelization", "panel", "is_panel"):
@@ -563,14 +542,6 @@ def _jlc_panel_state(board):
         if isinstance(parsed, dict) \
                 and isinstance(parsed.get("is_panel"), bool):
             states.append(parsed["is_panel"])
-        elif isinstance(val, dict) and val.get("enabled") is False:
-            # v1.14（dot 15:30）：{enabled:false, rows:"2"} 等 enabled 与
-            # 行列声明矛盾/行列不可解析曾仍判单片绿——现冲突灰灯。
-            if _panel_dim_conflict(val.get("rows")) \
-                    or _panel_dim_conflict(val.get("cols")):
-                states.append(None)
-            else:
-                states.append(False)
         elif val is True:
             states.append(True)
         elif val is False or (isinstance(val, str) and val.strip()
@@ -1020,20 +991,16 @@ def _jiepei_panel_state(board):
                               .lower() in ("none", "single", "no")):
             states.append(False)
         elif isinstance(val, dict):
-            enabled = val.get("enabled")
-            rows, cols = val.get("rows"), val.get("cols")
-            multi = any(isinstance(v, (int, float))
-                        and not isinstance(v, bool) and v > 1
-                        for v in (rows, cols))
-            if enabled is True:
-                states.append(True)
-            elif enabled is False:
-                states.append(None if multi else False)
-            elif enabled is not None:
-                states.append(None)
-            elif multi or "rows" in val or "cols" in val \
-                    or "separation" in val:
-                states.append(True)
+            # v1.21：与嘉立创同用 panelization.parse_panelization，
+            # 解析失败/矛盾（None）一律未知，不再本地猜单片/拼板
+            try:
+                import panelization as _pm
+                _parsed = _pm.parse_panelization(val)
+            except Exception:
+                _parsed = None
+            if isinstance(_parsed, dict) \
+                    and isinstance(_parsed.get("is_panel"), bool):
+                states.append(_parsed["is_panel"])
             else:
                 states.append(None)
         else:
@@ -1433,6 +1400,17 @@ def _match_general(board, coupon, quantity):
     # 现券 finding 直接红。
     if bf["level"] == "red":
         return bf
+    shipped, shipped_invalid = _shipped_state(board)
+    if shipped is False:
+        # v1.21（dot 16:03）：明确未发货即红，优先于实付非法灰——
+        # 未发货已排除通用券，负金额等无关畸形不得遮硬拒。
+        return _finding(
+            coupon, "red",
+            "上月 PCB 实付订单未发货，本月还不能领通用券"
+            "（官网：上月 PCB 实付 ≥¥20 且订单已发货才能领通用券；"
+            "未达或未发货只能领 EDA 专用券），此券暂不可用",
+            "待上月订单发货后本月再领通用券，或改用 EDA 专用券"
+            "（须嘉立创 EDA 原生设计）", "voucher_void")
     if paid is not None and paid < 0:
         return _finding(coupon, "unknown",
                         "上月消费金额为负，参数非法待确认",
@@ -1449,8 +1427,7 @@ def _match_general(board, coupon, quantity):
             "voucher_void")
     # v1.11：官网 65083（2026-11-17）「上月 PCB 实付 ≥20 元且订单已
     # 发货」才能领通用券；缺发货证据（prior_month_shipped）判灰，明确
-    # 未发货判红，板级已红仍优先。
-    shipped, shipped_invalid = _shipped_state(board)
+    # 未发货判红（已在 paid 检查前），板级已红仍优先。
     if bf["level"] != "red":
         if shipped_invalid:
             return _finding(
@@ -1459,14 +1436,6 @@ def _match_general(board, coupon, quantity):
                 "（prior_month_shipped 须 true/false）",
                 "修正 prior_month_shipped 后复检，确认前不要当可用",
                 "unknown")
-        if shipped is False:
-            return _finding(
-                coupon, "red",
-                "上月 PCB 实付订单未发货，本月还不能领通用券"
-                "（官网：上月 PCB 实付 ≥¥20 且订单已发货才能领通用券；"
-                "未达或未发货只能领 EDA 专用券），此券暂不可用",
-                "待上月订单发货后本月再领通用券，或改用 EDA 专用券"
-                "（须嘉立创 EDA 原生设计）", "voucher_void")
         if paid is None and shipped is True:
             return _finding(
                 coupon, "unknown",

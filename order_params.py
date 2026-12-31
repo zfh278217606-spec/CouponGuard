@@ -104,11 +104,18 @@ def _validate(field, val, source_desc):
     return float(val)
 
 
-def _validate_claim(field, val, source_desc):
-    """校验订单补录声明字段，返回规范化值；非法抛 OrderConfigError。"""
+def _validate_claim(field, val, source_desc, allow_bool_text=False,
+                    strict_int=False):
+    """校验订单补录声明字段，返回规范化值；非法抛 OrderConfigError。
+
+    v1.21（dot 16:03）：逐来源类型验证——只有 CLI 允许字符串
+    true/false（allow_bool_text）；TOML/MCP 布尔必须是真布尔，
+    数量必须是整数（strict_int，5.0/True/0/1 不收）；拒绝 None/
+    字符串数字等在来源之间被 Python 相等性吞掉。"""
     label = CLAIM_FIELDS[field][0]
     if field == "quantity":
-        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+        ok_types = (int,) if strict_int else (int, float)
+        if isinstance(val, bool) or not isinstance(val, ok_types) \
                 or not _finite(val) or val != int(val) \
                 or not 1 <= val <= 10000:
             raise OrderConfigError(
@@ -117,14 +124,15 @@ def _validate_claim(field, val, source_desc):
     if field in ("is_panel", "prior_month_shipped", "eda_native"):
         if isinstance(val, bool):
             return val
-        if isinstance(val, str):
+        if allow_bool_text and isinstance(val, str):
             s = unicodedata.normalize("NFKC", val).strip().lower()
             if s in ("true", "yes", "1"):
                 return True
             if s in ("false", "no", "0"):
                 return False
         raise OrderConfigError(
-            f"{source_desc} 的{label}必须是 true/false：{val!r}")
+            f"{source_desc} 的{label}必须是 true/false 布尔值"
+            f"（不接受 {type(val).__name__}）：{val!r}")
     # prior_month_paid_cny
     if isinstance(val, bool) or not isinstance(val, (int, float)) \
             or not _finite(val) or val < 0 or val > 1e9:
@@ -133,7 +141,8 @@ def _validate_claim(field, val, source_desc):
     return float(val)
 
 
-def resolve_claim_fields(board, cli=None, config=None, config_path=None):
+def resolve_claim_fields(board, cli=None, config=None, config_path=None,
+                         cli_source=None):
     """v1.19：合并订单补录声明（CLI > 配置 > 输入），返回
     (effective_board, provenance)；未提供不改 board；非法抛
     OrderConfigError。只补已提供的字段，不新增灰灯。"""
@@ -143,8 +152,9 @@ def resolve_claim_fields(board, cli=None, config=None, config_path=None):
     prov = {}
     for field, (_label, cli_name) in CLAIM_FIELDS.items():
         if cli.get(field) is not None:
-            val = _validate_claim(field, cli[field], f"CLI {cli_name}")
-            src = f"CLI {cli_name}"
+            val = _validate_claim(field, cli[field], f"CLI {cli_name}",
+                                  allow_bool_text=True)
+            src = cli_source or f"CLI {cli_name}"
         elif config.get(field) is not None:
             val = _validate_claim(
                 field, config[field],
@@ -155,6 +165,28 @@ def resolve_claim_fields(board, cli=None, config=None, config_path=None):
         out[field] = val
         prov[field] = {"value": val, "source": src}
     return out, prov
+
+
+def claim_provenance_finding(prov):
+    """v1.21（dot 16:03）：把订单补录声明溯源作为可见 finding 输出
+    （旧版只存内部 _claim_provenance，报告仅显示旧 4 项下单参数）。"""
+    parts = []
+    for field, (label, _cli) in CLAIM_FIELDS.items():
+        if field not in prov:
+            continue
+        v = prov[field]["value"]
+        if isinstance(v, bool):
+            shown = "true" if v else "false"
+        elif field == "prior_month_paid_cny":
+            shown = f"¥{v:g}"
+        else:
+            shown = str(v)
+        parts.append(f"{label}={shown}（{prov[field]['source']}）")
+    return {"level": "green", "rule_id": "ORDER-CLAIMS",
+            "item": "订单补录声明",
+            "detail": "订单补录声明：" + "；".join(parts)
+            + "。仅补券适用判定所需订单字段，不改变工程原件或提取数据",
+            "advice": "", "coupon_impact": "none", "provenance": prov}
 
 
 def load_order_config(path):
@@ -206,18 +238,20 @@ def load_order_config(path):
                     f"下单参数配置 {p} 有未知键 {key!r}（可用："
                     f"{', '.join(sorted(list(FIELDS) + list(CLAIM_FIELDS)))}），"
                     "拒绝静默忽略")
-            if field in merged and merged[field] != val:
+            # v1.21：先逐键按来源类型验证（TOML 布尔必须真布尔、
+            # 整数必须整数），再比较——0 与 false 在 Python 里相等，
+            # 旧版先比较后验证导致别名 0 后 false 假绿、反序才报错。
+            if field in FIELDS:
+                validated = _validate(field, val, f"配置 {p} 的 {key}")
+            else:
+                validated = _validate_claim(
+                    field, val, f"配置 {p} 的 {key}", strict_int=True)
+            if field in merged and merged[field] != validated:
                 raise OrderConfigError(
                     f"下单参数配置 {p} 中 {field} 在顶层与 [order] "
-                    "取值冲突，请只保留一处")
-            merged[field] = val
-    out = {}
-    for field, val in merged.items():
-        if field in FIELDS:
-            out[field] = _validate(field, val, f"配置 {p}")
-        else:
-            out[field] = _validate_claim(field, val, f"配置 {p}")
-    return out
+                    "或别名键间取值冲突，请只保留一处")
+            merged[field] = validated
+    return merged
 
 
 def _project_layer_inference(ir):

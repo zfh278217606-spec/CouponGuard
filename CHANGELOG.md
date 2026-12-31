@@ -6,6 +6,23 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.21（2026-12-31）
+
+- dot 16:03 验收 P1：
+  - 删除 `_jlc_panel_state` parser 失败 fallback 与 `_panel_dim_conflict`；
+    `_jiepei_panel_state` 字典分支改用 `parse_panelization`，解析失败
+    一律未知；
+  - `_match_general` 未发货红移至实付非法/未达检查之前；
+  - CLI 五个补录参数改 append + `_one_flag` 冲突检测（同参数不同值
+    exit 2）；
+  - `_validate_claim` 增 `allow_bool_text` / `strict_int`；TOML
+    `load_order_config` 逐键先验证再比较；MCP `_extract_claim_fields`
+    逐来源严格类型验证（bool 真布尔、quantity int、拒 null）后比较；
+  - 新增 `claim_provenance_finding`（ORDER-CLAIMS 🟢，含 provenance），
+    CLI/MCP 报告与 --json 可见；`resolve_claim_fields` 增 `cli_source`。
+- 测试：新增 tests/test_claims_hardening_v121.py 5 例；版本 1.21.0；
+  全套 901 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.20（2026-12-31）
 
 - 图片/PDF/非工程 ZIP 等二进制输入友好拒绝（dot CG026）：新增
