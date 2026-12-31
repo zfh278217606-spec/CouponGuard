@@ -6,6 +6,26 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.27（2026-12-31）
+
+- dot 16:34 残余 Q41/Q42：真实工程提取缺板框宽高时旧版 flags/TOML/
+  MCP 全拒，人工明知实际尺寸无门。本版加宽高人工声明层：
+  - order_params：CLAIM_FIELDS 增 width_mm/height_mm（标签板宽/
+    板高 mm，CLI --width-mm/--height-mm）；_CLAIM_ALIASES 增
+    width/board_width_mm/height/board_height_mm；_validate_claim
+    分支严格数值 0<v<=10000（拒 bool/str/null/NaN）；resolve_claim_
+    fields 覆盖输入旧值在 source 标「覆盖输入文件旧值」；
+    claim_provenance_finding 显示 mm 数值并更新说明文字；
+  - couponguard：两个 append 参数 + _one_flag 传入 resolve_claim_fields；
+  - mcp_server：check_board 顶层与 order_params schema 增
+    width_mm/height_mm（exclusiveMinimum 0, maximum 10000）。
+- 与 board_outline.candidate_finding 联动：声明与几何候选不一致
+  报黄、一致/转 90° 不另报；候选不喂券。
+- 测试：新增 tests/test_geometry_declaration_v127.py 5 例（CLI 解锁
+  券与溯源、非法/重复拒收、TOML/MCP 严格类型、候选冲突黄灯与覆盖
+  标注、真实 RP2350 声明后 ORDER-CLAIMS/BRD-SIZE-100/COUPON-OSP 绿
+  且灰灯仍在）；版本 1.27.0；全套 932；README 同步。
+
 ## v1.26（2026-12-31）
 
 - dot 16:34/16:35 紧急 P1 与边角：

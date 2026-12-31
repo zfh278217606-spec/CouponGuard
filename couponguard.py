@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.27：板框宽高人工声明层 --width-mm/--height-mm（TOML/MCP 同名），
+0<值<=10000 严格数值、来源写 ORDER-CLAIMS、覆盖旧值显式标注；
+与板框几何候选冲突报黄，不伪造工程解析。
 v1.26：--help 的 % 转义修复；官方 DRC status/ok/failedItems/容器
 冲突校验（错误优先不假绿）；坐标 mil/pos mm/measured 单位来源；
 四制造参数重复值拒收与 MCP/TOML 逐来源严格类型；板厚别名冲突灰；
@@ -246,7 +249,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.26.0"
+__version__ = "1.27.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2029,6 +2032,16 @@ def main(argv=None):
                     metavar="true|false",
                     help="是否需要阻抗控制（v1.22 声明层：官网免费打样"
                          "不支持阻抗；工程输入需补录）")
+    ap.add_argument("--width-mm", action="append", type=float,
+                    default=None, metavar="MM",
+                    help="板框宽度人工声明（mm，0-10000 正数值；v1.27："
+                         "真实工程提取缺宽高时独立补录，来源写入 "
+                         "ORDER-CLAIMS，不伪造解析；与板框几何候选冲突"
+                         "报黄/灰）")
+    ap.add_argument("--height-mm", action="append", type=float,
+                    default=None, metavar="MM",
+                    help="板框高度人工声明（mm，0-10000 正数值；v1.27："
+                         "同上，独立来源写入 ORDER-CLAIMS）")
     ap.add_argument("--via-in-pad", action="append", default=None,
                     metavar="true|false",
                     help="是否有盘中孔（v1.22 声明层：2/4 层盘中孔不在"
@@ -2205,7 +2218,9 @@ def main(argv=None):
                                               "--enig-area-ratio"),
                  "impedance": _one_flag(args.impedance, "--impedance"),
                  "via_in_pad": _one_flag(args.via_in_pad,
-                                         "--via-in-pad")},
+                                         "--via-in-pad"),
+                 "width_mm": _one_flag(args.width_mm, "--width-mm"),
+                 "height_mm": _one_flag(args.height_mm, "--height-mm")},
             config=config, config_path=args.order_config)
     except order_params.OrderConfigError as exc:
         print(f"订单声明错误：{safe_text(exc)}", file=sys.stderr)

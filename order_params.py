@@ -53,8 +53,16 @@ CLAIM_FIELDS = {
     "enig_area_ratio": ("沉金面积占比（%）", "--enig-area-ratio"),
     "impedance": ("需要阻抗控制", "--impedance"),
     "via_in_pad": ("盘中孔", "--via-in-pad"),
+    # v1.27（dot 16:34 残余）：真实工程提取缺板框宽高时旧版三入口全拒，
+    # 人工明知实际尺寸也无法声明；现加独立声明层（不伪造解析、不改
+    # 工程原件），来源写入 ORDER-CLAIMS，与板框几何候选冲突由
+    # board_outline.candidate_finding 报黄/灰。
+    "width_mm": ("板宽（mm）", "--width-mm"),
+    "height_mm": ("板高（mm）", "--height-mm"),
 }
 _CLAIM_ALIASES = {"qty": "quantity", "panels": "is_panel",
+                  "width": "width_mm", "board_width_mm": "width_mm",
+                  "height": "height_mm", "board_height_mm": "height_mm",
                   "prior_paid": "prior_month_paid_cny",
                   "prior_month_paid": "prior_month_paid_cny",
                   "shipped": "prior_month_shipped",
@@ -158,6 +166,15 @@ def _validate_claim(field, val, source_desc, allow_bool_text=False,
             raise OrderConfigError(
                 f"{source_desc} 的{label}必须是 0-100 的百分比数值：{val!r}")
         return num
+    if field in ("width_mm", "height_mm"):
+        # v1.27：板框尺寸人工声明——严格数值（拒 bool/字符串/null），
+        # 0 < 值 <= 10000mm（只挡荒谬值；10x10cm 免费上限在规则里）。
+        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+                or not _finite(val) or not (0 < val <= 10000):
+            raise OrderConfigError(
+                f"{source_desc} 的{label}必须是 0-10000mm 的正数值："
+                f"{val!r}")
+        return float(val)
     # prior_month_paid_cny
     if isinstance(val, bool) or not isinstance(val, (int, float)) \
             or not _finite(val) or val < 0 or val > 1e9:
@@ -188,7 +205,14 @@ def resolve_claim_fields(board, cli=None, config=None, config_path=None,
         else:
             continue
         out[field] = val
-        prov[field] = {"value": val, "source": src}
+        final_src = src
+        if field in ("width_mm", "height_mm"):
+            old = board.get(field)
+            if old not in (None, "") and old != val:
+                # 不静默覆盖：旧值在溯源里显式标出（是否与真实板框
+                # 一致仍需人工核对；几何候选比对见 BRD-OUTLINE-CANDIDATE）
+                final_src = f"{src}（覆盖输入文件旧值 {old!r}）"
+        prov[field] = {"value": val, "source": final_src}
     return out, prov
 
 
@@ -204,13 +228,16 @@ def claim_provenance_finding(prov):
             shown = "true" if v else "false"
         elif field == "prior_month_paid_cny":
             shown = f"¥{v:g}"
+        elif field in ("width_mm", "height_mm"):
+            shown = f"{v:g}mm"
         else:
             shown = str(v)
         parts.append(f"{label}={shown}（{prov[field]['source']}）")
     return {"level": "green", "rule_id": "ORDER-CLAIMS",
             "item": "订单补录声明",
             "detail": "订单补录声明：" + "；".join(parts)
-            + "。仅补券适用判定所需订单字段，不改变工程原件或提取数据",
+            + "。仅补券适用判定所需订单字段与板框尺寸人工声明，"
+            "不改变工程原件或提取数据",
             "advice": "", "coupon_impact": "none", "provenance": prov}
 
 

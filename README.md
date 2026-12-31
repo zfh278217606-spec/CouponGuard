@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（927 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（932 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 927 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 932 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -547,12 +547,32 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.26 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.27 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.27（板框宽高人工声明层：真实工程缺宽高时合法补录并写入溯源）
+
+- **独立声明入口**：新增 `--width-mm`/`--height-mm`（CLI）、
+  `width_mm`/`height_mm`（`--order-config` TOML，别名 `width`/
+  `board_width_mm`/`height`/`board_height_mm`）、MCP `check_board`
+  顶层或 `order_params` 对象（schema 同步）。严格数值
+  `0 < 值 ≤ 10000mm`：布尔、字符串、null、0、负数、NaN/inf 一律
+  exit 2 / `isError`；CLI 重复不同值拒绝。
+- **来源可见、不伪造解析**：值写入 `ORDER-CLAIMS` 绿灯（如
+  「板宽（mm）=60mm（CLI --width-mm）」），不改变工程原件或提取
+  数据；覆盖输入文件旧值（如 JSON 已有 `width_mm=100`）时溯源显式
+  标「覆盖输入文件旧值 100」。与板框几何候选不一致仍由
+  `BRD-OUTLINE-CANDIDATE` 报黄（不取较小者冒充声明值）。
+- **真实工程实测**：公开样本 `RP2350.epro` 声明 60×40mm + 下单
+  选项后 `ORDER-CLAIMS` 绿、`BRD-SIZE-100` 绿、`COUPON-OSP` 绿
+  （IR/VIA/解析警告灰灯仍在，退出码仍 3，不冒充全绿）。
+
+新增 `tests/test_geometry_declaration_v127.py` 5 例；全套 932 测试；
+MCP 1.27.0。
 
 ## v1.26（dot 16:34/16:35 紧急 P1：--help 崩溃、官方 DRC 失败假绿、四制造参数重复/严格类型、别名冲突、ENIG 超面积红优先）
 

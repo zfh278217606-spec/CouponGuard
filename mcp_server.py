@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.26.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.27.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -136,6 +136,12 @@ _TOOLS = [
                               "description": "是否需要阻抗控制（v1.22 声明层：免费打样不支持）"},
                 "via_in_pad": {"type": "boolean",
                                "description": "是否有盘中孔（v1.22 声明层：2/4 层不在免费券范围）"},
+                "width_mm": {"type": "number", "exclusiveMinimum": 0,
+                             "maximum": 10000,
+                             "description": "板框宽度人工声明（mm；v1.27 独立来源写入 ORDER-CLAIMS，不伪造工程解析；与板框几何候选冲突报黄/灰）"},
+                "height_mm": {"type": "number", "exclusiveMinimum": 0,
+                              "maximum": 10000,
+                              "description": "板框高度人工声明（mm；v1.27 同上）"},
                 "order_params": {
                     "type": "object",
                     "description": "下单参数对象（与顶层字段等价，"
@@ -161,6 +167,12 @@ _TOOLS = [
                                             "maximum": 100},
                         "impedance": {"type": "boolean"},
                         "via_in_pad": {"type": "boolean"},
+                        "width_mm": {"type": "number",
+                                     "exclusiveMinimum": 0,
+                                     "maximum": 10000},
+                        "height_mm": {"type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 10000},
                     },
                     "additionalProperties": False,
                 },
