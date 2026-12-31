@@ -99,6 +99,23 @@ def _check_enable(drv):
             "缺 motor_driver 匿名合成声明，驱动器型号/有效使能极性/"
             "复位默认禁能无可判证据，结论待确认",
             "按文档补 motor_driver 字段（仅匿名合成数据）后复检")
+    # v1.62（dot 23:03 Q68 父层7）：已知禁能测量/反证字段只能放在
+    # enable.disable_evidence（或 enable 内对应字段）；错放在
+    # motor_driver 父层不能忽略，否则父层 measured:false / 高脉冲 /
+    # 复位时长等反证会被静态绿无视。
+    misplaced = sorted(set(drv.keys()) & {
+        "disable_evidence", "measured", "reset_or_power_up_ms",
+        "high_pulse", "mcu_reset_pin_state", "reset_state",
+        "proven_disable_during_reset", "max_voltage_v",
+        "low_threshold_v", "window_start_ms", "window_end_ms",
+        "method", "probe"})
+    if misplaced:
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"motor_driver 父层出现已知禁能测量/反证字段 {misplaced!r}；"
+            "这些字段必须放在 enable.disable_evidence（或 enable 内"
+            "对应声明），错放父层不能忽略，已撤销父层局部绿，复位窗口禁能待确认",
+            "把测量/反证字段移入 enable.disable_evidence 并核对原始记录")
     model_raw = _text(drv.get("model"))
     model = model_raw.upper() if model_raw else None
     facts = KNOWN_DRIVERS.get(model) if model else None

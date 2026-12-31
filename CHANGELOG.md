@@ -6,6 +6,12 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.62.0（2027-01-01）
+
+- dot 23:03 Q68 父层7：
+  - motor._check_enable 检测 motor_driver 父层错放的已知禁能测量/反证字段并 unknown 撤销局部绿；
+  - 静态绿对照保留；新增 tests/test_dot_v162_motor_parent_layer.py 2 例；版本 1.62.0；全套 1054。
+
 ## v1.61.0（2027-01-01）
 
 - dot 01:04 嵌套元数据误灰：
