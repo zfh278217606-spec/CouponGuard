@@ -6,6 +6,17 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.15（2026-12-31）
+
+- 沉金券缺/空沉金面积声明判灰（dot 15:30：缺 enig_area_ratio 仍券绿
+  不能声称符合 ≤20%）：`_match_pcb_finish` ENIG 分支在返回绿前检查
+  `enig_area_ratio`，缺/None/空串 → unknown（detail 点名字段与 20%）；
+  非法/越界错误文案补字段名；板级红与设计门红仍在前。
+- 测试：新增 tests/test_enig_area_required_v115.py 3 例（缺/空/合法/
+  越界/非法、通用券沉金同判、CLI exit 3/0/1）；13 个既有夹具补
+  `enig_area_ratio: 10`；版本 1.15.0；全套 877 测试；dist 重建；
+  benchmark 无变化；README/CHANGELOG 同步。
+
 ## v1.14（2026-12-31）
 
 - dot 15:30/15:33 验收残余：

@@ -773,8 +773,9 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
         if ratio is None:
             return _finding(
                 coupon, "unknown",
-                f"{name}沉金面积声明无法识别或越界（应为 0–100 百分比），"
-                "适用性待确认",
+                f"{name}沉金面积声明无法识别或越界（JSON 字段 "
+                "enig_area_ratio 应为 0–100 百分比；官网要求 ≤ 整板 "
+                "20%），适用性待确认",
                 "改为 0–100 的百分比数值（如 15 或 \"15%\"）后复检",
                 "unknown")
         if ratio > 20:
@@ -880,6 +881,20 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             "请按实际下单选项补齐声明，核对各字段是否有效且一致后复检",
             "unknown")
     if want_finish == "ENIG":
+        # v1.15（dot 15:30）：官网 65083 沉金券条件「沉金面积 ≤ 整板
+        # 20%」是券适用必需条件，缺/空声明无法证明符合，不能只靠
+        # PCB-ENIG-FEE 黄灯降格仍判券绿——缺声明判灰并点名字段。
+        raw_area = board.get("enig_area_ratio")
+        if raw_area is None or (isinstance(raw_area, str)
+                                and not raw_area.strip()):
+            return _finding(
+                coupon, "unknown",
+                f"{name}适用性待确认：官网要求沉金面积 ≤ 整板 20%，"
+                "缺 沉金面积占比声明（JSON 字段 enig_area_ratio，0–100 "
+                "百分比，如 15 或 \"15%\"），无法确认是否符合 ≤20%，"
+                "确认前不要当可用",
+                "声明 enig_area_ratio（0–100）后复检；>20% 判红，"
+                "或改 OSP 用 OSP 券", "unknown")
         # v1.12（dot 14:46 / 15:03 复核）：官网 65083 明文「符合限定
         # 沉金券范围（2–4/6 层、沉金面积 ≤20% 等）选中后订单金额
         # 应被抵扣至 0 元」——券适用按政策给绿；沉金工艺费实际

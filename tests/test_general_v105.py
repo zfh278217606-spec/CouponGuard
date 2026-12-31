@@ -30,7 +30,7 @@ def test_general_ok_osp_and_enig():
     assert _m(eda_native=False)["level"] == "green"
     # 沉金通用券（v1.12）：政策允许抵 0 → 券绿；费用待核在 PCB-ENIG-FEE
     for layers, fee in ((2, "¥30"), (4, "¥40"), (6, "¥50")):
-        y = _m(surface_finish="ENIG", layers=layers)
+        y = _m(surface_finish="ENIG", layers=layers, enig_area_ratio=10)
         assert y["level"] == "green" and y["coupon_impact"] == "none"
         assert fee in y["detail"] and "不限设计软件" in y["detail"]
 
@@ -50,8 +50,8 @@ def test_general_board_limits_no_longer_false_green():
     assert _m(impedance=True)["level"] == "red"
     assert _m(panelization=True)["level"] == "red"
     assert _m(via_in_pad=True, layers=4)["level"] == "red"
-    assert _m(via_in_pad=True, layers=6,
-              surface_finish="ENIG")["level"] == "green"
+    assert _m(via_in_pad=True, layers=6, surface_finish="ENIG",
+              enig_area_ratio=10)["level"] == "green"
 
 
 def test_general_threshold_and_missing_paid():
@@ -71,7 +71,8 @@ def test_general_finish_missing_or_unsupported():
     f = _m(surface_finish="HASL")
     assert f["level"] == "red" and "HASL" in f["detail"]
     # 别名沉金/化金归一为 ENIG
-    assert _m(surface_finish="沉金", layers=2)["level"] == "green"
+    assert _m(surface_finish="沉金", layers=2,
+              enig_area_ratio=10)["level"] == "green"
 
 
 def test_general_against_osp_enig_coupon_behavior():

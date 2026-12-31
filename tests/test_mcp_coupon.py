@@ -43,11 +43,11 @@ def test_mcp_coupon_schema_and_version():
     props = tools["check_board"]["inputSchema"]["properties"]
     assert props["coupon"]["type"] == "string"
     assert "enig" in props["coupon"]["description"]
-    assert mcp_server.SERVER_INFO["version"] == "1.14.0"  # v0.64 预期更新
+    assert mcp_server.SERVER_INFO["version"] == "1.15.0"  # v0.64 预期更新
 
 
 def test_mcp_coupon_enig_applicable_surcharge():
-    board = dict(BOARD, eda_native=True)
+    board = dict(BOARD, eda_native=True, enig_area_ratio=10)
     err, payload = _call({"board": board, **FULL,
                           "surface_finish": "ENIG", "coupon": "enig"})
     assert not err

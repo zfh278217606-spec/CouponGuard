@@ -36,7 +36,8 @@ def test_not_found_coupons_labeled():
 
 def test_enig_layers_and_fee_by_layer():
     base = {"surface_finish": "ENIG", "eda_native": True,
-            "quantity": 5, "is_panel": False}
+            "quantity": 5, "is_panel": False,
+            "enig_area_ratio": 10}
     for layers, fee in ((2, "¥30"), (4, "¥40"), (6, "¥50")):
         f = coupons.match_coupon(dict(base, layers=layers), "enig")
         assert f["level"] == "green" and fee in f["detail"]

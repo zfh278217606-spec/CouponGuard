@@ -59,7 +59,7 @@ def test_osp_match_green_red_unknown():
 
 def test_enig_applicable_policy_green_fee_unknown_elsewhere():
     ok = {"layers": 4, "surface_finish": "沉金", "eda_native": True,
-          "quantity": 5, "is_panel": False}
+          "quantity": 5, "is_panel": False, "enig_area_ratio": 10}
     f = coupons.match_coupon(ok, "enig")
     # v1.12：官网政策符合限定沉金券范围应抵 0 → 券适用绿；
     # 沉金工艺费实际结算未证，单列在 PCB-ENIG-FEE（黄灯 unknown）

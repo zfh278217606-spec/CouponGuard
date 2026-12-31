@@ -77,7 +77,8 @@ def test_osp_enig_design_gate_needs_shipped_for_general_branch():
     for cid in ("osp", "enig"):
         base = dict(BASE)
         if cid == "enig":
-            base.update(surface_finish="ENIG", layers=4)
+            base.update(surface_finish="ENIG", layers=4,
+                        enig_area_ratio=10)
         # 非原生 + ≥¥20 但缺发货证据：灰，点名 prior_month_shipped
         b = {k: v for k, v in base.items()
              if k != "prior_month_shipped"}

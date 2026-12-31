@@ -102,7 +102,8 @@ def test_coupon_match_impedance():
             dict(BASE, surface_finish=fin, impedance="maybe"), cid)
         assert f["level"] == "unknown", (cid, f["detail"])
         f = coupons.match_coupon(
-            dict(BASE, surface_finish=fin, impedance=False), cid)
+            dict(BASE, surface_finish=fin, impedance=False,
+                 enig_area_ratio=10), cid)
         assert f["level"] == "green", (cid, f["detail"])
     # 未声明阻抗：osp 绿不变
     assert coupons.match_coupon(dict(BASE), "osp")["level"] == "green"

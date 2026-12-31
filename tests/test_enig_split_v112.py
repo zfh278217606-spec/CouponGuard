@@ -24,7 +24,8 @@ import coupons  # noqa: E402
 ENIG4 = {"name": "ENIG 四层", "width_mm": 60, "height_mm": 40,
          "layers": 4, "solder_mask": "green", "surface_finish": "ENIG",
          "board_thickness_mm": 1.6, "quantity": 5, "is_panel": False,
-         "eda_native": True, "components": [{"package": "0402"}]}
+         "eda_native": True, "enig_area_ratio": 10,
+         "components": [{"package": "0402"}]}
 
 
 def test_single_fee_finding_no_double_surcharge():

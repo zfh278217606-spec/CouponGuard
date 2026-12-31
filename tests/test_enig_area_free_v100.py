@@ -112,8 +112,14 @@ def test_coupon_match_enig_area():
     assert f["level"] == "green" and "¥30" in f["detail"]
     f = coupons.match_coupon(dict(BASE, enig_area_ratio="abc"), "enig")
     assert f["level"] == "unknown"
-    # 未声明面积：v1.12 起券按政策绿（费用待核见 PCB-ENIG-FEE）
-    assert coupons.match_coupon(dict(BASE), "enig")["level"] == "green"
+    # v1.15（dot 15:30）：未声明面积无法证明 ≤20% 必需条件 → 券灰，
+    # 且 detail 点名字段 enig_area_ratio
+    miss = coupons.match_coupon(dict(BASE), "enig")
+    assert miss["level"] == "unknown" and "enig_area_ratio" in miss["detail"]
+    assert "20%" in miss["detail"]
+    # 空串面积同样灰（声明无法识别）
+    empty = coupons.match_coupon(dict(BASE, enig_area_ratio=""), "enig")
+    assert empty["level"] == "unknown" and "enig_area_ratio" in empty["detail"]
     # OSP 券不看沉金面积
     osp_board = dict(BASE, surface_finish="OSP", enig_area_ratio=80)
     assert coupons.match_coupon(osp_board, "osp")["level"] == "green"

@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.15：沉金券缺/空 enig_area_ratio → 券灰并点名字段（官网 ≤20% 为
+必需条件）；0–20 绿、>20 红、非法灰。
 v1.14：非原生+明确未发货即红；通用券板级硬拒优先于实付非法灰；
 沉金费改 OSP 复检带 --coupon osp；拼板 {enabled:false,rows:'2'} 矛盾灰。
 v1.13：捷配券不再借用嘉立创盘中孔规则（PCB-VIA-IN-PAD 等 3 个 id 加入
@@ -216,7 +218,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.14.0"
+__version__ = "1.15.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

@@ -26,7 +26,8 @@ def _m(cid="osp", **kw):
 
 def test_native_true_passes_without_paid():
     assert _m(eda_native=True)["level"] == "green"
-    y = _m("enig", eda_native=True, surface_finish="ENIG", layers=4)
+    y = _m("enig", eda_native=True, surface_finish="ENIG", layers=4,
+           enig_area_ratio=10)
     assert y["level"] == "green" and "EDA 原生" in y["detail"]
 
 
@@ -39,7 +40,7 @@ def test_non_native_with_paid_20_uses_general_voucher():
     assert "EDA 原生）" not in g["detail"]
     y = _m("enig", eda_native=False, prior_month_paid_cny=20,
            prior_month_shipped=True,
-           surface_finish="ENIG", layers=2)
+           surface_finish="ENIG", layers=2, enig_area_ratio=10)
     assert y["level"] == "green" and "不限设计软件（通用券" in y["detail"]
     assert "¥30" in y["detail"]
 
@@ -66,7 +67,7 @@ def test_missing_native_paid_20_green_no_longer_false_grey():
     assert g["level"] == "green"
     assert "不限设计软件（通用券" in g["detail"]
     y = _m("enig", prior_month_paid_cny=20, prior_month_shipped=True,
-           surface_finish="ENIG", layers=6)
+           surface_finish="ENIG", layers=6, enig_area_ratio=10)
     assert y["level"] == "green" and "¥50" in y["detail"]
 
 

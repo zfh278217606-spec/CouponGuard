@@ -47,7 +47,8 @@ def test_enig_chinese_alias_fee_not_green():
     assert _by(out, "PCB-ENIG-FEE")[0]["level"] == "unknown"
     # 券匹配：化金按沉金券判定（v1.12：政策允许抵 0 → 券绿，
     # 实际沉金费结算待核单列在 PCB-ENIG-FEE）
-    f = coupons.match_coupon({**_BASE, "surface_finish": "化金"}, "enig")
+    f = coupons.match_coupon({**_BASE, "surface_finish": "化金",
+                              "enig_area_ratio": 10}, "enig")
     assert f["level"] == "green" and f["coupon_impact"] == "none", f
 
 

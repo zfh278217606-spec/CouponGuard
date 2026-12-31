@@ -212,7 +212,7 @@ def test_fullwidth_coupon_checks_finish_mask(tmp_path):
     # v0.96 官网核对：单/四/六层仅支持绿油，4 层黑色为废券级红
     assert _levels(findings, "PCB-BLK-2L") == ["red"]
     finding = coupons.match_coupon(
-        _board(surface_finish="ＥＮＩＧ"), "enig")
+        _board(surface_finish="ＥＮＩＧ", enig_area_ratio=10), "enig")
     assert finding["level"] == "green"  # v1.12：沉金券政策适用；费用待核另列
     assert "不适用" not in finding["detail"]
     board = _board(board_thickness_mm=1.6)

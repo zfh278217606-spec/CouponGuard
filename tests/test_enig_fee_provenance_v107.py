@@ -42,7 +42,7 @@ def test_rules_toml_source_and_message_honest():
 def test_enig_coupon_detail_no_longer_claims_official_fee():
     f = coupons.match_coupon(
         {"layers": 4, "surface_finish": "ENIG", "eda_native": True,
-         "quantity": 5, "is_panel": False}, "enig")
+         "quantity": 5, "is_panel": False, "enig_area_ratio": 10}, "enig")
     assert f["level"] == "green" and f["coupon_impact"] == "none"
     d = f["detail"]
     for want in ("应抵扣至 0 元", "¥40", "未找到官网页面出处",
@@ -52,7 +52,7 @@ def test_enig_coupon_detail_no_longer_claims_official_fee():
     # 6 层记录金额仍在，来源同样标记录
     f6 = coupons.match_coupon(
         {"layers": 6, "surface_finish": "ENIG", "eda_native": True,
-         "quantity": 5, "is_panel": False}, "enig")
+         "quantity": 5, "is_panel": False, "enig_area_ratio": 10}, "enig")
     assert "¥50" in f6["detail"] and "记录" in f6["detail"]
     # 未知层数分支也不写「官网核对」
     cat = "；".join(coupons.get_coupon("enig")["known_conditions"])

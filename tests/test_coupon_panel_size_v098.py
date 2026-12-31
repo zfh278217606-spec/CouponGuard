@@ -70,12 +70,14 @@ def test_min_size_in_coupon_match():
     for cid, fin in (("osp", "OSP"), ("enig", "ENIG")):
         for patch in ({"width_mm": 5}, {"height_mm": 9.99},
                       {"width_mm": 0.5, "height_mm": 100}):
-            f = _match(dict(BASE, surface_finish=fin, **patch), cid)
+            f = _match(dict(BASE, surface_finish=fin,
+                            enig_area_ratio=10, **patch), cid)
             assert f["level"] == "red", (cid, patch)
             assert f["coupon_impact"] == "voucher_void"
             assert "1cm" in f["detail"]
         f = _match(dict(BASE, surface_finish=fin, width_mm=10,
-                        height_mm=10, is_panel=False), cid)
+                        height_mm=10, is_panel=False,
+                        enig_area_ratio=10), cid)
         assert f["level"] in ("green", "yellow"), (cid, f["detail"])
 
 
