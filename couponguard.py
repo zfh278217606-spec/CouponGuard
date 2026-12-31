@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.29：IR2104 SD 低电平关断/高电平使能（更正 v1.25 反极性 P0）；
+MOTOR-BOOTSTRAP/证据字段严格类型语义；官方 DRC 状态 failed 保留
+真实违规红 + 状态灰，passed/容器/计数/单位冲突边角不假绿。
 v1.28：普通 ZIP 改名 .epro 按输入类型错误 exit 2（ProjectInputError，
 不再输出误导性解析完整性灰灯）；Cursor 配置发现证据记入 docs。
 v1.27：板框宽高人工声明层 --width-mm/--height-mm（TOML/MCP 同名），
@@ -196,7 +199,8 @@ v1.26：--help 的 % 转义修复；官方 DRC status/ok/failedItems/容器
 ENIG 超面积红优先于缺尺寸灰。
 v1.25：--checks motor CG026 匿名合成电机驱动切片（使能/复位
 默认禁能、自举刷新、负载/铜/母线/叠层证据灰灯、静态 DRC 边界；
-IR2104 SD 高电平关断，缺证灰不猜极性，独立高侧电源阴性对照）。
+IR2104 SD 低电平关断/高电平使能，缺证灰不猜极性，独立高侧电源阴性对照；
+v1.29 按原厂数据手册第4/5页更正旧版写反的极性）。
 v1.24：官方 DRC wrapper {ok,value:{board,result}} 自动解包，
 ok=false 灰灯；真机原始 x/y、pos 不再冒充 mm（仅显式 x_mm/
 y_mm 或 unit=mm 记 mm），禁止猜换算比例。
@@ -251,7 +255,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.28.0"
+__version__ = "1.29.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

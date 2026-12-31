@@ -6,6 +6,37 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.29（2026-12-31）
+
+- **dot 17:01 P0（电机极性）**：
+  - motor.py：KNOWN_DRIVERS['IR2104'] 更正为 shutdown_polarity
+    active_low / enable_level high / shutdown_level low / default_open
+    disabled；来源改为 Infineon 数据手册第 4 页 SD 内部下拉、第 5 页
+    Figure 1/3；_check_enable 全面重写（低关断/高使能；高阻无上拉
+    默认关断绿、上拉/复位高黄、复位低绿、矛盾灰、开漏未知撤销灰、
+    proven 严格布尔、active_high 拒收并说明真实极性）；
+  - _one_bridge：独立电源布尔与字符串矛盾/非布尔灰、未知供电灰、
+    衰减白名单 _KNOWN_DECAY、refresh_low_min_us 缺失或 <=0 灰；
+  - _group_finding：证据字段 _evidence_text_ok 只收 true/肯定描述，
+    拒 false/[]/否定未知文本；layers 严格 1-32 整数；
+  - MOTOR-SCOPE 增「未实机验证，不用于实际硬件安全决策」；
+  - examples/motor_driver_anonymous.json polarity active_low；
+  - tests/test_motor_anonymous_v125.py 按真实极性重写。
+- **dot 17:02 P1（官方 DRC）**：
+  - drc_bridge：_valid_count_value/_flatten_status_payload/
+    _status_pairs/_wrapper_outer_checks/_wrapper_same_level_conflict；
+    状态 failed/running 等保留显式 details/violations 红并另列
+    OFFICIAL-DRC-STATUS-ERROR 灰；_result_like 增 state/totalCount/
+    total/error 等；passed=true 缺 details 灰、passed 非布尔灰、
+    passed + 同层容器按容器展开；wrapper 外层 failed/failedItems
+    与内层叶子矛盾灰；状态别名冲突灰；_ALL_COUNT_KEYS 畸形计数灰；
+    _coords 增 _unit_key：pos 内 x_mm/y_mm、coord_unit 可记 mm，
+    顶层泛化 unit 未绑定坐标对象不再洗裸 xy，显式单位冲突标
+    conflict 保留原值；_normalize_entry detail 增单位冲突文案。
+- 测试：新增 tests/test_motor_drc_v129.py 6 例；更新
+  test_official_wrapper_v124.py 坐标用例；版本 1.29.0；全套 941；
+  README/CHANGELOG/FAQ 同步。
+
 ## v1.28（2026-12-31）
 
 - dot 16:34 残余「非工程 ZIP 伪 .epro：grey 但类型提示不一致」：

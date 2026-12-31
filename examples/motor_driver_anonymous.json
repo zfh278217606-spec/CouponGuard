@@ -15,7 +15,7 @@
     "assembly_verified": true,
     "enable": {
       "pin": "SD",
-      "polarity": "active_high",
+      "polarity": "active_low",
       "mcu_reset_pin_state": "high_z",
       "external_pull": "none"
     },

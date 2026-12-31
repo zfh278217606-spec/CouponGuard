@@ -8,15 +8,19 @@
 
 规则（CG026 匿名需求 B–E 小切片，A 图片/非工程 ZIP 拒绝已在 v1.20）：
 - MOTOR-EN-DEFAULT：驱动器型号/有效使能极性/实际装配/复位默认
-  禁能。已核型号表 IR2104：SD 高电平关断（数据手册 Figure 1/3，
-  SD 正阈值 3V / 负阈值 0.8V），SD 无效（未被拉高）时默认允许驱动。
+  禁能。已核型号表 IR2104（v1.29 更正，dot 17:01 P0）：SD 为
+  低电平关断 / 高电平使能（Infineon 数据手册第 4 页 SD 内部下拉，
+  第 5 页 Figure 1/3 SD 带反相线，下降沿后 HO/LO 关闭；阈值
+  VSD,TH+ 3V / VSD,TH- 0.8V），开路时内部下拉 → 默认关断（禁能）。
   * 缺型号/缺装配或引脚映射证据/极性未知或与已核极性不一致 →
     灰灯，禁止据 SD 引脚名猜；
-  * MCU 复位高阻 + 无额外禁能 → 黄灯：指出 SD 默认允许驱动、该
-    窗口未证明硬件禁能，且不能由此断定电机运动；
+  * MCU 复位高阻 + 外部上拉（SD 高=使能）→ 黄灯：该复位/上电
+    窗口未证明硬件禁能，且不能由此断定电机运动；复位高阻且无
+    上拉（无外部件/下拉）→ 内部下拉默认关断，绿灯（静态声明）；
   * 独立证据表明整个上电/复位窗口 SD 被拉低 → 绿灯通过；证据退化
-    为开漏释放/未知 → 撤销通过结论，灰灯；
-  * 复位窗口 MCU 输出高或外部上拉拉高 → 关断有效绿灯；
+    为开漏释放/未知或与 high/上拉矛盾 → 撤销/矛盾灰灯；
+  * 复位窗口 MCU 输出低或外部下拉拉低 → 关断有效绿灯；输出高
+    → 黄灯未证明硬件禁能；
   * 已证实风险不被其它 unknown 掩掉（每条规则独立输出）。
 - MOTOR-BOOTSTRAP：按每条桥臂最长连续高边导通与开关节点实际
   低电平刷新窗口判定；独立高侧电源为阴性对照（绿灯不受约束）；
@@ -33,10 +37,19 @@ import math
 KNOWN_DRIVERS = {
     "IR2104": {
         "pin": "SD",
-        "shutdown_polarity": "active_high",  # SD 高电平关断两路输出
-        "default_open": "enabled",           # SD 未被拉高时默认允许驱动
-        "source": "Infineon IR2104 数据手册 Figure 1/3（SD 高电平关断，"
-                  "VSD,TH+ 3V / VSD,TH- 0.8V）；dot 15:13 CG026 匿名需求",
+        # v1.29（dot 17:01 P0）：旧版误把 SD 当 active_high shutdown /
+        # default_open enabled，方向完全相反。Infineon 原厂数据手册
+        # 第 4 页 SD 内部下拉、第 5 页 Figure 1/3 SD 带反相线（下降沿
+        # 后 HO/LO 关闭）：低电平关断、高电平使能；开路经内部下拉为
+        # 低 → 默认关断。
+        "shutdown_polarity": "active_low",
+        "enable_level": "high",
+        "shutdown_level": "low",
+        "default_open": "disabled",
+        "source": "Infineon IR2104 数据手册第 4 页（SD 内部下拉）与"
+                  "第 5 页 Figure 1/3（SD 带反相线，下降沿后 HO/LO "
+                  "关闭；低电平关断、高电平使能）；VSD,TH+ 3V / "
+                  "VSD,TH- 0.8V",
     },
 }
 
@@ -74,6 +87,7 @@ def _drv(board):
 
 
 def _check_enable(drv):
+    """MOTOR-EN-DEFAULT：IR2104 SD 低电平关断 / 高电平使能（v1.29）。"""
     if not isinstance(drv, dict):
         return _finding(
             "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
@@ -107,29 +121,43 @@ def _check_enable(drv):
         return _finding(
             "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             "缺有效使能极性证据（polarity），禁止按引脚名猜极性，"
-            "结论待确认", "补 polarity（如 active_high）后复检")
-    if pol not in ("active_high", "active_high_shutdown"):
+            "结论待确认", "补 polarity（如 active_low）后复检")
+    if pol not in ("active_low", "active_low_shutdown"):
         return _finding(
             "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-            f"声明极性 {pol!r} 与已核 {model} 事实不一致或属不同极性"
-            f"型号（{facts['pin']} 高电平关断、无效默认允许驱动），"
-            "不得据 SD 名字猜，结论待确认",
-            "核对该型号数据手册极性后复检")
+            f"声明极性 {pol!r} 与已核 {model} 事实不一致（{model} "
+            f"{facts['pin']} 低电平关断/高电平使能、内部下拉开路默认"
+            "关断），不得据 SD 名字猜，结论待确认",
+            "按数据手册把 polarity 改为 active_low 后复检")
     reset_state = _norm(en.get("mcu_reset_pin_state")) or "unknown"
     if reset_state in ("highz", "high_impedance", "floating", "hi_z"):
         reset_state = "high_z"
     ext = _norm(en.get("external_pull")) or "unknown"
     proven = en.get("proven_disable_during_reset")
     evidence = _text(en.get("disable_evidence"))
-    # ② 独立已证实整个上电/复位窗口 SD 被拉低 → 绿；若证据改为
-    # 开漏释放/未知 → 撤销该结论（灰），不得沿用通过。
+    if proven is not None and not isinstance(proven, bool):
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"proven_disable_during_reset 必须是 true/false 布尔值"
+            f"（不接受 {type(proven).__name__}：{proven!r}），复位窗口"
+            "禁能结论待确认", "改为 true/false 后复检")
+    # ② 独立证据表明整个上电/复位窗口 SD 被拉低（关断）→ 绿；
+    # 开漏释放/未知或与 high/上拉矛盾 → 撤销/灰，不沿用通过。
     if proven is True:
+        if reset_state == "high" or ext == "pull_up":
+            return _finding(
+                "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+                "禁能声明自相矛盾：proven_disable_during_reset=true "
+                "声称整个窗口 SD 被拉低（关断），但复位引脚状态 "
+                f"{reset_state!r}、外部上下拉 {ext!r} 中至少一项为高/"
+                "上拉（IR2104 SD 高电平使能），结论待确认",
+                "核对复位窗口实际电平后复检")
         if ext in ("open_drain", "open_drain_release", "unknown") \
                 or reset_state == "unknown":
             return _finding(
                 "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
                 "禁能通过结论撤销：declared proven_disable_during_reset"
-                f"=true 但外部下拉证据为 {ext!r}、复位引脚状态 "
+                f"=true 但外部上下拉为 {ext!r}、复位引脚状态 "
                 f"{reset_state!r}（开漏释放/未知不保证整个窗口 SD 被"
                 "拉低），复位窗口禁能结论撤回，待确认",
                 "补整个上电/复位窗口 SD 保持低电平的独立证据后复检")
@@ -141,57 +169,58 @@ def _check_enable(drv):
                 "补独立证据描述后复检")
         return _finding(
             "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-            f"复位/上电窗口禁能通过：{model} {facts['pin']} 高电平"
-            f"关断，独立证据表明整个窗口 SD 被拉低（{evidence}）"
-            "（上拉/复位引脚状态 "
+            f"复位/上电窗口禁能通过：{model} {facts['pin']} 低电平关断"
+            f"（高电平使能），独立证据表明整个窗口 SD 被拉低"
+            f"（{evidence}）（外部上下拉/复位引脚状态 "
             f"{ext}/{reset_state} 不撤销该独立证据）")
-    if proven not in (None, False, "unknown", "unverified"):
-        return _finding(
-            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-            f"proven_disable_during_reset 取值无法识别（{proven!r}），"
-            "复位窗口禁能结论待确认", "改为 true/false 后复检")
-    # ① MCU 复位高阻 + 无额外禁能：SD 默认允许驱动；窗口未证明硬件
-    # 禁能；不能由此断定电机运动（IN/自举/实际装配未定）。
+    # ① MCU 复位高阻：SD 默认经内部下拉为低（关断）；外部上拉会
+    # 把 SD 拉高变为使能 → 未证明硬件禁能（黄灯，风险记录）。
     if reset_state == "high_z":
-        if ext in ("pull_down",):
-            return _finding(
-                "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-                "外部下拉可拉低 SD，但缺整个上电/复位窗口的独立证据"
-                "（proven_disable_during_reset 不为 true），窗口禁能"
-                "待确认", "补独立窗口证据后复检")
-        if ext in ("none", "unknown", "open_drain"):
+        if ext == "pull_up":
             return _finding(
                 "yellow", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-                f"MCU 复位高阻且无额外禁能：{model} {facts['pin']} "
-                "无效（未被拉高）时默认允许驱动，该复位/上电窗口未"
-                "证明硬件禁能；这不能据此断定电机运动（实际运动还"
-                "取决于 IN、自举与实际装配），风险已记录不被其它"
-                "未知项掩盖",
-                "在 SD 加外部上拉（拉高关断）或给出整个窗口禁能的"
-                "独立证据后复检")
-        # 外部上拉：SD 被拉高 → 关断
-        if ext == "pull_up" and reset_state == "high_z":
+                f"MCU 复位高阻但 SD 经外部上拉为高：{model} {facts['pin']}"
+                " 高电平使能（低电平关断），该复位/上电窗口未证明硬件"
+                "禁能；这不能据此断定电机运动（实际运动还取决于 IN、"
+                "自举与实际装配），风险已记录不被其它未知项掩盖",
+                "去掉 SD 外部上拉、改为外部下拉到 GND，或给出整个窗口"
+                " SD 被拉低的独立证据后复检")
+        if ext in ("none", "pull_down"):
             return _finding(
                 "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-                f"MCU 复位高阻但 SD 经外部上拉为高（{model} {facts['pin']}"
-                " 高电平关断两路输出），该窗口硬件禁能成立")
-    if reset_state == "high":
+                f"MCU 复位高阻且 SD 无外部上拉（external_pull={ext}）："
+                f"{model} {facts['pin']} 内部下拉，低电平关断，开路"
+                "默认关断（disabled），该复位/上电窗口硬件禁能成立"
+                "（静态声明证据，不等于实机验证）")
         return _finding(
-            "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-            f"复位窗口 MCU 输出高电平到 SD（{model} SD 高=关断），"
-            "该窗口硬件禁能成立")
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"MCU 复位高阻但外部上下拉证据为 {ext!r}（开漏释放/未知"
+            "不能确认 SD 在复位窗口的实际电平；依赖内部下拉强度"
+            "待确认），结论待确认",
+            "补外部上拉/下拉实际装配证据或整个窗口独立电平证据后复检")
     if reset_state == "low":
         if ext == "pull_up":
             return _finding(
                 "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-                "复位窗口 MCU 输出低、同时存在外部上拉到 SD（电平"
-                "冲突：低=允许驱动与上拉=关断并存），实际电平待确认",
+                "复位窗口 MCU 输出低（关断）与外部上拉（使能）电平"
+                "冲突并存，实际电平待确认",
                 "确认上下拉强度/复位引脚驱动能力后复检")
         return _finding(
+            "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"复位窗口 MCU 输出低电平到 SD（{model} {facts['pin']} 低="
+            "关断），该窗口硬件禁能成立")
+    if reset_state == "high":
+        if ext == "pull_down":
+            return _finding(
+                "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+                "复位窗口 MCU 输出高（使能）与外部下拉到地（关断）"
+                "电平冲突并存，实际电平待确认",
+                "确认驱动强度/上下拉后复检")
+        return _finding(
             "yellow", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-            f"MCU 复位窗口输出低电平到 SD（{model} SD 低=允许驱动），"
-            "该窗口未证明硬件禁能；不能由此断定电机运动",
-            "改为复位窗口输出高/外部上拉拉高 SD 后复检")
+            f"MCU 复位窗口输出高电平到 SD（{model} {facts['pin']} 高="
+            "使能），该窗口未证明硬件禁能；不能由此断定电机运动",
+            "改为复位窗口输出低/外部下拉到地后复检")
     return _finding(
         "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
         f"复位窗口电平（mcu_reset_pin_state={reset_state!r}）与外部"
@@ -199,26 +228,59 @@ def _check_enable(drv):
         "待确认", "补复位引脚状态与外部上下拉后复检")
 
 
+_KNOWN_DECAY = {"fast", "slow", "mixed", "fast_decay", "slow_decay",
+                "mixed_decay", "synchronous", "asynchronous", "sync",
+                "async", "freewheel", "active_freewheel",
+                "diode_freewheel"}
+_INDEP_SUPPLY = ("independent", "isolated", "aux", "auxiliary", "独立")
+
+
 def _one_bridge(name, br):
     label = _text(name) or _text(br.get("name")) or "?"
-    if br.get("independent_high_side_supply") is True \
-            or _norm(br.get("high_side_supply")) in (
-                "independent", "isolated", "aux", "auxiliary", "独立"):
+    if "independent_high_side_supply" in br \
+            and not isinstance(br.get("independent_high_side_supply"), bool):
+        return _finding(
+            "unknown", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
+            f"桥臂 {label} independent_high_side_supply 必须是布尔值"
+            f"（不接受 {br.get('independent_high_side_supply')!r}），"
+            "高侧供电方式待确认", "改为 true/false 后复检")
+    indep_flag = br.get("independent_high_side_supply")
+    supply = _norm(br.get("high_side_supply"))
+    # 独立高侧电源与 bootstrap 声明矛盾：不静默取布尔值判绿（旧版
+    # 只要 independent_high_side_supply=true 就绿，即使同时写
+    # bootstrap / 零刷新窗口也绿）。
+    if indep_flag is True and supply == "bootstrap":
+        return _finding(
+            "unknown", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
+            f"桥臂 {label} 高侧供电声明矛盾："
+            "independent_high_side_supply=true 但 "
+            "high_side_supply=bootstrap，自举刷新结论待确认",
+            "只保留一种高侧供电方式后复检")
+    if indep_flag is False and supply in _INDEP_SUPPLY:
+        return _finding(
+            "unknown", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
+            f"桥臂 {label} 高侧供电声明矛盾："
+            "independent_high_side_supply=false 但 "
+            f"high_side_supply={supply!r}，自举刷新结论待确认",
+            "只保留一种高侧供电方式后复检")
+    if indep_flag is True or (indep_flag is None
+                              and supply in _INDEP_SUPPLY):
         return _finding(
             "green", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
             f"桥臂 {label} 为独立高侧电源（阴性对照），不受自举刷新"
             "约束，本项不构成限制（不因占空比判红）")
-    supply = _norm(br.get("high_side_supply"))
-    if supply not in ("bootstrap", None, "unknown"):
+    if supply != "bootstrap":
         return _finding(
             "unknown", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
-            f"桥臂 {label} 高侧供电方式无法识别（{supply!r}），自举"
-            "刷新结论待确认", "改为 bootstrap/independent 后复检")
+            f"桥臂 {label} 高侧供电方式未声明或无法识别"
+            f"（high_side_supply={supply!r}），自举刷新结论待确认",
+            "改为 bootstrap 或 independent（并给布尔标记一致）后复检")
     pwm = _num(br.get("pwm_freq_hz"))
     duty = _num(br.get("duty"))
     decay = _norm(br.get("decay_mode"))
     cont = _num(br.get("high_side_continuous_on_us"))
     low = _num(br.get("switch_node_low_refresh_us"))
+    req = _num(br.get("refresh_low_min_us"))
     # 已证实风险优先：开关节点刷新窗口为 0 或小于要求是确定风险，
     # 不被未知 PWM/占空比/衰减/连续导通缺证灰灯掩掉（CG026 ④）。
     if low is not None and low == 0:
@@ -230,8 +292,7 @@ def _one_bridge(name, br):
             "不成立（已证实风险不被未知 PWM/衰减/导通时间缺证掩盖）",
             "保证每个开关周期开关节点实际拉低足够时间或改独立高侧"
             "供电后复检")
-    req = _num(br.get("refresh_low_min_us"))
-    if low is not None and req is not None and req > 0 \
+    if low is not None and isinstance(req, float) and req > 0 \
             and low < req - 1e-12:
         return _finding(
             "red", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
@@ -241,32 +302,44 @@ def _one_bridge(name, br):
             f"{decay}），自举刷新不足（已证实风险优先于缺证灰灯）",
             "降低最长连续高边导通/提高刷新窗口或改独立高侧供电后复检")
     missing = []
+    invalid = []
     if pwm is None or pwm <= 0:
         missing.append("pwm_freq_hz")
     if duty is None or not (0 < duty < 1):
         missing.append("duty")
-    if decay in (None, "unknown", "unverified"):
+    if decay is None or decay in ("unknown", "unverified"):
         missing.append("decay_mode")
+    elif decay not in _KNOWN_DECAY:
+        invalid.append(f"decay_mode={decay!r}（不在已知衰减方式）")
     if cont is None or cont <= 0:
         missing.append("high_side_continuous_on_us")
     if low is None or low < 0:
         missing.append("switch_node_low_refresh_us")
-    if missing:
+    if req is None or req <= 0:
+        # v1.29（dot 17:02）：缺/负 refresh_low_min_us 旧版不查直接
+        # 绿；现缺失或 <=0 非法 → 灰（不能当已满足刷新要求）。
+        invalid.append("refresh_low_min_us（缺失或 <=0）")
+    if missing or invalid:
+        parts = []
+        if missing:
+            parts.append(f"缺/非法 {'、'.join(missing)}")
+        if invalid:
+            parts.append(f"非法 {'、'.join(invalid)}")
         return _finding(
             "unknown", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
-            f"桥臂 {label} 自举刷新证据不足：缺/非法 "
-            f"{'、'.join(missing)}；仅按 90% 占空比不足以强判（不能"
-            "仅凭占空比判红/判绿），未知 PWM/衰减方式或最长连续高边"
-            "导通/开关节点实际低电平刷新窗口时结论待确认",
-            "补 PWM、衰减方式、最长连续高边导通与开关节点低电平"
-            "刷新窗口后复检")
+            f"桥臂 {label} 自举刷新证据不足：{'；'.join(parts)}；仅按"
+            "90% 占空比不足以强判（不能仅凭占空比判红/判绿），未知"
+            "PWM/衰减方式或最长连续高边导通/开关节点实际低电平刷新"
+            "窗口/刷新下限要求时结论待确认",
+            "补 PWM、已知衰减方式、最长连续高边导通、开关节点低电平"
+            "刷新窗口与 refresh_low_min_us（>0）后复检")
     return _finding(
         "green", "MOTOR-BOOTSTRAP", "电机驱动·自举刷新",
         f"桥臂 {label} 自举刷新窗口存在：最长连续高边导通 "
-        f"{cont:g}us、开关节点实际低电平刷新 {low:g}us（PWM "
-        f"{pwm:g}Hz，占空比 {duty:g}，衰减 {decay}）；按实际连续"
-        "导通与刷新窗口判定，不按占空比单独强判；自举电容压降仍需"
-        "器件/实测数据核验")
+        f"{cont:g}us、开关节点实际低电平刷新 {low:g}us ≥ 要求 "
+        f"{req:g}us（PWM {pwm:g}Hz，占空比 {duty:g}，衰减 {decay}）；"
+        "按实际连续导通与刷新窗口判定，不按占空比单独强判；自举"
+        "电容压降仍需器件/实测数据核验")
 
 
 def _check_bootstrap(drv):
@@ -295,6 +368,31 @@ def _check_bootstrap(drv):
     return out
 
 
+_EVIDENCE_KEYS = ("actual_load", "braking_energy_evidence",
+                  "decoupling", "return_path_evidence")
+_BAD_EVIDENCE_WORDS = {"unknown", "unverified", "false", "no", "none",
+                       "n/a", "na", "null", "未", "无", "未知", "未验证",
+                       "未测", "没有", "尚未", "无效"}
+
+
+def _evidence_text_ok(v):
+    """v1.29（dot 17:02）：证据字段严格类型/语义——只收布尔 true 或
+    非空肯定描述字符串；拒绝 false/[]/数字/None 及 no/unknown/未测
+    等否定或未知文本。"""
+    if v is True:
+        return True
+    if not isinstance(v, str):
+        return False
+    s = v.strip()
+    low = s.lower()
+    if not s or low in _BAD_EVIDENCE_WORDS:
+        return False
+    if low.startswith(("no ", "not ", "none", "unknown", "unverified",
+                       "尚未", "没有", "未", "无")):
+        return False
+    return True
+
+
 def _group_finding(rule_id, item, group, required, missing_msg, ok_msg,
                    extra=""):
     if not isinstance(group, dict):
@@ -306,12 +404,16 @@ def _group_finding(rule_id, item, group, required, missing_msg, ok_msg,
     for key in required:
         v = group.get(key)
         if key == "power_scope":
-            if _norm(v) not in ("input", "output"):
+            if not isinstance(v, str) or _norm(v) not in ("input",
+                                                           "output"):
                 missing.append("power_scope(input/output)")
-        elif key in ("actual_load", "braking_energy_evidence",
-                     "decoupling", "return_path_evidence"):
-            if v in (None, "", "unknown", "unverified"):
-                missing.append(key)
+        elif key in _EVIDENCE_KEYS:
+            if not _evidence_text_ok(v):
+                missing.append(f"{key}(true 或非空肯定证据描述)")
+        elif key == "layers":
+            if isinstance(v, bool) or not isinstance(v, int) \
+                    or not (1 <= v <= 32):
+                missing.append("layers(1-32 整数)")
         else:
             n = _num(v)
             if n is None or n <= 0:
@@ -321,7 +423,7 @@ def _group_finding(rule_id, item, group, required, missing_msg, ok_msg,
             "unknown", rule_id, item,
             f"{missing_msg}：缺/非法 {'、'.join(missing)}；{extra}"
             .strip("；"),
-            "补齐缺失证据后复检（缺证不得判绿）")
+            "补齐缺失证据后复检（缺证/类型非法不得判绿）")
     return _finding("green", rule_id, item, ok_msg)
 
 
@@ -333,14 +435,17 @@ def _check_evidence(drv):
         v = _num(load.get("supply_v"))
         p = _num(load.get("rated_power_w"))
         scope = _norm(load.get("power_scope"))
-        if v and p and scope == "input":
+        if v is not None and p is not None and v > 0 and p > 0 \
+                and scope == "input":
             note = (f"条件估算：额定输入功率 {p:g}W / {v:g}V = "
                     f"{p / v:.2f}A（仅额定输入条件估算，不代表启动/"
                     "堵转峰值）")
         elif scope in ("output", "mechanical", None, "unknown"):
             note = ("功率口径非输入（输出/机械/未知），不能把 "
                     f"{p:g}W/{v:g}V={p / v:.2f}A 当输入电流（需效率/"
-                    "功率因数/输入功率口径）" if v and p else
+                    "功率因数/输入功率口径）"
+                    if v is not None and p is not None and v > 0 and p > 0
+                    else
                     "功率口径未定，不能据 200W 与 24V 直接当输入电流")
     out.append(_group_finding(
         "MOTOR-LOAD", "电机驱动·负载/堵转证据", load,
@@ -387,6 +492,7 @@ def check_motor(ir_or_board) -> list[dict]:
         "热或电气安全验证；外层铜色/颜色不作为网名或断铜证据，网名"
         "与断铜须来自网表与铜层几何；券判定与电气判定分开（本组"
         "finding coupon_impact 不为 voucher_void）",
-        "实际功能/热/安全需实机测试与热分析；券资格另按嘉立创券"
-        "规则判定"))
+        "实际功能/热/安全需实机测试与热分析；本组绿灯仅为匿名声明"
+        "静态检查，未实机验证，不用于实际硬件安全决策；券资格另按"
+        "嘉立创券规则判定"))
     return out

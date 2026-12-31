@@ -70,15 +70,36 @@ def test_raw_coordinates_not_mislabelled_mm():
     assert "原始单位未声明" in f["detail"]
     assert "禁止猜换算比例" in f["detail"]
     assert "(8338.58, 2557.09)mm" not in f["detail"]
-    # 显式 x_mm/y_mm 或 unit=mm → 才记 mm
+    # 显式 x_mm/y_mm，或坐标对象自身单位（pos.unit=mm）/coord_unit=mm
+    # → 才记 mm（v1.29：顶层泛化 unit=mm 未绑定坐标对象不再洗裸 x/y）
     explicit = {"passed": False, "details": [
         {"name": "Clearance Error", "count": 2, "list": [
-            {"errorType": "Clearance", "x": 1.5, "y": 2.5,
-             "unit": "mm"},
-            {"errorType": "Clearance", "x_mm": 4, "y_mm": 5}]}]}
+            {"errorType": "Clearance", "pos": {"x": 1.5, "y": 2.5,
+                                               "unit": "mm"}},
+            {"errorType": "Clearance", "x_mm": 4, "y_mm": 5},
+            {"errorType": "Clearance", "x": 6, "y": 7,
+             "coord_unit": "mm"}]}]}
     out = drc_bridge.normalize_official_findings(explicit)
     assert (out[0]["x_mm"], out[0]["y_mm"]) == (1.5, 2.5)
     assert (out[1]["x_mm"], out[1]["y_mm"]) == (4, 5)
+    assert (out[2]["x_mm"], out[2]["y_mm"]) == (6, 7)
+    # 顶层 unit=mm 未绑定坐标对象：不污染裸 xy
+    unbound = {"passed": False, "details": [
+        {"name": "Clearance Error", "count": 1, "list": [
+            {"errorType": "Clearance", "x": 1.5, "y": 2.5,
+             "unit": "mm"}]}]}
+    fu = drc_bridge.normalize_official_findings(unbound)[0]
+    assert "x_mm" not in fu and fu["coordinate_raw"]["unit"] == "unknown"
+    # 显式单位冲突（顶层 mm 与 pos.unit mil）不猜、不写 mm
+    conflict = {"passed": False, "details": [
+        {"name": "Clearance Error", "count": 1, "list": [
+            {"errorType": "Clearance",
+             "pos": {"x": 10, "y": 20, "unit": "mil"},
+             "unit": "mm"}]}]}
+    fc = drc_bridge.normalize_official_findings(conflict)[0]
+    assert "x_mm" not in fc
+    assert fc["coordinate_raw"]["unit"] == "conflict"
+    assert "单位声明冲突" in fc["detail"]
     # 显式非 mm 单位：原样保留，不换算
     other = {"passed": False, "details": [
         {"name": "Clearance Error", "count": 1, "list": [

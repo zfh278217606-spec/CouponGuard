@@ -348,10 +348,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（935 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（941 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 935 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 941 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -551,12 +551,51 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.28 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.29 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.29（P0 更正 IR2104 SD 真实极性为低电平关断/高电平使能；官方 DRC 状态 failed 保留真实违规红）
+
+⚠️ **dot 17:01 P0**：v1.25 的 `motor.py` 把 IR2104 SD 误写成
+「高电平关断 / 默认允许驱动」，与原厂数据手册相反。已按 Infineon
+IR2104 数据手册第 4 页（SD 内部下拉）与第 5 页 Figure 1/3（SD 带
+反相线，下降沿后 HO/LO 关闭）更正为 **低电平关断 / 高电平使能，
+开路经内部下拉默认关断（disabled）**；`examples/motor_driver_
+anonymous.json` 与旧测试一并更正。**本组绿灯仅为匿名声明静态检查，
+未实机验证，不用于任何实际硬件安全决策**（`MOTOR-SCOPE` 保留）。
+
+- **MOTOR-EN-DEFAULT**：极性只收 `active_low`（`active_high` 判灰
+  并说明真实极性）；复位高阻 + 无上拉/下拉 → 内部下拉默认关断 🟢；
+  高阻 + 外部上拉或复位输出高 → 🟡 未证明硬件禁能；复位低 → 🟢；
+  独立证据说 SD 被拉低但复位高/上拉并存 → 自相矛盾灰；开漏/未知
+  → 撤销灰；`proven_disable_during_reset` 非布尔拒收。
+- **MOTOR-BOOTSTRAP**：`independent_high_side_supply` 与
+  `high_side_supply` 矛盾（true+bootstrap、false+independent、非布尔
+  标记）不判绿；未知/缺失供电、任意未知衰减字符串、缺/负
+  `refresh_low_min_us` → 灰；零刷新或小于下限仍 🔴 优先。
+- **证据字段严格类型/语义**：`actual_load`/`decoupling`/
+  `braking_energy_evidence`/`return_path_evidence` 只收 `true` 或
+  非空肯定描述；`false`/`[]`/数字/`no …`/`未测` 等否定未知文本 →
+  灰；`layers` 须 1–32 整数（`2.5`/`true` 拒）。
+- **官方 DRC（dot 17:02 P1）**：真实历史 `state=failed,totalCount=2,
+  violations=2` 的 2 条明确违规在 v1.27 被状态灰丢弃；现状态
+  failed/running 等先保留显式 details/violations 红明细，再另列
+  `OFFICIAL-DRC-STATUS-ERROR` 灰（raw / wrapper.value.result /
+  `{value,result}` 三形态一致，CLI 红存在时退出码 1 而非 3）。
+- **DRC 其余边角**：`passed=true` 无 `details` 字段、`passed` 非
+  布尔、`wrapper.value.result=[]` 与同层 `errors[leaf]` 不一致
+  （保留红 + 冲突灰）、外层 `failed/failedItems=2` 与内层 passed 空
+  矛盾、状态别名冲突（status/state 等）、畸形计数（负数/小数/字符
+  串/布尔）均不判绿；坐标单位冲突（顶层 mm 与 pos.unit mil）不猜、
+  标 `unit: "conflict"`；顶层泛化 `unit` 未绑定坐标对象不再把裸
+  x/y 洗成 mm，仅坐标对象自身单位/显式 `coord_unit`/`x_mm` 才记 mm。
+
+新增 `tests/test_motor_drc_v129.py` 6 例并重写 v1.25 电机测试；全套
+941 测试；MCP 1.29.0。
 
 ## v1.28（普通 ZIP 伪 .epro 类型提示一致 + Cursor 配置发现证据）
 
@@ -645,18 +684,20 @@ dot 15:02/15:13 匿名需求 B–E 的可复验小切片（A 图片/非工程 ZI
 `examples/motor_driver_anonymous.json`），不读第三方截图/私信/私有
 工程，不作真实 benchmark。
 
-- **MOTOR-EN-DEFAULT（使能/复位默认禁能）**：已核型号表 IR2104
-  （数据手册 Figure 1/3：SD 高电平关断，阈值 3V/0.8V；SD 未被拉高
-  默认允许驱动）。
+- **MOTOR-EN-DEFAULT（使能/复位默认禁能）**（v1.29 已更正极性）：
+  已核型号表 IR2104：SD **低电平关断 / 高电平使能**（数据手册第 4
+  页 SD 内部下拉、第 5 页 Figure 1/3 SD 带反相线；阈值 3V/0.8V），
+  开路经内部下拉默认关断（disabled）。
   - 缺型号/未核型号/`assembly_verified` 非 true/缺 `enable`/极性
-    未知或与已核不一致 → ⚪ 禁止据 SD 引脚名猜。
-  - MCU 复位高阻 + 无额外禁能 → 🟡 指出 SD 默认允许驱动、该窗口未
-    证明硬件禁能，且不能据此断定电机运动。
+    未知或与已核不一致（如 `active_high`）→ ⚪ 禁止据 SD 引脚名猜。
+  - MCU 复位高阻 + 无上拉/下拉 → 内部下拉低 = 关断，默认禁能 🟢；
+    复位高阻 + 外部上拉或复位输出高（高=使能）→ 🟡 该窗口未证明
+    硬件禁能，且不能据此断定电机运动。
   - 独立证据证明整个上电/复位窗口 SD 被拉低（`proven_disable_
-    during_reset=true` + `disable_evidence`）→ 🟢；改为开漏释放/
-    未知 → ⚪ 撤销通过结论；缺证据字段 → ⚪。
-  - 外部上拉拉高 / 复位窗口 MCU 输出高 → 🟢；复位窗口输出低 →
-    🟡；上下拉冲突或状态未知 → ⚪。
+    during_reset=true` + `disable_evidence`）→ 🟢；开漏释放/未知
+    → ⚪ 撤销；与复位高/上拉矛盾 → ⚪；缺证据字段 → ⚪。
+  - 复位窗口 MCU 输出低 / 外部下拉 → 🟢；输出高 → 🟡；上下拉
+    冲突或状态未知 → ⚪。
 - **MOTOR-BOOTSTRAP（自举刷新）**：按每条桥臂最长连续高边导通与
   开关节点实际低电平刷新窗口判定；独立高侧电源为阴性对照 🟢（不因
   90% 占空比判红）；仅 90% 占空比或缺 PWM/衰减/窗口 → ⚪；刷新窗口
@@ -689,7 +730,8 @@ wrapper 或只取 `value` 均报 `OFFICIAL-UNKNOWN` / exit 3，只有显式
   `errorType` 等真机叶子键）的原始 `x/y`、`pos{x,y}` 不再写
   `x_mm/y_mm`，detail 标「原始单位未声明，未换算，不按毫米处理；
   禁止猜换算比例」，原值保留于 `pos` 与 `coordinate_raw`；仅显式
-  `x_mm/y_mm` 或显式 `unit=mm` 记 mm；显式其它单位（如 mil）原样
+  `x_mm/y_mm` 或坐标对象自身 `unit=mm` / 显式 `coord_unit=mm`
+  记 mm（v1.29 起顶层未绑定坐标对象的泛化 `unit` 不再洗裸 x/y）；显式其它单位（如 mil）原样
   保留并标「原厂单位 mil（未换算）」。
 - **兼容**：旧扁平演示形态（无真机叶子键）的 `x/y`、
   `position:[x,y]` 仍按 v0.8 约定视为 mm。
