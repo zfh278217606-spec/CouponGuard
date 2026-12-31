@@ -30,7 +30,8 @@
 4. 真实工程（若 dot 复跑已定版）：跑 `.epro` + 官方 DRC
    聚合；未定版就如实说部分验证、灰灯在哪，不硬演。
 5. 局限与下一步：阈值/价格待官网核对、真实样本
-   Benchmark 已有 1 块公开 CC BY 4.0 工程登记（RP2350-test，
+   Benchmark 已有 4 块公开工程登记（RP2350-test CC BY 4.0、
+   N20-MotorHall MIT、Kraken-Kit MIT、Ant Board Rev1 CERN-OHL-S-2.0，
    全灰、无预登记缺陷），自有副屏底板待接入，见 README
    安全与局限。
 

@@ -109,6 +109,336 @@
           "coupon_impact": "unknown"
         }
       ]
+    },
+    {
+      "sample_id": "third-party-n20-motorhall-16da13a2",
+      "name": "N20-MotorHall 电机霍尔板（RealCorebb，MIT）",
+      "source": "GitHub RealCorebb/N20-MotorHall @47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a，作者 RealCorebb，许可 MIT",
+      "source_url": "https://github.com/RealCorebb/N20-MotorHall/tree/47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a",
+      "source_category": "third_party",
+      "desensitization_status": "not_required",
+      "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
+      "annotated_issues": [],
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据作者 README 与仓库公开说明；不代表完整验证）。作者 README 仅说明电机旋转方向可能因厂商装配方向相反而需拆开反转（机械/装配提示）与磁铁拆装注意，不涉及免费打样券/制造资格；未声明其他制造缺陷。",
+      "expected_worst_level": "unknown",
+      "expected_note": "公开开源工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "sha256": "47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a",
+      "size_bytes": 111218,
+      "file": "benchmark/samples/n20-motorhall-16da13a2/ProPrj_MotorHall.epro",
+      "frozen_date": "2026-12-31",
+      "run_version": "1.31.0 (5577888; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 a2d1b8d04cfc6b691e57c1f898a2f373ae5e8c4d38bc256c1b8b080876c1bfad)",
+      "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/n20-motorhall-16da13a2/ProPrj_MotorHall.epro --json",
+      "parse_ok": true,
+      "extraction": {
+        "rate": 0.956522,
+        "extracted_records": 440,
+        "total_records": 460,
+        "note": "提取率=记录识别口径 440/460，不是准确率；字段完整性/DRC/ERC/免费资格另见局限"
+      },
+      "findings": [
+        {
+          "level": "unknown",
+          "rule_id": "ORDER-PARAMS",
+          "item": "下单参数",
+          "detail": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失/非法项不猜默认值，相关结论待确认",
+          "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐/改正后复检",
+          "coupon_impact": "unknown",
+          "provenance": {
+            "solder_mask": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "surface_finish": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "layers": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "board_thickness_mm": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            }
+          }
+        },
+        {
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
+          "item": "板框尺寸",
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-BLK-2L",
+          "item": "阻焊颜色",
+          "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+          "advice": "下单时确认颜色与层数组合",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-ENIG-FEE",
+          "item": "表面处理",
+          "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+          "advice": "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-THICK-FREE",
+          "item": "板厚",
+          "detail": "板厚未声明（空值），免费板厚范围待确认",
+          "advice": "用 --board-thickness 声明板厚后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-COMP-UNKNOWN",
+          "item": "元件封装/间距",
+          "detail": "13 个元件没有可识别的封装/间距信息（未命名元件, Q1, Q2, CN1, MOTOR），经济型 SMT 适配待确认",
+          "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-VIA-IN-PAD",
+          "item": "盘中孔（几何判定）",
+          "detail": "盘中孔几何判定数据不全：无 pads 焊盘几何；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
+          "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 4 行坏行、0 个截断文档、12 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
+    },
+    {
+      "sample_id": "third-party-kraken-kit-bitpirate-main-38f81bbf",
+      "name": "Kraken-Kit BitPirate 主控板（Lab217MX，MIT）",
+      "source": "GitHub Lab217MX/Kraken-Kit @038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa，作者 Lab217MX / Glitchboi-sudo，许可 MIT",
+      "source_url": "https://github.com/Lab217MX/Kraken-Kit/tree/038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa",
+      "source_category": "third_party",
+      "desensitization_status": "not_required",
+      "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
+      "annotated_issues": [],
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据作者 README 与仓库公开说明；不代表完整验证）。作者仓库 README 标注项目状态 In development，未列出应判废券的已知制造缺陷；未验证功能/热/安全，不把无声明当设计无缺陷。",
+      "expected_worst_level": "unknown",
+      "expected_note": "公开开源工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "sha256": "038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa",
+      "size_bytes": 415430,
+      "file": "benchmark/samples/kraken-kit-bitpirate-main-38f81bbf/BitPirate_Main_PCB.epro",
+      "frozen_date": "2026-12-31",
+      "run_version": "1.31.0 (5577888; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 a2d1b8d04cfc6b691e57c1f898a2f373ae5e8c4d38bc256c1b8b080876c1bfad)",
+      "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/kraken-kit-bitpirate-main-38f81bbf/BitPirate_Main_PCB.epro --json",
+      "parse_ok": true,
+      "extraction": {
+        "rate": 0.931953,
+        "extracted_records": 630,
+        "total_records": 676,
+        "note": "提取率=记录识别口径 630/676，不是准确率；字段完整性/DRC/ERC/免费资格另见局限"
+      },
+      "findings": [
+        {
+          "level": "unknown",
+          "rule_id": "ORDER-PARAMS",
+          "item": "下单参数",
+          "detail": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失/非法项不猜默认值，相关结论待确认",
+          "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐/改正后复检",
+          "coupon_impact": "unknown",
+          "provenance": {
+            "solder_mask": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "surface_finish": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "layers": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "board_thickness_mm": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            }
+          }
+        },
+        {
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
+          "item": "板框尺寸",
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-BLK-2L",
+          "item": "阻焊颜色",
+          "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+          "advice": "下单时确认颜色与层数组合",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-ENIG-FEE",
+          "item": "表面处理",
+          "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+          "advice": "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-THICK-FREE",
+          "item": "板厚",
+          "detail": "板厚未声明（空值），免费板厚范围待确认",
+          "advice": "用 --board-thickness 声明板厚后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-COMP-UNKNOWN",
+          "item": "元件封装/间距",
+          "detail": "83 个元件没有可识别的封装/间距信息（未命名元件, GND, IO4, IO5, IO6），经济型 SMT 适配待确认",
+          "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-VIA-IN-PAD",
+          "item": "盘中孔（几何判定）",
+          "detail": "盘中孔几何判定数据不全：无 pads 焊盘几何；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
+          "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 0 行坏行、0 个截断文档、3 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
+    },
+    {
+      "sample_id": "third-party-ant-board-rev1-23bd5b40",
+      "name": "Ant Board Rev1 ATSAMD11 开发板（chilly23，CERN-OHL-S-2.0）",
+      "source": "GitHub chilly23/ant-board-rev1 @a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d，作者 chilly23，许可 CERN-OHL-S-2.0",
+      "source_url": "https://github.com/chilly23/ant-board-rev1/tree/a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d",
+      "source_category": "third_party",
+      "desensitization_status": "not_required",
+      "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
+      "annotated_issues": [],
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据作者 README 与仓库公开说明；不代表完整验证）。作者 README 未列出应判废券的已知制造缺陷；含 2x8 SMD GPIO 头等，仅作公开真实样本复核。",
+      "expected_worst_level": "unknown",
+      "expected_note": "公开开源工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "sha256": "a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d",
+      "size_bytes": 76071,
+      "file": "benchmark/samples/ant-board-rev1-23bd5b40/ant-board-rev1.epro",
+      "frozen_date": "2026-12-31",
+      "run_version": "1.31.0 (5577888; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 a2d1b8d04cfc6b691e57c1f898a2f373ae5e8c4d38bc256c1b8b080876c1bfad)",
+      "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/ant-board-rev1-23bd5b40/ant-board-rev1.epro --json",
+      "parse_ok": true,
+      "extraction": {
+        "rate": 0.957542,
+        "extracted_records": 857,
+        "total_records": 895,
+        "note": "提取率=记录识别口径 857/895，不是准确率；字段完整性/DRC/ERC/免费资格另见局限"
+      },
+      "findings": [
+        {
+          "level": "unknown",
+          "rule_id": "ORDER-PARAMS",
+          "item": "下单参数",
+          "detail": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失/非法项不猜默认值，相关结论待确认",
+          "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐/改正后复检",
+          "coupon_impact": "unknown",
+          "provenance": {
+            "solder_mask": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "surface_finish": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "layers": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "board_thickness_mm": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            }
+          }
+        },
+        {
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
+          "item": "板框尺寸",
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-BLK-2L",
+          "item": "阻焊颜色",
+          "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+          "advice": "下单时确认颜色与层数组合",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-ENIG-FEE",
+          "item": "表面处理",
+          "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+          "advice": "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-THICK-FREE",
+          "item": "板厚",
+          "detail": "板厚未声明（空值），免费板厚范围待确认",
+          "advice": "用 --board-thickness 声明板厚后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-COMP-UNKNOWN",
+          "item": "元件封装/间距",
+          "detail": "27 个元件没有可识别的封装/间距信息（未命名元件, U1, U2, U3, RN1），经济型 SMT 适配待确认",
+          "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-VIA-IN-PAD",
+          "item": "盘中孔（几何判定）",
+          "detail": "盘中孔几何判定数据不全：无 pads 焊盘几何；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
+          "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 11 行坏行、0 个截断文档、15 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
     }
   ]
 }

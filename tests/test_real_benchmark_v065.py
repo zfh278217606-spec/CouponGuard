@@ -49,19 +49,26 @@ def test_empty_registry_reports_not_established():
     registry = real_samples.load_registry(
         root / "benchmark" / "real_samples.json")
     eligible, rejected = real_samples.eligible_samples(registry)
-    assert len(eligible) == 1 and rejected == []
-    sample = eligible[0]
-    data = (root / sample["file"]).read_bytes()
-    assert hashlib.sha256(data).hexdigest() == sample["sha256"]
-    assert len(data) == sample["size_bytes"]
+    # v1.32 起公开真实样本扩到 4 块（RP2350-test + N20-MotorHall +
+    # Kraken-Kit BitPirate + Ant Board Rev1），仍无预登记缺陷
+    assert len(eligible) == 4 and rejected == []
+    for sample in eligible:
+        data = (root / sample["file"]).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == sample["sha256"]
+        assert len(data) == sample["size_bytes"]
     real = real_samples.compute_real_metrics(registry)
-    assert real["established"] is True and real["sample_count"] == 1
+    assert real["established"] is True and real["sample_count"] == 4
     assert real["recall"]["value"] is None and real["tp"] == 0
     assert real["fn"] == 0 and real["fp"] == 0
-    assert real["gray_share"]["k"] == 8 and real["gray_share"]["n"] == 8
+    assert real["gray_share"]["k"] == 32 and real["gray_share"]["n"] == 32
     assert real["parse_success_rate"]["value"] == 1.0
+    assert real["parse_success_rate"]["n"] == 4
     rendered = real_samples.render_markdown(registry)
-    assert "third-party-rp2350-test-4df05174" in rendered
+    for sid in ("third-party-rp2350-test-4df05174",
+                "third-party-n20-motorhall-16da13a2",
+                "third-party-kraken-kit-bitpirate-main-38f81bbf",
+                "third-party-ant-board-rev1-23bd5b40"):
+        assert sid in rendered
 
 
 def test_missing_annotation_rejected():

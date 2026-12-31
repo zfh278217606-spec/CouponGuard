@@ -6,6 +6,25 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.32（2026-12-31）
+
+- 真实公开样本补量 1→4：
+  - 新增 benchmark/samples/n20-motorhall-16da13a2（RealCorebb/N20-MotorHall
+    @16da13a2，MIT，111218B，440/460）、kraken-kit-bitpirate-main-38f81bbf
+    （Lab217MX/Kraken-Kit @38f81bbf，MIT，415430B，630/676）、
+    ant-board-rev1-23bd5b40（chilly23/ant-board-rev1 @23bd5b40，
+    CERN-OHL-S-2.0，76071B，857/895）；各目录含原件、上游 LICENSE、
+    LICENSE_AND_SOURCE.md（来源/提交/SHA-256/许可/局限/当前统计）；
+  - benchmark/real_samples.json 追加 3 条登记（run_version 1.31.0
+    精确 rules.toml/couponguard.py SHA-256；extraction 与 findings
+    实际运行生成；均 8 灰无预登记缺陷）；RESULTS_REAL.md 重算 4 块
+    32/32 灰、解析成功 4/4、worst match 4/4；
+  - docs/REAL_BENCHMARK.md 与 CROSS_PROMO/COMMENT_REPLIES/DEMO_FALLBACK
+    当前计数同步；仍声明 Recall/Precision 无样本、非准确率；
+  - 测试：新增 tests/test_real_samples_v132.py 3 例；更新
+    test_real_benchmark_v065.py；版本 1.32.0；全套 951；README/
+    CHANGELOG/FAQ 同步。
+
 ## v1.31（2026-12-31）
 
 - dot 14:46「MCP 缺同结构 extraction」：
