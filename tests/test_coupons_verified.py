@@ -64,12 +64,15 @@ def test_size_quantity_sample_cap():
 def test_general_terms_filled():
     c = coupons.get_coupon("general")
     joined = "；".join(c["known_conditions"])
-    for want in ("上月消费 ≥¥20", "满 ¥20/¥50", "每月 2 张",
-                 "单次", "不含运费", "有效期 30 天"):
+    for want in ("不限设计软件", "OSP 通用券 1–6 层",
+                 "沉金通用券 2–4 层与 6 层", "上月 PCB 实付 ≥¥20",
+                 "每月 2 张", "单次", "有效期 30 天"):
         assert want in joined, want
     assert c["validity_days"] == 30
-    f = coupons.match_coupon({"prior_month_paid_cny": 25}, "general")
-    assert f["level"] == "green" and "有效期 30 天" in f["detail"]
+    f = coupons.match_coupon(
+        {"prior_month_paid_cny": 25, "surface_finish": "OSP",
+         "layers": 2}, "general")
+    assert f["level"] == "green" and "不限设计软件" in f["detail"]
 
 
 def test_lcsc_smt_3d_terms():

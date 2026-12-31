@@ -66,10 +66,15 @@ def test_enig_applicable_but_surcharge():
 
 def test_general_prior_month_threshold():
     assert coupons.match_coupon({}, "general")["level"] == "unknown"
-    low = {"prior_month_paid_cny": 10}
+    low = {"prior_month_paid_cny": 10, "surface_finish": "OSP",
+           "layers": 2}
     assert coupons.match_coupon(low, "general")["level"] == "red"
-    ok = {"prior_month_paid_cny": 20}
+    # v1.05：通用券 = 不限软件的 OSP/沉金免费券，需同时满足板级条件
+    ok = {"prior_month_paid_cny": 20, "surface_finish": "OSP",
+          "layers": 2}
     assert coupons.match_coupon(ok, "general")["level"] == "green"
+    assert coupons.match_coupon(
+        {"prior_month_paid_cny": 20}, "general")["level"] == "unknown"
 
 
 def test_color_silkscreen_and_lcsc():

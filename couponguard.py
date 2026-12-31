@@ -185,6 +185,10 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.05：通用券官网口径修正（官网 2026-11-17）：通用券 = 不限设计软件的
+免费打样券（OSP 1–6 层 / 沉金 2–4 层与 6 层），上次实付 ≥¥20；
+旧版只查上月消费即判绿（200mm/8 层/非 5 片假绿），现复用 OSP/沉金
+券板级判定（不查 eda_native）。
 v1.04：MCP 真客户端端到端闭环（Codex CLI 0.166 模型自动调
 check_board + Inspector 2.21.0 复验）：仅证据/文档/测试，无引擎改动。
 v1.03：免费券数量须恰为 5 片（官网 Q5「数量是否为 5…任一项超出，
@@ -198,7 +202,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.04.1"
+__version__ = "1.05.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

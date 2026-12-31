@@ -96,15 +96,24 @@ COUPON_CATALOG = [
         "name_zh": "通用券",
         "aliases": ["通用", "通用打样券"],
         "category": "pcb",
-        "applies_to": "PCB 打样（通用抵扣）",
+        "applies_to": "PCB 免费打样（不限设计软件：1–6 层 OSP / "
+                      "2–4 层与 6 层沉金）",
         "known_conditions": [
-            "领取门槛：上月消费 ≥¥20（官网核对）",
-            "满 ¥20/¥50 档（官网核对，抵扣金额以券面为准）",
-            "每月 2 张、单次订单限用 1 张（官网核对）",
-            "不含运费（官网核对）",
-            "有效期 30 天（官网核对）",
+            "通用券 = 不限设计软件的免费打样券：OSP 通用券 1–6 层、"
+            "沉金通用券 2–4 层与 6 层（与 EDA 专用券相对，官网核对 "
+            "2026-11-17）",
+            "领取门槛：上月 PCB 实付 ≥¥20 且订单已发货可领通用券；"
+            "未达 ¥20 只能领 EDA 专用券（官网核对）",
+            "每月 2 张、单次订单限用 1 张、有效期 30 天（官网核对）",
+            "免费范围同 OSP/沉金券：长宽 ≤10cm 且 ≥1cm、数量 5 片"
+            "单片出货不拼板、板厚 0.8–1.6mm（4/6 层仅 1.6mm）、"
+            "阻焊绿油（单/四/六层）、无阻抗、沉金面积 ≤整板 20%"
+            "（官网核对）",
+            "盲盒券随机发放，SMT 相关权益以券面为准（官网核对）",
         ],
-        "unknown_conditions": ["各档抵扣金额/适用工艺范围/叠加规则待官网核对"],
+        "unknown_conditions": ["盲盒随机档位/各档实际发放以券包为准；"
+                               "每月 2 张额度在 OSP 与沉金专区之间"
+                               "如何分配待官网核对"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
         "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
         "validity_days": 30,
@@ -543,7 +552,7 @@ def _jlc_panel_state(board):
 
 
 def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
-                      allowed_layers=None):
+                      allowed_layers=None, native_required=True):
     """OSP/沉金券：表面处理 + 层数 + EDA 原生 + 尺寸/数量判定。
 
     v0.38 官网核对：OSP 1-6 层；沉金 2-4 层及 6 层，工艺费
@@ -552,6 +561,7 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
     v0.98 官网核对（页面更新 2026-11-17）：长或宽 <1cm 不在
     免费范围（红）；单片出货（不拼板）——声明拼板红、声明
     非法/多处冲突灰、未声明不要求；旧版拼板声明曾被忽略判绿。
+    v1.05：通用券（不限设计软件）复用本判定但 native_required=False。
     """
     finish = _finish(board)
     layers = _num(board, "layers")
@@ -700,7 +710,7 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                 f"{sample_cap} 片），不属样板订单，此券不适用",
                 "减片数到样板限量内，或按小批量付费下单",
                 "voucher_void")
-    if native is False:
+    if native_required and native is False:
         return _finding(
             coupon, "red",
             f"{name} 仅嘉立创 EDA 原生设计工程可用，"
@@ -712,7 +722,7 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
         missing.append("表面处理（--surface-finish）")
     if layers is None:
         missing.append("层数（--layers）")
-    if native is not True:
+    if native_required and native is not True:
         missing.append("是否嘉立创 EDA 原生设计（JSON 字段 "
                        "eda_native: true）")
     if missing:
@@ -738,8 +748,9 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             "改回 5 片；要更多片按付费/小批量下单"
             "（2 层样板限量 ≤20 片、4-6 层 ≤10 片）", "voucher_void")
     # v1.00 官网核对：沉金券「沉金面积 ≤ 整板 20%」，超出不享受
-    # 免费；声明才判，缺失不要求（仍走沉金工艺费黄灯）
-    if coupon["id"] == "enig" and "enig_area_ratio" in board \
+    # 免费；声明才判，缺失不要求（仍走沉金工艺费黄灯）。
+    # v1.05：沉金通用券（want_finish=ENIG）同判。
+    if want_finish == "ENIG" and "enig_area_ratio" in board \
             and board.get("enig_area_ratio") is not None:
         ratio = parse_enig_area_ratio(board.get("enig_area_ratio"))
         if ratio is None:
@@ -756,21 +767,23 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                 "不享受免费，此券不适用",
                 "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
                 "voucher_void")
-    if coupon["id"] == "enig":
+    if want_finish == "ENIG":
         fee = _ENIG_FEE_CNY.get(int(layers)) \
             if float(layers).is_integer() else None
         fee_txt = (f"工艺费 ¥{fee} 自付（官网核对：2 层 ¥30、"
                    "4 层 ¥40、6 层 ¥50）" if fee is not None else
                    "工艺费自付（官网核对 2 层 ¥30、4 层 ¥40、"
                    "6 层 ¥50，本层数金额待核对）")
+        design_txt = "EDA 原生" if native_required else "不限设计软件"
         return _finding(
             coupon, "yellow",
-            f"{name}适用（{layers:g} 层沉金、EDA 原生），但券不"
+            f"{name}适用（{layers:g} 层沉金、{design_txt}），但券不"
             f"覆盖沉金工艺费，{fee_txt}",
             "接受工艺费自付，或改 OSP 用 OSP 券", "surcharge")
+    design_txt = "EDA 原生" if native_required else "不限设计软件"
     return _finding(
         coupon, "green",
-        f"{name}适用（{layers:g} 层 OSP、EDA 原生；官网核对"
+        f"{name}适用（{layers:g} 层 OSP、{design_txt}；官网核对"
         "尺寸 ≤100x100mm、免费 5 片）；板框/阻焊等免费"
         "范围另看其余规则",
         "下单前核对券面有效期与当期规则", "none")
@@ -1215,6 +1228,68 @@ def _smt_board_reasons(board):
     return reds, unknowns
 
 
+def _match_general(board, coupon):
+    """通用券（v1.05 官网核对 2026-11-17 / 领券页 2026-11-28）。
+
+    官网口径：通用券 = 不限设计软件的免费打样券（OSP 通用券 1–6 层、
+    沉金通用券 2–4 层与 6 层），与 EDA 专用券相对；领取门槛为上
+    月 PCB 实付 ≥¥20 且订单已发货，未达 ¥20 只能领 EDA 专用券。
+    旧版（v0.28 记录口径）把通用券当作「满 ¥20/¥50 档抵扣券」，
+    只查 prior_month_paid_cny 即判绿，不查板级免费条件（如 200mm
+    大板、8 层、20 片、非 5 片都判绿）——假绿风险。
+    现按表面处理分派到 OSP/沉金券同一判定（native_required=False，
+    通用券不限设计软件）；缺上月实付金额时：板级已红仍判红，
+    否则未知灰灯。
+    """
+    paid = _num(board, "prior_month_paid_cny")
+    if paid is not None and paid < 0:
+        return _finding(coupon, "unknown",
+                        "上月消费金额为负，参数非法待确认",
+                        "修正 prior_month_paid_cny 后复检",
+                        "unknown")
+    if paid is not None and paid < 20:
+        return _finding(
+            coupon, "red",
+            f"上月消费 ¥{paid:g} 未达通用券官网核对门槛 ¥20"
+            "（上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，未达"
+            "只能领 EDA 专用券），此券领不到",
+            "改用 OSP/沉金 EDA 专用券（须嘉立创 EDA 原生设计），"
+            "或上月消费达标后再领通用券",
+            "voucher_void")
+    finish = _finish(board)
+    if finish == "OSP":
+        bf = _match_pcb_finish(board, coupon, "OSP", 1, 6,
+                               native_required=False)
+    elif finish == "ENIG":
+        bf = _match_pcb_finish(board, coupon, "ENIG", 2, 6,
+                               allowed_layers={2, 3, 4, 6},
+                               native_required=False)
+    elif finish is None:
+        bf = _finding(
+            coupon, "unknown",
+            "通用券适用性待确认：缺表面处理（--surface-finish）；"
+            "通用券仅覆盖无铅 OSP（1–6 层）与沉金（2–4 层及 6 层）"
+            "免费打样券",
+            "声明表面处理后复检，确认前不要当可用", "unknown")
+    else:
+        bf = _finding(
+            coupon, "red",
+            f"表面处理是 {finish}，通用券只覆盖无铅 OSP 与沉金"
+            "免费打样券，此券不适用",
+            "改表面处理为 OSP/沉金，或换其他券种/按付费下单",
+            "voucher_void")
+    if paid is None and bf["level"] != "red":
+        return _finding(
+            coupon, "unknown",
+            "通用券适用性待确认：缺上月 PCB 实付金额"
+            "（JSON 字段 prior_month_paid_cny）；官网核对门槛为"
+            "上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，未达"
+            "只能领 EDA 专用券",
+            "核对账号上月 PCB 实付后复检，确认前不要当可用",
+            "unknown")
+    return bf
+
+
 def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
     """按所选券判定适用/不适用/待确认，返回 finding dict。
 
@@ -1239,32 +1314,7 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
         return _match_pcb_finish(board, coupon, "ENIG", 2, 6,
                                  allowed_layers={2, 3, 4, 6})
     if cid == "general":
-        paid = _num(board, "prior_month_paid_cny")
-        if paid is not None and paid < 0:
-            return _finding(coupon, "unknown",
-                            "上月消费金额为负，参数非法待确认",
-                            "修正 prior_month_paid_cny 后复检",
-                            "unknown")
-        if paid is None:
-            return _finding(
-                coupon, "unknown",
-                "通用券适用性待确认：缺上月付费消费金额"
-                "（JSON 字段 prior_month_paid_cny），官网核对"
-                "门槛为上月消费 ≥¥20",
-                "核对账号上月付费消费后复检", "unknown")
-        if paid < 20:
-            return _finding(
-                coupon, "red",
-                f"上月消费 ¥{paid:g} 未达通用券官网核对门槛 "
-                "¥20，此券领不到/用不了",
-                "改用 OSP/沉金等打样券，或等消费达标后领取",
-                "voucher_void")
-        return _finding(
-            coupon, "green",
-            f"上月消费 ¥{paid:g} 达到通用券官网核对门槛 ¥20"
-            "（满 ¥20/¥50 档、每月 2 张单次 1 张、不含运费、"
-            "有效期 30 天）；各档抵扣金额待核对",
-            "下单前核对券面额度与适用范围", "none")
+        return _match_general(board, coupon)
     if cid == "color_silkscreen":
         flag = board.get("color_silkscreen")
         if flag is False:

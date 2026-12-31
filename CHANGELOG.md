@@ -6,6 +6,35 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.05（2026-12-31）
+
+- 通用券（`--coupon general` / MCP `coupon=general`）官网口径修正：
+  - 官方《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，
+    <https://www.jlc.com/portal/server_guide_65083.html>）：通用券 =
+    不限设计软件的免费打样券（OSP 通用券 1–6 层、沉金通用券 2–4 层
+    与 6 层），与 EDA 专用券相对；领券页（2026-11-28，
+    <https://www.jlc.com/coupons>）：上月 PCB 实付 ≥¥20 且已发货可领
+    通用券，未达 ¥20 只能领 EDA 专用券；每月 2 张、30 天有效。
+  - 旧版 v0.28 记录口径把通用券当「满 ¥20/¥50 档抵扣券」，只查
+    `prior_month_paid_cny` 即判绿，不查板级免费条件：200mm 大板、
+    8 层、20 片、非 5 片、阻抗/拼板/盘中孔声明全部假绿。
+  - v1.05：新增 `coupons._match_general`——表面处理 OSP → 复用
+    `_match_pcb_finish(OSP, 1–6 层, native_required=False)`；ENIG →
+    `_match_pcb_finish(ENIG, 2–4/6 层, native_required=False)`（含沉金
+    面积 ≤20% 红、工艺费黄灯，文案「不限设计软件」）；缺表面处理
+    灰、HASL 等红；上月实付 <¥20 红「只能领 EDA 专用券」；缺上月
+    实付时板级已红仍红，否则灰（`prior_month_paid_cny`）。
+  - `_match_pcb_finish` 增 `native_required` 参数：为 False 时不查
+    `eda_native`、不要求「eda_native: true」；OSP/沉金券默认仍为 True。
+    沉金面积与工艺费分支改按 `want_finish == "ENIG"` 触发，通用
+    沉金券同判。
+  - catalog general 条目改写（known/unknown_conditions、applies_to）；
+    README 两张券种表、FAQ 券种表、GLOSSARY「通用券」行同步。
+- 测试：新增 tests/test_general_v105.py 6 例；test_coupons.py
+  general 门槛用例补齐表面处理/层数；test_coupons_verified.py
+  test_general_terms_filled 按新口径；版本 1.05.0；全套 829 测试；
+  dist pyz+sha256 重建；benchmark 无变化（无 general 样本）。
+
 ## v1.04.1（2026-12-31）
 
 - install.ps1 Windows PowerShell 5.1 实测与修复：
