@@ -25,7 +25,8 @@ import couponguard  # noqa: E402
 
 BASE = {"name": "t", "width_mm": 100, "height_mm": 62, "layers": 2,
         "solder_mask": "green", "surface_finish": "ENIG",
-        "eda_native": True, "quantity": 5, "board_thickness_mm": 1.6,
+        "eda_native": True, "quantity": 5, "is_panel": False,
+        "board_thickness_mm": 1.6,
         "components": [{"name": "R1", "package": "0402"}]}
 
 

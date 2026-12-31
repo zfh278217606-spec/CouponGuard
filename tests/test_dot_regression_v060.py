@@ -133,4 +133,4 @@ def test_matte_black_aliases():
     for alias in ("哑黑", "哑黑色", "哑光黑", "matte black"):
         assert alias in couponguard._KNOWN_MASK_COLORS
         assert alias in mcp_server._MASK_ENUM
-    assert mcp_server.SERVER_INFO["version"] == "1.08.0"
+    assert mcp_server.SERVER_INFO["version"] == "1.09.0"

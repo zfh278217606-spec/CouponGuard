@@ -518,16 +518,16 @@ def parse_enig_area_ratio(val):
 
 def _jlc_panel_state(board):
     """JLC 券匹配用拼板声明状态（v0.98）：True 拼板 / False 显式
-    单片 / None 非法或冲突。
+    单片 / None 缺失、非法或冲突。
 
     复用 panelization.parse_panelization 口径（"2x3" 网格串、带
     rows/cols 的 dict 都认拼板；{enabled: false} 为单片；
     enabled:false 但 rows/cols>1 冲突为未知），统一
-    panelization/panel/is_panel 三处声明；缺失由调用方决定。
+    panelization/panel/is_panel 三处声明。
     """
     states = []
     for key in ("panelization", "panel", "is_panel"):
-        if key not in board or board[key] is None:
+        if key not in board:
             continue
         val = board[key]
         if key == "is_panel":
@@ -568,8 +568,8 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
     2 层 ¥30/4 层 ¥40/6 层 ¥50；尺寸 ≤100x100mm、免费
     5 片、样板限量 2 层 ≤20 片/4-6 层 ≤10 片。
     v0.98 官网核对（页面更新 2026-11-17）：长或宽 <1cm 不在
-    免费范围（红）；单片出货（不拼板）——声明拼板红、声明
-    非法/多处冲突灰、未声明不要求；旧版拼板声明曾被忽略判绿。
+    免费范围（红）；单片出货（不拼板），声明拼板红。
+    v1.09：数量和单片出货都须有明确声明，缺失待确认。
     v1.05：通用券（不限设计软件）复用本判定但 native_required=False。
     """
     finish = _finish(board)
@@ -624,23 +624,14 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             "打样范围，此券不适用",
             "放大板框到长宽均 ≥10mm（且 ≤100mm），或换其他渠道/付费",
             "voucher_void")
-    # v0.98 官网核对：单片出货（不拼板）；声明才判，缺失不要求
-    if any(k in board and board[k] is not None
-           for k in ("panelization", "panel", "is_panel")):
-        panel_state = _jlc_panel_state(board)
-        if panel_state is True:
-            return _finding(
-                coupon, "red",
-                f"{name}官网核对免费仅单片出货（不拼板），声明已选择"
-                "拼板，此券不适用",
-                "改回单片出货（不拼板），或按付费拼板下单",
-                "voucher_void")
-        if panel_state is None:
-            return _finding(
-                coupon, "unknown",
-                f"{name}拼板声明非法/多处冲突，无法确认单片出货"
-                "（不拼板），适用性待确认",
-                "修正 panelization 声明后复检", "unknown")
+    panel_state = _jlc_panel_state(board)
+    if panel_state is True:
+        return _finding(
+            coupon, "red",
+            f"{name}官网核对免费仅单片出货（不拼板），声明已选择"
+            "拼板，此券不适用",
+            "改回单片出货（不拼板），或按付费拼板下单",
+            "voucher_void")
     # v0.99 官网核对：免费打样不支持阻抗；声明才判，缺失不要求
     if "impedance" in board and board.get("impedance") is not None:
         imp = parse_impedance(board.get("impedance"))
@@ -815,6 +806,19 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                             "unknown")
         if not eda_ok:
             design_txt = "不限设计软件（通用券：上月实付 ≥¥20）"
+    # 官网免费范围表的「数量 / 出货」须同时成立。最后查缺项，
+    # 避免缺声明盖住已知废券原因。工程候选不代表实际下单选择。
+    unconfirmed = []
+    if qty is None:
+        unconfirmed.append("下单数量 5 片（quantity 或 pieces）")
+    if panel_state is None:
+        unconfirmed.append("单片出货、不拼板（is_panel、panelization 或 panel）")
+    if unconfirmed:
+        return _finding(
+            coupon, "unknown",
+            f"{name}无法确认{'、'.join(unconfirmed)}，适用性待确认",
+            "请按实际下单选项补齐声明，核对各字段是否有效且一致后复检",
+            "unknown")
     if want_finish == "ENIG":
         fee = _ENIG_FEE_CNY.get(int(layers)) \
             if float(layers).is_integer() else None

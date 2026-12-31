@@ -30,7 +30,7 @@ import order_params  # noqa: E402
 
 BASE = {"name": "t", "width_mm": 100, "height_mm": 62, "layers": 2,
         "solder_mask": "green", "surface_finish": "OSP",
-        "eda_native": True, "quantity": 5,
+        "eda_native": True, "quantity": 5, "is_panel": False,
         "components": [{"name": "R1", "package": "0402"}]}
 BAD_RAW = (-1, 0, False, "banana", [], {"x": 1}, 20.1, 0.0001, "1.6",
            0.049, 10.1)

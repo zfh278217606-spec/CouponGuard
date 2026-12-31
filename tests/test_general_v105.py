@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import coupons  # noqa: E402
 
 BASE = {"width_mm": 60, "height_mm": 40, "layers": 2,
-        "surface_finish": "OSP", "quantity": 5,
+        "surface_finish": "OSP", "quantity": 5, "panelization": False,
         "prior_month_paid_cny": 25}
 
 
@@ -78,7 +78,7 @@ def test_general_against_osp_enig_coupon_behavior():
     # 同一 OSP 板（未声明 eda_native，上月实付 25）：通用券绿；
     # v1.06 起 OSP 券也绿（上月 ≥¥20 可领通用券，不限设计软件）
     board = {"width_mm": 60, "height_mm": 40, "layers": 2,
-             "surface_finish": "OSP", "quantity": 5,
+             "surface_finish": "OSP", "quantity": 5, "panelization": False,
              "prior_month_paid_cny": 25}
     assert coupons.match_coupon(board, "general")["level"] == "green"
     f_osp = coupons.match_coupon(board, "osp")

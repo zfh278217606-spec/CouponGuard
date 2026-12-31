@@ -39,7 +39,7 @@ VIA_OUT = {"name": "V2", "x_mm": 30.0, "y_mm": 30.0,
 def _board(**kw):
     base = {"name": "t", "width_mm": 100, "height_mm": 62,
             "layers": 6, "solder_mask": "green", "surface_finish": "ENIG",
-            "eda_native": True, "quantity": 5,
+            "eda_native": True, "quantity": 5, "is_panel": False,
             "board_thickness_mm": 1.6, "enig_area_ratio": 15,
             "components": [{"name": "U1", "package": "QFN",
                             "pin_pitch_mm": 0.5}],

@@ -19,7 +19,7 @@ import quantity
 BOARD = {"name": "t", "width_mm": 100, "height_mm": 62,
          "layers": 2, "solder_mask": "green",
          "surface_finish": "OSP", "eda_native": True,
-         "quantity": 5,
+         "quantity": 5, "is_panel": False,
          "components": [{"name": "R1", "package": "0402"}]}
 JIEPEI = {"layers": 2, "order_amount_cny": 200,
           "quantity": 5, "board_category": "normal",

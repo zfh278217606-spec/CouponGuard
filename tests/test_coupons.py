@@ -37,7 +37,8 @@ def test_resolve_aliases():
 
 
 def test_osp_match_green_red_unknown():
-    ok = {"layers": 6, "surface_finish": "OSP", "eda_native": True}
+    ok = {"layers": 6, "surface_finish": "OSP", "eda_native": True,
+          "quantity": 5, "is_panel": False}
     assert coupons.match_coupon(ok, "osp")["level"] == "green"
     wrong_finish = dict(ok, surface_finish="ENIG")
     f = coupons.match_coupon(wrong_finish, "osp")
@@ -56,7 +57,8 @@ def test_osp_match_green_red_unknown():
 
 
 def test_enig_applicable_but_surcharge():
-    ok = {"layers": 4, "surface_finish": "沉金", "eda_native": True}
+    ok = {"layers": 4, "surface_finish": "沉金", "eda_native": True,
+          "quantity": 5, "is_panel": False}
     f = coupons.match_coupon(ok, "enig")
     assert f["level"] == "yellow"  # 适用但工艺费自付
     assert f["coupon_impact"] == "surcharge"
@@ -76,7 +78,7 @@ def test_general_prior_month_threshold():
     assert coupons.match_coupon(low, "general")["level"] == "red"
     # v1.05：通用券 = 不限软件的 OSP/沉金免费券，需同时满足板级条件
     ok = {"prior_month_paid_cny": 20, "surface_finish": "OSP",
-          "layers": 2}
+          "layers": 2, "quantity": 5, "is_panel": False}
     assert coupons.match_coupon(ok, "general")["level"] == "green"
     assert coupons.match_coupon(
         {"prior_month_paid_cny": 20}, "general")["level"] == "unknown"

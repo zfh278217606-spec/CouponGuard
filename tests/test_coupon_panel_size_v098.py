@@ -7,8 +7,7 @@
 - 尺寸：长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）。
 旧版 OSP/沉金券匹配只查尺寸上限，声明 panelization=True
 （已拼板）与 5x5mm 小板都能判绿。现：声明拼板 → 红
-voucher_void；声明非法/多处冲突 → 灰；未声明不要求（沿用
-既有口径，不破坏既有测试基座）；长或宽 <10mm → 红。
+voucher_void；声明非法/多处冲突 → 灰；v1.09 起未声明也判灰；长或宽 <10mm → 红。
 """
 import json
 import os
@@ -47,13 +46,12 @@ def test_panel_declared_true_red_voucher_void():
     assert f["level"] == "red" and "不拼板" in f["detail"]
 
 
-def test_panel_declared_false_or_missing_unchanged():
+def test_panel_declared_false_green_but_missing_unknown():
     for panel in (False, "none", "single", "no",
                   {"enabled": False}, {"enabled": False, "rows": 1}):
         f = _match(dict(BASE, panelization=panel))
         assert f["level"] == "green", (panel, f["detail"])
-    # 未声明拼板：不要求、不新增灰灯（既有测试基座口径）
-    assert _match(dict(BASE))["level"] == "green"
+    assert _match(dict(BASE))["level"] == "unknown"
     # is_panel=False 单一声明也放行
     assert _match(dict(BASE, is_panel=False))["level"] == "green"
 
@@ -77,7 +75,7 @@ def test_min_size_in_coupon_match():
             assert f["coupon_impact"] == "voucher_void"
             assert "1cm" in f["detail"]
         f = _match(dict(BASE, surface_finish=fin, width_mm=10,
-                        height_mm=10), cid)
+                        height_mm=10, is_panel=False), cid)
         assert f["level"] in ("green", "yellow"), (cid, f["detail"])
 
 
@@ -105,7 +103,7 @@ def test_cli_panel_and_small_board_exit_and_free():
                         "--coupon", "osp")
     assert proc.returncode == 1
     assert payload["cost_breakdown"]["free_possible"] is False
-    proc, payload = run(dict(BASE), "--coupon", "osp")
+    proc, payload = run(dict(BASE, is_panel=False), "--coupon", "osp")
     assert proc.returncode == 0
     assert payload["cost_breakdown"]["free_possible"] is True
 

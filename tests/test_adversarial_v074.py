@@ -31,7 +31,7 @@ def _board(comp=None, **kw):
     board = {"name": "合成板", "width_mm": 50, "height_mm": 40,
              "layers": 2, "solder_mask": "green",
              "surface_finish": "OSP", "via_in_pad": False,
-             "eda_native": True, "quantity": 5,
+             "eda_native": True, "quantity": 5, "is_panel": False,
              "components": [comp or {
                  "name": "U1", "package": "QFN",
                  "pin_pitch_mm": 0.5}]}

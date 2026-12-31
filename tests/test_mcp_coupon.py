@@ -16,7 +16,7 @@ import couponguard  # noqa: E402
 import mcp_server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-BOARD = {"width_mm": 50, "height_mm": 50,
+BOARD = {"width_mm": 50, "height_mm": 50, "quantity": 5, "is_panel": False,
          "components": [{"designator": "R1", "package": "R0805"}]}
 FULL = {"solder_mask": "green", "surface_finish": "OSP",
         "layers": 2, "board_thickness_mm": 1.6}
@@ -43,7 +43,7 @@ def test_mcp_coupon_schema_and_version():
     props = tools["check_board"]["inputSchema"]["properties"]
     assert props["coupon"]["type"] == "string"
     assert "enig" in props["coupon"]["description"]
-    assert mcp_server.SERVER_INFO["version"] == "1.08.0"  # v0.64 预期更新
+    assert mcp_server.SERVER_INFO["version"] == "1.09.0"  # v0.64 预期更新
 
 
 def test_mcp_coupon_enig_applicable_surcharge():
