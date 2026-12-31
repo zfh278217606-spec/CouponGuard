@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.58.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.59.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -225,6 +225,8 @@ v1.57：dot 01:04——真实基准更新，IOX/Micro 多 PCB 段板框
 BRD-SIZE-ERR 灰、旧2绿标历史，RESULTS 219/223 同步。
 v1.58：dot 01:04——合法相邻共线矩形共享完整边按 union
 单矩形校验，重复/重叠仍灰。
+v1.59：dot 01:04——非正交旋转 R 带误差界，临界 100/10mm
+规则/券保守 unknown；正交精确仍绿。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -332,7 +334,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.58.0"
+__version__ = "1.59.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -895,6 +897,15 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             return True
         return False
 
+    def _dim_err(v):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return 0.0
+        return x if math.isfinite(x) and x > 0 else 0.0
+    _err_w, _err_h = (_dim_err(board.get("width_error_mm")),
+                      _dim_err(board.get("height_error_mm")))
+
     # 板框尺寸
     r = rule("BRD-SIZE-100")
     if not conflicted("BRD-SIZE-100", r["title"]):
@@ -908,6 +919,15 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             add("unknown", "BRD-SIZE-ERR", r["title"],
                 "板框宽高缺失或非法，无法确认是否在免费范围内",
                 "补齐板框尺寸后复检", "unknown")
+        elif (_err_w and abs(w - max_mm) <= _err_w) or \
+                (_err_h and abs(h - max_mm) <= _err_h):
+            add("unknown", "BRD-SIZE-100", r["title"],
+                _fmt("板框 {w}x{h}mm 处于旋转/解析误差界内，"
+                     "是否超过 {threshold:g}mm 待确认",
+                     f"板框 {_dim_text(w)}x{_dim_text(h)}mm 处于旋转/"
+                     f"解析误差界内，是否超过 {max_mm:g}mm 待确认",
+                     w=_dim_text(w), h=_dim_text(h), threshold=max_mm),
+                "补充无旋转/正交板框或人工确认尺寸后复检", "unknown")
         elif w > max_mm or h > max_mm:
             add(r["severity"], "BRD-SIZE-100", r["title"],
                 _fmt(r["message_zh"],
@@ -933,6 +953,15 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "修复 rules.toml 后复检", "unknown")
         elif w is None or h is None or w <= 0 or h <= 0:
             pass  # 宽高缺失/非法：BRD-SIZE-ERR 已灰灯
+        elif (_err_w and abs(w - min_mm) <= _err_w) or \
+                (_err_h and abs(h - min_mm) <= _err_h):
+            add("unknown", "BRD-SIZE-MIN", r["title"],
+                _fmt("板框 {w}x{h}mm 处于旋转/解析误差界内，"
+                     "长或宽是否小于 {threshold:g}mm 待确认",
+                     f"板框 {_dim_text(w)}x{_dim_text(h)}mm 处于旋转/"
+                     f"解析误差界内，长或宽是否小于 {min_mm:g}mm 待确认",
+                     w=_dim_text(w), h=_dim_text(h), threshold=min_mm),
+                "补充无旋转/正交板框或人工确认尺寸后复检", "unknown")
         elif w < min_mm or h < min_mm:
             add(r["severity"], "BRD-SIZE-MIN", r["title"],
                 _fmt(r["message_zh"],

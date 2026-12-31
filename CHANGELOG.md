@@ -6,6 +6,13 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.59.0（2027-01-01）
+
+- dot 01:04 非正交旋转 R 误差界：
+  - outline 携带 width_error_mm/height_error_mm（1e-6×max(1,dim)），board/board_to_check_input 透传；
+  - BRD-SIZE-100/MIN 与 coupons 在 100/10mm 误差界内转 unknown；
+  - 新增 tests/test_dot_v159_rotated_error_bound.py 2 例；版本 1.59.0；全套 1048。
+
 ## v1.58.0（2027-01-01）
 
 - dot 01:04 相邻共线矩形 union：

@@ -694,6 +694,26 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                 "或按付费下单", "voucher_void")
     width = _num(board, "width_mm")
     height = _num(board, "height_mm")
+
+    def _dim_err(v):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return 0.0
+        return x if math.isfinite(x) and x > 0 else 0.0
+    _err_w, _err_h = (_dim_err(board.get("width_error_mm")),
+                      _dim_err(board.get("height_error_mm")))
+    if width is not None and height is not None and (
+            (_err_w and abs(width - 100) <= _err_w) or
+            (_err_w and abs(width - 10) <= _err_w) or
+            (_err_h and abs(height - 100) <= _err_h) or
+            (_err_h and abs(height - 10) <= _err_h)):
+        return _finding(
+            coupon, "unknown",
+            f"{name}板框 {_dim_text(width)}x{_dim_text(height)}mm "
+            "处于旋转/解析误差界内（≈100mm 或 ≈10mm 临界），"
+            "适用性待确认",
+            "补充无旋转/正交板框或人工确认尺寸后复检", "unknown")
     if (width is not None and width > 100) \
             or (height is not None and height > 100):
         return _finding(

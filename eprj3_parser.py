@@ -1108,6 +1108,7 @@ def _extract_outline(docs, warnings):
         bad = False
         outline_geom_count = 0
         single_r_dims = None
+        single_r_errors = None
         for r in doc_pcb_records.get(id(doc), doc["_records"]):
             inn = r["inner"] or {}
             if not inn:
@@ -1194,16 +1195,21 @@ def _extract_outline(docs, warnings):
                     rmod = rrot % 360
                     if rmod in (0.0, 180.0):
                         single_r_dims = (rw, rh)
+                        single_r_errors = (0.0, 0.0)
                     elif rmod in (90.0, 270.0):
                         single_r_dims = (rh, rw)
+                        single_r_errors = (0.0, 0.0)
                     else:
                         rad = math.radians(rrot)
                         c, s = abs(math.cos(rad)), abs(math.sin(rad))
                         # v1.54：旋转矩形解析极值，避免大偏置坐标相消；
-                        # 90/270 用精确边长互换，其余角度解析式仍有
-                        # 浮点误差，后续按接近阈值保守处理。
+                        # 90/270 用精确边长互换；v1.59 非正交角给误差界，
+                        # 临界阈值附近由规则/券保守转灰。
                         single_r_dims = (rw * c + rh * s,
                                          rw * s + rh * c)
+                        single_r_errors = (
+                            1e-6 * max(1.0, single_r_dims[0] * MIL_TO_MM),
+                            1e-6 * max(1.0, single_r_dims[1] * MIL_TO_MM))
             doc_pts.extend(pts)
         if bad:
             return None
@@ -1240,9 +1246,13 @@ def _extract_outline(docs, warnings):
             _warn(warnings, doc["path"], 0,
                   "板框尺寸换算溢出，板框尺寸待确认")
             return None
+        err_w, err_h = (single_r_errors
+                        if outline_geom_count == 1 and
+                        single_r_errors is not None else (0.0, 0.0))
         return {"width_mm": round(w_exact, 3),
                 "height_mm": round(h_exact, 3),
                 "width_mm_exact": w_exact, "height_mm_exact": h_exact,
+                "width_error_mm": err_w, "height_error_mm": err_h,
                 "width_mil": w_mil, "height_mil": h_mil,
                 "source_document": doc["path"],
                 "method": "闭合 BOARD_OUTLINE POLY/R 矩形中心线包围盒"
@@ -5135,6 +5145,10 @@ def parse_project(path):
                                if outline else None),
             "height_mm_exact": (outline.get("height_mm_exact")
                                 if outline else None),
+            "width_error_mm": (outline.get("width_error_mm", 0.0)
+                               if outline else 0.0),
+            "height_error_mm": (outline.get("height_error_mm", 0.0)
+                                if outline else 0.0),
             "outline": outline,
             "layers": None, "layers_candidate": layers_cand,
             "solder_mask": None, "surface_finish": None, "via_in_pad": None,
@@ -5705,6 +5719,8 @@ def board_to_check_input(ir):
            "height_mm": (board["height_mm_exact"]
                          if board.get("height_mm_exact") is not None
                          else board["height_mm"]),
+           "width_error_mm": board.get("width_error_mm", 0.0),
+           "height_error_mm": board.get("height_error_mm", 0.0),
            "layers": board["layers"], "solder_mask": board["solder_mask"],
             "surface_finish": board["surface_finish"],
            "via_in_pad": board["via_in_pad"],
