@@ -56,11 +56,11 @@ COUPON_CATALOG = [
             "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
             "数量须恰为 5 片，非 5 片券不可用（官网 Q5 · 2026-12-31）",
             "阻抗不支持（官网核对 2026-12-31）",
-            "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "OSP 券分通用券（不限设计软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创 EDA 原生设计）：原生工程两者皆可，非原生工程仅通用券可用（官网核对 2026-11-17）",
             "板框/阻焊/板厚等免费范围另见 rules.toml 规则",
         ],
-        "unknown_conditions": ["每月张数/叠加规则待官网核对；每月 2 张额度在通用券与 EDA 专用券间如何分配以券包为准"],
+        "unknown_conditions": ["样板限量待核对（既有记录为 2 层 20 片、4–6 层 10 片）",
+                               "每月张数/叠加规则待官网核对；每月 2 张额度在通用券与 EDA 专用券间如何分配以券包为准"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
         "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
         "verified": True, "expiry_date": None,
@@ -83,10 +83,10 @@ COUPON_CATALOG = [
             "数量须恰为 5 片，非 5 片券不可用（官网 Q5 · 2026-12-31）",
             "阻抗不支持（官网核对 2026-12-31）",
             "沉金面积 ≤ 整板 20%，超出不享受免费；单面板不支持沉金免费（官网核对 2026-12-31）",
-            "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "沉金券分通用券（不限设计软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创 EDA 原生设计）：原生工程两者皆可，非原生工程仅通用券可用（官网核对 2026-11-17）",
         ],
-        "unknown_conditions": ["3 层工艺费/每月张数/叠加规则待官网核对"
+        "unknown_conditions": ["样板限量待核对（既有记录为 2 层 20 片、4–6 层 10 片）",
+                               "3 层工艺费/每月张数/叠加规则待官网核对"
                                "；沉金工艺费金额（2 层 ¥30/4 层 ¥40/6 层"
                                "¥50）未找到官网页面出处，与 2024-03-05"
                                "「2-6 层全面支持免费沉金打样」、2026-12-16"
@@ -560,13 +560,27 @@ def _jlc_panel_state(board):
     return states[0]
 
 
-def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
+def _jlc_wrong_quantity(coupon, qty, layers):
+    """仅处理已确认且不等于 5 的正整数片数。未知层数不推断样板限量。"""
+    # 样板限量沿用已有记录，只作附注。判红依据是免费券的 5 片要求。
+    sample_cap = {2: 20, 4: 10, 5: 10, 6: 10}.get(layers)
+    detail = (f"{coupon['name_zh']}：{qty:g} 片 ≠ 官网免费数量 5 片，"
+              "券不可用（官网 Q5）")
+    if sample_cap is not None and qty > sample_cap:
+        detail += (f"。按既有记录还可能超样板限量（{layers:g} 层 "
+                   f"{sample_cap} 片，现行限量待核对）")
+    return _finding(
+        coupon, "red", detail,
+        "核对实际下单数量，免费打样须为 5 片", "voucher_void")
+
+
+def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                       allowed_layers=None, native_required=True):
     """OSP/沉金券：表面处理 + 层数 + EDA 原生 + 尺寸/数量判定。
 
     v0.38 官网核对：OSP 1-6 层；沉金 2-4 层及 6 层，工艺费
     2 层 ¥30/4 层 ¥40/6 层 ¥50；尺寸 ≤100x100mm、免费
-    5 片、样板限量 2 层 ≤20 片/4-6 层 ≤10 片。
+    5 片。普通样板限量另待核对，不参与免费券判定。
     v0.98 官网核对（页面更新 2026-11-17）：长或宽 <1cm 不在
     免费范围（红）；单片出货（不拼板），声明拼板红。
     v1.09：数量和单片出货都须有明确声明，缺失待确认。
@@ -675,15 +689,9 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                 f"{name}：盘中孔声明无法识别（应 true/false），"
                 "适用性待确认",
                 "改为 true/false 后复检", "unknown")
-    qty, qty_bad = _num_alias(board, "quantity", "pieces")
-    # v0.66 对抗：负片数/0 片/非整数片数、负板框曾假绿适用
-    # （捷配路径 v0.39 已有此门禁，嘉立创路径漏了）
-    # v0.88：quantity/pieces 别名冲突或一侧畸形曾静默
-    # 取先到合法值判绿，现别名不一致一律非法灰灯
+    qty, qty_bad = quantity
     invalid = []
     if qty_bad:
-        invalid.append("片数非法")
-    if qty is not None and (qty <= 0 or qty != int(qty)):
         invalid.append("片数非法")
     if (width is not None and width <= 0) \
             or (height is not None and height <= 0):
@@ -700,16 +708,6 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             coupon, "unknown",
             f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
             "修正参数后复检", "unknown")
-    if qty is not None and layers is not None:
-        sample_cap = 20 if layers <= 2 else 10
-        if qty > sample_cap:
-            return _finding(
-                coupon, "red",
-                f"{qty:g} 片超样板限量（官网核对：2 层 ≤20 片、"
-                f"4-6 层 ≤10 片，本板 {layers:g} 层上限 "
-                f"{sample_cap} 片），不属样板订单，此券不适用",
-                "减片数到样板限量内，或按小批量付费下单",
-                "voucher_void")
     design_txt = "EDA 原生" if native_required else "不限设计软件"
     missing = []
     if finish is None:
@@ -722,22 +720,6 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             f"{name}适用性待确认：缺 {'、'.join(missing)}，"
             "补齐后复检，确认前不要当可用",
             "补齐下单参数后用 --coupon 复检", "unknown")
-    # v1.03 官网核对（2026-12-31）：免费数量恰为 5 片——官网 Q5
-    # 排查顺序「数量是否为 5…任一项超出，券即不可用」；6 层券规则
-    # （server_guide_37576）「数量5片」；免费范围表「数量/出货 5 片」。
-    # 旧版 6..10 片判黄灯「超出部分大概率自付」与 Q5 不符。
-    if qty is not None and qty != 5:
-        if qty > 5:
-            why = (f"{name}：{qty:g} 片 ≠ 官网免费数量 5 片，券不可用"
-                   "（官网 Q5：数量是否为 5…任一项超出，券即不可用；"
-                   "6 层券规则「数量5片」）")
-        else:
-            why = (f"{name}：{qty:g} 片 ≠ 官网免费数量 5 片，券不可用"
-                   "（官网 Q5：数量是否为 5…任一项超出，券即不可用）")
-        return _finding(
-            coupon, "red", why,
-            "改回 5 片；要更多片按付费/小批量下单"
-            "（2 层样板限量 ≤20 片、4-6 层 ≤10 片）", "voucher_void")
     # v1.00 官网核对：沉金券「沉金面积 ≤ 整板 20%」，超出不享受
     # 免费；声明才判，缺失不要求（仍走沉金工艺费黄灯）。
     # v1.05：沉金通用券（want_finish=ENIG）同判。
@@ -1280,7 +1262,7 @@ def _smt_board_reasons(board):
     return reds, unknowns
 
 
-def _match_general(board, coupon):
+def _match_general(board, coupon, quantity):
     """通用券（v1.05 官网核对 2026-11-17 / 领券页 2026-11-28）。
 
     官网口径：通用券 = 不限设计软件的免费打样券（OSP 通用券 1–6 层、
@@ -1310,10 +1292,10 @@ def _match_general(board, coupon):
             "voucher_void")
     finish = _finish(board)
     if finish == "OSP":
-        bf = _match_pcb_finish(board, coupon, "OSP", 1, 6,
+        bf = _match_pcb_finish(board, coupon, quantity, "OSP", 1, 6,
                                native_required=False)
     elif finish == "ENIG":
-        bf = _match_pcb_finish(board, coupon, "ENIG", 2, 6,
+        bf = _match_pcb_finish(board, coupon, quantity, "ENIG", 2, 6,
                                allowed_layers={2, 3, 4, 6},
                                native_required=False)
     elif finish is None:
@@ -1360,13 +1342,22 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                 "coupon_impact": "unknown"}
     board = board if isinstance(board, dict) else {}
     cid = coupon["id"]
-    if cid == "osp":
-        return _match_pcb_finish(board, coupon, "OSP", 1, 6)
-    if cid == "enig":
-        return _match_pcb_finish(board, coupon, "ENIG", 2, 6,
-                                 allowed_layers={2, 3, 4, 6})
-    if cid == "general":
-        return _match_general(board, coupon)
+    if cid in ("osp", "enig", "general"):
+        # 官网 65083 免费范围表及 Q2/Q5、37576 六层券规则均要求 5 片。
+        # 先排除明确不符的数量，避免通用券缺工艺或其他灰灯遮蔽红灯。
+        # 别名冲突、非法、缺失仍交给后续检查，不能据此否掉整张券。
+        qty, qty_bad = _num_alias(board, "quantity", "pieces")
+        if qty is not None and (qty <= 0 or not qty.is_integer()):
+            qty, qty_bad = None, True
+        if qty is not None and qty != 5:
+            return _jlc_wrong_quantity(coupon, qty, _num(board, "layers"))
+        quantity = (qty, qty_bad)
+        if cid == "osp":
+            return _match_pcb_finish(board, coupon, quantity, "OSP", 1, 6)
+        if cid == "enig":
+            return _match_pcb_finish(board, coupon, quantity, "ENIG", 2, 6,
+                                     allowed_layers={2, 3, 4, 6})
+        return _match_general(board, coupon, quantity)
     if cid == "color_silkscreen":
         flag = board.get("color_silkscreen")
         if flag is False:
