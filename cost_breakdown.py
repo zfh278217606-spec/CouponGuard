@@ -95,12 +95,14 @@ _FIX_DETAIL = {
         "recheck_command": _RECHECK + " --surface-finish OSP"},
     "PCB-ENIG-FEE": {
         "target_param": "surface_finish（表面处理）",
-        "suggested": "沉金改喷锡/OSP 等券内工艺"
-                     "（是否覆盖沉金工艺费记录口径与官网免费沉金"
-                     "表述冲突，待结算页核实）",
-        "side_effects": "焊盘平整度/氧化/焊接手感变化，"
-                        "细间距器件需评估",
-        "recheck_command": _RECHECK + " --surface-finish <工艺>"},
+        "suggested": "沉金改 OSP（免费券支持；喷锡按官网 Q6 明确"
+                     "不在免费券范围，不要选）；或仍用沉金，在结算页"
+                     "核对是否抵扣至 0 元（官网政策：符合限定沉金券"
+                     "范围应抵 0；记录口径 2 层 ¥30/4 层 ¥40/6 层 ¥50"
+                     "未找到官网页面出处）",
+        "side_effects": "改 OSP 失去沉金平整度，焊接/接触可靠性"
+                        "需评估；继续沉金需接受结算页实收待核",
+        "recheck_command": _RECHECK + " --surface-finish OSP"},
     "PCB-VIA-IN-PAD": {
         "target_param": "via_in_pad（盘中孔/填孔）",
         "suggested": "双面/四层板过孔移出焊盘，或改 6 层板"

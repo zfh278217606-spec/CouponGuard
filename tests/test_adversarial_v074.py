@@ -213,7 +213,7 @@ def test_fullwidth_coupon_checks_finish_mask(tmp_path):
     assert _levels(findings, "PCB-BLK-2L") == ["red"]
     finding = coupons.match_coupon(
         _board(surface_finish="ＥＮＩＧ"), "enig")
-    assert finding["level"] == "yellow"  # 沉金工艺费自付，非误判不适用
+    assert finding["level"] == "green"  # v1.12：沉金券政策适用；费用待核另列
     assert "不适用" not in finding["detail"]
     board = _board(board_thickness_mm=1.6)
     path = tmp_path / "board.json"

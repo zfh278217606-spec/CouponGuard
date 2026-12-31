@@ -27,14 +27,15 @@ def _rule():
 def test_rules_toml_source_and_message_honest():
     r = _rule()
     assert r["severity"] == "yellow"
-    assert r["voucher_impact"] == "surcharge"
+    # v1.12：政策允许抵 0 + 实际结算待核 → impact unknown，不计加钱项
+    assert r["voucher_impact"] == "unknown"
     assert not r.get("verified")  # 仍未核对
     src = r["source"]
-    for want in ("记录", "未找到", "免费沉金", "待 dot 真机结算页核实",
-                 "口径冲突"):
+    for want in ("65083", "抵扣至 0 元", "未找到官方页面出处",
+                 "待 dot 真机结算页核实", "6 层板沉金+盘中孔免费打样"):
         assert want in src, want
     msg = r["message_zh"]
-    assert "待结算页核实" in msg and "未见该金额官方出处" in msg
+    assert "待结算页核实" in msg and "不判已确定收费或 0 元" in msg
     assert "¥30" in msg and "¥50" in msg
 
 
@@ -42,10 +43,10 @@ def test_enig_coupon_detail_no_longer_claims_official_fee():
     f = coupons.match_coupon(
         {"layers": 4, "surface_finish": "ENIG", "eda_native": True,
          "quantity": 5, "is_panel": False}, "enig")
-    assert f["level"] == "yellow" and f["coupon_impact"] == "surcharge"
+    assert f["level"] == "green" and f["coupon_impact"] == "none"
     d = f["detail"]
-    for want in ("不覆盖沉金工艺费", "记录口径", "¥40",
-                 "未找到官网页面出处", "免费沉金打样", "结算页"):
+    for want in ("应抵扣至 0 元", "¥40", "未找到官网页面出处",
+                 "PCB-ENIG-FEE", "结算页"):
         assert want in d, want
     assert "官网核对：2 层" not in d
     # 6 层记录金额仍在，来源同样标记录
@@ -62,8 +63,9 @@ def test_enig_coupon_detail_no_longer_claims_official_fee():
 
 def test_docs_carry_conflict_note():
     faq = (ROOT / "docs" / "FAQ.md").read_text(encoding="utf-8")
-    assert "沉金工艺费待结算页核实" in faq
-    assert "2-6 层全面支持免费沉金打样" in faq
+    # v1.12：沉金费用拆分（政策允许抵 0 → 券绿；实收待核单列）
+    assert "沉金券按政策适用" in faq
+    assert "单列 `PCB-ENIG-FEE`" in faq
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "金额出处待结算页实测" in readme
     th = (ROOT / "docs" / "THRESHOLD_TRACEABILITY.md").read_text(

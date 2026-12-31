@@ -460,9 +460,6 @@ def _finding(coupon, level, detail, advice, impact):
             "coupon_impact": impact}
 
 
-_ENIG_FEE_CNY = {2: 30, 4: 40, 6: 50}
-# v1.07：2026-12-29 下单页记录口径；未找到官网页面出处，官网称
-# 「免费沉金打样」，金额仅供提示、以结算页是否 0 元为准。
 
 
 def parse_impedance(val):
@@ -851,19 +848,22 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             "请按实际下单选项补齐声明，核对各字段是否有效且一致后复检",
             "unknown")
     if want_finish == "ENIG":
-        fee = _ENIG_FEE_CNY.get(int(layers)) \
-            if float(layers).is_integer() else None
-        fee_txt = (f"记录工艺费 ¥{fee} 自付（2026-12-29 下单页记录，" if fee is not None else
-                   "记录工艺费自付（2 层 ¥30、4 层 ¥40、6 层 ¥50；"
-                   )
+        # v1.12（dot 14:46 / 15:03 复核）：官网 65083 明文「符合限定
+        # 沉金券范围（2–4/6 层、沉金面积 ≤20% 等）选中后订单金额
+        # 应被抵扣至 0 元」——券适用按政策给绿；沉金工艺费实际
+        # 结算未证，单列在规则 PCB-ENIG-FEE（黄灯、impact unknown），
+        # 不再在券种判定里重复计 surcharge（旧版同一费用双计
+        # surcharge2、free_possible=false，且 fix_detail 误导改喷锡）。
         return _finding(
-            coupon, "yellow",
-            f"{name}适用（{layers:g} 层沉金、{design_txt}），但券不"
-            f"覆盖沉金工艺费（记录口径，待核实）：{fee_txt}"
-            "未找到官网页面出处；官网称「免费沉金打样」，请以"
-            "结算页是否 0 元为准）",
-            "核对结算页是否 0 元；预算敏感改 OSP 用 OSP 券",
-            "surcharge")
+            coupon, "green",
+            f"{name}适用（{layers:g} 层沉金、{design_txt}）；官网政策："
+            "符合限定沉金券范围（沉金面积 ≤20% 等）应抵扣至 0 元"
+            "（65083 第三步/Q7）；实际券资格与结算页实收另见 "
+            "PCB-ENIG-FEE 待核（记录口径 2 层 ¥30/4 层 ¥40/6 层 ¥50 "
+            "未找到官网页面出处）",
+            "结算页核对沉金是否抵扣至 0 元；预算敏感改 OSP（免费券"
+            "支持；喷锡按 Q6 不在免费券范围，不要选）",
+            "none")
     return _finding(
         coupon, "green",
         f"{name}适用（{layers:g} 层 OSP、{design_txt}；官网核对"

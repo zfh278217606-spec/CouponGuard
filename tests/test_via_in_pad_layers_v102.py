@@ -161,7 +161,7 @@ def test_billing_and_coupon_impact():
     import coupons
     f6 = coupons.match_coupon(_board(layers=6), "enig", findings=None)
     f4 = coupons.match_coupon(_board(layers=4), "enig", findings=None)
-    assert f6["level"] == "yellow", f6["detail"]
+    assert f6["level"] == "green", f6["detail"]
     assert f4["level"] == "red", f4["detail"]
     assert "收费服务项" in f4["detail"]
     f3 = coupons.match_coupon(_board(layers=3), "enig", findings=None)

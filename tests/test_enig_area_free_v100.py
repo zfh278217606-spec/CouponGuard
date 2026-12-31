@@ -109,11 +109,11 @@ def test_coupon_match_enig_area():
     assert f["level"] == "red" and f["coupon_impact"] == "voucher_void"
     assert "20%" in f["detail"]
     f = coupons.match_coupon(dict(BASE, enig_area_ratio="15%"), "enig")
-    assert f["level"] == "yellow" and "¥30" in f["detail"]
+    assert f["level"] == "green" and "¥30" in f["detail"]
     f = coupons.match_coupon(dict(BASE, enig_area_ratio="abc"), "enig")
     assert f["level"] == "unknown"
-    # 未声明面积：沉金黄灯照旧
-    assert coupons.match_coupon(dict(BASE), "enig")["level"] == "yellow"
+    # 未声明面积：v1.12 起券按政策绿（费用待核见 PCB-ENIG-FEE）
+    assert coupons.match_coupon(dict(BASE), "enig")["level"] == "green"
     # OSP 券不看沉金面积
     osp_board = dict(BASE, surface_finish="OSP", enig_area_ratio=80)
     assert coupons.match_coupon(osp_board, "osp")["level"] == "green"
@@ -130,7 +130,7 @@ def test_cli_exit_and_free_possible():
                              "--json")
     assert proc.returncode == 1
     assert payload["cost_breakdown"]["free_possible"] is False
-    # 2 层沉金 15%：只有黄灯（工艺费自付），退出码 0
+    # 2 层沉金 15%：券绿 + PCB-ENIG-FEE 黄（impact unknown），退出码 0
     proc, payload = _run_cli(dict(BASE, enig_area_ratio=15),
                              "--coupon", "enig", "--json")
     assert proc.returncode == 0, proc.stdout[-300:]

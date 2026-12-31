@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（864 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（867 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 864 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 867 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,32 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.11 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.12 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.12（沉金费用拆分：政策允许抵 0 → 券绿；实收待核单列，不再双计 surcharge）
+
+dot 14:46 / 15:03 反例：沉金券 2/4/6 层样例同一沉金费出现两项
+`surcharge`、`free_possible=false`，`fix_detail` 还把喷锡（HASL）
+当券内工艺推荐（实际 HASL 拿 OSP 券 exit 1，Q6 喷锡付费）。
+
+- 券种匹配 `COUPON-ENIG` / 通用券（沉金）按官网 65083 政策给
+  🟢 适用（符合限定沉金券范围 2–4/6 层、面积 ≤20%、5 片等应
+  抵扣至 0 元），`coupon_impact=none`；
+- 沉金费只在 `PCB-ENIG-FEE` 单列：level 仍 🟡 黄灯，
+  `voucher_impact`/`coupon_impact` 改 `unknown`（实收待结算页
+  核实；记录口径 2 层 ¥30/4 层 ¥40/6 层 ¥50 未找到官网出处）→
+  `cost_breakdown` 归 `unknown_items`、`surcharge_count=0`、
+  `free_possible=null`（不判已确定收费，也不冒充 0 元）；
+- `fix_detail` 只建议 OSP（免费券支持；喷锡按 Q6 不在免费券
+  范围，明确写「不要选」），复检命令 `--surface-finish OSP`。
+
+新增 `tests/test_enig_split_v112.py` 3 例；既有测试按新语义更新；
+全套 867 测试；MCP 1.12.0。
 
 ## v1.11（通用券门槛补「订单已发货」证据：缺证灰、明确未发货红）
 

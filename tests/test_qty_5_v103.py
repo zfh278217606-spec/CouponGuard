@@ -47,7 +47,7 @@ def test_five_is_green():
         == "green"
     b6 = dict(BASE, layers=6, board_thickness_mm=1.6,
               surface_finish="ENIG", quantity=5, enig_area_ratio=10)
-    assert coupons.match_coupon(b6, "enig")["level"] == "yellow"  # 工艺费
+    assert coupons.match_coupon(b6, "enig")["level"] == "green"  # v1.12 政策适用
 
 
 def test_any_non_five_is_red_voucher_void():

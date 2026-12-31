@@ -43,7 +43,7 @@ def test_mcp_coupon_schema_and_version():
     props = tools["check_board"]["inputSchema"]["properties"]
     assert props["coupon"]["type"] == "string"
     assert "enig" in props["coupon"]["description"]
-    assert mcp_server.SERVER_INFO["version"] == "1.11.0"  # v0.64 预期更新
+    assert mcp_server.SERVER_INFO["version"] == "1.12.0"  # v0.64 预期更新
 
 
 def test_mcp_coupon_enig_applicable_surcharge():
@@ -52,8 +52,8 @@ def test_mcp_coupon_enig_applicable_surcharge():
                           "surface_finish": "ENIG", "coupon": "enig"})
     assert not err
     f = _by_rule(payload, "COUPON-ENIG")
-    assert f and f[0]["level"] == "yellow"  # 适用但工艺费自付
-    assert f[0]["coupon_impact"] == "surcharge"
+    assert f and f[0]["level"] == "green"  # v1.12 政策适用
+    assert f[0]["coupon_impact"] == "none"
     assert payload["coupon_type"] == "enig"
     assert payload["cost_breakdown"]["coupon_type"] == "enig"
     assert "所选券种：enig" in payload["report"]

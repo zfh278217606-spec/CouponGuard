@@ -42,10 +42,13 @@ def test_bga_trap_non_free_items_structure_and_unknown_price():
     out = cb.build_cost_breakdown(cg.check(dict(BGA)))
     assert out["free_possible"] is False
     assert out["voucher_void_count"] == 1
-    assert out["surcharge_count"] == 1
-    # 废券级排前面
+    # v1.12：沉金费政策允许抵 0、实际结算待核 → 不计 surcharge，
+    # 归入 unknown_items（不再双计/不再判 free_possible=false 的加钱）
+    assert out["surcharge_count"] == 0
     assert [i["rule_id"] for i in out["non_free_items"]] == \
-        ["SMT-BGA-04", "PCB-ENIG-FEE"]
+        ["SMT-BGA-04"]
+    assert [i["rule_id"] for i in out["unknown_items"]] == \
+        ["PCB-ENIG-FEE"]
     for item in out["non_free_items"]:
         assert set(item) == {"rule_id", "item", "reason", "category",
                              "price", "price_source", "fix_hint",
@@ -107,7 +110,7 @@ def test_verified_snapshot_price_range_passthrough():
     bill = billing.assess_smt(dict(BGA), findings, prices=prices,
                               today="2026-12-29")
     out = cb.build_cost_breakdown(findings, bill=bill)
-    enig = [i for i in out["non_free_items"]
+    enig = [i for i in out["unknown_items"]
             if i["rule_id"] == "PCB-ENIG-FEE"][0]
     assert enig["price"] == {"kind": "range", "low": 80.0,
                              "high": 120.0, "currency": "CNY"}
@@ -156,7 +159,9 @@ def test_mcp_check_board_cost_breakdown():
     breakdown = payload["cost_breakdown"]
     assert breakdown["free_possible"] is False
     assert {i["rule_id"] for i in breakdown["non_free_items"]} == \
-        {"SMT-BGA-04", "PCB-ENIG-FEE"}
+        {"SMT-BGA-04"}
+    assert {i["rule_id"] for i in breakdown["unknown_items"]} == \
+        {"PCB-ENIG-FEE"}
     assert "不能白嫖的部分" in payload["report"]
 
 

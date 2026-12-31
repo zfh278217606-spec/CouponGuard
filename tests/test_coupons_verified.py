@@ -39,7 +39,7 @@ def test_enig_layers_and_fee_by_layer():
             "quantity": 5, "is_panel": False}
     for layers, fee in ((2, "¥30"), (4, "¥40"), (6, "¥50")):
         f = coupons.match_coupon(dict(base, layers=layers), "enig")
-        assert f["level"] == "yellow" and fee in f["detail"]
+        assert f["level"] == "green" and fee in f["detail"]
     for layers in (1, 5, 8):
         f = coupons.match_coupon(dict(base, layers=layers), "enig")
         assert f["level"] == "red", layers

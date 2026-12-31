@@ -57,19 +57,20 @@ def test_osp_match_green_red_unknown():
     assert coupons.match_coupon(missing, "osp")["level"] == "unknown"
 
 
-def test_enig_applicable_but_surcharge():
+def test_enig_applicable_policy_green_fee_unknown_elsewhere():
     ok = {"layers": 4, "surface_finish": "沉金", "eda_native": True,
           "quantity": 5, "is_panel": False}
     f = coupons.match_coupon(ok, "enig")
-    assert f["level"] == "yellow"  # 适用但工艺费自付
-    assert f["coupon_impact"] == "surcharge"
-    assert "不覆盖沉金工艺费" in f["detail"]
+    # v1.12：官网政策符合限定沉金券范围应抵 0 → 券适用绿；
+    # 沉金工艺费实际结算未证，单列在 PCB-ENIG-FEE（黄灯 unknown）
+    assert f["level"] == "green" and f["coupon_impact"] == "none"
+    assert "应抵扣至 0 元" in f["detail"]
+    assert "PCB-ENIG-FEE" in f["detail"]
     one_layer = dict(ok, layers=1)
     assert coupons.match_coupon(one_layer, "enig")["level"] == "red"
-    # v0.38 官网核对：沉金券 2-4 层及 6 层适用，6 层黄灯
     six_layer = dict(ok, layers=6)
     f6 = coupons.match_coupon(six_layer, "enig")
-    assert f6["level"] == "yellow" and "¥50" in f6["detail"]
+    assert f6["level"] == "green" and "¥50" in f6["detail"]
 
 
 def test_general_prior_month_threshold():

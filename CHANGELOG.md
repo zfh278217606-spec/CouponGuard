@@ -6,6 +6,32 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.12（2026-12-31）
+
+- 沉金费用拆分（dot 14:46 / 15:03：同一费用双计 surcharge2、
+  free_possible=false、fix_detail 误导改喷锡）：
+  - `coupons._match_pcb_finish` ENIG：按官网 65083 政策（符合限定
+    沉金券范围 2–4/6 层、面积 ≤20%、5 片等应抵扣至 0 元）返回
+    green / impact none，不再在券种判定里计沉金费；删除
+    `_ENIG_FEE_CNY` 表。
+  - `rules.toml` PCB-ENIG-FEE：severity 仍 yellow，voucher_impact
+    surcharge → unknown；message_zh 改「沉金工艺费实收待结算页
+    核实：官网 65083 政策…应抵扣至 0 元；记录口径 2 层 ¥30/4 层
+    ¥40/6 层 ¥50 未找到官网页面出处，未证账号结算——不判已确定
+    收费或 0 元」；fix_hint 明确喷锡 Q6 不免费不要选；source 写
+    政策来源 + 记录金额无出处 + 待 dot 真机结算页。
+  - `cost_breakdown`：PCB-ENIG-FEE 归 unknown_items →
+    surcharge_count 0、free_possible None；`_FIX_DETAIL` 只建议
+    OSP（复检 `--surface-finish OSP`），不再推荐喷锡。
+  - `billing.py` 沉金行改「沉金工艺费（待结算页核实是否抵 0 元）」；
+    `couponguard.py` 兜底文案/建议同步。
+- 测试：新增 tests/test_enig_split_v112.py 3 例（单条沉金费、
+  surcharge_count=0、free_possible None、fix_detail 无喷锡、HASL+
+  OSP 券红/OSP 绿、rules.toml impact unknown）；更新受影响期望
+  （v1.05/v1.06/v0.28/v0.66/v0.74/v0.85/v0.99/v1.00/v1.02/v1.03/
+  v1.07/MCP/cost_breakdown）；版本 1.12.0；全套 867 测试；dist
+  重建；README/FAQ/GLOSSARY 同步。
+
 ## v1.11（2026-12-31）
 
 - 通用券门槛补「订单已发货」证据（dot 14:46 反例：≥¥20 无发货
