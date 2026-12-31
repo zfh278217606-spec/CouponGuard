@@ -1238,6 +1238,20 @@ def _extract_native_bundle(docs):
             else:
                 segment_by_uuid[uuid] = segment
 
+    def library_segment(uuid, role):
+        # UUID 必须在全部文档中唯一，且 DOCHEAD 类型与引用角色相符。
+        # 先查冲突再查类型，避免从同 UUID 的多个段中挑一个匹配的。
+        if not isinstance(uuid, str) or not uuid.strip():
+            return None, f"ATTR {role.title()} 引用缺失"
+        if uuid in duplicate_uuids:
+            return None, f"{role} uuid 多段冲突"
+        segment = segment_by_uuid.get(uuid)
+        if segment is None:
+            return None, f"{role} 段找不到"
+        if segment["doc_type"] != role:
+            return None, f"{role} 段 DOCHEAD.docType 缺失或不匹配"
+        return segment, None
+
     for doc in docs:
         if doc["kind"] != "pcb":
             continue
@@ -1354,56 +1368,38 @@ def _extract_native_bundle(docs):
             # v0.53 封装实例焊盘几何 join（dot 02:00）
             attrs = attrs_by_parent.get(comp_id, {})
             footprint_uuid = attrs.get("Footprint")
-            device_uuid = attrs.get("Device")
-            geometry, reason = None, None
+            geometry, device_seg = None, None
+            segment, reason = library_segment(footprint_uuid, "FOOTPRINT")
             if comp_id not in comp_inner:
                 reason = "父组件找不到"
-            elif not isinstance(footprint_uuid, str) \
-                    or not footprint_uuid:
-                reason = "ATTR Footprint 引用缺失"
-            elif footprint_uuid in duplicate_uuids:
-                reason = "FOOTPRINT uuid 多段冲突"
-            else:
-                segment = segment_by_uuid.get(footprint_uuid)
-                if segment is None:
-                    reason = "FOOTPRINT 段找不到"
-                else:
-                    local = next(
-                        (r.get("inner") or {}
-                         for r in segment["records"]
-                         if r["type"] == "PAD"
-                         and str(r.get("id"))
-                         == str(entry["pad_id"])), None)
-                    if local is None:
-                        reason = "封装段内局部 PAD 找不到"
-                    elif str(local.get("num")) != pin:
-                        reason = "局部 PAD num 与引脚号不一致"
-                    else:
-                        # DEVICE META 独立核对：段存在且声明
-                        # 了 Footprint 却不一致时不提取
-                        device_seg = segment_by_uuid.get(
-                            device_uuid) \
-                            if isinstance(device_uuid, str) else None
-                        declared_fp = None
-                        if device_seg is not None:
-                            for r in device_seg["records"]:
-                                if r["type"] != "META":
-                                    continue
-                                meta_attrs = (r.get("inner")
-                                              or {}).get(
-                                                  "attributes")
-                                if isinstance(meta_attrs, dict):
-                                    declared_fp = meta_attrs.get(
-                                        "Footprint")
-                        if declared_fp is not None \
-                                and declared_fp != footprint_uuid:
-                            bundle[
-                                "device_footprint_mismatch"] += 1
+            elif reason is None and "Device" in attrs:
+                # 显式 Device 引用必须可核对，不能跳过坏引用继续算坐标。
+                device_seg, reason = library_segment(attrs["Device"], "DEVICE")
+            if reason is None:
+                local = next(
+                    (r.get("inner") or {}
+                     for r in segment["records"]
+                     if r["type"] == "PAD"
+                     and str(r.get("id")) == str(entry["pad_id"])), None)
+                if local is None:
+                    reason = "封装段内局部 PAD 找不到"
+                elif str(local.get("num")) != pin:
+                    reason = "局部 PAD num 与引脚号不一致"
+                elif device_seg is not None:
+                    # 一条矛盾声明就足以阻断绑定，不能让后来的 META 覆盖。
+                    for r in device_seg["records"]:
+                        if r["type"] != "META":
+                            continue
+                        meta_attrs = (r.get("inner") or {}).get("attributes")
+                        if isinstance(meta_attrs, dict) \
+                                and "Footprint" in meta_attrs \
+                                and meta_attrs["Footprint"] != footprint_uuid:
+                            bundle["device_footprint_mismatch"] += 1
                             reason = "DEVICE META Footprint 不一致"
-                        else:
-                            geometry, reason = \
-                                _native_pad_geometry(
-                                    comp_inner[comp_id], local)
+                            break
+                if reason is None:
+                    geometry, reason = _native_pad_geometry(
+                        comp_inner[comp_id], local)
             if geometry is None:
                 bundle["pad_geometry_unresolved"] += 1
                 entry["pad_geometry"] = "unresolved"
@@ -4578,7 +4574,8 @@ def parse_project(path):
             "field": "native_pad_geometry",
             "reason": "native 封装实例焊盘几何未解析 "
                       f"{native['pad_geometry_unresolved']} 个"
-                      "（封装段/局部 PAD 找不到、num 不一致或"
+                      "（库段缺失、类型不符、UUID 冲突、"
+                      "局部 PAD 缺失、num 不一致或"
                       "几何字段缺失）、变换未实证 "
                       f"{native['pad_geometry_unverified']} 个"
                       "（顶层非零角/底层任意角/specialPad/"
@@ -4884,8 +4881,11 @@ def parse_project(path):
             ir["pins"] = list(ir.get("pins") or []) + native["pins"]
         if native["pads"]:
             ir["pads"] = list(ir.get("pads") or []) + native["pads"]
-            if native["pad_geometry_unresolved"]:
-                ir["geometry_complete"] = False
+        if native["pad_geometry_unresolved"]:
+            ir["geometry_complete"] = False
+            ir["extraction_completeness"]["geometry"] = False
+            if not ir.get("pads"):
+                ir.pop("pads", None)  # 混合工程中空数组不能冒充已核对
     elif native["has_pcb_doc"]:
         # v0.52：native keyed NET/PAD_NET 真提取后带键，
         # 但完整性恒 false（冲突/孤儿/未声明可能存在，

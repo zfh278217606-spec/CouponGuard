@@ -12,6 +12,7 @@ COMPONENT 几何字段名（x/y/angle/layerId）待 dot
 """
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +44,8 @@ def _local_pad(num, u, v, beta=0, **kw):
     return inner
 
 
-def _board(tmp_path, comp_inner, pads_by_fp, extra=()):
+def _board_lines(comp_inner, pads_by_fp, extra=(), *,
+                 fp_type="FOOTPRINT", dev_type="DEVICE", dev_uuid="dev1"):
     """pads_by_fp: {fp_uuid: [(pad_id, inner), ...]}"""
     lines = [_dochead("pcb1", "PCB"),
              _rec("COMPONENT", "c1", comp_inner),
@@ -59,12 +61,17 @@ def _board(tmp_path, comp_inner, pads_by_fp, extra=()):
              _rec("NET", '["NET","LUX"]', {})]
     lines.extend(extra)
     for fp_uuid, pads in pads_by_fp.items():
-        lines.append(_dochead(fp_uuid, "FOOTPRINT"))
+        lines.append(_dochead(fp_uuid, fp_type))
         for pad_id, inner in pads:
             lines.append(_rec("PAD", pad_id, inner))
-    lines.append(_dochead("dev1", "DEVICE"))
+    lines.append(_dochead(dev_uuid, dev_type))
     lines.append(_rec("META", "m1",
                       {"attributes": {"Footprint": "fp1"}}))
+    return lines
+
+
+def _board(tmp_path, comp_inner, pads_by_fp, extra=()):
+    lines = _board_lines(comp_inner, pads_by_fp, extra)
     doc = tmp_path / "b.epcb2"
     doc.write_text("\n".join(lines), encoding="utf-8")
     return eprj3_parser.parse_project(doc)
@@ -188,3 +195,83 @@ def test_device_footprint_mismatch_blocks(tmp_path):
     assert "pads" not in ir
     assert ir["stats"]["device_footprint_mismatch"] == 1
     assert ir["stats"]["native_pad_geometry_unresolved"] == 1
+
+
+def _library_case(tmp_path, extra=(), packaged=False, **kwargs):
+    """Q66 合成实例。让错误类型也带齐 PAD/META，以排除字段缺失的干扰。"""
+    lines = _board_lines(
+        {"x": 100, "y": 200, "angle": 0, "layerId": 1},
+        {"fp1": [("p1", _local_pad("1", 10, 20))]}, extra=[_pin_net()],
+        **kwargs)
+    if packaged:
+        doc = tmp_path / "b.epro2"
+        with zipfile.ZipFile(doc, "w") as z:
+            z.writestr("board.epru", "\n".join(lines))
+            if extra:
+                z.writestr("library.epru", "\n".join(extra))
+    else:
+        doc = tmp_path / "b.epcb2"
+        doc.write_text("\n".join([*lines, *extra]), encoding="utf-8")
+    return eprj3_parser.parse_project(doc)
+
+
+def _assert_unbound(ir, role):
+    assert ir["stats"]["native_pads"] == 0
+    assert ir["stats"]["native_pad_geometry_unresolved"] == 1
+    assert "pads" not in ir
+    pin, = ir["pins"]
+    assert pin["net"] == "LUX" and pin["pad_geometry"] == "unresolved"
+    assert role in pin["pad_geometry_reason"]
+    assert "x_mm" not in pin and "y_mm" not in pin
+    assert any(u["field"] == "native_pad_geometry" for u in ir["unknowns"])
+    assert ir["geometry_complete"] is False
+    assert ir["extraction_completeness"]["geometry"] is False
+
+
+def test_library_doc_type_must_match_role(tmp_path):
+    for packaged in (False, True):
+        for kind in ("SYMBOL", None, ["DEVICE"]):
+            _assert_unbound(_library_case(tmp_path, fp_type=kind,
+                                           packaged=packaged), "FOOTPRINT")
+            _assert_unbound(_library_case(tmp_path, dev_type=kind,
+                                           packaged=packaged), "DEVICE")
+
+
+def test_duplicate_library_uuid_even_across_members(tmp_path):
+    for packaged in (False, True):
+        for uuid, role in (("dev1", "DEVICE"), ("fp1", "FOOTPRINT")):
+            for kind in (role, "SYMBOL"):
+                ir = _library_case(tmp_path, extra=[_dochead(uuid, kind)],
+                                   packaged=packaged)
+                _assert_unbound(ir, role)
+
+
+def test_unrelated_duplicate_does_not_block_unique_library_pair(tmp_path):
+    extra = [_dochead("other", "DEVICE"), _dochead("other", "SYMBOL")]
+    ir = _library_case(tmp_path, extra=extra, packaged=True)
+    assert ir["stats"]["native_pads"] == 1
+    assert ir["stats"]["native_pad_geometry_unresolved"] == 0
+    assert (ir["pads"][0]["x_mil"], ir["pads"][0]["y_mil"]) == (110, 220)
+    assert ir["geometry_complete"] is False
+
+
+def test_explicit_device_ref_cannot_fall_back_to_footprint(tmp_path):
+    _assert_unbound(_library_case(tmp_path, dev_uuid="other"), "DEVICE")
+
+
+def test_later_matching_meta_cannot_hide_device_conflict(tmp_path):
+    conflict = _rec("META", "m2", {"attributes": {"Footprint": "other"}})
+    matching = _rec("META", "m3", {"attributes": {"Footprint": "fp1"}})
+    for extra in ([conflict, matching], [matching, conflict]):
+        ir = _library_case(tmp_path, extra=extra)
+        _assert_unbound(ir, "DEVICE")
+        assert ir["stats"]["device_footprint_mismatch"] == 1
+
+
+def test_unresolved_library_in_mixed_project_stays_incomplete(tmp_path):
+    _library_case(tmp_path, dev_type="SYMBOL", packaged=True)
+    doc = tmp_path / "b.epro2"
+    with zipfile.ZipFile(doc, "a") as z:
+        z.writestr("array.epru", '{"type":"DOCHEAD","docType":"PCB"}\n'
+                                 '{"type":"CANVAS"}\n')
+    _assert_unbound(eprj3_parser.parse_project(doc), "DEVICE")
