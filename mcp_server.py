@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.43.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.44.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -426,11 +426,34 @@ def _reject_json_const(v):
     raise ValueError(f"非标准 JSON 常量 {v}")
 
 
+def _check_finite_json_tree(val, depth=0):
+    """v1.44：拒绝内联对象里的 NaN/Infinity（RPC 解析器已拒，但
+    handle_request 直接调用/其他入口也保持同纪律）。"""
+    if depth > 200:
+        raise ValueError("官方 DRC JSON 嵌套过深")
+    if isinstance(val, float):
+        if not math.isfinite(val):
+            raise ValueError("官方 DRC JSON 含非有限数值 NaN/Infinity")
+        return
+    if isinstance(val, dict):
+        for k, v in val.items():
+            if not isinstance(k, str):
+                raise ValueError("官方 DRC JSON 对象键必须是字符串")
+            _check_finite_json_tree(v, depth + 1)
+    elif isinstance(val, list):
+        for v in val:
+            _check_finite_json_tree(v, depth + 1)
+
+
 def _load_official_drc_arg(val, allowed_roots=None):
     """v1.41：MCP official_drc_json 参数加载。对象/数组直接返回；
     字符串按 CLI 同口径读 JSON 文件，路径解析后必须落在允许根目录
-    内、普通文件、<=128MB，拒绝非标准 JSON 常量。"""
+    内、普通文件、<=128MB，拒绝非标准 JSON 常量。
+    v1.44（dot 18:32 P1）：严格唯一键+非有限拒绝+顶层仅对象/数组；
+    null 不因 args.get 为 None 被跳过，标量/字符串/null 均 isError。"""
+    import couponguard
     if isinstance(val, (dict, list)):
+        _check_finite_json_tree(val)
         return val
     if not isinstance(val, str) or not val.strip():
         raise ValueError(
@@ -460,9 +483,15 @@ def _load_official_drc_arg(val, allowed_roots=None):
     except UnicodeDecodeError as exc:
         raise ValueError(f"官方 DRC JSON 编码非 UTF-8：{exc}")
     try:
-        return json.loads(text, parse_constant=_reject_json_const)
+        obj = json.loads(
+            text, parse_constant=_reject_json_const,
+            object_pairs_hook=couponguard._reject_duplicate_json_keys)
     except (ValueError, RecursionError) as exc:
         raise ValueError(f"官方 DRC JSON 解析失败：{exc}")
+    if not isinstance(obj, (dict, list)):
+        raise ValueError("官方 DRC JSON 顶层必须是对象或数组（null/标量拒绝）")
+    _check_finite_json_tree(obj)
+    return obj
 
 
 def _call_check_board(args, rules_path, allowed_roots=None):
@@ -521,7 +550,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
             and not isinstance(args["bill"], bool):
         return _tool_text("bill 必须是布尔值", is_error=True)
     official_raw = None
-    if args.get("official_drc_json") is not None:
+    # v1.44：显式存在即校验，null 不得因 args.get 为 None 被当未传
+    if "official_drc_json" in args:
         try:
             official_raw = _load_official_drc_arg(
                 args["official_drc_json"], allowed_roots)
@@ -857,7 +887,8 @@ def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
             # v1.16：请求行内同名重复键拒绝（board 里
             # prior_month_shipped false→true 曾静默取后值）
             req = json.loads(
-                line, object_pairs_hook=couponguard._reject_duplicate_json_keys)
+                line, object_pairs_hook=couponguard._reject_duplicate_json_keys,
+                parse_constant=_reject_json_const)
         except (json.JSONDecodeError, RecursionError, ValueError) as exc:
             emit(_error(None, -32700, f"Parse error: {exc}"))
             continue

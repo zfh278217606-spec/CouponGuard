@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（979 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（982 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 979 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 982 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,41 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.43 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.44 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.44（dot 18:31/18:32 P1 修复：motor method 白名单、官方 DRC 严格 JSON、板框闭合/弧极值、单独 epru2）
+
+- **MOTOR-EN-DEFAULT**：结构化 `disable_evidence.method` 只接受
+  `oscilloscope`/`示波器`；`unknown`/`未测`/`simulation`/
+  `not measured`/`multimeter`/万用表等全部转灰，不再仅非空就判绿；
+  绿灯文案标明「用户声明、非独立实测」，0–3ms 是声明覆盖窗口不是
+  已证实际复位/上电时长，仍非完整硬件安全认证。
+- **官方 DRC 严格 JSON（CLI + MCP 文件/内联）**：
+  - 重复键拒绝（`passed:false→true`、`result`、`status` 等同名覆盖
+    曾静默吞红）；NaN/Infinity 拒绝；顶层只允许对象/数组，
+    null/标量/字符串路径内容拒绝；MCP 显式 `official_drc_json: null`
+    不再因 `args.get` 为 None 被跳过，存在即校验并 isError；
+  - RPC 原始行解析也加 `parse_constant` 拒绝 NaN；内联对象树再做
+    有限数校验；仍不冒称实时官方 EDA 执行。
+- **epru2 板框闭合/弧极值**：开放单线 `[0,0,'L',3000,2000]` 或不闭合
+  多段不再输出 76.2×50.8 假绿，改 `BRD-SIZE-ERR` 灰灯；含 ARC 段
+  未完整展开极值也灰灯；epru2 layer 7 为 TOP_PASTE_MASK 不再当板框
+  （只认 layer 11/polyType=BOARD_OUTLINE）；点列表多边形 ≥3 点按
+  闭合约定、R 矩形解析闭合仍可用；旧 legacy layer 7 兼容保留。
+  SimpleFOC 18 段含 ARC 板框改为 `BRD-SIZE-ERR` 灰灯（33 灰+1 绿），
+  不再称 55.419×53.255 已证尺寸。
+- **单独新版 `.epru`**：按首行识别 epru2 日志并直接解析（不再
+  documents=0 却宣称支持），保留大小/截断/坏行告警；旧数组 .epru
+  路径不变。
+- **Benchmark**：20 块/12 上游仓库，findings 223 条（灰 211/223=0.946，
+  绿 12），解析 20/20，worst 20/20，预登记 0，Recall/Precision 仍
+  无样本；新增 `tests/test_dot_v144_fixes.py` 3 例，v1.42/v1.43
+  断言同步；全套 982 测试；MCP 1.44.0。
 
 ## v1.43（新增第 19/20 块 epro2 样本：板框缺失如实灰灯）
 

@@ -6,6 +6,28 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.44（2026-12-31）
+
+- 修复 dot 18:31/18:32 两真实 P1：
+  - motor.py _enable_evidence_check：method 白名单
+    oscilloscope/示波器，unknown/未测/simulation/not measured/
+    multimeter 等灰；绿灯文案改为用户声明非独立实测、0–3ms 为声明
+    覆盖窗口非已证实际复位/上电时长；
+  - couponguard.py CLI --official-drc-json 加 object_pairs_hook
+    重复键拒绝 + 顶层对象/数组校验；mcp_server.py _load_official_drc_arg
+    加唯一键/非有限/顶层 shape 校验与 _check_finite_json_tree；
+    args 存在即校验（null 不再跳过）；serve RPC 加 parse_constant
+    拒 NaN/Infinity；
+  - eprj3_parser._extract_outline：R 矩形/点列表>=3 点闭合约定；
+    开放单线/不闭合链/含 ARC 未展开极值返回 None 灰灯；epru2 layer 7
+    不再当板框（TOP_PASTE_MASK），只认 layer 11/BOARD_OUTLINE；
+  - 新增 _parse_epru_file_any：单文件新版 .epru 日志直接解析；
+  - SimpleFOC 样本改 33 灰+1 绿（BRD-SIZE-ERR 灰），20 块 findings
+    223（灰 211/223=0.946，绿 12）；REAL_BENCHMARK/RESULTS_REAL/
+    README/CHANGELOG/FAQ/CROSS_PROMO/COMMENT_REPLIES/DEMO_FALLBACK
+    同步；新增 tests/test_dot_v144_fixes.py 3 例；版本 1.44.0；
+    全套 982。
+
 ## v1.43（2026-12-31）
 
 - 新增第 19/20 块 easyeda/easyeda-viewer @f7d44877 官方 Apache-2.0

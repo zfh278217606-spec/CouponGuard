@@ -34,7 +34,7 @@
    N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer
    MIT、Ant Board Rev1 CERN-OHL-S-2.0、Origin/STM32 电赛板/ESP32 BrewHA
    GPL-3.0、easyeda-viewer RA6E2/full-objects/viewer_fulltest/ReuseBlock epro2 Apache-2.0、SimpleFOCShield v4 epro2 MIT，
-   全灰、无预登记缺陷），自有副屏底板待接入，见 README
+   211/223 灰、无预登记缺陷），自有副屏底板待接入，见 README
    安全与局限。
 
 ## 三级保底（按翻车程度降级）

@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
+官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
+弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -292,7 +295,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.43.0"
+__version__ = "1.44.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2360,7 +2363,14 @@ def main(argv=None):
                     raise ValueError("官方 DRC 结果 JSON 超过 128MB 上限")
                 with open(args.official_drc_json, encoding="utf-8-sig") as f:
                     raw_official = json.load(
-                        f, parse_constant=_reject_json_constant)
+                        f, parse_constant=_reject_json_constant,
+                        object_pairs_hook=_reject_duplicate_json_keys)
+                # v1.44（dot 18:32 P1）：官方 DRC JSON 顶层必须是对象或
+                # 数组；null/标量/重复键/NaN 一律拒绝（重复键曾
+                # passed:false→true 静默吞红）。
+                if not isinstance(raw_official, (dict, list)):
+                    raise ValueError(
+                        "官方 DRC 结果 JSON 顶层必须是对象或数组")
             except (OSError, ValueError, RecursionError) as exc:
                 print(f"官方 DRC 结果 JSON 读取失败：{safe_text(exc)}", file=sys.stderr)
                 return 2

@@ -785,33 +785,105 @@ def _path_points(path):
     return pts or None
 
 
+def _outline_path_arc_free(raw):
+    if isinstance(raw, list):
+        return not any(isinstance(x, str)
+                       and x.strip().upper() == "ARC" for x in raw)
+    return True
+
+
+def _outline_chain_closed(path_pts_list, tol=0.05):
+    """v1.44：多段板框需形成闭合链（端点两两配平，容差 0.05mil），
+    否则视为开放轮廓不得用于尺寸/券资格。"""
+    ends = []
+    for pts in path_pts_list:
+        if len(pts) < 2:
+            return False
+        a, b = pts[0], pts[-1]
+        if abs(a[0] - b[0]) <= tol and abs(a[1] - b[1]) <= tol:
+            if len(pts) < 3:
+                return False
+            continue
+        ends.append((a[0], a[1]))
+        ends.append((b[0], b[1]))
+    if not ends:
+        return True
+    used = [False] * len(ends)
+    for i in range(len(ends)):
+        if used[i]:
+            continue
+        found = False
+        for j in range(i + 1, len(ends)):
+            if used[j]:
+                continue
+            if abs(ends[i][0] - ends[j][0]) <= tol \
+                    and abs(ends[i][1] - ends[j][1]) <= tol:
+                used[i] = used[j] = True
+                found = True
+                break
+        if not found:
+            return False
+    return True
+
+
 def _extract_outline(docs, warnings):
-    """v1.42：板框提取按首个含可解析板框 POLY 的 PCB 文档聚合
-    该文档内全部 BOARD_OUTLINE/layer 7/11 POLY 的并集包围盒。
-    真实 epro2 板框可是多段 POLY/ARC 分段（SimpleFOC 18 段），
-    旧版只取第一段得出 47.7×0.04mm 的假红；并集为 55.4×53.3mm。
-    任一段形状无法识别时不返回部分包围盒（避免假红/假绿），
-    记灰灯告警返回 None。"""
+    """v1.44（dot 18:32 P1）：尺寸/券资格须闭合轮廓与完整弧极值。
+    - R 矩形为解析封闭矩形，可接受；
+    - 开放单线（如 [0,0,'L',3000,2000]）或不闭合多段 → 灰灯 None；
+    - 含 ARC 段未完整展开弧极值 → 灰灯 None；
+    - epro2 (format=epru2-log) 的 layer 7 实际为 TOP_PASTE_MASK，
+      只认 layer 11 或 polyType=BOARD_OUTLINE，不再把 7 当板框；
+    - 多段闭合链并集包围盒（legacy 兼容 layer 7）。"""
     for doc in docs:
         if doc["kind"] != "pcb":
             continue
+        is_epru2 = doc.get("format") == "epru2-log"
         doc_pts = []
+        path_pts_list = []
         saw_outline = False
         bad = False
         for r in doc["_records"]:
             if r["type"] != "POLY" or not r["inner"]:
                 continue
-            if r["inner"].get("polyType") != "BOARD_OUTLINE" \
-                    and r["inner"].get("layerId") not in (
-                        BOARD_OUTLINE_LAYER_ID, 7, "7", "11"):
+            inn = r["inner"]
+            layer = inn.get("layerId")
+            ptype = str(inn.get("polyType") or "").strip().upper()
+            if is_epru2:
+                match = ptype == "BOARD_OUTLINE" or \
+                    layer in (BOARD_OUTLINE_LAYER_ID, "11")
+            else:
+                match = ptype == "BOARD_OUTLINE" or \
+                    layer in (7, 11, "7", "11")
+            if not match:
                 continue
             saw_outline = True
-            pts = _path_points(r["inner"].get("path"))
+            raw = inn.get("path")
+            if not _outline_path_arc_free(raw):
+                _warn(warnings, doc["path"], r["line_no"],
+                      "板框含 ARC 圆弧未完整展开极值，板框尺寸待确认")
+                bad = True
+                continue
+            pts = _path_points(raw)
             if not pts:
                 _warn(warnings, doc["path"], r["line_no"],
                       "找到板框 POLY 但 path 形状无法识别，板框尺寸待确认")
                 bad = True
                 continue
+            is_rect = isinstance(raw, list) and bool(raw) \
+                and isinstance(raw[0], str) \
+                and raw[0].strip().upper() == "R"
+            # 点列表 [[x,y],...]/[{x,y},...] 按多边形闭合约定（>=3 点）；
+            # 扁平 L 命令路径须显式闭合/成链，单线 open 不接受。
+            is_point_poly = isinstance(raw, list) and len(raw) >= 1 \
+                and all(isinstance(x, (list, tuple, dict)) for x in raw)
+            if is_point_poly:
+                if len(raw) < 3:
+                    _warn(warnings, doc["path"], r["line_no"],
+                          "板框点列不足 3 点，不能构成闭合轮廓，板框尺寸待确认")
+                    bad = True
+                    continue
+            elif not is_rect:
+                path_pts_list.append(pts)
             doc_pts.extend(pts)
         if bad:
             return None
@@ -819,13 +891,18 @@ def _extract_outline(docs, warnings):
             continue
         if not doc_pts:
             return None
+        if path_pts_list and not _outline_chain_closed(path_pts_list):
+            _warn(warnings, doc["path"], 0,
+                  "板框为开放/不闭合轮廓，不能作为制造尺寸或券资格依据，"
+                  "板框尺寸待确认")
+            return None
         xs, ys = [p[0] for p in doc_pts], [p[1] for p in doc_pts]
         w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
         return {"width_mm": round(w_mil * MIL_TO_MM, 3),
                 "height_mm": round(h_mil * MIL_TO_MM, 3),
                 "width_mil": w_mil, "height_mil": h_mil,
                 "source_document": doc["path"],
-                "method": "BOARD_OUTLINE POLY/分段并集中心线包围盒"
+                "method": "闭合 BOARD_OUTLINE POLY/R 矩形中心线包围盒"
                           "（mil→mm），未扣线宽"}
     return None
 
@@ -3994,6 +4071,39 @@ def parse_epru2_bytes_multi(data, source="", name="", kind_hint=None):
         kind_hint=kind_hint) for i, sec in enumerate(sections)]
 
 
+def _parse_epru_file_any(p, root=None):
+    """v1.44：单个 .epru 文件按首行识别旧数组 vs 新 epru2 日志，
+    两条解析路径都保留大小/坏行/截断告警，不把 documents=0 当支持。"""
+    src = str(p)
+    try:
+        rel = p.relative_to(root) if root else None
+        if rel is not None:
+            src = str(rel)
+    except (ValueError, OSError):
+        pass
+    head = b""
+    try:
+        if p.stat().st_size <= MAX_FILE_BYTES:
+            with open(p, "rb") as fb:
+                head = fb.read(4096)
+        if head and _looks_like_epru2(head):
+            if p.stat().st_size > MAX_FILE_BYTES:
+                doc = parse_epru2_lines([], source=src, name=p.stem,
+                                        kind_hint=str(p))
+                doc["truncated"] = True
+                _warn(doc["warnings"], src, 0,
+                      f".epru 超过 {MAX_FILE_BYTES // 1024 // 1024}MB 上限，"
+                      "已拒绝解析，结论待确认")
+                return [doc]
+            with open(p, "rb") as fb:
+                data = fb.read()
+            return parse_epru2_bytes_multi(data, source=src, name=p.stem,
+                                           kind_hint=str(p))
+    except OSError:
+        pass
+    return parse_epru_file_multi(p, root=root)
+
+
 def parse_epro_archive(path):
     """安全读取 .epro/.epro2 ZIP 工程包（只读成员，绝不落盘）。
 
@@ -4333,7 +4443,7 @@ def parse_project(path):
         docs = []
         for p in doc_paths:
             if p.suffix.lower() == EPRU_SUFFIX:
-                docs.extend(parse_epru_file_multi(p, root=root))
+                docs.extend(_parse_epru_file_any(p, root=root))
             else:
                 docs.append(parse_document(p, root=root))
         if path.is_file() and suffix == EPRU_SUFFIX:

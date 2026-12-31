@@ -6,7 +6,7 @@
 - `_path_points` 支持 `'ARC'` 端点（不展开弧高）；`_extract_outline`
   聚合首个含板框 PCB 文档内全部 layer 7/11/BOARD_OUTLINE POLY 的
   并集，任一段不可解析则返回 None 记灰灯不返回部分包围盒。
-  SimpleFOC 18 段板框旧版 47.744x0.041mm 假红 → 55.419x53.255mm。
+  SimpleFOC 18 段板框旧版 47.744x0.041mm 假红 → v1.42 并集 55.419x53.255mm；v1.44 按 dot 18:32 对含 ARC/不闭合轮廓改为 BRD-SIZE-ERR 灰灯（33 灰+1 绿），不编造尺寸。
 - 新增第 17 块 easyeda/easyeda-viewer full-objects.epro2（Apache-2.0）
   与第 18 块 simplefoc/Arduino-SimpleFOCShield v4（MIT）；18 块来自
   12 个上游仓库，findings 204 条（灰 191/204=0.936，绿 13），解析
@@ -91,7 +91,7 @@ def test_epro2_fullobjects_and_simplefoc_samples():
     assert (s["extraction"]["extracted_records"],
             s["extraction"]["total_records"]) == (1023, 1716)
     assert Counter(x["level"] for x in s["findings"]) == Counter(
-        {"unknown": 31, "green": 3})
+        {"unknown": 33, "green": 1})
     for sid, lic_word in ((S_FULL, "Apache License"),
                           (S_SF, "MIT License")):
         d = (ROOT / by[sid]["file"]).parent
@@ -99,7 +99,7 @@ def test_epro2_fullobjects_and_simplefoc_samples():
         assert lic_word in t or (sid == S_SF and "MIT" in t)
         md = (d / "LICENSE_AND_SOURCE.md").read_text(encoding="utf-8")
         assert by[sid]["sha256"] in md
-    # SimpleFOC 真实 CLI 重跑：板框修复为 55.419x53.255，无红黄
+    # SimpleFOC 真实 CLI 重跑：ARC/不闭合轮廓尺寸灰灯，无红黄
     proc = subprocess.run(
         [sys.executable, str(ROOT / "couponguard.py"),
          str(ROOT / s["file"]), "--json"], capture_output=True, text=True,
@@ -108,11 +108,13 @@ def test_epro2_fullobjects_and_simplefoc_samples():
     i = proc.stdout.find('{\n  "findings"')
     pl = json.loads(proc.stdout[i:])
     assert Counter(x["level"] for x in pl["findings"]) == Counter(
-        {"unknown": 31, "green": 3})
+        {"unknown": 33, "green": 1})
     brd = [x for x in pl["findings"]
            if x["rule_id"].startswith("BRD-SIZE")]
-    assert all(x["level"] == "green" for x in brd)
-    assert any("55.419x53.255" in x["detail"] for x in brd)
+    assert len(brd) == 1 and brd[0]["rule_id"] == "BRD-SIZE-ERR"
+    assert brd[0]["level"] == "unknown"
+    assert not any(x["level"] in ("red", "yellow")
+                   for x in pl["findings"])
     # fullobjects CLI 重跑：不再有 106.553mm 假红
     proc2 = subprocess.run(
         [sys.executable, str(ROOT / "couponguard.py"),

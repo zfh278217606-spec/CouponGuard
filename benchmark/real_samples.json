@@ -2152,7 +2152,7 @@
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
       "annotated_issues": [],
-      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例/开源工程未列出制造缺陷，不代表完整验证）。公开开源电机驱动板；无预登记废券缺陷。v1.42 修复分段板框并集+ARC 端点（旧版只取首段 47.744x0.041mm 假红）；修复后 55.419x53.255mm，3 绿+31 灰。字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；开源工程未列出制造缺陷，不代表完整验证）。公开开源电机驱动板；无预登记废券缺陷。v1.42 曾以分段板框并集得 55.419x53.255mm 绿；v1.44（dot 18:32）要求闭合轮廓与完整弧极值后，SimpleFOC 板框由 18 段 POLY/ARC 组成、端点间隙/圆弧未完整展开，改为 BRD-SIZE-ERR 灰灯、不编造尺寸，33 灰+1 绿。字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
       "expected_worst_level": "unknown",
       "expected_note": "公开工程未预登记废券缺陷；工程输入缺下单选项与部分几何/封装提取灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
       "sha256": "41992c66e85a8c9cbfba2a75412eff8baac606cf55697e1851e1ba77ac98c9b1",
@@ -2196,20 +2196,12 @@
           }
         },
         {
-          "level": "green",
-          "rule_id": "BRD-SIZE-100",
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
           "item": "板框尺寸",
-          "detail": "55.419x53.255mm 在免费券范围内",
-          "advice": "",
-          "coupon_impact": "none"
-        },
-        {
-          "level": "green",
-          "rule_id": "BRD-SIZE-MIN",
-          "item": "板框尺寸下限",
-          "detail": "长宽 55.419x53.255mm 均 ≥10mm（官网核对：长或宽小于 1cm 不在免费范围）",
-          "advice": "",
-          "coupon_impact": "none"
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
         },
         {
           "level": "green",
@@ -2457,6 +2449,14 @@
           "item": "盘中孔（几何判定）",
           "detail": "盘中孔几何判定数据不全：无 vias 过孔几何；179 个焊盘缺坐标/半径；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
           "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-PARSE-WARNINGS",
+          "item": "工程解析完整性",
+          "detail": "解析有 0 行坏行、0 个截断文档、6 条警告，提取可能不完整，结论待确认",
+          "advice": "查看 BoardIR warnings 定位坏行/截断原因后复检",
           "coupon_impact": "unknown"
         }
       ]

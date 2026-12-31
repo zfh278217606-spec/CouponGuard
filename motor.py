@@ -209,11 +209,13 @@ def _check_enable(drv):
         return _finding(
             "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             f"复位/上电窗口禁能通过：{model} {facts['pin']} 低电平关断"
-            f"（高电平使能），结构化证据表明整个 0–3ms 窗口 SD 被拉低"
+            f"（高电平使能），结构化证据（用户声明，非独立实测）表明"
+            f"所声明窗口 SD 被拉低"
             f"（method={ev_norm['method']}，probe={ev_norm['probe']}，"
             f"窗口 {ev_norm['window_start_ms']}–{ev_norm['window_end_ms']}ms，"
             f"max={ev_norm['max_voltage_v']}V ≤ 阈值 "
             f"{ev_norm['low_threshold_v']}V，high_pulse=false；"
+            f"0–3ms 为声明覆盖窗口非已证实际复位/上电时长；"
             f"外部上下拉/复位引脚状态 {ext}/{reset_state} 不撤销该证据，"
             "非完整硬件安全认证）")
     # ① MCU 复位高阻：SD 默认经内部下拉为低（关断）；外部上拉会
@@ -454,7 +456,8 @@ def _enable_evidence_check(ev):
     整个窗口实测禁能。返回 (normalized, error)。
 
     结构（全部必填）：
-      method: 非空测量手段（如 oscilloscope/multimeter）
+      method: 测量手段，仅接受 oscilloscope/示波器（v1.44：
+    unknown/未测/simulation/not measured/multimeter 全部拒绝灰灯）
       probe: 测点，必须为 SD（VCC/motor 等其它测点拒绝）
       window_start_ms / window_end_ms: 实际测量窗口，须覆盖复位/
         上电 0–3ms（start <= 0 且 end >= 3，且 start < end）
@@ -474,6 +477,14 @@ def _enable_evidence_check(ev):
     method = _text(ev.get("method"))
     if not method:
         return None, "结构化证据缺 method（测量手段）"
+    # v1.44（dot 18:31 P1）：method 仅非空校验会把 unknown/未测/
+    # simulation/not measured/multimeter 当有效波形测量手段判绿。
+    # 只有示波器可证明窗口内最大电压/无高脉冲；其余保守灰灯。
+    if _norm(method) not in ("oscilloscope", "示波器"):
+        return None, (
+            f"结构化证据 method={ev.get('method')!r} 不是示波器波形测量"
+            "（仅接受 oscilloscope/示波器；unknown/未测/simulation/"
+            "not measured/multimeter 不能证明窗口内最大电压与无高脉冲）")
     probe = _norm(ev.get("probe"))
     if probe != "sd":
         return None, (
