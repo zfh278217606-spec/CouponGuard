@@ -11,12 +11,16 @@
 | third-party-iox-77-devboard-f441a880 | IOX-77 ESP32-C3 + 5×CH32V003 开发板（silkscreen-studio，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-ros-car-stm32-main-fdb5646f | ROS-Car STM32F405 控制板（goatwzz，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-ros-car-rgb-board-fdb5646f | ROS-Car 尾部 RGB 灯板（goatwzz，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-kraken-kit-ethernet-38f81bbf | Kraken-Kit BitPirate Ethernet 模块板（Lab217MX，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-kraken-kit-nfc-38f81bbf | Kraken-Kit BitPirate NFC 模块板（Lab217MX，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-kraken-kit-subghz-38f81bbf | Kraken-Kit BitPirate SubGHz 模块板（Lab217MX，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-ros-car-wireless-serial-fdb5646f | ROS-Car 无线调试串口板（goatwzz，MIT） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 
 ## 真实指标
 
-- 登记合格样本：7 块（已运行计分 7 块，登记不合格拒绝计入 0 块）
+- 登记合格样本：11 块（已运行计分 11 块，登记不合格拒绝计入 0 块）
 - 预登记缺陷检出（Recall）：无样本
 - Precision：无样本
-- GRAY 占比：0.965（55/57，Wilson95% [0.881, 0.990]）
-- 解析成功率：1.000（7/7，Wilson95% [0.646, 1.000]）
-- 最严重灯色与预期一致率：1.000（7/7，Wilson95% [0.646, 1.000]）
+- GRAY 占比：0.978（87/89，Wilson95% [0.922, 0.994]）
+- 解析成功率：1.000（11/11，Wilson95% [0.741, 1.000]）
+- 最严重灯色与预期一致率：1.000（11/11，Wilson95% [0.741, 1.000]）

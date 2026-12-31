@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.35：真实公开样本再补 4 块到 11 块（Kraken-Kit Ethernet/NFC/
+SubGHz 与 ROS-Car 无线串口板，均 MIT；11/11 解析、灰 87/89）。
 v1.34：motor pin 必须 SD、reset/pull 枚举白名单、proven 证据须实测
 含读数；DRC value.result 与 value.errors 冲突保红、未知状态/畸形
 计数保红、坐标单位不跨容器借；v1.32 样本来源链接改 40 位 commit。
@@ -268,7 +270,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.34.0"
+__version__ = "1.35.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

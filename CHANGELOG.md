@@ -6,6 +6,22 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.35（2026-12-31）
+
+- 真实公开样本再补 4 块（7→11）：kraken-kit-ethernet/nfc/subghz
+  @38f81bbf（MIT，131214B 293/306、189523B 241/423、194129B 288/296，
+  各 8 灰）与 ros-car-wireless-serial @fdb5646f（MIT，359215B
+  824/915，8 灰）；随目录保存 LICENSE/LICENSE_AND_SOURCE.md（ROS-Car
+  另存 THIRD_PARTY_NOTICES.md）；
+  - real_samples.json 追加 4 条（run_version 1.34.0 e4711ba + rules/
+    couponguard SHA-256），RESULTS_REAL.md 重算：11/11 解析成功，
+    灰 87/89（0.978），worst match 11/11，Recall/Precision 无样本；
+  - REAL_BENCHMARK.md/CROSS_PROMO/COMMENT_REPLIES/DEMO_FALLBACK 计数
+    7→11 同步；
+  - 测试：新增 tests/test_real_samples_v135.py 2 例；v0.65/v1.32/
+    v1.33 断言泛化为按登记数量自洽；版本 1.35.0；全套 960；
+    README/CHANGELOG/FAQ 同步。
+
 ## v1.34（2026-12-31）
 
 - dot 17:31/17:32/17:34 残余：

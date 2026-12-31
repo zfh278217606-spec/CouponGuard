@@ -43,7 +43,7 @@ NEW = {
 def test_new_three_public_samples_hash_license_findings():
     reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
     by = {s["sample_id"]: s for s in reg}
-    assert len(by) == 7
+    assert len(by) >= 7
     for sid, exp in NEW.items():
         s = by[sid]
         data = (ROOT / exp["file"]).read_bytes()
@@ -80,19 +80,21 @@ def test_new_three_public_samples_hash_license_findings():
 def test_seven_sample_metrics_results_md_consistency():
     reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
     ids = [s["sample_id"] for s in reg]
-    assert len(ids) == len(set(ids)) == 7
+    assert len(ids) == len(set(ids)) >= 7
     m = real_samples.compute_real_metrics(reg)
-    assert m["sample_count"] == 7 and m["scored_count"] == 7
+    assert m["sample_count"] == m["scored_count"] == len(ids)
     assert m["recall"]["value"] is None and m["tp"] == 0
     assert m["fn"] == 0 and m["fp"] == 0
-    assert m["gray_share"]["k"] == 55 and m["gray_share"]["n"] == 57
-    assert abs(m["gray_share"]["value"] - 55 / 57) < 1e-9
+    assert m["gray_share"]["k"] == len(ids) * 8 - 1  # 每块 8 条，IOX-77 为 7 灰+2 绿
+    assert m["gray_share"]["n"] == len(ids) * 8 + 1
+    assert abs(m["gray_share"]["value"]
+               - m["gray_share"]["k"] / m["gray_share"]["n"]) < 1e-9
     assert m["parse_success_rate"]["value"] == 1.0
-    assert m["parse_success_rate"]["n"] == 7
+    assert m["parse_success_rate"]["n"] == len(ids)
     md = (ROOT / "benchmark" / "RESULTS_REAL.md").read_text(encoding="utf-8")
     assert md == real_samples.render_markdown(reg, m)
-    assert "登记合格样本：7 块" in md
-    assert "55/57" in md
+    assert f"登记合格样本：{len(ids)} 块" in md
+    assert f"{m['gray_share']['k']}/{m['gray_share']['n']}" in md
     for sid in NEW:
         assert sid in md
     for s in reg:

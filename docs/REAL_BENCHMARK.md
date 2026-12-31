@@ -8,7 +8,7 @@ CouponGuard 现有 benchmark 是**合成变异样本**实测
 对已知缺陷形态的自洽性，**不宣称真实工程检出率**。
 本文件规定真实工程样本如何接入、脱敏、冻结与计分，
 使真实指标与合成指标**并列呈现、互不冒充**。
-当前已登记 7 块第三方公开工程样本（v1.33）：RP2350-test（GitHub
+当前已登记 11 块第三方公开工程样本（v1.35）：RP2350-test（GitHub
 `DaveKnell/RP2350-test` @`4df05174`，CC BY 4.0，81345B，995/1089）、
 N20-MotorHall（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218B，
 440/460）、Kraken-Kit BitPirate 主控板（Lab217MX/Kraken-Kit
@@ -16,9 +16,12 @@ N20-MotorHall（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218B，
 （chilly23/ant-board-rev1 @`23bd5b40`，CERN-OHL-S-2.0，76071B，857/895）、
 IOX-77 Devboard（silkscreen-studio/IOX-77-Devboard @`f441a880`，MIT，
 2899742B，3236/3551；工程内识别 69×42mm 板框，2 绿 7 灰）、
-ROS-Car STM32F405 控制板与尾部 RGB 灯板（goatwzz/ROS-Car-STM32-RDKX5
-@`fdb5646f`，MIT，1010596B 9759/10168 与 403654B 1580/1626，各 8 灰）。
-7 块解析成功 7/7，findings 57 条（灰 55/57，IOX 2 条绿），无预登记
+ROS-Car STM32F405 控制板、尾部 RGB 灯板与无线调试串口板
+（goatwzz/ROS-Car-STM32-RDKX5 @`fdb5646f`，MIT，1010596B 9759/10168、
+403654B 1580/1626、359215B 824/915，各 8 灰）、以及 Kraken-Kit 的
+Ethernet/NFC/SubGHz 三个模块板（Lab217MX/Kraken-Kit @`38f81bbf`，
+MIT，131214B 293/306、189523B 241/423、194129B 288/296，各 8 灰）。
+11 块解析成功 11/11，findings 89 条（灰 87/89，IOX 2 条绿），无预登记
 废券缺陷（Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率
 非准确率。其余真实工程（dot 测试工程、作者副屏底板）待接入。
 
@@ -94,13 +97,13 @@ ROS-Car STM32F405 控制板与尾部 RGB 灯板（goatwzz/ROS-Car-STM32-RDKX5
 
 | 指标 | 合成口径（已有） | 真实口径（待填） |
 | --- | --- | --- |
-| 样本构成 | 2 正样本×18 算子=36 变异体 | 7 块第三方公开工程（RP2350-test、N20-MotorHall、Kraken-Kit、Ant Board Rev1、IOX-77、ROS-Car 控制板+RGB 灯板）已登记；其余待接入 |
+| 样本构成 | 2 正样本×18 算子=36 变异体 | 11 块第三方公开工程（6 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 0.965（55/57，Wilson95% [0.881, 0.990]） |
-| 解析成功率 | 不适用（构造输入） | 1.000（7/7，Wilson95% [0.646, 1.000]） |
-| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（7/7，预期 unknown：无红黄、灰灯主导） |
-| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=7 区间仍宽，不足以外推） |
+| GRAY 占比 | 0.003（2/578，合成） | 0.978（87/89，Wilson95% [0.922, 0.994]） |
+| 解析成功率 | 不适用（构造输入） | 1.000（11/11，Wilson95% [0.741, 1.000]） |
+| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（11/11，预期 unknown：无红黄、灰灯主导） |
+| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=11 区间仍宽，不足以外推） |
 
 计分规则与合成一致（`benchmark/metrics.py`）：
 
@@ -142,6 +145,10 @@ benchmark/real_samples.json` 生成）。
 | third-party-iox-77-devboard-f441a880 | 第三方开源（MIT） | IOX-77 ESP32-C3+5×CH32V003 开发板（silkscreen-studio） | 0 | 无 | `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；7 灰 + 2 绿（BRD-SIZE-100/MIN 69×42mm）；提取 3236/3551；TP=0/FN=0/FP=0 |
 | third-party-ros-car-stm32-main-fdb5646f | 第三方开源（MIT） | ROS-Car STM32F405 控制板（goatwzz） | 0 | 无 | `77b27be7b7e4a0a1f36d8ac82c3959f452df8df0a702fae083b0263dfa9b6218` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 9759/10168；TP=0/FN=0/FP=0 |
 | third-party-ros-car-rgb-board-fdb5646f | 第三方开源（MIT） | ROS-Car 尾部 RGB 灯板（goatwzz） | 0 | 无 | `2487ecb376935c1a5e1325201699e27968fa24cfb5d5121088a0d9ac1fcea803` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 1580/1626；TP=0/FN=0/FP=0 |
+| third-party-kraken-kit-ethernet-38f81bbf | 第三方开源（MIT） | Kraken-Kit Ethernet 模块（Lab217MX） | 0 | 无 | `9cb7281264665099b7fac84a0441409b5ebe3c23de895e55fd7fae5e24d9fb2f` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 293/306；TP=0/FN=0/FP=0 |
+| third-party-kraken-kit-nfc-38f81bbf | 第三方开源（MIT） | Kraken-Kit NFC 模块（Lab217MX） | 0 | 无 | `84db42a35fc1c0e2f150efca7e28d612a33fc6761fb18e4c887eda5639cf1735` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 241/423；TP=0/FN=0/FP=0 |
+| third-party-kraken-kit-subghz-38f81bbf | 第三方开源（MIT） | Kraken-Kit SubGHz 模块（Lab217MX） | 0 | 无 | `cdf24a898903e4f0e9a94aa505bb58884b02fb188cab1438b72bad0896ee11b5` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 288/296；TP=0/FN=0/FP=0 |
+| third-party-ros-car-wireless-serial-fdb5646f | 第三方开源（MIT） | ROS-Car 无线调试串口板（goatwzz） | 0 | 无 | `4152120ae025de3a5dada25e32167495f12c207c1e456ea472c28acd9f3485b6` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 824/915；TP=0/FN=0/FP=0 |
 
 ### 已接入样本备注
 
@@ -171,8 +178,13 @@ benchmark/real_samples.json` 生成）。
   goatwzz/ROS-Car-STM32-RDKX5 @`fdb5646f`（MIT，控制板与尾部 RGB
   灯板两块不同板卡，各 8 灰；随目录附根 LICENSE 与
   THIRD_PARTY_NOTICES.md）。
-- 局限：样本共 7 块、均无预登记缺陷，Recall/Precision 仍无样本；
-  57 条 finding 中 55 灰、2 绿（IOX 板框）说明工程输入缺下单选项/
+- 新增 4 块（v1.35）：Kraken-Kit Ethernet/NFC/SubGHz 模块板
+  （@`38f81bbf`，MIT，各 8 灰；NFC 提取 241/423 偏低仅记录识别
+  口径）与 ROS-Car 无线调试串口板（@`fdb5646f`，MIT，8 灰）。
+  11 块来自 6 个上游仓库，其中 Kraken-Kit 4 块、ROS-Car 3 块，
+  统计与结论需注意同仓库板卡不独立。
+- 局限：样本共 11 块、均无预登记缺陷，Recall/Precision 仍无样本；
+  89 条 finding 中 87 灰、2 绿（IOX 板框）说明工程输入缺下单选项/
   封装/几何时工具如实灰灯而非假绿，同时也表明真实工程可用性依赖
   用户补录订单参数与完整几何；真实指标不作对外主指标，N≥15 前只作
   稳健性/灰灯证据。
@@ -188,7 +200,7 @@ benchmark/real_samples.json` 生成）。
    坐标单位后，只登记脱敏结构摘要与运行输出）。
 3. 待接入：副屏底板工程定版后接自有真实工程，含 0.4mm BGA
    选型踩坑的复盘样本。
-4. 筛选规则定稿后盲选第三方开源工程补量（当前 7 块，仍远未
+4. 筛选规则定稿后盲选第三方开源工程补量（当前 11 块，仍远未
    达到切换主指标门槛 N≥15；新样本声明不预登记为“正确设计”，
    仅作灰灯/解析稳健性与许可可追溯证据）。
 5. 每接一块跑一遍登记命令、填登记表、更新并列指标表；
