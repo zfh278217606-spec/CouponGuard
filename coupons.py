@@ -452,6 +452,15 @@ def _finish(board):
     return v
 
 
+def _dim_text(v):
+    """券评估尺寸文案保精度（v1.51 dot 00:43：临界值不显示假 100/10）。"""
+    try:
+        s = f"{float(v):.12f}".rstrip("0").rstrip(".")
+        return s if s not in ("", "-0") else "0"
+    except (TypeError, ValueError):
+        return "?"
+
+
 def _finding(coupon, level, detail, advice, impact):
     return {"level": level,
             "rule_id": f"COUPON-{coupon['id'].upper()}",
@@ -686,8 +695,8 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             or (height is not None and height > 100):
         return _finding(
             coupon, "red",
-            f"板框 {width if width is not None else '?'}x"
-            f"{height if height is not None else '?'}mm "
+            f"板框 {_dim_text(width) if width is not None else '?'}x"
+            f"{_dim_text(height) if height is not None else '?'}mm "
             f"超{name}官网核对"
             "尺寸上限 10x10cm（100x100mm），此券不适用",
             "缩小板框到 100x100mm 内，或换捷配/通用券/接受付费",
@@ -699,7 +708,7 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                     if v is not None and v > 0)
         return _finding(
             coupon, "red",
-            f"长或宽 {small:g}mm 小于 1cm（10mm），官网核对不在免费"
+            f"长或宽 {_dim_text(small)}mm 小于 1cm（10mm），官网核对不在免费"
             "打样范围，此券不适用",
             "放大板框到长宽均 ≥10mm（且 ≤100mm），或换其他渠道/付费",
             "voucher_void")

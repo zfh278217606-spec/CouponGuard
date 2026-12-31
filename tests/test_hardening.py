@@ -80,9 +80,13 @@ def test_invalid_layers_color_finish_grey():
     # 哑光黑 4 层不得绕过阻焊颜色规则（v0.96 官网：单/四/六层仅绿油）
     out = cg.check(dict(NORMAL, solder_mask="matte black", layers=4))
     assert ("red", "PCB-BLK-2L") in levels(out)
-    # 数字字符串层数与字符串尺寸一致接受
-    out = cg.check(dict(NORMAL, layers="2", width_mm="50"))
+    # v1.51（dot 00:43）：字符串尺寸类型非法，规则/券评估一致灰灯；
+    # 数值尺寸仍正常绿。
+    out = cg.check(dict(NORMAL, layers=2, width_mm=50))
     assert all(f["level"] == "green" for f in out)
+    out_str = cg.check(dict(NORMAL, layers=2, width_mm="50"))
+    assert any(f["level"] == "unknown" and f["rule_id"] == "BRD-SIZE-ERR"
+               for f in out_str), out_str
 
 
 def test_invalid_pitch_grey_not_green_or_red():

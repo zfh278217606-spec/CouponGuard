@@ -1435,6 +1435,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
                              "doc_type": any_doc.get("doc_type"),
                              "records": []})
             for segment in segs:
+                segment["strict_json_errors"] = int(
+                    any_doc.get("strict_json_errors") or 0)
                 uuid = segment["uuid"]
                 if uuid in segment_by_uuid:
                     duplicate_uuids.add(uuid)
@@ -1442,6 +1444,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
                     segment_by_uuid[uuid] = segment
             continue
         for segment in _doc_segments(any_doc):
+            segment["strict_json_errors"] = int(
+                any_doc.get("strict_json_errors") or 0)
             uuid = segment.get("uuid")
             if not isinstance(uuid, str) or not uuid:
                 continue
@@ -1610,10 +1614,18 @@ def _extract_native_bundle(docs, uuid_docs=None):
                     reason = "父组件找不到"
                 elif reason is None and (comp_id, "device") in attr_conflicts:
                     reason = "同实例多个活跃 ATTR Device 引用冲突"
+                elif reason is None and segment is not None \
+                        and segment.get("strict_json_errors"):
+                    reason = ("FOOTPRINT 文档含重复 JSON 键/严格解析失败，"
+                              "焊盘几何待确认")
                 elif reason is None and "Device" in attrs:
                     # 显式 Device 引用必须可核对，不能跳过坏引用继续算坐标。
                     device_seg, reason = library_segment(
                         attrs["Device"], "DEVICE")
+                    if reason is None and device_seg is not None \
+                            and device_seg.get("strict_json_errors"):
+                        reason = ("DEVICE 文档含重复 JSON 键/严格解析失败，"
+                                  "焊盘几何待确认")
             if reason is None:
                 local = next(
                     (r.get("inner") or {}

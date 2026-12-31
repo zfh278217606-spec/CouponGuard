@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.51.0（2027-01-01）
+
+- dot 00:43 v1.49 验收 P1：
+  - BRD-SIZE-100/MIN 去 EPS 严格 `>`/`<`，临界 100.0000000004/9.9999999996 与 OSP 一致红；_dim_text 12 位小数，coupons._dim_text 同步；
+  - _strict_dim 拒绝字符串/布尔/溢出；JSON 字符串宽 80/120 与券一致灰 exit3；
+  - 引用 FOOTPRINT/DEVICE 段 strict_json_errors 传播阻断绑定；
+  - 新增 tests/test_dot_v151_strict_dims.py 3 例；版本 1.51.0；全套 1029。
+
 ## v1.50.0（2027-01-01）
 
 - dot 00:04 板框权威/坏行归属：
