@@ -574,6 +574,25 @@ def _jlc_wrong_quantity(coupon, qty, layers):
         "核对实际下单数量，免费打样须为 5 片", "voucher_void")
 
 
+def _shipped_state(board):
+    """上月 PCB 实付订单是否已发货（v1.11，官网 65083 2026-11-17）。
+
+    官网 65083：上月 PCB 实付订单金额 ≥20 元，且订单已发货 → 本月可领
+    通用券或 EDA 专用券；未达 20 元 → 只能领 EDA 专用券。旧版只查
+    prior_month_paid_cny，缺「订单已发货」证据即判可用（dot 14:46 反例）。
+    返回 (state, invalid)：state 为 True/False/None；声明了非布尔值
+    时 invalid=True（按缺证灰灯处理，不猜真假）。
+    """
+    if "prior_month_shipped" not in board:
+        return None, False
+    raw = board.get("prior_month_shipped")
+    if raw is None:
+        return None, False
+    if isinstance(raw, bool):
+        return raw, False
+    return None, True
+
+
 def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                       allowed_layers=None, native_required=True):
     """OSP/沉金券：表面处理 + 层数 + EDA 原生 + 尺寸/数量判定。
@@ -752,7 +771,11 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
         paid_invalid = paid is not None and paid < 0
         if paid_invalid:
             paid = None
-        general_ok = paid is not None and paid >= 20
+        shipped, shipped_invalid = _shipped_state(board)
+        # v1.11：通用券门槛 = 上月 PCB 实付 ≥¥20 且订单已发货；缺发货
+        # 证据不能判通用券可用（dot 14:46 反例：≥¥20 无发货证据仍绿）。
+        general_ok = (paid is not None and paid >= 20
+                      and shipped is True)
         eda_ok = native is True
         if not eda_ok and not general_ok:
             if native is False and paid is not None and paid < 20:
@@ -763,31 +786,57 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                     "EDA 专用券，须嘉立创 EDA 原生设计），此券不适用",
                     "在嘉立创 EDA 原生重绘/另存为原生工程，或上月实付 "
                     "≥¥20 后领通用券（不限设计软件）", "voucher_void")
+            if (native is False and paid is not None and paid >= 20
+                    and shipped is False):
+                return _finding(
+                    coupon, "red",
+                    f"{name}：本工程标记为非嘉立创 EDA 原生设计，且上月 "
+                    f"PCB 实付 ¥{paid:g} 的订单未发货（官网：上月实付 "
+                    "≥¥20 且订单已发货才能领通用券；未达或未发货只能领 "
+                    "EDA 专用券，须嘉立创 EDA 原生设计），此券不适用",
+                    "在嘉立创 EDA 原生重绘/另存为原生工程，或待上月订单"
+                    "发货后本月领通用券（不限设计软件）", "voucher_void")
             if paid_invalid:
                 return _finding(coupon, "unknown",
                                 "上月消费金额为负，参数非法待确认",
                                 "修正 prior_month_paid_cny 后复检",
                                 "unknown")
+            if shipped_invalid:
+                return _finding(
+                    coupon, "unknown",
+                    "上月订单发货状态参数非法待确认"
+                    "（prior_month_shipped 须 true/false）",
+                    "修正 prior_month_shipped 后复检", "unknown")
             if native is False:
+                if paid is None:
+                    lack = ("缺上月 PCB 实付金额（prior_month_paid_cny）")
+                else:
+                    lack = ("缺上月 PCB 实付订单是否已发货"
+                            "（prior_month_shipped：true/false）")
                 why = (f"{name}适用性待确认：本工程标记为非原生，只能用"
-                       "通用券（上月 PCB 实付 ≥¥20 可领，不限设计软件）；"
-                       "缺上月 PCB 实付金额（prior_month_paid_cny），"
-                       "确认前不要当可用")
+                       "通用券（上月 PCB 实付 ≥¥20 且订单已发货可领，"
+                       "不限设计软件）；" + lack + "，确认前不要当可用")
             elif paid is not None and paid < 20:
                 why = (f"{name}适用性待确认：缺是否嘉立创 EDA 原生设计"
                        f"（JSON 字段 eda_native: true）；上月实付 ¥{paid:g} "
                        "未达通用券门槛 ¥20，只能领 EDA 专用券（须原生），"
                        "确认前不要当可用")
+            elif paid is not None and paid >= 20:
+                why = (f"{name}适用性待确认：缺是否嘉立创 EDA 原生设计"
+                       f"（JSON 字段 eda_native: true）或 上月 PCB 实付订单"
+                       f"是否已发货（prior_month_shipped；上月实付 "
+                       f"¥{paid:g} ≥¥20，但须订单已发货才能领通用券，"
+                       "否则只能领 EDA 专用券（须原生），确认前不要当可用")
             else:
                 why = (f"{name}适用性待确认：缺 是否嘉立创 EDA 原生设计"
                        "（eda_native: true）或 上月 PCB 实付金额"
-                       "（prior_month_paid_cny：≥¥20 可领不限软件的通用"
-                       "券），确认前不要当可用")
+                       "（prior_month_paid_cny：≥¥20 且订单已发货可领"
+                       "不限软件的通用券），确认前不要当可用")
             return _finding(coupon, "unknown", why,
-                            "补齐 eda_native / prior_month_paid_cny 后复检",
-                            "unknown")
+                            "补齐 eda_native / prior_month_paid_cny / "
+                            "prior_month_shipped 后复检", "unknown")
         if not eda_ok:
-            design_txt = "不限设计软件（通用券：上月实付 ≥¥20）"
+            design_txt = "不限设计软件（通用券：上月实付 ≥¥20 且已发货）"
     # 官网免费范围表的「数量 / 出货」须同时成立。最后查缺项，
     # 避免缺声明盖住已知废券原因。工程候选不代表实际下单选择。
     unconfirmed = []
@@ -1273,7 +1322,8 @@ def _match_general(board, coupon, quantity):
     大板、8 层、20 片、非 5 片都判绿）——假绿风险。
     现按表面处理分派到 OSP/沉金券同一判定（native_required=False，
     通用券不限设计软件）；缺上月实付金额时：板级已红仍判红，
-    否则未知灰灯。
+    否则未知灰灯。v1.11：还须 prior_month_shipped=true（订单已
+    发货）——缺发货证据灰、明确未发货红（dot 14:46 反例）。
     """
     paid = _num(board, "prior_month_paid_cny")
     if paid is not None and paid < 0:
@@ -1312,14 +1362,53 @@ def _match_general(board, coupon, quantity):
             "免费打样券，此券不适用",
             "改表面处理为 OSP/沉金，或换其他券种/按付费下单",
             "voucher_void")
+    # v1.11：官网 65083（2026-11-17）「上月 PCB 实付 ≥20 元且订单已
+    # 发货」才能领通用券；缺发货证据（prior_month_shipped）判灰，明确
+    # 未发货判红，板级已红仍优先。
+    shipped, shipped_invalid = _shipped_state(board)
+    if bf["level"] != "red":
+        if shipped_invalid:
+            return _finding(
+                coupon, "unknown",
+                "通用券适用性待确认：上月订单发货状态参数非法"
+                "（prior_month_shipped 须 true/false）",
+                "修正 prior_month_shipped 后复检，确认前不要当可用",
+                "unknown")
+        if shipped is False:
+            return _finding(
+                coupon, "red",
+                "上月 PCB 实付订单未发货，本月还不能领通用券"
+                "（官网：上月 PCB 实付 ≥¥20 且订单已发货才能领通用券；"
+                "未达或未发货只能领 EDA 专用券），此券暂不可用",
+                "待上月订单发货后本月再领通用券，或改用 EDA 专用券"
+                "（须嘉立创 EDA 原生设计）", "voucher_void")
+        if paid is None and shipped is True:
+            return _finding(
+                coupon, "unknown",
+                "通用券适用性待确认：缺上月 PCB 实付金额"
+                "（JSON 字段 prior_month_paid_cny）；官网核对门槛为"
+                "上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，未达"
+                "只能领 EDA 专用券",
+                "核对账号上月 PCB 实付后复检，确认前不要当可用",
+                "unknown")
+        if paid is not None and shipped is None:
+            return _finding(
+                coupon, "unknown",
+                "通用券适用性待确认：缺上月 PCB 实付订单是否已发货"
+                "（JSON 字段 prior_month_shipped: true/false）；官网"
+                "门槛为上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，"
+                "未达或未发货只能领 EDA 专用券",
+                "核对上月订单是否已发货后复检，确认前不要当可用",
+                "unknown")
     if paid is None and bf["level"] != "red":
         return _finding(
             coupon, "unknown",
             "通用券适用性待确认：缺上月 PCB 实付金额"
-            "（JSON 字段 prior_month_paid_cny）；官网核对门槛为"
+            "（JSON 字段 prior_month_paid_cny）或上月订单是否已发货"
+            "（prior_month_shipped）；官网核对门槛为"
             "上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，未达"
             "只能领 EDA 专用券",
-            "核对账号上月 PCB 实付后复检，确认前不要当可用",
+            "核对账号上月 PCB 实付与发货状态后复检，确认前不要当可用",
             "unknown")
     return bf
 

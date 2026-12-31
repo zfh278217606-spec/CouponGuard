@@ -11,7 +11,8 @@ import mcp_server
 BASE = {"width_mm": 60, "height_mm": 40, "layers": 2,
         "surface_finish": "OSP", "solder_mask": "green",
         "board_thickness_mm": 1.6, "is_panel": False, "eda_native": True,
-        "prior_month_paid_cny": 25, "components": [{"package": "0402"}]}
+        "prior_month_paid_cny": 25, "prior_month_shipped": True,
+        "components": [{"package": "0402"}]}
 
 
 def _rejected(board, cid):

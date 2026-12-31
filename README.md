@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（858 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（864 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 858 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 864 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.10 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.11 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.11（通用券门槛补「订单已发货」证据：缺证灰、明确未发货红）
+
+dot 14:46 反例：通用券上月实付 ≥¥20 但无发货证据仍判绿。官网
+[《PCB免费打样规则及领券使用教程》](https://www.jlc.com/portal/server_guide_65083.html)
+（页面更新 2026-11-17）：上月 PCB 实付订单金额 ≥20 元，**且订单
+已发货** → 本月可领通用券或 EDA 专用券；未达 20 元 → 只能领 EDA
+专用券。v1.11 新增板子 JSON/MCP 字段 `prior_month_shipped`
+（`true`/`false`）：
+
+- 通用券（`general`）与 OSP/沉金券的通用券分支都要求
+  `prior_month_paid_cny ≥ 20` 且 `prior_month_shipped: true`；
+- 缺 `prior_month_shipped` → 灰灯（`prior_month_shipped` 字段名
+  入 detail）；明确 `false` → 红「上月 PCB 实付订单未发货，本月还
+  不能领通用券」；非布尔值 → 灰「参数非法」；
+- `eda_native: true` 仍可走 EDA 专用券，不受发货状态影响；非原生
+  + 未发货 → 红（只能领 EDA 专用券，须原生）；
+- 板级红（尺寸/数量/层数/沉金面积）仍优先于发货灰灯。
+
+新增 `tests/test_shipped_gate_v111.py` 6 例；更新既有夹具补
+`prior_month_shipped: true`；全套 864 测试；MCP 1.11.0。
 
 ## v1.10（数量已不符合免费券要求时，其他缺项不再遮住红灯）
 
@@ -2171,10 +2192,11 @@ finding 并入报告与费用清单，`cost_breakdown` 带
   （`verified=True`），其余券种与额度/叠加规则仍为记录
   口径待核对，不编造
 - 缺数据灰灯待确认（如 OSP/沉金券既缺 `eda_native` 又
-  缺上月 PCB 实付金额，无法判断是通用券还是 EDA 专用券），
+  缺上月 PCB 实付金额/订单是否已发货（`prior_month_shipped`），
+  无法判断是通用券还是 EDA 专用券），
   已知条件不满足红灯「此券不适用」并给换券建议；
   JSON 可选字段：`eda_native` / `prior_month_paid_cny` /
-  `order_amount_cny` / `color_silkscreen` /
+  `prior_month_shipped` / `order_amount_cny` / `color_silkscreen` /
   `event_registered` / `print_model` / `cnc_model`
 - 新增 `tests/test_coupons.py`（11 个）；全套 263 个
   测试通过（原 252 无一改动）

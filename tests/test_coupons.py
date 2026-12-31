@@ -49,7 +49,8 @@ def test_osp_match_green_red_unknown():
     # v1.06：非原生工程仅通用券（上月 PCB 实付 ≥¥20）可用
     assert coupons.match_coupon(imported, "osp")["level"] == "unknown"
     assert coupons.match_coupon(
-        dict(imported, prior_month_paid_cny=25), "osp")["level"] == "green"
+        dict(imported, prior_month_paid_cny=25,
+             prior_month_shipped=True), "osp")["level"] == "green"
     assert coupons.match_coupon(
         dict(imported, prior_month_paid_cny=10), "osp")["level"] == "red"
     missing = {"layers": 2, "surface_finish": "OSP"}
@@ -77,7 +78,8 @@ def test_general_prior_month_threshold():
            "layers": 2}
     assert coupons.match_coupon(low, "general")["level"] == "red"
     # v1.05：通用券 = 不限软件的 OSP/沉金免费券，需同时满足板级条件
-    ok = {"prior_month_paid_cny": 20, "surface_finish": "OSP",
+    ok = {"prior_month_paid_cny": 20, "prior_month_shipped": True,
+          "surface_finish": "OSP",
           "layers": 2, "quantity": 5, "is_panel": False}
     assert coupons.match_coupon(ok, "general")["level"] == "green"
     assert coupons.match_coupon(

@@ -72,7 +72,8 @@ def test_general_terms_filled():
         assert want in joined, want
     assert c["validity_days"] == 30
     f = coupons.match_coupon(
-        {"prior_month_paid_cny": 25, "surface_finish": "OSP",
+        {"prior_month_paid_cny": 25, "prior_month_shipped": True,
+         "surface_finish": "OSP",
          "layers": 2, "quantity": 5, "is_panel": False}, "general")
     assert f["level"] == "green" and "不限设计软件" in f["detail"]
 

@@ -6,6 +6,28 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.11（2026-12-31）
+
+- 通用券门槛补「订单已发货」证据（dot 14:46 反例：≥¥20 无发货
+  证据仍绿）。官网 65083（2026-11-17）：上月 PCB 实付订单金额
+  ≥20 元，且订单已发货 → 本月可领通用券或 EDA 专用券；未达
+  20 元 → 只能领 EDA 专用券。
+- 新增 board 字段 `prior_month_shipped`（true/false）与
+  `_shipped_state`；`_match_pcb_finish` 设计门：通用券分支须
+  `prior_month_paid_cny ≥ 20` 且 `prior_month_shipped is True`；
+  非原生 + ≥¥20 + 未发货 → 红；非原生/原生未知 + ≥¥20 + 缺发货
+  证据 → 灰（点名 prior_month_shipped）；非布尔 → 灰「参数非法」；
+  `eda_native: true` 不受影响；板级红仍优先。
+- `_match_general`：paid<20 红；板级红优先；`prior_month_shipped`
+  非布尔 → 灰参数非法；明确 False → 红「上月 PCB 实付订单未发货，
+  本月还不能领通用券…只能领 EDA 专用券」；paid≥20 + 缺发货证据
+  → 灰；缺实付但已发货 → 灰（prior_month_paid_cny）。
+- 测试：新增 tests/test_shipped_gate_v111.py 6 例；既有夹具
+  （v1.05/v1.06/v0.28/v0.38/v1.09/v1.10/MCP）补
+  `prior_month_shipped: true`；版本 1.11.0；全套 864 测试；dist
+  重建；benchmark 无变化；README/FAQ 字段与读法更新（顺手把
+  FAQ 测试数从 840 修正为 864）。
+
 ## v1.10（2026-12-31）
 
 - 修复 dot 报告的数量不符被其他未知项遮蔽的问题。嘉立创 OSP、沉金和

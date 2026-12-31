@@ -17,7 +17,8 @@ BASE = {"width_mm": 60, "height_mm": 40, "layers": 2,
 def test_missing_declarations_for_all_jlc_pcb_coupons():
     for cid, finish in (("osp", "OSP"), ("enig", "ENIG"),
                         ("general", "OSP"), ("general", "ENIG")):
-        board = dict(BASE, surface_finish=finish, prior_month_paid_cny=25)
+        board = dict(BASE, surface_finish=finish, prior_month_paid_cny=25,
+                     prior_month_shipped=True)
         for fields in ({"quantity": 5}, {"is_panel": False}, {}):
             f = coupons.match_coupon(dict(board, **fields), cid)
             assert f["level"] == f["coupon_impact"] == "unknown", (cid, fields)

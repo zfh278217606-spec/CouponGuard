@@ -15,7 +15,7 @@ import coupons  # noqa: E402
 
 BASE = {"width_mm": 60, "height_mm": 40, "layers": 2,
         "surface_finish": "OSP", "quantity": 5, "panelization": False,
-        "prior_month_paid_cny": 25}
+        "prior_month_paid_cny": 25, "prior_month_shipped": True}
 
 
 def _m(**kw):
@@ -79,14 +79,14 @@ def test_general_against_osp_enig_coupon_behavior():
     # v1.06 起 OSP 券也绿（上月 ≥¥20 可领通用券，不限设计软件）
     board = {"width_mm": 60, "height_mm": 40, "layers": 2,
              "surface_finish": "OSP", "quantity": 5, "panelization": False,
-             "prior_month_paid_cny": 25}
+             "prior_month_paid_cny": 25, "prior_month_shipped": True}
     assert coupons.match_coupon(board, "general")["level"] == "green"
     f_osp = coupons.match_coupon(board, "osp")
     assert f_osp["level"] == "green"
     assert "不限设计软件（通用券" in f_osp["detail"]
     # 缺上月实付且未声明 eda_native：通用券灰，OSP 券也灰
     bare = {k: v for k, v in board.items()
-            if k != "prior_month_paid_cny"}
+            if k not in ("prior_month_paid_cny", "prior_month_shipped")}
     assert coupons.match_coupon(bare, "general")["level"] == "unknown"
     assert coupons.match_coupon(bare, "osp")["level"] == "unknown"
     # 8 层板：通用券与 OSP 券都红

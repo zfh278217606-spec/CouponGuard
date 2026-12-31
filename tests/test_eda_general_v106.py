@@ -32,11 +32,13 @@ def test_native_true_passes_without_paid():
 
 def test_non_native_with_paid_20_uses_general_voucher():
     # 旧版假红场景：非原生 + 上月实付 ≥¥20 可用通用券
-    g = _m(eda_native=False, prior_month_paid_cny=25)
+    g = _m(eda_native=False, prior_month_paid_cny=25,
+           prior_month_shipped=True)
     assert g["level"] == "green" and g["coupon_impact"] == "none"
     assert "不限设计软件（通用券" in g["detail"]
     assert "EDA 原生）" not in g["detail"]
     y = _m("enig", eda_native=False, prior_month_paid_cny=20,
+           prior_month_shipped=True,
            surface_finish="ENIG", layers=2)
     assert y["level"] == "yellow" and "不限设计软件（通用券" in y["detail"]
     assert "¥30" in y["detail"]
@@ -60,11 +62,11 @@ def test_non_native_missing_paid_grey():
 
 def test_missing_native_paid_20_green_no_longer_false_grey():
     # 旧版假灰场景：上月实付 ≥¥20，原生与否无关
-    g = _m(prior_month_paid_cny=25)
+    g = _m(prior_month_paid_cny=25, prior_month_shipped=True)
     assert g["level"] == "green"
     assert "不限设计软件（通用券" in g["detail"]
-    y = _m("enig", prior_month_paid_cny=20, surface_finish="ENIG",
-           layers=6)
+    y = _m("enig", prior_month_paid_cny=20, prior_month_shipped=True,
+           surface_finish="ENIG", layers=6)
     assert y["level"] == "yellow" and "¥50" in y["detail"]
 
 

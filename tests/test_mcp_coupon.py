@@ -43,7 +43,7 @@ def test_mcp_coupon_schema_and_version():
     props = tools["check_board"]["inputSchema"]["properties"]
     assert props["coupon"]["type"] == "string"
     assert "enig" in props["coupon"]["description"]
-    assert mcp_server.SERVER_INFO["version"] == "1.10.0"  # v0.64 预期更新
+    assert mcp_server.SERVER_INFO["version"] == "1.11.0"  # v0.64 预期更新
 
 
 def test_mcp_coupon_enig_applicable_surcharge():
@@ -104,7 +104,8 @@ def test_mcp_coupon_general_threshold_from_board():
     assert not err
     assert _by_rule(payload, "COUPON-GENERAL")[0]["level"] == "red"
     err, payload = _call({"board": dict(
-        BOARD, prior_month_paid_cny=20), **FULL, "coupon": "通用券"})
+        BOARD, prior_month_paid_cny=20, prior_month_shipped=True),
+        **FULL, "coupon": "通用券"})
     assert not err
     assert payload["coupon_type"] == "general"
     assert _by_rule(payload, "COUPON-GENERAL")[0]["level"] == "green"

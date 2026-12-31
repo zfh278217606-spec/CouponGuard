@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.11：通用券门槛补「订单已发货」证据（prior_month_shipped）——缺证灰、
+明确未发货红；eda_native=true 仍可走 EDA 专用券。
 v1.07：沉金工艺费出处诚实化——官网称「免费沉金打样」，未找到 2 层 ¥30/
 4 层 ¥40/6 层 ¥50 官方页面出处；保留黄灯提示，文案改「记录口径、
 待结算页核实是否 0 元」。
@@ -208,7 +210,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
