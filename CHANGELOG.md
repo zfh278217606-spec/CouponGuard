@@ -6,6 +6,15 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.18（2026-12-31）
+
+- 券到期日严格只认 YYYY-MM-DD（dot P2 日期格式统一）：`apply_expiry`
+  在使用 `date.fromisoformat` 前校验 10 位 YYYY-MM-DD 形态，
+  `20271231` / `2027-W52-5` / 带时间 / 斜杠 / 空串均判格式非法灰灯
+  （旧版 Python 3.11+ 接受基本格式与 ISO 周日期判绿）。
+- 测试：新增 tests/test_date_format_v118.py 3 例（含 CLI/MCP 两路）；
+  版本 1.18.0；全套 888 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.17（2026-12-31）
 
 - 阻焊颜色不在免费范围时券种判定自身红（dot 15:33：4 层红油

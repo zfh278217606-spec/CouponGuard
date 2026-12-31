@@ -1266,7 +1266,16 @@ def apply_expiry(finding, board, coupon, today=None):
     try:
         if not isinstance(raw, str) or len(raw.strip()) > 32:
             raise ValueError("expiry not ISO text")
-        expiry = datetime.date.fromisoformat(raw.strip())
+        # v1.18（dot Q31/P2）：Python 3.11+ date.fromisoformat 还接受
+        # "20261231"（基本格式）与 "2026-W53-5"（ISO 周日期），文档只
+        # 允许 YYYY-MM-DD——旧版这两种也判绿；现严格限 10 位
+        # YYYY-MM-DD，其余按格式非法灰灯。
+        _s = raw.strip()
+        if (len(_s) != 10 or _s[4] != "-" or _s[7] != "-"
+                or not (_s[:4].isdigit() and _s[5:7].isdigit()
+                        and _s[8:10].isdigit())):
+            raise ValueError("expiry not strict YYYY-MM-DD")
+        expiry = datetime.date.fromisoformat(_s)
     except ValueError:
         if finding["level"] == "red":
             finding = dict(finding)
