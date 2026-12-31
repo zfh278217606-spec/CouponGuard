@@ -6,6 +6,26 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.04.1（2026-12-31）
+
+- install.ps1 Windows PowerShell 5.1 实测与修复：
+  - 实测环境 Windows 11 + Windows PowerShell 5.1.22621；原脚本
+    UTF-8 无 BOM，`powershell -ExecutionPolicy Bypass -File
+    install.ps1` 按 ANSI 解析中文报 `Missing closing '}' in
+    statement block`（行 82/67/65/93/105），普通用户 clone 后直接
+    执行会失败。
+  - 修复：install.ps1 加 UTF-8 BOM（内容零改动）。复测：
+    `-File install.ps1` 全链路通过（下载 pyz → sha256 校验通过 →
+    `--demo` 四色灯 → 生成 couponguard.cmd → 写用户 PATH →
+    `couponguard.cmd --version` 输出 1.04.0）；`irm ... | iex` 同日
+    实测通过（输出 CouponGuard 1.04.0，rc=0）。测试使用临时
+    `COUPONGUARD_HOME`，结束精确还原用户 PATH（逐字节相等）并
+    删除临时目录。
+  - 新增 tests/test_install_v063.py::test_install_ps1_has_utf8_bom
+    （防回归）；FAQ 安装节补一键安装命令与 PowerShell 5.1 说明。
+- 版本 1.04.1；dist pyz+sha256 重建；全套 823 测试。docs 无涉
+  规则；benchmark 无变化。
+
 ## v1.04（2026-12-31）
 
 - MCP 真客户端端到端闭环（无引擎改动，证据 + 文档）：

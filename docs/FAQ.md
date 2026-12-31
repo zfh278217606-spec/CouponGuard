@@ -20,6 +20,20 @@ python3 couponguard.py examples/normal.json   # 冒烟测试，应全绿、退�
 
 没有 git 时也可以直接下载仓库压缩包解压后运行，命令相同。
 
+一键安装（v0.63 脚本，2026-12-31 在 Windows 11 + Windows PowerShell
+5.1.22621 实测通过：下载单文件 `.pyz` → sha256 校验 → `--demo`
+四色灯自检 → 生成 `couponguard.cmd` → 加入当前用户 PATH）：
+
+```powershell
+# Windows（PowerShell 5.1 与 7 均可；也可下载后 .\install.ps1，脚本带 UTF-8 BOM）
+irm https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install.ps1 | iex
+```
+
+```bash
+# macOS / Linux（未在真机实测，仅脚本级检查）
+curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install.sh | sh
+```
+
 不想克隆仓库时用单文件离线包（v0.21 zipapp，内嵌模块、
 `rules.toml` 与 demo 样本，仍需 Python 3.11+）：
 
@@ -209,7 +223,7 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
 **可以信的**：
 
 - 红灯的废券级判定逻辑（规则在 `rules.toml` 可逐条审查，
-  每条带 rule_id 与修复建议）；822 个自动化测试覆盖
+  每条带 rule_id 与修复建议）；823 个自动化测试覆盖
   规则引擎、解析器、ERC/电源/DFM/trace、HTML/MCP/账单、
   硬化与真实格式证据修复。
 - 灰灯的诚实性：查不了就说查不了，退出码 3 阻断假通过。

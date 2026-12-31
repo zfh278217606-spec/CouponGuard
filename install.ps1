@@ -1,4 +1,4 @@
-# CouponGuard 一键安装（Windows PowerShell，v0.63）
+﻿# CouponGuard 一键安装（Windows PowerShell，v0.63）
 #
 # 用法（普通 PowerShell 窗口即可，不需要管理员）：
 #   irm https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install.ps1 | iex
