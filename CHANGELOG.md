@@ -6,6 +6,11 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.64.0（2027-01-01）
+
+- docs/REGRESSION_STATUS.md 更新为 v1.64 当前状态（1057/1057、CI #305、219/223 灰、20/20、IOX/Micro 当前 BRD-SIZE-ERR、未关闭项）；v0.58 降为历史基线。
+- 新增 tests/test_dot_v164_regression_status.py 1 例；版本 1.64.0；全套 1057。
+
 ## v1.63.0（2027-01-01）
 
 - dot 01:04 相邻矩形 L/T union：
