@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（867 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（870 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 867 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 870 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,28 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.12 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.13 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.13（捷配券不再借用嘉立创盘中孔规则判红）
+
+dot 14:46 反例：捷配 240 被嘉立创 `PCB-VIA-IN-PAD` 判红（2 层
+`via_in_pad: true`）。该规则（含 `PCB-VIA-IN-PAD-CANDIDATE` /
+`PCB-VIA-IN-PAD-FILL`）来自嘉立创 2026-12-16 / 2026-12-22 公告，
+只适用于嘉立创板；捷配券没有对应规则。v1.13 把三个盘中孔规则 id
+加入 `JLC_ONLY_RULE_IDS`，`filter_for_coupon` 对 `jiepei*` 券
+一并丢弃；不带券的嘉立创检查与 `--coupon osp/enig/general` 仍照旧
+保留盘中孔红灯。
+
+实测：2 层 `via_in_pad: true` + 捷配 240 合规字段，`--coupon
+jiepei240` 由 🔴 exit 1 变为 🟢 `COUPON-JIEPEI240` exit 0，
+finding 里无 VIA-IN-PAD；MCP `free_possible=true`、`voucher_void_count=0`；
+同一板不带券仍见 `PCB-VIA-IN-PAD` 红。新增
+`tests/test_jiepei_via_rule_v113.py` 3 例；全套 870 测试；MCP 1.13.0。
 
 ## v1.12（沉金费用拆分：政策允许抵 0 → 券绿；实收待核单列，不再双计 surcharge）
 

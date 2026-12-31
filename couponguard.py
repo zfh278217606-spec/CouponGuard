@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.13：捷配券不再借用嘉立创盘中孔规则（PCB-VIA-IN-PAD 等 3 个 id 加入
+JLC_ONLY_RULE_IDS，捷配判定丢弃；嘉立创检查照旧）。
 v1.12：沉金费用拆分——政策允许抵 0 券给绿；实收待核单列 PCB-ENIG-FEE
 （yellow/impact unknown），不再双计 surcharge；fix_detail 不再推荐喷锡。
 v1.11：通用券门槛补「订单已发货」证据（prior_month_shipped）——缺证灰、
@@ -212,7 +214,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.12.0"
+__version__ = "1.13.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -588,9 +590,16 @@ def _fmt(template, fallback, **kwargs):
 # v0.39 dot 回归：选捷配券时不套嘉立创专属红线
 # （100mm 板框/黑板层数/沉金工艺费/经济型 SMT 准入），
 # 捷配按其券面档位/禁用类目判定（coupons.py）。
+# v1.13（dot 14:46 反例）：盘中孔规则 PCB-VIA-IN-PAD 及其候选/填充
+# 提示来自嘉立创 2026-12-16 / 2026-12-22 公告，只适用于嘉立创；捷配
+# 券没有对应规则，旧版 --coupon jiepei240 仍保留该红灯（2 层
+# via_in_pad=true 被嘉立创盘中孔政策判红）——假红。加入本集合后
+# 捷配判定不再借用嘉立创盘中孔规则。
 JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-MIN", "BRD-SIZE-ERR",
                      "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-ENIG-AREA",
-                     "PCB-THICK-FREE", "PCB-LAYERS-6", "PCB-IMPEDANCE"}
+                     "PCB-THICK-FREE", "PCB-LAYERS-6", "PCB-IMPEDANCE",
+                     "PCB-VIA-IN-PAD", "PCB-VIA-IN-PAD-CANDIDATE",
+                     "PCB-VIA-IN-PAD-FILL"}
 
 
 def filter_for_coupon(findings, coupon_type):

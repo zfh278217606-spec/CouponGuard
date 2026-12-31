@@ -6,6 +6,17 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.13（2026-12-31）
+
+- 捷配券不再借用嘉立创盘中孔规则判红（dot 14:46：捷配 240
+  错借嘉立创盘中孔）：`JLC_ONLY_RULE_IDS` 增 `PCB-VIA-IN-PAD`、
+  `PCB-VIA-IN-PAD-CANDIDATE`、`PCB-VIA-IN-PAD-FILL`；`filter_for_coupon`
+  对 `jiepei*` 丢弃；不带券嘉立创检查与嘉立创券不受影响。
+- 测试：新增 tests/test_jiepei_via_rule_v113.py 3 例（filter
+  仅对捷配丢弃、CLI exit 1→0、MCP free_possible=true 且无
+  VIA-IN-PAD、不带券仍红）；版本 1.13.0；全套 870 测试；dist 重建；
+  benchmark 无变化；README 同步。
+
 ## v1.12（2026-12-31）
 
 - 沉金费用拆分（dot 14:46 / 15:03：同一费用双计 surcharge2、
