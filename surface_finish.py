@@ -35,6 +35,7 @@ _MAX_ENTRY_KEYS = 1_000
 _MAX_ATTR_LEN = 1_000  # ATTR 数组长度上限（v0.92 补齐）
 _MAX_TEXT = 10_000
 _MAX_TOTAL_FIELDS = 200_000  # 全部记录字段总预算（性能设界）
+_MAX_TOTAL_TEXT = 2_000_000  # 全部记录文本字符总预算（v0.93）
 
 _COMPLETE_KEYS = ("source_complete", "finish_complete",
                   "surface_finish_complete",
@@ -158,6 +159,42 @@ def _norm_dict(data):
 def _collect(data, keys):
     values = [data[k] for k in keys if k in data]
     return values, bool(values)
+
+
+def _count_text(obj, limit):
+    """字符串字符总数（含嵌套与 dict 键），超过 limit 即停。
+
+    v0.93：总预算只计字段数，10000 条 × 10000 字符值（都在
+    _MAX_TEXT 内）仍可让规范化/正则跑 7–19 秒；文本总量也计入
+    预算，超限快速灰灯。
+    """
+    total = 0
+    stack = [obj]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, str):
+            total += len(cur)
+        elif isinstance(cur, dict):
+            for k, v in cur.items():
+                if isinstance(k, str):
+                    total += len(k)
+                if isinstance(v, (dict, list, tuple)):
+                    stack.append(v)
+                elif isinstance(v, str):
+                    total += len(v)
+                if total > limit:
+                    return total
+        elif isinstance(cur, (list, tuple)):
+            for v in cur:
+                if isinstance(v, (dict, list, tuple)):
+                    stack.append(v)
+                elif isinstance(v, str):
+                    total += len(v)
+                if total > limit:
+                    return total
+        if total > limit:
+            return total
+    return total
 
 
 def _parse_bool(val):
@@ -431,12 +468,19 @@ def _candidate(data):
     finishes = set()
     source_count = 0
     total_fields = 0
+    total_text = 0
     for entry in records:
         if isinstance(entry, (dict, list, tuple)):
             # v0.92：list/tuple 记录同样计入总预算（曾只计
             # dict，万级×百万元素 ATTR 数组复制 30 秒）
             total_fields += len(entry)
             if total_fields > _MAX_TOTAL_FIELDS:
+                return _unknown(
+                    reasons + ["too_many_finish_fields"])
+            # v0.93：文本字符总量计入预算
+            total_text += _count_text(
+                entry, _MAX_TOTAL_TEXT - total_text)
+            if total_text > _MAX_TOTAL_TEXT:
                 return _unknown(
                     reasons + ["too_many_finish_fields"])
         found = _entry_finishes(entry, reasons)

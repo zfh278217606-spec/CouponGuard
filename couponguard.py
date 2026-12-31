@@ -148,6 +148,9 @@ UTF-8 字节并在启动时统一切 stdio 为 UTF-8。
 v0.92：对抗硬化第十四轮。阻焊/表面处理/板厚候选的
 list/tuple 记录计入字段总预算，超长 ATTR 数组直接判畸形
 （曾整数组复制：万级×百万元素各约 30 秒仍给候选）。
+v0.93：对抗硬化第十五轮。五候选模块文本字符总量计入
+预算（_MAX_TOTAL_TEXT）：万级×万字符值曾跑 5.8–18.7 秒，
+现快速灰灯；正常万级小 ATTR 记录候选不变。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -155,7 +158,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.92.0"
+__version__ = "0.93.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

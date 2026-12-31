@@ -6,6 +6,23 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.93（2026-12-31）
+
+- 对抗硬化第十五轮（只修真实复现）：五个候选模块
+  （surface_finish / solder_mask / board_thickness / quantity /
+  panelization）字段总预算只计字段数，10000 条 × 10000 字符
+  值（均在 `_MAX_TEXT=10000` 内）实测 panelization 18.68 s、
+  surface_finish 7.42 s、solder_mask 7.37 s、quantity 5.88 s、
+  board_thickness 5.82 s；现字符串字符总数（含嵌套与 dict
+  键）计入 `_MAX_TOTAL_TEXT=2000000` 预算，超限快速灰灯
+  （沿用 `too_many_*_fields`）
+- 修复后同探针 0.12–0.34 s 灰灯；正常 10k 小 ATTR 记录五
+  模块候选不变（enig / green / 1.6mm / 5 / 2x3）
+- 新增 tests/test_adversarial_v093.py 5 例（合成样本）；
+  版本同步 0.93.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），README 测试数同步 752，dist
+  pyz+sha256 重建；全套 752 测试
+
 ## v0.92（2026-12-31）
 
 - 对抗硬化第十四轮（只修真实复现）：surface_finish /
