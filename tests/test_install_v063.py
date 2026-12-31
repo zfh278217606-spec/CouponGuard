@@ -26,12 +26,12 @@ def _load_builder():
 
 def test_version_flag():
     import couponguard
-    assert couponguard.__version__ == "1.05.0"
+    assert couponguard.__version__ == "1.06.0"
     proc = subprocess.run(
         [sys.executable, str(REPO_DIR / "couponguard.py"), "--version"],
         capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stderr
-    assert "CouponGuard 1.05.0" in proc.stdout
+    assert "CouponGuard 1.06.0" in proc.stdout
     assert couponguard.RULE_VERSION in proc.stdout
 
 
@@ -59,7 +59,7 @@ def test_install_scripts_exist_and_keep_safety_rails():
 
 
 def test_install_ps1_has_utf8_bom():
-    """v1.05.0：install.ps1 必须带 UTF-8 BOM，否则 Windows PowerShell
+    """v1.06.0：install.ps1 必须带 UTF-8 BOM，否则 Windows PowerShell
     5.1 按 ANSI 解析中文会报 Missing closing '}'（本机实测失败）。"""
     raw = (REPO_DIR / "install.ps1").read_bytes()
     assert raw[:3] == b"\xef\xbb\xbf", "install.ps1 缺 UTF-8 BOM"
@@ -85,7 +85,7 @@ def test_zipapp_demo_and_version_exit_codes(tmp_path):
     proc = subprocess.run([sys.executable, str(target), "--version"],
                           capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stderr
-    assert "CouponGuard 1.05.0" in proc.stdout
+    assert "CouponGuard 1.06.0" in proc.stdout
 
 
 def test_renamed_archive_without_suffix_still_reads_embedded_rules(tmp_path):

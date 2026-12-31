@@ -6,6 +6,33 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.06（2026-12-31）
+
+- OSP/沉金免费券「通用券 vs EDA 专用券」设计来源判定（官网核对
+  2026-11-17，<https://www.jlc.com/portal/server_guide_65083.html>）：
+  - 官网：「上月 PCB 实付 ≥20 元且订单已发货 → 可领通用券或 EDA
+    专用券；未达 20 元 → 只能领 EDA 专用券」「EDA 专用券须 PCB 完全
+    使用嘉立创 EDA 原生设计（通用券不限制设计软件）」。
+  - 旧版 `coupons._match_pcb_finish` 对 osp/enig 一律要求
+    `eda_native=true`（v0.41 账号记录口径），两类错误：
+    ① 假红——非原生工程（KiCad/Altium）+ 上月实付 ≥¥20 本可用
+    通用券，却报「仅嘉立创 EDA 原生设计工程可用」红；
+    ② 假灰——上月实付 ≥¥20 时原生与否无关，却仍因缺 eda_native 灰。
+  - v1.06 网关（置于板级红：表面处理/层数/尺寸/下限/拼板/阻抗/
+    盘中孔/参数非法/样板限量/非 5 片/沉金面积之后，灰灯不遮蔽红灯）：
+    `eda_native=true` 通过；`prior_month_paid_cny≥20` 通过（通用券，
+    green/yellow 文案「不限设计软件（通用券：上月实付 ≥¥20）」）；
+    非原生且上月 <¥20 → 红「未达通用券门槛 ¥20，只能领 EDA 专用券
+    （须原生），此券不适用」；非原生缺上月实付 → 灰「只能用通用券」；
+    缺 eda_native 且上月 <¥20 → 灰「只能领 EDA 专用券」；两者皆缺
+    或上月金额为负 → 灰（参数非法）。
+  - catalog osp/enig known_conditions 与 unknown_conditions 更新；
+    README/FAQ 券种表四行同步。
+- 测试：新增 tests/test_eda_general_v106.py 7 例；test_coupons.py
+  imported eda_native=False 期望改灰（+paid25 绿 / +paid10 红）；
+  test_general_v105.py 同板 osp 改绿（paid25）并补灰/红分支；版本
+  1.06.0；全套 836 测试；dist pyz+sha256 重建；benchmark 无变化。
+
 ## v1.05（2026-12-31）
 
 - 通用券（`--coupon general` / MCP `coupon=general`）官网口径修正：

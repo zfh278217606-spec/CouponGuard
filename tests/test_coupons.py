@@ -45,7 +45,12 @@ def test_osp_match_green_red_unknown():
     too_many = dict(ok, layers=8)
     assert coupons.match_coupon(too_many, "osp")["level"] == "red"
     imported = dict(ok, eda_native=False)
-    assert coupons.match_coupon(imported, "osp")["level"] == "red"
+    # v1.06：非原生工程仅通用券（上月 PCB 实付 ≥¥20）可用
+    assert coupons.match_coupon(imported, "osp")["level"] == "unknown"
+    assert coupons.match_coupon(
+        dict(imported, prior_month_paid_cny=25), "osp")["level"] == "green"
+    assert coupons.match_coupon(
+        dict(imported, prior_month_paid_cny=10), "osp")["level"] == "red"
     missing = {"layers": 2, "surface_finish": "OSP"}
     assert coupons.match_coupon(missing, "osp")["level"] == "unknown"
 

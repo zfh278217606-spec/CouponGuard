@@ -75,12 +75,20 @@ def test_general_finish_missing_or_unsupported():
 
 
 def test_general_against_osp_enig_coupon_behavior():
-    # 同一 OSP 板：通用券绿（不查 eda_native），OSP 券缺 eda_native 灰
+    # 同一 OSP 板（未声明 eda_native，上月实付 25）：通用券绿；
+    # v1.06 起 OSP 券也绿（上月 ≥¥20 可领通用券，不限设计软件）
     board = {"width_mm": 60, "height_mm": 40, "layers": 2,
              "surface_finish": "OSP", "quantity": 5,
              "prior_month_paid_cny": 25}
     assert coupons.match_coupon(board, "general")["level"] == "green"
-    assert coupons.match_coupon(board, "osp")["level"] == "unknown"
+    f_osp = coupons.match_coupon(board, "osp")
+    assert f_osp["level"] == "green"
+    assert "不限设计软件（通用券" in f_osp["detail"]
+    # 缺上月实付且未声明 eda_native：通用券灰，OSP 券也灰
+    bare = {k: v for k, v in board.items()
+            if k != "prior_month_paid_cny"}
+    assert coupons.match_coupon(bare, "general")["level"] == "unknown"
+    assert coupons.match_coupon(bare, "osp")["level"] == "unknown"
     # 8 层板：通用券与 OSP 券都红
     wide = dict(board, layers=8)
     assert coupons.match_coupon(wide, "general")["level"] == "red"

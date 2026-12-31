@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（829 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（836 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 829 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 836 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,7 +539,7 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.05 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.06 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
@@ -564,6 +564,23 @@ bill.admission=standard」，rc=0、19.9 s、26,693 tokens，未用 shell
 证据、命令与失败原文写入 `docs/MCP_EVIDENCE.md`，FAQ「MCP 接入」
 过时表述（「尚未与真实 MCP 客户端完成联调」）同步更正。真实
 `.epro` 经 MCP 调用仍待 dot；本轮 MCP 代码无改动，新增 `tests/test_mcp_evidence_v104.py` 3 例，全套 822 测试，MCP 1.04.0。
+
+## v1.06（OSP/沉金券设计来源判定：通用券不限软件 / EDA 专用券须原生，任一满足即通过）
+
+官方《PCB免费打样规则及领券使用教程》（2026-11-17）：「上月 PCB 实付
+≥20 元且订单已发货 → 可领通用券或 EDA 专用券；未达 20 元 → 只能领
+EDA 专用券」「EDA 专用券须 PCB 完全使用嘉立创 EDA 原生设计（通用券
+不限制设计软件）」。旧版 `_match_pcb_finish` 对 osp/enig 一律要求
+`eda_native=true`，产生两类错误：① 假红——非原生工程（KiCad/Altium）
++ 上月实付 ≥¥20 本可用通用券，却被判「此券不适用」；② 假灰——上月
+实付 ≥¥20 时原生与否无关，却仍因缺 `eda_native` 报灰。v1.06 改为
+设计来源网关（置于尺寸/层数/数量/沉金面积等板级红灯之后，灰灯不遮蔽
+红灯）：`eda_native=true` 通过；`prior_month_paid_cny≥20` 通过（通用券，
+文案标「不限设计软件（通用券：上月实付 ≥¥20）」）；非原生且上月
+<¥20 红「未达通用券门槛 ¥20，只能领 EDA 专用券（须原生）」；缺
+`eda_native`/上月实付按情形灰灯。catalog osp/enig 条件、README/FAQ
+券种表同步；新增 `tests/test_eda_general_v106.py` 7 例，全套 836
+测试；MCP 1.06.0。
 
 ## v1.05（通用券官网口径修正：不限软件的 OSP/沉金免费券，不再只查上月消费判绿）
 
@@ -2066,8 +2083,8 @@ finding 并入报告与费用清单，`cost_breakdown` 带
 
 | 券种 id | 券 | 已知条件（2026-12 记录，待官网核对） |
 |---|---|---|
-| `osp` | OSP 免费打样券 | 1-6 层、EDA 原生设计 |
-| `enig` | 沉金免费打样券 | 2-4 层、EDA 原生、**不抵沉金工艺费**（适用也报黄灯自付） |
+| `osp` | OSP 免费打样券 | 1-6 层；通用券（不限设计软件，上月 PCB 实付 ≥¥20）或 EDA 专用券（须嘉立创 EDA 原生设计）任一可用（v1.06 网关） |
+| `enig` | 沉金免费打样券 | 2-4 层及 6 层；通用券/EDA 专用券同上；**不抵沉金工艺费**（适用也报黄灯自付） |
 | `general` | 通用券 | 不限软件 OSP 1–6 层 / 沉金 2–4 层与 6 层免费券；上月 PCB 实付 ≥¥20（官网核对） |
 | `color_silkscreen` | 彩色丝印券 | 仅彩色丝印板 |
 | `lcsc` | 元器件券（LCSC） | 曾见 ¥15 券满 ¥16 可用 |

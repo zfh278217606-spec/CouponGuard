@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.06：OSP/沉金券设计来源判定（官网 2026-11-17）：通用券不限软件
+（上月 PCB 实付 ≥¥20）、EDA 专用券须嘉立创 EDA 原生设计——原生或
+上月 ≥¥20 任一满足即通过；非原生 + 上月 <¥20 红；缺数据灰。
 v1.05：通用券官网口径修正（官网 2026-11-17）：通用券 = 不限设计软件的
 免费打样券（OSP 1–6 层 / 沉金 2–4 层与 6 层），上次实付 ≥¥20；
 旧版只查上月消费即判绿（200mm/8 层/非 5 片假绿），现复用 OSP/沉金
@@ -202,7 +205,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.05.0"
+__version__ = "1.06.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

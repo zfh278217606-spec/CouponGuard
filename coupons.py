@@ -56,10 +56,10 @@ COUPON_CATALOG = [
             "数量须恰为 5 片，非 5 片券不可用（官网 Q5 · 2026-12-31）",
             "阻抗不支持（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
-            "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
+            "OSP 券分通用券（不限设计软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创 EDA 原生设计）：原生工程两者皆可，非原生工程仅通用券可用（官网核对 2026-11-17）",
             "板框/阻焊/板厚等免费范围另见 rules.toml 规则",
         ],
-        "unknown_conditions": ["每月张数/叠加规则/EDA 原生口径待官网核对"],
+        "unknown_conditions": ["每月张数/叠加规则待官网核对；每月 2 张额度在通用券与 EDA 专用券间如何分配以券包为准"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
         "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
         "verified": True, "expiry_date": None,
@@ -81,7 +81,7 @@ COUPON_CATALOG = [
             "阻抗不支持（官网核对 2026-12-31）",
             "沉金面积 ≤ 整板 20%，超出不享受免费；单面板不支持沉金免费（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
-            "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
+            "沉金券分通用券（不限设计软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创 EDA 原生设计）：原生工程两者皆可，非原生工程仅通用券可用（官网核对 2026-11-17）",
         ],
         "unknown_conditions": ["3 层工艺费/每月张数/叠加规则待官网核对"
                                "；6 层沉金工艺费 ¥50 与 2026-12-16 官方"
@@ -710,21 +710,12 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                 f"{sample_cap} 片），不属样板订单，此券不适用",
                 "减片数到样板限量内，或按小批量付费下单",
                 "voucher_void")
-    if native_required and native is False:
-        return _finding(
-            coupon, "red",
-            f"{name} 仅嘉立创 EDA 原生设计工程可用，"
-            "本工程标记为非原生导入，此券不适用",
-            "在嘉立创 EDA 原生重绘/另存为原生工程，或换其他券种",
-            "voucher_void")
+    design_txt = "EDA 原生" if native_required else "不限设计软件"
     missing = []
     if finish is None:
         missing.append("表面处理（--surface-finish）")
     if layers is None:
         missing.append("层数（--layers）")
-    if native_required and native is not True:
-        missing.append("是否嘉立创 EDA 原生设计（JSON 字段 "
-                       "eda_native: true）")
     if missing:
         return _finding(
             coupon, "unknown",
@@ -767,6 +758,54 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                 "不享受免费，此券不适用",
                 "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
                 "voucher_void")
+    # v1.06 官网核对（2026-11-17）：OSP/沉金免费券分通用券（不限设计
+    # 软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创
+    # EDA 原生设计）。原生工程两者皆可；非原生工程仅通用券可用；缺
+    # 上月实付且非原生时不能判定（灰），旧版一律红/一律要求 eda_native
+    # 既假红（非原生 + 上月实付 ≥¥20 本可用通用券）又假灰（原生与否
+    # 无所谓时仍要求 eda_native）。放在板级红（尺寸/数量/层数/沉金
+    # 面积）之后，灰灯不遮蔽红灯。
+    if native_required:
+        paid = _num(board, "prior_month_paid_cny")
+        paid_invalid = paid is not None and paid < 0
+        if paid_invalid:
+            paid = None
+        general_ok = paid is not None and paid >= 20
+        eda_ok = native is True
+        if not eda_ok and not general_ok:
+            if native is False and paid is not None and paid < 20:
+                return _finding(
+                    coupon, "red",
+                    f"{name}：本工程标记为非嘉立创 EDA 原生设计，且上月 "
+                    f"PCB 实付 ¥{paid:g} 未达通用券门槛 ¥20（未达只能领 "
+                    "EDA 专用券，须嘉立创 EDA 原生设计），此券不适用",
+                    "在嘉立创 EDA 原生重绘/另存为原生工程，或上月实付 "
+                    "≥¥20 后领通用券（不限设计软件）", "voucher_void")
+            if paid_invalid:
+                return _finding(coupon, "unknown",
+                                "上月消费金额为负，参数非法待确认",
+                                "修正 prior_month_paid_cny 后复检",
+                                "unknown")
+            if native is False:
+                why = (f"{name}适用性待确认：本工程标记为非原生，只能用"
+                       "通用券（上月 PCB 实付 ≥¥20 可领，不限设计软件）；"
+                       "缺上月 PCB 实付金额（prior_month_paid_cny），"
+                       "确认前不要当可用")
+            elif paid is not None and paid < 20:
+                why = (f"{name}适用性待确认：缺是否嘉立创 EDA 原生设计"
+                       f"（JSON 字段 eda_native: true）；上月实付 ¥{paid:g} "
+                       "未达通用券门槛 ¥20，只能领 EDA 专用券（须原生），"
+                       "确认前不要当可用")
+            else:
+                why = (f"{name}适用性待确认：缺 是否嘉立创 EDA 原生设计"
+                       "（eda_native: true）或 上月 PCB 实付金额"
+                       "（prior_month_paid_cny：≥¥20 可领不限软件的通用"
+                       "券），确认前不要当可用")
+            return _finding(coupon, "unknown", why,
+                            "补齐 eda_native / prior_month_paid_cny 后复检",
+                            "unknown")
+        if not eda_ok:
+            design_txt = "不限设计软件（通用券：上月实付 ≥¥20）"
     if want_finish == "ENIG":
         fee = _ENIG_FEE_CNY.get(int(layers)) \
             if float(layers).is_integer() else None
@@ -774,13 +813,11 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                    "4 层 ¥40、6 层 ¥50）" if fee is not None else
                    "工艺费自付（官网核对 2 层 ¥30、4 层 ¥40、"
                    "6 层 ¥50，本层数金额待核对）")
-        design_txt = "EDA 原生" if native_required else "不限设计软件"
         return _finding(
             coupon, "yellow",
             f"{name}适用（{layers:g} 层沉金、{design_txt}），但券不"
             f"覆盖沉金工艺费，{fee_txt}",
             "接受工艺费自付，或改 OSP 用 OSP 券", "surcharge")
-    design_txt = "EDA 原生" if native_required else "不限设计软件"
     return _finding(
         coupon, "green",
         f"{name}适用（{layers:g} 层 OSP、{design_txt}；官网核对"
