@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.47.0（2027-01-01）
+
+- dot 22:33 Q70 三项：
+  - eprj3_parser._loads 递归 object_pairs_hook 拒绝重复 JSON 键；parse_document/parse_epru_lines/parse_epru2_lines 记 strict_json_errors 并阻断焊盘几何；
+  - 同实例不同活跃 ATTR ID Footprint/Device 冲突集合阻断绑定，同 ID 高 ticket 更新保留；
+  - 旧 array .epru DOCHEAD uuid 参与全格式 UUID 冲突索引；混合工程 native 独有逻辑网合并保留、geometry_complete=False；
+  - 新增 tests/test_dot_v147_q70.py 3 例；版本 1.47.0；全套 1018。
+
 ## v1.46.0（2026-12-31）
 
 - dot 23:34 板框 authority/精度/有限性/全格式门：

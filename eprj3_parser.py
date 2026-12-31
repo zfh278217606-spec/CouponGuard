@@ -122,12 +122,24 @@ def _finite_float(val):
     return num
 
 
+def _reject_dup_pairs(pairs):
+    """v1.47（dot 22:33 Q70）：递归严格 JSON，同一对象重复键拒绝，
+    不拿后写覆盖的 malformed docType/META.Footprint 做肯定绑定。"""
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 重复键：{k}")
+        out[k] = v
+    return out
+
+
 def _loads(text):
-    """严格 JSON：拒绝 NaN/Infinity 字面量（Python 默认接受，
-    会让 NaN 球距之类脏数据混进 BoardIR）。深嵌套 RecursionError
+    """严格 JSON：拒绝 NaN/Infinity 字面量与重复键（Python 默认接受，
+    会让 NaN 球距/后写覆盖脏数据混进 BoardIR）。深嵌套 RecursionError
     由调用方捕获降级坏行。"""
     return json.loads(text, parse_constant=_reject_constant,
-                      parse_float=_finite_float)
+                      parse_float=_finite_float,
+                      object_pairs_hook=_reject_dup_pairs)
 
 
 def _warn(warnings, source, line, message):
@@ -152,9 +164,12 @@ def parse_record_line(line, source="", line_no=0):
             body_s = body_s[:-1].strip()
         try:
             head = _loads(head_s)
-        except (ValueError, TypeError, RecursionError):
-            return None, {"source": str(source), "line": line_no,
-                          "message": "外层 JSON 解析失败，已跳过该行"}
+        except (ValueError, TypeError, RecursionError) as e:
+            w = {"source": str(source), "line": line_no,
+                 "message": "外层 JSON 解析失败，已跳过该行"}
+            if "重复键" in str(e):
+                w["dup_key"] = True
+            return None, w
         if not isinstance(head, dict) or not isinstance(head.get("type"), str):
             return None, {"source": str(source), "line": line_no,
                           "message": "外层缺少 type 字段，已跳过该行"}
@@ -164,9 +179,12 @@ def parse_record_line(line, source="", line_no=0):
                      "deleted": True, "line_no": line_no}, None)
         try:
             inner = _loads(body_s)
-        except (ValueError, TypeError, RecursionError):
-            return None, {"source": str(source), "line": line_no,
-                          "message": "内层 JSON 解析失败，已跳过该行"}
+        except (ValueError, TypeError, RecursionError) as e:
+            w = {"source": str(source), "line": line_no,
+                 "message": "内层 JSON 解析失败，已跳过该行"}
+            if "重复键" in str(e):
+                w["dup_key"] = True
+            return None, w
         if not isinstance(inner, dict):
             return None, {"source": str(source), "line": line_no,
                           "message": "内层不是 JSON 对象，已跳过该行"}
@@ -176,9 +194,12 @@ def parse_record_line(line, source="", line_no=0):
     # 纯 JSON 行（容错兼容，非官方格式）
     try:
         obj = _loads(s[:-1] if s.endswith("|") else s)
-    except (ValueError, TypeError, RecursionError):
-        return None, {"source": str(source), "line": line_no,
-                      "message": "无法解析的记录行，已跳过"}
+    except (ValueError, TypeError, RecursionError) as e:
+        w = {"source": str(source), "line": line_no,
+             "message": "无法解析的记录行，已跳过"}
+        if "重复键" in str(e):
+            w["dup_key"] = True
+        return None, w
     if not isinstance(obj, dict) or not isinstance(obj.get("type"), str):
         return None, {"source": str(source), "line": line_no,
                       "message": "纯 JSON 行缺少 type 字段，已跳过"}
@@ -258,6 +279,7 @@ def parse_document(path, root=None):
     truncated = False
     total_chars = 0
     saw_replacement = False
+    strict_json_errors = 0
     if path.exists() and not _is_regular_file(path):
         truncated = True
         _warn(warnings, path, 0,
@@ -284,6 +306,8 @@ def parse_document(path, root=None):
                 rec, warn = parse_record_line(line, source=path, line_no=i)
                 if warn:
                     bad += 1
+                    if warn.get("dup_key"):
+                        strict_json_errors += 1
                     warnings.append(warn)
                 if rec:
                     records.append(rec)
@@ -315,7 +339,7 @@ def parse_document(path, root=None):
         "record_counts": counts(records), "resolved_counts": counts(resolved),
         "bad_lines": bad, "deleted_records": deleted,
         "superseded_records": superseded, "truncated": truncated,
-        "warnings": warnings,
+        "warnings": warnings, "strict_json_errors": strict_json_errors,
         "_records": resolved,
     }
 
@@ -1170,7 +1194,7 @@ def _native_pad_geometry(comp_inner, local):
     return out, None
 
 
-def _extract_native_bundle(docs):
+def _extract_native_bundle(docs, uuid_docs=None):
     """native 旧日志格式 PCB 文档的 keyed 记录真提取（v0.52，
     dot 2026-12-30 01:30 / 9cc46ee 实板证据）：
 
@@ -1285,7 +1309,32 @@ def _extract_native_bundle(docs):
     # 多段视为冲突，引用它的 pin 几何不提取（灰灯）。
     segment_by_uuid = {}
     duplicate_uuids = set()
-    for any_doc in docs:
+    for any_doc in (uuid_docs if uuid_docs is not None else docs):
+        if any_doc.get("format") == "epru-array":
+            # 旧 array DOCHEAD uuid 纳入全格式冲突索引，但不混入
+            # 旧/新日志的封装段查找表（其记录字段形态不同）。
+            segs = []
+            for ar in any_doc.get("_array_records") or []:
+                if ar.get("type") != "DOCHEAD":
+                    continue
+                obj = ar.get("dict") or {}
+                u = obj.get("uuid") or obj.get("UUID")
+                if isinstance(u, str) and u.strip():
+                    segs.append({"uuid": u, "doc_type":
+                                 obj.get("docType") or obj.get("doc_type"),
+                                 "records": []})
+            if not segs and isinstance(any_doc.get("uuid"), str) \
+                    and any_doc["uuid"].strip():
+                segs.append({"uuid": any_doc["uuid"],
+                             "doc_type": any_doc.get("doc_type"),
+                             "records": []})
+            for segment in segs:
+                uuid = segment["uuid"]
+                if uuid in segment_by_uuid:
+                    duplicate_uuids.add(uuid)
+                else:
+                    segment_by_uuid[uuid] = segment
+            continue
         for segment in _doc_segments(any_doc):
             uuid = segment.get("uuid")
             if not isinstance(uuid, str) or not uuid:
@@ -1324,8 +1373,26 @@ def _extract_native_bundle(docs):
                       and r.get("id") is not None}
         comp_ids = set(comp_inner)
         attrs_by_parent = _attr_map({"_records": records})
+        # v1.47（dot Q70）：同实例同 key 多个不同活跃 ATTR ID
+        # 不能后写胜；保留值集合并阻断冲突绑定（同 ID 高 ticket
+        # 已由 resolve_records 归约，不误拦合法更新）。
+        attr_values = {}
+        for r in records:
+            if r["type"] != "ATTR" or not r.get("inner"):
+                continue
+            inner = r["inner"]
+            pid_a, key_a = inner.get("parentId"), inner.get("key")
+            if pid_a is None or not isinstance(key_a, str):
+                continue
+            attr_values.setdefault((str(pid_a), key_a.lower()), set()).add(
+                repr(inner.get("value")))
+        attr_conflicts = {k for k, vals in attr_values.items()
+                          if len(vals) > 1}
+        doc_strict_error = bool(doc.get("strict_json_errors"))
         designators = {}
         for pid, attrs in attrs_by_parent.items():
+            if (str(pid), "designator") in attr_conflicts:
+                continue
             des = _first_attr(attrs, ["Designator"])
             if des:
                 designators[pid] = des
@@ -1426,12 +1493,21 @@ def _extract_native_bundle(docs):
             attrs = attrs_by_parent.get(comp_id, {})
             footprint_uuid = attrs.get("Footprint")
             geometry, device_seg = None, None
-            segment, reason = library_segment(footprint_uuid, "FOOTPRINT")
-            if comp_id not in comp_inner:
-                reason = "父组件找不到"
-            elif reason is None and "Device" in attrs:
-                # 显式 Device 引用必须可核对，不能跳过坏引用继续算坐标。
-                device_seg, reason = library_segment(attrs["Device"], "DEVICE")
+            if doc_strict_error:
+                reason = ("文档含重复 JSON 键/严格解析失败，"
+                          "焊盘几何待确认")
+            elif (comp_id, "footprint") in attr_conflicts:
+                reason = "同实例多个活跃 ATTR Footprint 引用冲突"
+            else:
+                segment, reason = library_segment(footprint_uuid, "FOOTPRINT")
+                if comp_id not in comp_inner:
+                    reason = "父组件找不到"
+                elif reason is None and (comp_id, "device") in attr_conflicts:
+                    reason = "同实例多个活跃 ATTR Device 引用冲突"
+                elif reason is None and "Device" in attrs:
+                    # 显式 Device 引用必须可核对，不能跳过坏引用继续算坐标。
+                    device_seg, reason = library_segment(
+                        attrs["Device"], "DEVICE")
             if reason is None:
                 local = next(
                     (r.get("inner") or {}
@@ -1648,8 +1724,10 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
     truncated = False
     total_chars = 0
     doc_type = title = None
+    doc_uuid = None
     canvas = None
     saw_replacement = False
+    strict_json_errors = 0
     for i, line in enumerate(lines, 1):
         if not isinstance(line, str):
             line = str(line)
@@ -1672,8 +1750,10 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
             saw_replacement = True
         try:
             obj = _loads(s)
-        except (ValueError, TypeError, RecursionError):
+        except (ValueError, TypeError, RecursionError) as e:
             bad += 1
+            if "重复键" in str(e):
+                strict_json_errors += 1
             _warn(warnings, source, i, "JSON 解析失败，已跳过该行")
             continue
         if isinstance(obj, dict) and isinstance(obj.get("type"), str):
@@ -1681,6 +1761,11 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
             records.append({"type": rtype, "fields": [rtype],
                             "dict": obj, "line_no": i})
             if rtype in ("DOCHEAD", "DOCTYPE"):
+                # v1.47：旧 array DOCHEAD uuid 也要进跨格式段索引。
+                for key in ("uuid", "UUID", "id"):
+                    if isinstance(obj.get(key), str) and obj[key].strip():
+                        doc_uuid = obj[key]
+                        break
                 # v0.42：DOCTYPE 是对象归属的第一依据，键名
                 # 大小写/下划线形态都认，不靠文件名猜。
                 for key in ("docType", "doc_type", "doctype",
@@ -1784,7 +1869,8 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
         "resolved_counts": counts(records),
         "bad_lines": bad, "deleted_records": 0,
         "superseded_records": superseded, "truncated": truncated,
-        "warnings": warnings, "_records": [], "_array_records": records,
+        "warnings": warnings, "strict_json_errors": strict_json_errors,
+        "uuid": doc_uuid, "_records": [], "_array_records": records,
     }
 
 
@@ -4056,6 +4142,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
     total_chars = 0
     saw_replacement = False
     outline_parse_error = False
+    strict_json_errors = 0
     for i, line in enumerate(lines, 1):
         if not isinstance(line, str):
             line = str(line)
@@ -4077,6 +4164,8 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
         rec, warn = parse_record_line(line, source=source, line_no=i)
         if warn:
             bad += 1
+            if warn.get("dup_key"):
+                strict_json_errors += 1
             warnings.append(warn)
             # v1.46：只传播板框相关坏行（POLY/BOARD_OUTLINE/layerId 11），
             # 不把无关 META 坏行一刀切为板框失败。
@@ -4126,6 +4215,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "_records": resolved,
         "outline_parse_error": outline_parse_error,
+        "strict_json_errors": strict_json_errors,
     }
 
 
@@ -4533,7 +4623,7 @@ def parse_project(path):
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     epru2_docs = [d for d in docs if d.get("format") == "epru2-log"]
     bundle = _extract_epru_bundle(docs, warnings)
-    native = _extract_native_bundle(legacy_docs)
+    native = _extract_native_bundle(legacy_docs, uuid_docs=docs)
     # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
     # 冲突/重名/多单元/隐藏脚 unknown，见 _extract_symbol_pins）
     symbol = _extract_symbol_pins(docs)
@@ -4931,6 +5021,7 @@ def parse_project(path):
         # v0.61：native NET body 显式字段按网名并入 .epru nets，
         # 不因格式并存丢失差分/等长/类型证据。
         _native_by_name = {n["name"]: n for n in native["nets"]}
+        _epru_names = {n["name"] for n in ir["nets"]}
         for _net in ir["nets"]:
             _src = _native_by_name.get(_net.get("name"))
             if _src:
@@ -4939,6 +5030,20 @@ def parse_project(path):
                            "net_body_fields_unknown"):
                     if _k in _src and _k not in _net:
                         _net[_k] = _src[_k]
+        # v1.47：混合工程保留 native 独有逻辑网，不因格式并存丢失。
+        for _n in native["nets"]:
+            if _n.get("name") not in _epru_names:
+                ir["nets"].append({
+                    k: (_n.get(k) if k not in
+                        ("sources", "documents") else list(_n.get(k) or []))
+                    for k in ("name", "sources", "documents",
+                              "pad_count", "trace_count", "pin_count",
+                              "differential_name", "is_positive_net",
+                              "equal_length_group_name", "net_type",
+                              "net_body_fields_unknown")
+                    if k in _n})
+                _epru_names.add(_n.get("name"))
+        ir["nets"].sort(key=lambda x: x.get("name", ""))
         ir["nets_complete"] = False
         ir["pins_complete"] = False
         if bundle["has_pcb_doc"]:
@@ -4968,6 +5073,11 @@ def parse_project(path):
             ir["pins"] = list(ir.get("pins") or []) + native["pins"]
         if native["pads"]:
             ir["pads"] = list(ir.get("pads") or []) + native["pads"]
+        if native["has_pcb_doc"]:
+            # 混合工程 native 仍有 LINE/VIA/ARC 未提取；geometry_complete
+            # 不能缺席或冒充 true。
+            ir["geometry_complete"] = False
+            ir["extraction_completeness"]["geometry"] = False
         if native["pad_geometry_unresolved"]:
             ir["geometry_complete"] = False
             ir["extraction_completeness"]["geometry"] = False
