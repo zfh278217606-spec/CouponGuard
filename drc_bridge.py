@@ -1178,15 +1178,48 @@ def _flatten_official(node, category_path, out, state, depth=0):
     return False, 0
 
 
-def normalize_official_findings(raw) -> list[dict]:
+class InvalidOfficialJSON(ValueError):
+    """官方 DRC 输入不符合 JSON 数值、类型或嵌套限制。"""
+
+
+def _check_finite_json_tree(val, depth=0):
+    """检查所有字段，包括归一化不读取的附加数据。解析器可能把
+    1e999 读成无穷大，此时 parse_constant 不会触发。"""
+    if depth > 200:
+        raise InvalidOfficialJSON("官方 DRC JSON 嵌套过深")
+    if isinstance(val, float):
+        if not math.isfinite(val):
+            raise InvalidOfficialJSON("官方 DRC JSON 含非有限数值 NaN/Infinity")
+    elif isinstance(val, dict):
+        for key, child in val.items():
+            if not isinstance(key, str):
+                raise InvalidOfficialJSON("官方 DRC JSON 对象键必须是字符串")
+            _check_finite_json_tree(child, depth + 1)
+    elif isinstance(val, list):
+        for child in val:
+            _check_finite_json_tree(child, depth + 1)
+    elif val is not None and not isinstance(val, (str, int)):
+        raise InvalidOfficialJSON("官方 DRC JSON 含不支持的值类型")
+
+
+def normalize_official_findings(raw, *, strict_json=False) -> list[dict]:
     """官方 DRC 结果归一化为 Finding 列表。
 
     支持真机形态 {passed, details:[{name,count,list:[叶子]}]}
     递归展开（2 分类 4 叶子得 4 条），兼容旧扁平形态。
     空结果（官方跑完无报错）返回一条绿灯；形态无法识别 /
-    count 对不上 / passed 与 details 矛盾返回灰灯，
-    绝不把「没看懂」当「没问题」。
+    count 对不上 / passed 与 details 矛盾返回灰灯。
+    CLI 和 MCP 使用 strict_json 将非有限数值作为输入错误返回。
+    直接调用默认保留 Finding 接口，非法输入返回灰灯。
     """
+    try:
+        _check_finite_json_tree(raw)
+    except InvalidOfficialJSON as exc:
+        if strict_json:
+            raise
+        return [_finding("unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                         str(exc), "核对官方结果文件后复检",
+                         reason=REASON_UNRECOGNIZED, category="unknown")]
     out, state = [], {}
     recognized, _leaves = _flatten_official(raw, (), out, state)
     if not out:

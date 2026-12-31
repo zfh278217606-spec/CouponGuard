@@ -2,6 +2,7 @@
 受 --allow-root 白名单约束的 JSON 文件路径），与 CLI --official-drc-json
 同口径聚合官方 DRC 结果；MCP schema 公开该字段，不再“只能真实拒绝”。
 """
+import io
 import json
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import drc_bridge  # noqa: E402
 import mcp_server  # noqa: E402
 
 LEAF = {"category": "unconnected", "message": "net A", "component": "U1"}
@@ -108,3 +110,94 @@ def test_mcp_schema_lists_official_drc_json():
     assert set(prop["type"]) == {"object", "array", "string"}
     assert "allow-root" in prop["description"]
     assert "--official-drc-json" in prop["description"]
+
+
+# v1.45.2：源文件和发行包读取同一份离线 DRC，MCP 另测内联对象。
+def _cli_results(tmp_path, raw):
+    bp, dp = tmp_path / "board.json", tmp_path / "drc.json"
+    bp.write_text(json.dumps(BOARD), encoding="utf-8")
+    dp.write_text(raw, encoding="utf-8")
+    for entry in ("couponguard.py", "dist/couponguard.pyz"):
+        yield subprocess.run(
+            [sys.executable, str(ROOT / entry), str(bp),
+             "--official-drc-json", str(dp), "--json"],
+            capture_output=True, text=True, encoding="utf-8", timeout=30)
+
+
+def _official(payload):
+    return [f for f in payload["findings"]
+            if f["rule_id"].startswith("OFFICIAL-")]
+
+
+def _compare_finite(raw, tmp_path, code):
+    expected = drc_bridge.check_official_drc(raw=raw)
+    for proc in _cli_results(tmp_path, json.dumps(raw)):
+        assert proc.returncode == code, (proc.args, proc.stderr)
+        start = proc.stdout.index('{\n  "findings"')
+        assert _official(json.loads(proc.stdout[start:])) == expected
+    for arg in (raw, str(tmp_path / "drc.json")):
+        result = _call({"board": BOARD, "official_drc_json": arg}, [tmp_path])
+        assert _official(_payload(result)) == expected
+    return expected
+
+
+def test_drc_fractional_coordinates_keep_red_and_mm(tmp_path):
+    leaf = dict(LEAF, x=12.345, y=6.789, unit="mm")
+    findings = _compare_finite({"passed": False, "details": [leaf]},
+                               tmp_path, 1)
+    assert len(findings) == 1
+    f = findings[0]
+    assert (f["rule_id"], f["level"]) == ("OFFICIAL-UNCONNECTED", "red")
+    assert (f["x_mm"], f["y_mm"]) == (12.345, 6.789)
+
+
+def test_drc_finite_aux_preserves_pass(tmp_path):
+    raw = {"passed": True, "details": [], "aux": 0.25,
+           "extra": [1.25e-8, -0.0, 1e308, "1e999", None, True, 10 ** 400]}
+    findings = _compare_finite(raw, tmp_path, 0)
+    assert [(f["rule_id"], f["level"]) for f in findings] == [
+        ("OFFICIAL-DRC", "green")]
+
+
+def test_drc_exponent_overflow_rejected_even_in_unused_fields(tmp_path):
+    for raw in ('{"passed":true,"details":[],"aux":1e999}',
+                '{"passed":true,"details":[],"aux":[{"nested":-1e999}]}',
+                '[{"category":"unconnected","pos":{"x":1e999,"y":0}}]'):
+        for proc in _cli_results(tmp_path, raw):
+            assert proc.returncode == 2, (proc.args, proc.stderr)
+            assert "非有限数值" in proc.stderr and '"findings"' not in proc.stdout
+        for arg in (json.loads(raw), str(tmp_path / "drc.json")):
+            result = _call({"board": BOARD, "official_drc_json": arg}, [tmp_path])
+            assert result["isError"] is True
+            assert "非有限数值" in result["content"][0]["text"]
+
+
+def test_drc_stdio_overflow_is_tool_error_then_next_request_succeeds():
+    # 发送原始指数，避免 json.dumps 把 inf 重写成非法字面量 Infinity。
+    req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+           "params": {"name": "check_board", "arguments": {
+               "board": BOARD, "official_drc_json": {
+                   "passed": True, "details": [], "aux": [0.25]}}}}
+    first = json.dumps(req).replace("[0.25]", "[1e999]")
+    req["id"] = 2
+    out = io.StringIO()
+    mcp_server.serve(stdin=io.StringIO(first + "\n" + json.dumps(req) + "\n"),
+                     stdout=out)
+    bad, good = map(json.loads, out.getvalue().splitlines())
+    assert bad["id"] == 1 and bad["result"]["isError"] is True
+    assert "非有限数值" in bad["result"]["content"][0]["text"]
+    assert good["id"] == 2
+    assert _official(_payload(good["result"]))[0]["level"] == "green"
+
+
+def test_drc_direct_invalid_values_never_pass():
+    for value, reason in ((float("nan"), "非有限数值"),
+                          (float("inf"), "非有限数值"),
+                          (-float("inf"), "非有限数值"),
+                          ({1: "x"}, "对象键必须是字符串"),
+                          ((1, 2), "不支持的值类型")):
+        raw = {"passed": True, "details": [], "aux": [value]}
+        finding, = drc_bridge.check_official_drc(raw=raw)
+        assert finding["level"] == "unknown" and reason in finding["detail"]
+        result = _call({"board": BOARD, "official_drc_json": raw})
+        assert result["isError"] is True and reason in result["content"][0]["text"]

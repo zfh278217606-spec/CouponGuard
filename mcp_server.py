@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.45.1"}
+SERVER_INFO = {"name": "couponguard", "version": "1.45.2"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -426,34 +426,14 @@ def _reject_json_const(v):
     raise ValueError(f"非标准 JSON 常量 {v}")
 
 
-def _check_finite_json_tree(val, depth=0):
-    """v1.44：拒绝内联对象里的 NaN/Infinity（RPC 解析器已拒，但
-    handle_request 直接调用/其他入口也保持同纪律）。"""
-    if depth > 200:
-        raise ValueError("官方 DRC JSON 嵌套过深")
-    if isinstance(val, float):
-        if not math.isfinite(val):
-            raise ValueError("官方 DRC JSON 含非有限数值 NaN/Infinity")
-        return
-    if isinstance(val, dict):
-        for k, v in val.items():
-            if not isinstance(k, str):
-                raise ValueError("官方 DRC JSON 对象键必须是字符串")
-            _check_finite_json_tree(v, depth + 1)
-    elif isinstance(val, list):
-        for v in val:
-            _check_finite_json_tree(v, depth + 1)
-
-
 def _load_official_drc_arg(val, allowed_roots=None):
     """v1.41：MCP official_drc_json 参数加载。对象/数组直接返回；
     字符串按 CLI 同口径读 JSON 文件，路径解析后必须落在允许根目录
     内、普通文件、<=128MB，拒绝非标准 JSON 常量。
-    v1.44（dot 18:32 P1）：严格唯一键+非有限拒绝+顶层仅对象/数组；
+    顶层仅对象/数组，文件拒绝重复键。内联和文件由 DRC 桥统一校验数值。
     null 不因 args.get 为 None 被跳过，标量/字符串/null 均 isError。"""
     import couponguard
     if isinstance(val, (dict, list)):
-        _check_finite_json_tree(val)
         return val
     if not isinstance(val, str) or not val.strip():
         raise ValueError(
@@ -490,7 +470,6 @@ def _load_official_drc_arg(val, allowed_roots=None):
         raise ValueError(f"官方 DRC JSON 解析失败：{exc}")
     if not isinstance(obj, (dict, list)):
         raise ValueError("官方 DRC JSON 顶层必须是对象或数组（null/标量拒绝）")
-    _check_finite_json_tree(obj)
     return obj
 
 
@@ -549,12 +528,15 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     if args.get("bill") is not None \
             and not isinstance(args["bill"], bool):
         return _tool_text("bill 必须是布尔值", is_error=True)
-    official_raw = None
+    official = None
     # v1.44：显式存在即校验，null 不得因 args.get 为 None 被当未传
     if "official_drc_json" in args:
         try:
-            official_raw = _load_official_drc_arg(
+            import drc_bridge
+            raw = _load_official_drc_arg(
                 args["official_drc_json"], allowed_roots)
+            official = drc_bridge.normalize_official_findings(
+                raw, strict_json=True)
         except Exception as exc:
             return _tool_text(f"官方 DRC 结果 JSON 读取失败：{exc}",
                               is_error=True)
@@ -673,11 +655,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     "detail": f"{name} 检查执行异常（{exc}），结论待确认",
                     "advice": "修复输入数据后复检",
                     "coupon_impact": "unknown"})
-    if official_raw is not None and not ruleset["error"]:
+    if official is not None and not ruleset["error"]:
         try:
-            import drc_bridge
-            official = drc_bridge.check_official_drc(
-                ir if ir is not None else board, raw=official_raw)
             findings = drc_bridge.dedupe_findings(findings + official)
         except Exception as exc:
             findings.append({

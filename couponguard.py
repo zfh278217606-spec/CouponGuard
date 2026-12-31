@@ -188,6 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
+v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
 v1.45.1 修复嵌入库中错误类型或重复 UUID 仍可生成实例焊盘坐标的问题。
 v1.45：dot 18:38 遗留——motor 实际复位时长必填/字段白名单/
 measured false 拒；DRC 顶层 coordinate_unit+unit 两容器冲突；
@@ -299,7 +300,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.45.1"
+__version__ = "1.45.2"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2379,9 +2380,16 @@ def main(argv=None):
                 print(f"官方 DRC 结果 JSON 读取失败：{safe_text(exc)}", file=sys.stderr)
                 return 2
         try:
-            official = drc_bridge.check_official_drc(
-                ir if ir is not None else args.input, raw=raw_official)
+            if raw_official is None:
+                official = drc_bridge.check_official_drc(
+                    ir if ir is not None else args.input)
+            else:
+                official = drc_bridge.normalize_official_findings(
+                    raw_official, strict_json=True)
             results = drc_bridge.dedupe_findings(results + official)
+        except drc_bridge.InvalidOfficialJSON as exc:
+            print(f"官方 DRC 结果 JSON 读取失败：{safe_text(exc)}", file=sys.stderr)
+            return 2
         except Exception as exc:
             results.append({
                 "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",
