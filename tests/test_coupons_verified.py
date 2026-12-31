@@ -52,7 +52,9 @@ def test_size_quantity_sample_cap():
     assert coupons.match_coupon(edge, "osp")["level"] == "green"
     over_free = dict(base, quantity=6)
     f = coupons.match_coupon(over_free, "osp")
-    assert f["level"] == "yellow" and f["coupon_impact"] == "surcharge"
+    # v1.03 官网 Q5：数量是否为 5，任一项超出券即不可用 → 红
+    assert f["level"] == "red" and f["coupon_impact"] == "voucher_void"
+    assert "≠ 官网免费数量 5 片" in f["detail"]
     over_sample = dict(base, quantity=21)
     assert coupons.match_coupon(over_sample, "osp")["level"] == "red"
     four_layer = dict(base, layers=4, quantity=11)

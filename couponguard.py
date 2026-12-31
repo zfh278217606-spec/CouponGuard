@@ -185,6 +185,10 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.03：免费券数量须恰为 5 片（官网 Q5「数量是否为 5…任一项超出，
+券即不可用」+ 6 层券规则「数量 5 片」）：非 5 片（多或少）由旧版
+黄灯「超出部分大概自付」改红废券级；样板限量（2 层 ≤20 片、
+4-6 层 ≤10 片）仍先判红。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -192,7 +196,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.02.0"
+__version__ = "1.03.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

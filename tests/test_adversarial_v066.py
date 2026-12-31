@@ -69,10 +69,10 @@ def test_jlc_coupon_invalid_quantity_not_green():
         assert f["level"] == "unknown", (q, f)
     f = coupons.match_coupon({**_BASE, "width_mm": -50}, "osp")
     assert f["level"] == "unknown", f
-    # 合法数量仍绿，超免费片数仍黄
+    # 合法数量仍绿；非 5 片（v1.03 官网 Q5）判红废券级
     assert coupons.match_coupon(_BASE, "osp")["level"] == "green"
     f = coupons.match_coupon({**_BASE, "quantity": 10}, "osp")
-    assert f["level"] == "yellow", f
+    assert f["level"] == "red", f
 
 
 def test_invalid_mode_gray_not_silent_skip():
@@ -122,7 +122,7 @@ def test_html_injection_escaped():
 
 
 def test_exit_code_aggregation():
-    def run(board):
+    def run(board, *args):
         with tempfile.NamedTemporaryFile(
                 "w", suffix=".json", delete=False) as fh:
             json.dump(board, fh)
@@ -131,7 +131,7 @@ def test_exit_code_aggregation():
             import contextlib
             import io
             with contextlib.redirect_stdout(io.StringIO()):
-                return couponguard.main([path])
+                return couponguard.main([path, *args])
         finally:
             Path(path).unlink()
 
@@ -139,7 +139,7 @@ def test_exit_code_aggregation():
     assert run({**_BASE, "width_mm": 200,
                 "solder_mask": "粉色"}) == 1           # 红+灰仍 1
     assert run({**_BASE, "solder_mask": "粉色"}) == 3  # 仅灰
-    assert run({**_BASE, "quantity": 10}) in (0, 3)    # 黄不升红
+    assert run({**_BASE, "quantity": 10}, "--coupon", "osp") == 1
 
 
 def test_mcp_malformed_params():
