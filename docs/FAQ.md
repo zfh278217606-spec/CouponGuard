@@ -30,7 +30,9 @@ irm https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install
 ```
 
 ```bash
-# macOS / Linux（未在真机实测，仅脚本级检查）
+# macOS / Linux（2026-12-31 在 Windows Git Bash 的 POSIX sh 实测跑通
+# v1.06.0：下载→sha256→--demo→生成 couponguard 启动器→--version；
+# Linux/macOS 原生系统未实测）
 curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/install.sh | sh
 ```
 
