@@ -167,9 +167,77 @@ def _line_binding_hint(line, warn=None):
     return False
 
 
+def _top_level_scan(raw):
+    """v1.61：仅扫描 JSON 顶层（depth==1）字符串键值，忽略嵌套
+    元数据里的 type/layerId，避免 META/SECTION 嵌套 type=POLY 误灰。"""
+    vals = {}
+    depth = 0
+    i, n = 0, len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch == '"':
+            j = i + 1
+            esc = False
+            while j < n:
+                cj = raw[j]
+                if esc:
+                    esc = False
+                elif cj == "\\":
+                    esc = True
+                elif cj == '"':
+                    break
+                j += 1
+            if j >= n:
+                break
+            if depth == 1:
+                key = raw[i + 1:j]
+                if key not in ("type", "layerId", "layerid", "polytype"):
+                    i = j + 1
+                    continue
+                k = j + 1
+                while k < n and raw[k] in " \t\r\n":
+                    k += 1
+                if k < n and raw[k] == ":":
+                    k += 1
+                    while k < n and raw[k] in " \t\r\n":
+                        k += 1
+                    if k < n and raw[k] == '"':
+                        m = k + 1
+                        esc2 = False
+                        while m < n:
+                            cm = raw[m]
+                            if esc2:
+                                esc2 = False
+                            elif cm == "\\":
+                                esc2 = True
+                            elif cm == '"':
+                                break
+                            m += 1
+                        if m < n:
+                            vals.setdefault(key, raw[k + 1:m])
+                            i = m + 1
+                            continue
+                    else:
+                        m = k
+                        while m < n and raw[m] not in ",}]":
+                            m += 1
+                        vals.setdefault(key, raw[k:m].strip())
+                        i = m
+                        continue
+            i = j + 1
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        i += 1
+    return vals
+
+
 def _line_outline_hint(line, warn=None):
-    """v1.50：判断坏行是否与板框相关，用解码后的 header/type 与
-    去 \\uXXXX 转义的原文，不把 META 标题 POLY 等普通文本误判。"""
+    """v1.50/v1.61：判断坏行是否与板框相关，用解码后的 header/type 与
+    去 \\uXXXX 转义的原文；只看记录顶层字段（head 或顶层 JSON），
+    不把 META 标题 POLY、嵌套元数据 type/layerId 等误判。"""
     if isinstance(warn, dict) and warn.get("rec_type"):
         if str(warn.get("rec_type")).strip().upper() == "POLY":
             return True
@@ -179,22 +247,23 @@ def _line_outline_hint(line, warn=None):
     except (ValueError, TypeError):
         raw = str(line)
     low = raw.lower()
-    if re.search(r'"type"\s*:\s*"poly"', low):
+    # log 行只看 head；纯 JSON 行看自身顶层（_top_level_scan 忽略嵌套）
+    scope = raw.split("||", 1)[0] if "||" in raw else raw
+    fields = _top_level_scan(scope)
+    f_type = str(fields.get("type", "")).strip().lower()
+    f_layer = str(fields.get("layerId", fields.get("layerid", ""))).strip()
+    if f_type in ("poly", "board_outline"):
         return True
-    if re.search(r'"type"\s*:\s*"board_outline"', low):
+    if f_layer == "11":
         return True
-    # layerId 数字或字符串 11（板框层），不扫任意 POLY 文本
-    if re.search(r'"layerid"\s*:\s*"?11"?\b', low):
+    if f_type == "board_outline" and (
+            "polytype" in fields or "layerId" in fields):
         return True
-    if '"board_outline"' in low and re.search(
-            r'"(?:polytype|layerid)"\s*:\s*"?', low):
+    # v1.55（dot 01:04）：旧 array literal 坏行以数组命令开头，无
+    # dict type 字段；仅 anchored 首元素，避免嵌套数组文本误伤。
+    if re.search(r'^\s*\[\s*"poly"\s*,', low):
         return True
-    # v1.55（dot 01:04）：旧 array literal 坏行（["POLY"... /
-    # ["ARC"... / ["LINE"...），无 dict type 字段也要捕获；仅数组首元素
-    # 为命令且层码 7/11（或 POLY 板框记录）时判板框相关。
-    if re.search(r'\[\s*"poly"\s*,', low):
-        return True
-    if re.search(r'\[\s*"(?:arc|line)"\s*,', low) and re.search(
+    if re.search(r'^\s*\[\s*"(?:arc|line)"\s*,', low) and re.search(
             r'(?:,\s*|:\s*)"?(?:7|11)"?\s*(?:,|\])', low):
         return True
     return False

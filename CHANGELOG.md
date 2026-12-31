@@ -6,6 +6,13 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.61.0（2027-01-01）
+
+- dot 01:04 嵌套元数据误灰：
+  - _line_outline_hint 顶层扫描 _top_level_scan，忽略嵌套 type/layerId；
+  - 顶层 POLY 坏行仍阻断、literal 坏 POLY 不回归；
+  - 新增 tests/test_dot_v161_nested_outline_hint.py 2 例；版本 1.61.0；全套 1052。
+
 ## v1.60.0（2027-01-01）
 
 - dot 01:04 拆段/Q67 对照：
