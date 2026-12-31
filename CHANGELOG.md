@@ -6,6 +6,34 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.96（2026-12-31）
+
+- 阻焊颜色规则按官网核对重写（PCB-BLK-2L）：嘉立创《PCB
+  免费打样规则及领券使用教程》（页面更新 2026-11-17，
+  2026-12-31 在线核对）「阻焊颜色：双面板支持杂色；单、四、
+  六层板仅支持绿油」；Q5 阻焊不是绿油券即不可用
+- 旧规则只挡「黑色阻焊 >2 层」黄灯，4/6 层红/蓝/白/紫等与
+  单层非绿曾判绿假绿；现 2 层任意已知颜色绿、绿油 1–6 层绿、
+  1/4/6 层非绿废券级红（voucher_void）、层数 3/5 或 >6 与
+  颜色未知/缺失/非法灰；规则 version 2、effective_from
+  2026-12-31，回填 verified/verified_date/source_url/
+  source_quote
+- 账单：PCB-BLK-2L 红灯进「PCB 打样（免费券失效）」（v0.95
+  PCB-THICK-FREE 红灯同补）；cost_breakdown 参数级改板建议
+  更新 PCB-BLK-2L 并新增 PCB-THICK-FREE 映射
+- benchmark：black_board_4layer / solder_mask_to_black 变异
+  期望改红并重算 results_synthetic.json / RESULTS_SYNTHETIC.md
+  （含 v0.95 新增板厚绿项，正样本 Finding 15→16/板；
+  TP=34/FN=2/Recall 0.944 不变）
+- 文档同步：README/TUTORIAL/GLOSSARY/VIDEO_ASSETS/
+  COMPETITOR_DIFF/FINAL_CHECKLIST/PRODUCTION/PROJECT_PAGE/
+  RULE_VERIFICATION_HANDBOOK/THRESHOLD_TRACEABILITY（核对
+  记录表加 PCB-BLK-2L 行）/M1_CHECKLIST/SUBMISSION_COUNTDOWN/
+  BASEBOARD_TEST_PLAN/CROSS_PROMO；既有 6 处测试断言按
+  官网口径改红
+- 新增 tests/test_solder_mask_free_v096.py 8 例；版本
+  0.96.0；dist pyz+sha256 重建；全套 773 测试
+
 ## v0.95（2026-12-31）
 
 - CG023 残留修复（只修真复现）：原始 JSON/MCP board 的

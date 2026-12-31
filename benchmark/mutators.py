@@ -113,16 +113,16 @@ def _oversize_board(board, rng):
 def _black_board_4layer(board, rng):
     board["solder_mask"] = "black"
     board["layers"] = 4
-    return _result(board, "black_board_4layer", "PCB-BLK-2L", "yellow",
-                   "黑色阻焊改 4 层（免费只限 2 层）")
+    return _result(board, "black_board_4layer", "PCB-BLK-2L", "red",
+                   "黑色阻焊改 4 层（官网核对：单/四/六层仅绿油，券不可用）")
 
 
 def _solder_mask_to_black(board, rng):
     # 4 层板把阻焊色改黑：与上一算子改动点不同（改颜色 vs 改层数）
     board["layers"] = max(int(board.get("layers") or 2), 4)
     board["solder_mask"] = "black"
-    return _result(board, "solder_mask_to_black", "PCB-BLK-2L", "yellow",
-                   "4 层板阻焊色改黑（免费只限 2 层）")
+    return _result(board, "solder_mask_to_black", "PCB-BLK-2L", "red",
+                   "4 层板阻焊色改黑（官网核对：四/六层仅绿油，券不可用）")
 
 
 def _enig_finish(board, rng):

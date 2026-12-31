@@ -11,7 +11,7 @@
 CouponGuard 就是给兄弟们省这份事的：工程文件扔进来，本地离线跑，
 不烧 token、不上传、不联网，几秒钟告诉你三件事：
 
-1. **能不能纯白嫖**：板框超没超 100×100、黑板是不是只限 2 层、沉金券要不要另付工艺费、0.4mm BGA 会不会让免费券直接作废——嘉立创 9 种券 + 捷配 3 档，官网逐条核对过。
+1. **能不能纯白嫖**：板框超没超 100×100、单/四/六层阻焊是不是绿油（双面板支持杂色）、沉金券要不要另付工艺费、板厚在不在免费范围（4/6 层仅 1.6mm）、0.4mm BGA 会不会让免费券直接作废——嘉立创 9 种券 + 捷配 3 档，官网逐条核对过。
 2. **不能白嫖要加多少**：哪几项不免费、为什么，列成清单。把清单扔给你的 AI，它自己判断改板还是掏钱，你不用懂。
 3. **电路有没有明显问题**：继电器没续流二极管、ESP32 绑带脚被拉错电平、控制脚悬空、I2C 没上拉、LDO 烫到能煎蛋——小红书上真有人栽过的坑，一条条查。
 
@@ -337,17 +337,17 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 | --- | --- | --- |
 | 正常板 | `python3 couponguard.py examples/normal.json` | 🟢 全绿，免费范围内，退出码 0 |
 | 0.4mm BGA 板 | `python3 couponguard.py examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费自付，退出码 1 |
-| 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🟡 4 层黑板付费，退出码 1 |
+| 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🔴 四层黑色阻焊（官网核对：单/四/六层仅绿油），退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
 
 退出码语义：`0` 全绿或仅黄灯（已知自付项）；`1` 有红灯；
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（765 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围）：
+全套自动化测试（773 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 765 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 773 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -539,12 +539,29 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.95 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.96 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.96（阻焊颜色规则按官网核对重写：单/四/六层仅绿油）
+
+嘉立创《PCB免费打样规则及领券使用教程》（页面更新
+2026-11-17，2026-12-31 在线核对）：「阻焊颜色：双面板支持
+杂色；单、四、六层板仅支持绿油」，Q5 明确阻焊不是绿油券即
+不可用。旧 PCB-BLK-2L 只挡「黑色阻焊 >2 层」黄灯且提示
+「要付费」，4/6 层红/蓝/白/紫等与单层非绿曾判绿（假绿）。
+现：2 层任意已知颜色绿；绿油 1–6 层绿；1/4/6 层非绿废券级
+红（voucher_void）；层数 3/5 或 >6、颜色未知/缺失/非法灰；
+规则回填 verified/verified_date/source_url/source_quote
+（version 2、effective_from 2026-12-31）。账单同步：
+PCB-BLK-2L / PCB-THICK-FREE 红灯进「PCB 打样（免费券失效）」，
+参数级改板建议更新；benchmark 变异算子与合成结果重算
+（TP=34/FN=2/Recall 0.944 不变，正样本 Finding 15→16/板，
+含 v0.95 新增板厚绿项）。新增 8 测试，全套 773 测试，
+MCP 0.96.0。
 
 ## v0.95（板厚统一校验 + 免费打样板厚范围：CG023 残留）
 

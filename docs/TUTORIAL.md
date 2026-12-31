@@ -42,7 +42,7 @@ python3 couponguard.py examples/bga-trap.json
 
 python3 couponguard.py examples/oversize-black.json
 # 预期：结论 🔴，BRD-SIZE-100 超尺寸红灯 + PCB-BLK-2L
-# 黑板 4 层黄灯，退出码 1
+# 四层非绿油废券级红灯（官网核对：单/四/六层仅绿油），退出码 1
 
 python3 demo/run_demo.py
 # 预期：绿 0 / 黄 0 / 红 1 / 灰 3 四样本全部符合预期，
@@ -110,7 +110,8 @@ python3 couponguard.py my-board.json --coupon jiepei240 \
 
 - **废券级**：不改版免费券就用不了（如 0.4mm BGA、板框
   超 100×100mm），排在最前；
-- **加钱项**：券还在但要自付（如沉金工艺费、4 层黑板差价）；
+- **加钱项**：券还在但要自付（如沉金工艺费；四层非绿油
+  自 v0.96 官网核对起属废券级，不再列这里）；
 - **待确认项**：灰灯，补齐数据或去官网核对前不要当免费。
 
 每项带参数级修复建议（改哪个参数、改到什么、副作用、复检

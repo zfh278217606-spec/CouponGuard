@@ -209,7 +209,8 @@ def test_fullwidth_coupon_checks_finish_mask(tmp_path):
         surface_finish="ＥＮＩＧ", solder_mask="ｂｌａｃｋ",
         layers=4))
     assert _levels(findings, "PCB-ENIG-FEE") == ["yellow"]
-    assert _levels(findings, "PCB-BLK-2L") == ["yellow"]
+    # v0.96 官网核对：单/四/六层仅支持绿油，4 层黑色为废券级红
+    assert _levels(findings, "PCB-BLK-2L") == ["red"]
     finding = coupons.match_coupon(
         _board(surface_finish="ＥＮＩＧ"), "enig")
     assert finding["level"] == "yellow"  # 沉金工艺费自付，非误判不适用
@@ -247,5 +248,5 @@ def test_mcp_fullwidth_order_params():
     resp = mcp_server.handle_request(req)
     assert not resp["result"].get("isError"), resp
     payload = json.loads(resp["result"]["content"][0]["text"])
-    assert _levels(payload["findings"], "PCB-BLK-2L") == ["yellow"]
+    assert _levels(payload["findings"], "PCB-BLK-2L") == ["red"]
     assert _levels(payload["findings"], "PCB-ENIG-FEE") == ["yellow"]

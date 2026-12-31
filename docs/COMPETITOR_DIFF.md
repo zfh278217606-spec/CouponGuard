@@ -55,7 +55,8 @@ CouponGuard 是**投板前工艺与费用风险审查器**：在画板阶段读
 每条 CouponGuard 功能声明对应仓库内可复现证据：
 
 - EV-01：`rules.toml` + `couponguard.py`，案例
-  `python3 couponguard.py examples/oversize-black.json`（预期 🔴+🟡）
+  `python3 couponguard.py examples/oversize-black.json`（预期 🔴：
+  超尺寸 + 四层黑色阻焊废券级；v0.96 官网核对起为红灯）
 - EV-02：`billing.py` 三态准入，案例
   `python3 couponguard.py examples/bga-trap.json --bill`
   （预期「须标准型」，金额待确认）

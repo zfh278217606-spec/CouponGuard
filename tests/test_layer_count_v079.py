@@ -187,14 +187,15 @@ def test_check_candidate_never_feeds_coupon():
     black = [f for f in findings
              if f["rule_id"] == "PCB-BLK-2L"]
     assert black and black[0]["level"] == "green"
-    # 声明 4 层黑板仍黄灯付费，不被候选 2 层洗白
+    # 声明 4 层黑板仍废券级红（v0.96 官网：四/六层仅绿油），
+    # 不被候选 2 层洗白
     board2 = dict(BOARD, layers=4,
                   layer_count_geometry=_stack([1, 2]))
     findings2 = couponguard.check(board2)
     assert _cand_levels(board2) == ["yellow"]
     black2 = [f for f in findings2
               if f["rule_id"] == "PCB-BLK-2L"]
-    assert black2 and black2[0]["level"] == "yellow"
+    assert black2 and black2[0]["level"] == "red"
 
 
 def test_check_dual_source_and_garbage_grey():

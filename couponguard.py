@@ -158,6 +158,10 @@ v0.95：板厚统一校验 + 免费打样板厚范围：输入文件字段与
 CLI/TOML/MCP 同口径（合理界 0.05–10.0mm），非法值
 ORDER-PARAMS 灰灯不再假绿（CG023 残留）；新增官网核对规则
 PCB-THICK-FREE：免费打样板厚 0.8–1.6mm、4/6 层仅 1.6mm。
+v0.96：阻焊颜色规则按官网核对重写（PCB-BLK-2L）：双面板
+支持杂色；单、四、六层板仅支持绿油——4/6 层红/蓝/白/紫等
+与单层非绿曾假绿，现红（废券级）；2 层任意已知色绿；
+绿油 1–6 层绿；层数 3/5 或 >6 灰。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -165,7 +169,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.95.0"
+__version__ = "0.96.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1076,45 +1080,68 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 finding["item"], finding["detail"],
                 finding["advice"], finding["coupon_impact"])
 
-    # 阻焊颜色 / 黑板层数
+    # 阻焊颜色（v0.96，官网核对 2026-12-31，页面更新 2026-11-17）：
+    # 双面板支持杂色；单、四、六层板仅支持绿油（其它颜色券不可用）。
+    # 旧版只挡「黑色阻焊 >2 层」黄灯，4/6 层红/蓝/白/紫等与单层
+    # 非绿曾判绿假绿。
     r = rule("PCB-BLK-2L")
     if not conflicted("PCB-BLK-2L", r["title"]):
-        black_max = threshold("PCB-BLK-2L")
-        layers = _parse_layers(board.get("layers"))
-        color_raw = board.get("solder_mask")
-        color = _norm_text(color_raw).strip().lower() \
-            if isinstance(color_raw, str) else ""
-        is_black = "black" in color or "黑" in color
-        if not isinstance(black_max, int) or isinstance(black_max, bool):
+        free_layers = threshold("PCB-BLK-2L")
+        if not isinstance(free_layers, int) or isinstance(free_layers, bool) \
+                or free_layers < 1:
             add("unknown", "PCB-BLK-2L", r["title"],
-                "规则阈值类型非法，阻焊免费范围待确认",
+                "规则阈值类型非法，阻焊颜色免费范围待确认",
                 "修复 rules.toml 后复检", "unknown")
-        elif color and color not in _KNOWN_MASK_COLORS:
-            add("unknown", "PCB-BLK-2L", r["title"],
-                f"阻焊颜色 {color} 不在已知颜色表内，免费范围待确认",
-                "核对下单选项颜色写法后复检", "unknown")
-        elif is_black and layers is not None and layers > black_max:
-            add(r["severity"], "PCB-BLK-2L", r["title"],
-                _fmt(r["message_zh"],
-                     f"黑色阻焊免费只限 {black_max} 层，{layers} 层黑板要付费",
-                     layers=layers, threshold=black_max, color=color),
-                r["fix_hint"], r["voucher_impact"])
-        elif is_black and layers is None:
-            add("unknown", "PCB-BLK-2L", r["title"],
-                "黑色阻焊但层数未知或非法，无法确认是否超过免费层数上限",
-                "补齐合法层数后复检", "unknown")
-        elif color and layers is None:
-            add("unknown", "PCB-BLK-2L", r["title"],
-                "层数未知或非法，无法确认免费层数范围",
-                "补齐合法层数后复检", "unknown")
-        elif color:
-            add("green", "PCB-BLK-2L", r["title"],
-                _fmt(r.get("message_zh_ok"), f"{color} / {layers} 层在免费范围内",
-                     layers=layers, threshold=black_max, color=color))
         else:
-            add("unknown", "PCB-BLK-2L", r["title"],
-                "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
-                "下单时确认颜色与层数组合", "unknown")
+            layers = _parse_layers(board.get("layers"))
+            color_raw = board.get("solder_mask")
+            color = _norm_text(color_raw).strip().lower() \
+                if isinstance(color_raw, str) else ""
+            is_green = "green" in color or "绿" in color
+            if not color:
+                add("unknown", "PCB-BLK-2L", r["title"],
+                    "阻焊颜色未知（下单选项，不在工程文件里），"
+                    "无法确认免费范围",
+                    "下单时确认颜色与层数组合", "unknown")
+            elif color not in _KNOWN_MASK_COLORS:
+                add("unknown", "PCB-BLK-2L", r["title"],
+                    f"阻焊颜色 {color} 不在已知颜色表内，免费范围待确认",
+                    "核对下单选项颜色写法后复检", "unknown")
+            elif layers is None:
+                add("unknown", "PCB-BLK-2L", r["title"],
+                    "层数未知或非法，无法确认阻焊颜色免费范围",
+                    "补齐合法层数后复检", "unknown")
+            elif is_green and layers <= 6:
+                add("green", "PCB-BLK-2L", r["title"],
+                    _fmt(r.get("message_zh_ok"),
+                         f"{color} / {layers} 层在免费范围内",
+                         layers=layers, threshold=free_layers,
+                         color=color))
+            elif is_green:
+                add("unknown", "PCB-BLK-2L", r["title"],
+                    f"层数 {layers} 超出免费打样 1-6 层（FR-4）范围，"
+                    "阻焊颜色/免费结论待确认",
+                    "核对下单层数与券的适用层数后复检", "unknown")
+            elif layers == free_layers:
+                add("green", "PCB-BLK-2L", r["title"],
+                    _fmt(r.get("message_zh_ok"),
+                         f"{color} / {layers} 层在免费范围内",
+                         layers=layers, threshold=free_layers,
+                         color=color))
+            elif layers in (1, 4, 6):
+                add(r["severity"], "PCB-BLK-2L", r["title"],
+                    _fmt(r["message_zh"],
+                         f"官网核对：双面板支持杂色，单、四、六层板仅"
+                         f"支持绿油；{color} / {layers} 层不在免费范围，"
+                         "券不可用【废券级】",
+                         layers=layers, threshold=free_layers,
+                         color=color),
+                    r["fix_hint"], r["voucher_impact"])
+            else:
+                add("unknown", "PCB-BLK-2L", r["title"],
+                    f"层数 {layers} 不在免费打样常见档（1/2/4/6 层）或"
+                    "超出 1-6 层范围，阻焊颜色免费范围待确认",
+                    "核对下单层数与券的适用层数后复检", "unknown")
 
     # 表面处理 / 沉金费
     r = rule("PCB-ENIG-FEE")

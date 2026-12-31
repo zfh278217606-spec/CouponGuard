@@ -35,16 +35,20 @@ applies_to = ["pcb", "smt_econ"]
 [[rules]]
 rule_id = "PCB-BLK-2L"
 title = "阻焊颜色"
-version = "1"
-effective_from = "2026-12-29"
+version = "2"
+effective_from = "2026-12-31"
 effective_to = ""
-source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
-severity = "yellow"
-voucher_impact = "surcharge"
-condition = { field = "board.layers_when_black", operator = ">", threshold = 2, unit = "layers" }
-message_zh = "黑色阻焊免费只限 {threshold} 层，{layers} 层黑板要付费"
-message_zh_ok = "{color} / {layers} 层在免费范围内"
-fix_hint = "改绿色免费，或接受付费差价"
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：免费打样适用范围 阻焊颜色 双面板支持杂色；单、四、六层板仅支持绿油"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "阻焊颜色：双面板支持杂色；单、四、六层板仅支持绿油"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.layers_when_non_green", operator = "!=", threshold = 2, unit = "layers" }
+message_zh = "官网核对：双面板支持杂色，单、四、六层板仅支持绿油；{color} / {layers} 层不在免费范围，券不可用【废券级】"
+message_zh_ok = "{color} / {layers} 层在免费范围内（官网核对：双面板支持杂色；单、四、六层板仅支持绿油）"
+fix_hint = "单/四/六层板改绿油（免费）；双面板杂色免费，其余层非绿油需改绿油或换券/接受付费"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
 

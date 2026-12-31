@@ -30,7 +30,9 @@ def test_default_rules_load():
                     "PCB-VIA-IN-PAD", "SMT-BGA-04", "SMT-PIN-04",
                     "SMT-PKG-MICRO"):
         rule = ruleset["rules"][rule_id]
-        assert rule["source"] and rule["effective_from"] == "2026-12-29"
+        assert rule["source"]
+        # v0.95/v0.96 官网核对后新增/改写的规则生效日为 2026-12-31
+        assert rule["effective_from"] in ("2026-12-29", "2026-12-31")
         assert rule["voucher_impact"] in (
             "voucher_void", "surcharge", "unknown", "none")
 

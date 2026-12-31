@@ -29,7 +29,7 @@ commit/截图路径；判定三档：✅ 达标 / ⚠️ 部分（写缺口）/
 
 ## 官方核对
 
-- [ ] rules.toml 8 条规则逐条官网核对并回填 verified（PCB-THICK-FREE 2026-12-31 已核对，其余 7 条待核对）
+- [ ] rules.toml 8 条规则逐条官网核对并回填 verified（PCB-THICK-FREE 与 PCB-BLK-2L 2026-12-31 已核对，其余 6 条待核对）
       （按 RULE_VERIFICATION_HANDBOOK，截图存档）
       证据：____ 判定：__
 - [ ] SMT/沉金价格快照 verified 回填（按 PRICE_CHECK_SOP）

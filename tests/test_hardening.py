@@ -77,9 +77,9 @@ def test_invalid_layers_color_finish_grey():
                   {"surface_finish": "XYZ"}, {"solder_mask": 123}):
         out = cg.check(dict(NORMAL, **patch))
         assert any(f["level"] == "unknown" for f in out), patch
-    # 哑光黑 4 层不得绕过黑板规则
+    # 哑光黑 4 层不得绕过阻焊颜色规则（v0.96 官网：单/四/六层仅绿油）
     out = cg.check(dict(NORMAL, solder_mask="matte black", layers=4))
-    assert ("yellow", "PCB-BLK-2L") in levels(out)
+    assert ("red", "PCB-BLK-2L") in levels(out)
     # 数字字符串层数与字符串尺寸一致接受
     out = cg.check(dict(NORMAL, layers="2", width_mm="50"))
     assert all(f["level"] == "green" for f in out)

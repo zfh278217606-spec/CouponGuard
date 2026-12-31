@@ -56,13 +56,18 @@ _FIX_DETAIL = {
                         "拼板拆分需另核拼板规则",
         "recheck_command": _RECHECK},
     "PCB-BLK-2L": {
-        "target_param": "solder_mask/layers（阻焊颜色/层数）",
-        "suggested": "黑色阻焊改 2 层，或 4 层改绿色阻焊"
-                     "（免费范围待官网核对）",
-        "side_effects": "降层数可能布不下/电源完整性变差；"
-                        "改绿色损失外观",
-        "recheck_command": _RECHECK + " --layers <层数> "
-                           "--solder-mask <颜色>"},
+        "target_param": "solder_mask（阻焊颜色）/ layers（层数）",
+        "suggested": "单/四/六层板改绿油（官网核对：仅绿油免费）；"
+                     "双面板支持杂色免费",
+        "side_effects": "改绿油损失外观；调层数牵动布线、"
+                        "电源完整性",
+        "recheck_command": _RECHECK + " --solder-mask green"},
+    "PCB-THICK-FREE": {
+        "target_param": "board_thickness_mm（板厚）/ layers（层数）",
+        "suggested": "2 层可 0.8–1.6mm；4/6 层只能 1.6mm"
+                     "（官网核对免费打样板厚范围）",
+        "side_effects": "改板厚牵动阻抗/结构配合；改层数牵动布线",
+        "recheck_command": _RECHECK + " --board-thickness 1.6"},
     "PCB-ENIG-FEE": {
         "target_param": "surface_finish（表面处理）",
         "suggested": "沉金改喷锡/OSP 等券内工艺"

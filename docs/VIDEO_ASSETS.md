@@ -67,7 +67,7 @@
 | 02 | normal.json 全绿报告+退出码 0 | 终端现场运行 | 现在可截 |
 | 03 | bga-trap 红黄灯+账单待确认 | 终端 `--bill` | 现在可截 |
 | 04 | HTML 报告计数卡与明细表 | `report.html` 浏览器打开 | 现在可截 |
-| 05 | oversize-black 红+黄 | 终端现场运行 | 现在可截 |
+| 05 | oversize-black 红灯（超尺寸 + 四层非绿油废券级） | 终端现场运行 | 现在可截 |
 | 06 | 合成 fixture BoardIR 摘要（标注合成） | 终端 `--dump-ir` | 现在可截 |
 | 07 | 退出码 2/3 异常输出 | 终端现场运行 | 现在可截 |
 | 08 | ORDER-PARAMS 灰灯与参数溯源 | 终端 `--order-config` | 现在可截 |
