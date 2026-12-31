@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.48.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.49.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -202,6 +202,9 @@ v1.47：dot 22:33 Q70——同实例不同活跃 ATTR ID Footprint/Device
 geometry_complete=false。
 v1.48：dot 23:34 旧 4 拓扑——往返重边/共线闭环/自交蝴蝶结/
 重复顶点与 4 度接触均保守灰灯；合法闭合轮廓保留原包围盒。
+v1.49：dot 00:01 P1——BRD-SIZE 规则只读权威 width_mm/height_mm，
+外部 width_mm_exact 不能洗绿；解析器内部精确值以 width_mm 透传；
+声明覆盖报 ORDER-GEOMETRY 黄灯并按声明真实红；临界文案保精度。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -309,7 +312,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.48.0"
+__version__ = "1.49.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -754,6 +757,15 @@ def _parse_layers(val):
     return int(num)
 
 
+def _dim_text(v):
+    """板框尺寸文案：保留足够精度，临界值不显示成假 100/10。"""
+    try:
+        s = f"{float(v):.6f}".rstrip("0").rstrip(".")
+        return s if s not in ("", "-0") else "0"
+    except (TypeError, ValueError):
+        return str(v)
+
+
 def _fmt(template, fallback, **kwargs):
     """规则文案模板填充；模板写错时退回内置文案，不崩溃。"""
     if isinstance(template, str) and template:
@@ -852,12 +864,11 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     r = rule("BRD-SIZE-100")
     if not conflicted("BRD-SIZE-100", r["title"]):
         max_mm = _to_float(threshold("BRD-SIZE-100"))
-        w, h = _to_float(board.get("width_mm_exact")), \
-            _to_float(board.get("height_mm_exact"))
-        if w is None:
-            w = _to_float(board.get("width_mm"))
-        if h is None:
-            h = _to_float(board.get("height_mm"))
+        # v1.49（dot 00:01 P1）：规则只读权威声明 width_mm/height_mm；
+        # 不接受任意输入 width_mm_exact 覆盖声明（解析器内部精确值由
+        # board_to_check_input 以 width_mm 传入）。
+        w, h = _to_float(board.get("width_mm")), \
+            _to_float(board.get("height_mm"))
         if w is None or h is None or w <= 0 or h <= 0 or max_mm is None:
             add("unknown", "BRD-SIZE-ERR", r["title"],
                 "板框宽高缺失或非法，无法确认是否在免费范围内",
@@ -865,13 +876,13 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         elif w > max_mm + EPS or h > max_mm + EPS:
             add(r["severity"], "BRD-SIZE-100", r["title"],
                 _fmt(r["message_zh"],
-                     f"{w:g}x{h:g}mm 超过免费券 {max_mm:.0f}x{max_mm:.0f}mm 上限，券失效",
-                     w=w, h=h, threshold=max_mm),
+                     f"{_dim_text(w)}x{_dim_text(h)}mm 超过免费券 {max_mm:.0f}x{max_mm:.0f}mm 上限，券失效",
+                     w=_dim_text(w), h=_dim_text(h), threshold=max_mm),
                 r["fix_hint"], r["voucher_impact"])
         else:
             add("green", "BRD-SIZE-100", r["title"],
-                _fmt(r.get("message_zh_ok"), f"{w:g}x{h:g}mm 在免费券范围内",
-                     w=w, h=h, threshold=max_mm))
+                _fmt(r.get("message_zh_ok"), f"{_dim_text(w)}x{_dim_text(h)}mm 在免费券范围内",
+                     w=_dim_text(w), h=_dim_text(h), threshold=max_mm))
 
     # 板框尺寸下限（v0.97，官网核对 2026-12-31，页面更新 2026-11-17）：
     # 免费打样「长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围）」。
@@ -879,12 +890,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     r = rule("BRD-SIZE-MIN")
     if not conflicted("BRD-SIZE-MIN", r["title"]):
         min_mm = _to_float(threshold("BRD-SIZE-MIN"))
-        w, h = _to_float(board.get("width_mm_exact")), \
-            _to_float(board.get("height_mm_exact"))
-        if w is None:
-            w = _to_float(board.get("width_mm"))
-        if h is None:
-            h = _to_float(board.get("height_mm"))
+        w, h = _to_float(board.get("width_mm")), \
+            _to_float(board.get("height_mm"))
         if min_mm is None or min_mm <= 0:
             add("unknown", "BRD-SIZE-MIN", r["title"],
                 "规则阈值类型非法，板框尺寸下限待确认",
@@ -894,16 +901,18 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         elif w < min_mm - EPS or h < min_mm - EPS:
             add(r["severity"], "BRD-SIZE-MIN", r["title"],
                 _fmt(r["message_zh"],
-                     f"长或宽 {min(w, h):g}mm 小于 {min_mm:g}mm（1cm），"
+                     f"长或宽 {_dim_text(min(w, h))}mm 小于 {min_mm:g}mm（1cm），"
                      "官网核对不在免费范围，券不可用【废券级】",
-                     w=w, h=h, min_dim=min(w, h), threshold=min_mm),
+                     w=_dim_text(w), h=_dim_text(h),
+                     min_dim=_dim_text(min(w, h)), threshold=min_mm),
                 r["fix_hint"], r["voucher_impact"])
         else:
             add("green", "BRD-SIZE-MIN", r["title"],
                 _fmt(r.get("message_zh_ok"),
-                     f"长宽 {w:g}x{h:g}mm 均 ≥{min_mm:g}mm"
+                     f"长宽 {_dim_text(w)}x{_dim_text(h)}mm 均 ≥{min_mm:g}mm"
                      "（官网核对：长或宽小于 1cm 不在免费范围）",
-                     w=w, h=h, min_dim=min(w, h), threshold=min_mm))
+                     w=_dim_text(w), h=_dim_text(h),
+                     min_dim=_dim_text(min(w, h)), threshold=min_mm))
 
     if "board_outline_candidate" in board \
             or "board_outline_geometry" in board:

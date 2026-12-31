@@ -30,8 +30,8 @@ source_quote = "尺寸：长宽均 ≤10cm（长或宽小于 1cm 的板不在免
 severity = "red"
 voucher_impact = "voucher_void"
 condition = { field = "board.max_dimension_mm", operator = ">", threshold = 100.0, unit = "mm" }
-message_zh = "{w:g}x{h:g}mm 超过免费券 {threshold:.0f}x{threshold:.0f}mm 上限，券失效"
-message_zh_ok = "{w:g}x{h:g}mm 在免费券范围内"
+message_zh = "{w}x{h}mm 超过免费券 {threshold:.0f}x{threshold:.0f}mm 上限，券失效"
+message_zh_ok = "{w}x{h}mm 在免费券范围内"
 fix_hint = "缩小板框，或改用不限尺寸的大板渠道"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
@@ -50,8 +50,8 @@ source_quote = "长宽均 ≤10cm（长或宽小于 1cm 的板不在免费范围
 severity = "red"
 voucher_impact = "voucher_void"
 condition = { field = "board.min_dimension_mm", operator = "<", threshold = 10.0, unit = "mm" }
-message_zh = "长或宽 {min_dim:g}mm 小于 {threshold:g}mm（1cm），官网核对不在免费范围，券不可用【废券级】"
-message_zh_ok = "长宽 {w:g}x{h:g}mm 均 ≥{threshold:g}mm（官网核对：长或宽小于 1cm 不在免费范围）"
+message_zh = "长或宽 {min_dim}mm 小于 {threshold:g}mm（1cm），官网核对不在免费范围，券不可用【废券级】"
+message_zh_ok = "长宽 {w}x{h}mm 均 ≥{threshold:g}mm（官网核对：长或宽小于 1cm 不在免费范围）"
 fix_hint = "放大板框到长宽均 ≥10mm（且 ≤100mm），或换其他渠道/付费"
 priority = 100
 applies_to = ["pcb", "smt_econ"]

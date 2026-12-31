@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.49.0（2027-01-01）
+
+- dot 00:01 P1 精确几何值与外部声明权威拆开：
+  - couponguard BRD-SIZE-100/MIN 只读 width_mm/height_mm，不读 width_mm_exact；新增 _dim_text 文案保精度；rules.toml 消息模板改 {w}/{h}/{min_dim}；
+  - eprj3_parser.board_to_check_input 将可信内部精确尺寸以 width_mm/height_mm 透传，不暴露 exact 键；BoardIR 保留 exact 溯源；
+  - --width-mm 覆盖冲突黄灯+按声明真实红；外部 JSON exact 键无法洗绿；
+  - 新增 tests/test_dot_v149_exact_authority.py 3 例；版本 1.49.0；全套 1023。
+
 ## v1.48.0（2027-01-01）
 
 - dot 23:34 旧 4 拓扑：

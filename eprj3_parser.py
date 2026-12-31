@@ -5436,15 +5436,18 @@ def board_to_check_input(ir):
         components.append(entry)
     board = ir["board"]
     out = {"name": ir["project"]["name"],
-           "width_mm": board["width_mm"], "height_mm": board["height_mm"],
+           # v1.49：解析器内部精确尺寸直接作为权威 width_mm 透传；
+           # 不暴露 width_mm_exact 供外部 JSON 同名键洗绿。
+           "width_mm": (board["width_mm_exact"]
+                        if board.get("width_mm_exact") is not None
+                        else board["width_mm"]),
+           "height_mm": (board["height_mm_exact"]
+                         if board.get("height_mm_exact") is not None
+                         else board["height_mm"]),
            "layers": board["layers"], "solder_mask": board["solder_mask"],
             "surface_finish": board["surface_finish"],
            "via_in_pad": board["via_in_pad"],
            "components": components}
-    if board.get("width_mm_exact") is not None:
-        out["width_mm_exact"] = board["width_mm_exact"]
-    if board.get("height_mm_exact") is not None:
-        out["height_mm_exact"] = board["height_mm_exact"]
     return out
 
 
