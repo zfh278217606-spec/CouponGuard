@@ -141,6 +141,10 @@ v0.89：拼板候选防御（panelization.py）：从属性/订单
 v0.90：对抗硬化第十三轮。拼板候选嵌套字段计入总预算，
 防嵌套 dict/list 绕过（万级×千键曾逐键扫描十余秒）；
 组合检查回归断言。
+v0.91：MCP 服务端 Windows 非 UTF-8 控制台输出崩溃修复
+（真客户端联调发现）：cp936 下含 emoji 报告写 stdout 抛
+UnicodeEncodeError 崩服务端、客户端 3 分钟超时；现直接写
+UTF-8 字节并在启动时统一切 stdio 为 UTF-8。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -148,7 +152,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.90.0"
+__version__ = "0.91.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

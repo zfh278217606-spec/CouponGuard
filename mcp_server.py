@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.90.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.91.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -598,10 +598,19 @@ def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
 
     def emit(resp):
         if resp is not None:
-            stdout.write(json.dumps(resp, ensure_ascii=False)
-                         .encode("utf-8", "replace").decode("utf-8")
-                         + "\n")
-            stdout.flush()
+            text = (json.dumps(resp, ensure_ascii=False)
+                    .encode("utf-8", "replace").decode("utf-8")
+                    + "\n")
+            buf = getattr(stdout, "buffer", None)
+            if buf is not None:
+                # v0.91：直接写 UTF-8 字节。Windows 默认 cp936 控制台
+                # 下含 emoji（🔴🟡🟢⚪）的报告曾 UnicodeEncodeError
+                # 崩服务端，真客户端等了 3 分钟超时。
+                buf.write(text.encode("utf-8", "replace"))
+                buf.flush()
+            else:
+                stdout.write(text)
+                stdout.flush()
 
     while True:
         line = stdin.readline(MAX_REQUEST_CHARS + 2)
@@ -629,6 +638,20 @@ def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
     return 0
 
 
+def _configure_stdio_utf8():
+    """v0.91：MCP stdio 按 UTF-8 通信。Windows 默认控制台编码
+    （cp936）下中文入参解码错位、emoji 报告写 stdout 抛
+    UnicodeEncodeError 崩服务端；启动时统一切到 UTF-8。
+    测试注入的 StringIO 没有 reconfigure，跳过。"""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        tune = getattr(stream, "reconfigure", None)
+        if tune is not None:
+            try:
+                tune(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CouponGuard MCP Server（stdio）")
     ap.add_argument("--rules", default=None,
@@ -638,6 +661,7 @@ def main(argv=None):
                     help="允许 check_board path 读取的工程根目录（可重复；"
                          "默认当前目录与本文件目录）")
     args = ap.parse_args(argv)
+    _configure_stdio_utf8()
     _log("CouponGuard MCP Server 启动（stdio）")
     return serve(rules_path=args.rules, allowed_roots=args.allow_root)
 

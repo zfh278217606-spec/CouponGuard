@@ -6,6 +6,21 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.91（2026-12-31）
+
+- 真客户端联调发现并修复：MCP 服务端在 Windows 默认
+  cp936 控制台下，`check_board` 响应含 emoji（🔴）时
+  `stdout.write` 抛 `UnicodeEncodeError` 崩溃，客户端
+  （Antigravity CLI）等 3 分钟超时；中文入参也按 cp936
+  解码错位。现 `emit` 直接写 UTF-8 字节（`stdout.buffer`），
+  `main` 启动时把 stdin/stdout/stderr 统一切到 UTF-8
+- 新增 tests/test_mcp_utf8_v091.py 2 例：gbk 文本流上
+  emoji 报告输出为合法 UTF-8；子进程 `PYTHONIOENCODING=gbk`
+  下不崩、退出码 0、中文券种入参正确解析为 enig
+- 版本同步 0.91.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），README 测试数同步 744，dist
+  pyz+sha256 重建；全套 744 测试
+
 ## v0.90（2026-12-31）
 
 - 对抗硬化第十三轮（只修真实复现）：v0.89 panelization
