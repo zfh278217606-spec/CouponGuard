@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.15.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.16.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -215,6 +215,7 @@ def _allowed_roots(allowed_roots=None):
 def _load_board_from_path(path_str, allowed_roots=None):
     """返回 (board, ir 或 None)；失败抛 ValueError。
     路径解析（符号链接）后必须落在白名单根目录内。"""
+    import couponguard
     path = Path(path_str)
     try:
         resolved = path.resolve()
@@ -242,7 +243,8 @@ def _load_board_from_path(path_str, allowed_roots=None):
     with open(path, encoding="utf-8-sig") as f:
         board = json.load(
             f, parse_constant=lambda v: (_ for _ in ()).throw(
-                ValueError(f"非标准 JSON 常量 {v}")))
+                ValueError(f"非标准 JSON 常量 {v}")),
+            object_pairs_hook=couponguard._reject_duplicate_json_keys)
     if not isinstance(board, dict):
         raise ValueError("板子参数 JSON 顶层必须是对象")
     return board, None
@@ -628,6 +630,7 @@ def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
                 stdout.write(text)
                 stdout.flush()
 
+    import couponguard
     while True:
         line = stdin.readline(MAX_REQUEST_CHARS + 2)
         if not line:
@@ -645,8 +648,11 @@ def serve(stdin=None, stdout=None, rules_path=None, allowed_roots=None):
         if not line:
             continue
         try:
-            req = json.loads(line)
-        except (json.JSONDecodeError, RecursionError) as exc:
+            # v1.16：请求行内同名重复键拒绝（board 里
+            # prior_month_shipped false→true 曾静默取后值）
+            req = json.loads(
+                line, object_pairs_hook=couponguard._reject_duplicate_json_keys)
+        except (json.JSONDecodeError, RecursionError, ValueError) as exc:
             emit(_error(None, -32700, f"Parse error: {exc}"))
             continue
         emit(handle_request(req, rules_path=rules_path,

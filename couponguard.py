@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.16：JSON 同名重复键拒绝（object_pairs_hook，CLI exit 2 / MCP
+-32700 / path 工具 isError，递归全部对象）。
 v1.15：沉金券缺/空 enig_area_ratio → 券灰并点名字段（官网 ≤20% 为
 必需条件）；0–20 绿、>20 红、非法灰。
 v1.14：非原生+明确未发货即红；通用券板级硬拒优先于实付非法灰；
@@ -218,7 +220,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.15.0"
+__version__ = "1.16.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -254,6 +256,23 @@ _SEVERITIES = {"red", "yellow", "green", "unknown"}
 
 def _reject_json_constant(val):
     raise ValueError(f"非标准 JSON 常量 {val}")
+
+def _reject_duplicate_json_keys(pairs):
+    """v1.16（dot 15:33）：JSON 对象同名重复键拒绝——默认 json 后值
+    静默覆盖前值（prior_month_shipped false→true 曾导致假绿）。
+    object_pairs_hook 递归检查所有对象；重复键抛 ValueError，CLI
+    exit 2、MCP 返回错误，不猜哪一值有效。"""
+    seen = set()
+    dups = []
+    for k, _v in pairs:
+        if k in seen and k not in dups:
+            dups.append(k)
+        seen.add(k)
+    if dups:
+        raise ValueError(
+            "JSON 对象含重复键（同名键后值会静默覆盖前值，已拒绝）："
+            + "、".join(str(k) for k in sorted(dups)[:5]))
+    return dict(pairs)
 
 
 # v0.18 安全二轮复审：不可信文本（板名/元件名/规则文案/路径等）
@@ -1968,7 +1987,9 @@ def main(argv=None):
                 print("输入 JSON 超过 128MB 上限，拒绝解析", file=sys.stderr)
                 return 2
             with open(path, encoding="utf-8-sig") as f:
-                board = json.load(f, parse_constant=_reject_json_constant)
+                board = json.load(
+                    f, parse_constant=_reject_json_constant,
+                    object_pairs_hook=_reject_duplicate_json_keys)
         except (OSError, ValueError, RecursionError) as exc:
             print(f"输入读取失败：{safe_text(exc)}", file=sys.stderr)
             return 2

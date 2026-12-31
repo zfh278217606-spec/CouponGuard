@@ -6,6 +6,16 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.16（2026-12-31）
+
+- JSON 同名重复键拒绝（dot 15:33：prior_month_shipped false→true
+  被后值吞假绿）：新增 `_reject_duplicate_json_keys`
+  （object_pairs_hook，递归全部对象，重复键抛 ValueError 并点名）；
+  CLI 输入 JSON 与 MCP path 读取传入该 hook，MCP stdio 请求行解析
+  同挂并捕获 ValueError → -32700 Parse error。
+- 测试：新增 tests/test_dup_keys_v116.py 4 例；版本 1.16.0；全套
+  881 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.15（2026-12-31）
 
 - 沉金券缺/空沉金面积声明判灰（dot 15:30：缺 enig_area_ratio 仍券绿
