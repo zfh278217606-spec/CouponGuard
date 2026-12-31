@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.30.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.31.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -635,6 +635,10 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     else "yellow" if any(
                         f["level"] == "yellow" for f in findings)
                     else "green" if findings else "unknown"),
+        # v1.31（dot 14:46「MCP 缺同结构 extraction」）：工程输入透传
+        # 与 CLI --json 同结构提取统计（含 by_type/rate/records/
+        # denominator），JSON 输入为 None 不冒充已提取；非准确率。
+        "extraction": couponguard.extraction_summary(ir),
     }
     if bill is not None:
         payload["bill"] = bill

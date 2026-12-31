@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.31：MCP check_board 工程输入补与 CLI 同结构 extraction 统计
+（rate/extracted_records/total_records/by_type/denominator），
+JSON 输入 None；提取完整度不是识别准确率。
 v1.30：板厚 null+数值别名语义冲突灰；ENIG 超面积红先于畸形板厚；
 宽高外部声明覆盖输入旧值不一致输出 ORDER-GEOMETRY-CONFLICT 黄灯。
 v1.29：IR2104 SD 低电平关断/高电平使能（更正 v1.25 反极性 P0）；
@@ -257,7 +260,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.30.0"
+__version__ = "1.31.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1810,6 +1813,22 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     return out
 
 
+def extraction_summary(ir):
+    """v1.31（dot 14:46「MCP 缺同结构 extraction」）：工程输入返回与 CLI
+    --json 完全同结构的提取率统计；JSON 输入 ir=None 返回 None 不冒充
+    已提取。rate/records/by_type 只是提取完整度，不是识别准确率。"""
+    if ir is None:
+        return None
+    s = ir.get("stats") or {}
+    return {
+        "rate": s.get("extraction_rate"),
+        "extracted_records": s.get("extraction_extracted_records"),
+        "total_records": s.get("extraction_total_records"),
+        "by_type": s.get("extraction_by_type") or {},
+        "denominator": s.get("extraction_denominator"),
+    }
+
+
 def report(board: dict, results: list[dict],
            rules_version: str = RULE_VERSION,
            cost_breakdown: dict = None) -> str:
@@ -2401,17 +2420,7 @@ def main(argv=None):
         # 不再是裸 findings 列表（demo/run_demo.py 已适配）。
         # v0.46：工程输入另带 extraction 提取率（分母 0 时
         # rate=None），JSON 输入为 None 不冒充已提取。
-        extraction = None
-        if ir is not None:
-            s = ir.get("stats") or {}
-            extraction = {
-                "rate": s.get("extraction_rate"),
-                "extracted_records":
-                    s.get("extraction_extracted_records"),
-                "total_records": s.get("extraction_total_records"),
-                "by_type": s.get("extraction_by_type") or {},
-                "denominator": s.get("extraction_denominator"),
-            }
+        extraction = extraction_summary(ir)
         print(json.dumps({"findings": results,
                           "cost_breakdown": breakdown,
                           "extraction": extraction},

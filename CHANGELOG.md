@@ -6,6 +6,17 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.31（2026-12-31）
+
+- dot 14:46「MCP 缺同结构 extraction」：
+  - couponguard 新增 extraction_summary(ir)（rate/extracted_records/
+    total_records/by_type/denominator；ir=None 返回 None），CLI --json
+    改用同一 helper；
+  - mcp_server check_board 响应新增 extraction 字段透传工程输入，
+    JSON 输入 None；与 CLI 逐字段一致；
+  - 新增 tests/test_mcp_extraction_v131.py 3 例；版本 1.31.0；
+    全套 948；README/CHANGELOG/FAQ 同步。
+
 ## v1.30（2026-12-31）
 
 - dot 17:04 v1.26/v1.27 残余：
