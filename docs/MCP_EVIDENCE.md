@@ -4,6 +4,16 @@
 
 ## 状态（如实标注）
 
+- **已实测（真客户端连接/握手，v1.36）**：Claude Code 2.1.358
+  在隔离临时 `CLAUDE_CONFIG_DIR` 下注册本地 stdio MCP `couponguard`，
+  `claude mcp get/list` 均显示 `√ Connected`，并通过透明日志代理捕获
+  真实客户端发出的 `initialize`（clientInfo `claude-code` 2.1.358，
+  请求协议 2025-11-25，服务端回 2025-06-18）→
+  `notifications/initialized` → `tools/list`（返回 `check_board`、
+  `explain_rule`、`list_rules` 3 工具）。该临时配置未登录
+  （`claude -p` 返回 `no_credential` / `Not logged in · Please run
+  /login`），未完成模型自动 `tools/call`，不计端到端模型调用成功；
+  详见文末「Claude Code 2.1.358 ...」节。
 - **已实测**：本地 stdio 冒烟（2026-12-29，v0.43）。
   用管道向 `mcp_server.py` 逐行发送 JSON-RPC 请求、逐行读
   响应，跑通 `initialize` → `tools/list` →
@@ -235,3 +245,33 @@ Yes, findings contain SMT-BGA-04 with level=red, bill.admission=standard.
 证明 stdio 握手、工具发现、调用与 UTF-8 输出在真实客户端端到端
 可用。样本为合成验收案例，不是真实工程；真实 `.epro` 经 MCP 调用
 仍待 dot 补证据。撤销注册：`codex mcp remove couponguard`。
+
+## Claude Code 2.1.358 真客户端连接与握手（2026-12-31，v1.36）
+
+- 环境：本机 Node/npm 可用，临时目录安装
+  `@anthropic-ai/claude-code@2.1.358`（`claude --version` 输出
+  `2.1.358 (Claude Code)`）；未改动用户真实 Claude 配置，使用隔离
+  临时 `CLAUDE_CONFIG_DIR` 与临时工作目录。
+- 注册：`claude mcp add --scope local couponguard -- python
+  C:\...\repo\mcp_server.py`（首轮直接注册）+ `claude mcp get
+  couponguard` 返回 `Status: √ Connected`、`Type: stdio`；
+  `claude mcp list` 输出 `couponguard ... - √ Connected`。
+- 握手证据：为确认真实客户端不只是拉起进程，用临时透明日志代理
+  （仅把 stdin/stdout 逐行 tee 到临时日志后转发给真实
+  `mcp_server.py`，不改服务端代码）重新注册，`claude mcp get` 复测
+  `√ Connected`，捕获到：
+  1. 客户端先发 MCP 2026-07-28 的 `server/discover` 探测
+     （id `server-discover-probe-1`），本服务未实现，返回
+     `-32601 未知方法：server/discover`；
+  2. 客户端回退标准 `initialize`：`clientInfo.name=claude-code`、
+     `version=2.1.358`、请求 `protocolVersion=2025-11-25`；服务端
+     返回 `protocolVersion=2025-06-18`、`serverInfo={name:
+     couponguard, version: 1.35.0}`、`capabilities.tools`；
+  3. 客户端发 `notifications/initialized` 与 `tools/list`（id=1），
+     服务端返回 3 个工具：`check_board`、`explain_rule`、`list_rules`。
+- 边界：`claude -p` 在隔离配置下返回 `is_error: true`、
+  `api_error: "no_credential"`、`result: "Not logged in · Please run
+  /login"`，因此**未完成** Claude Code 模型自动选工具并执行
+  `tools/call` 的端到端调用；本地 stdio 冒烟、Inspector 2.21.0、
+  Codex CLI 0.166.0 的模型调用证据见上文，不互相冒充。临时目录与
+  代理仅用于取证，未写入仓库配置；真实账户未登录、未消耗额度。

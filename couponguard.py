@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.36：Claude Code 2.1.358 隔离临时配置 mcp get/list Connected，
+捕获 initialize→tools/list（3工具）；未登录 no_credential 未完成
+模型 tools/call，证据记 docs/MCP_EVIDENCE.md。
 v1.35：真实公开样本再补 4 块到 11 块（Kraken-Kit Ethernet/NFC/
 SubGHz 与 ROS-Car 无线串口板，均 MIT；11/11 解析、灰 87/89）。
 v1.34：motor pin 必须 SD、reset/pull 枚举白名单、proven 证据须实测
@@ -270,7 +273,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.35.0"
+__version__ = "1.36.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

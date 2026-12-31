@@ -222,7 +222,10 @@ python3 mcp_server.py   # MCP Server（stdio JSON-RPC，供 AI Agent 调用）
   MCPService 日志显示发现并注册 project 级
   `couponguard` server，但状态 disconnected，未进入
   initialize/tools 握手；详见 `docs/MCP_EVIDENCE.md`），
-  Claude Code 本机未安装未测；不宣称开箱即用
+  Claude Code 2.1.358 已在隔离临时配置下实测 `mcp get/list`
+  `√ Connected` 并捕获真实 `initialize`→`tools/list` 握手（3 工具；
+  v1.36，未登录 `no_credential` 故未完成模型自动 tools/call）；
+  不宣称开箱即用
 
 每条规则含 `rule_id`、`title`、`version`、`effective_from`/`effective_to`、
 `source`、`severity`、`voucher_impact`（`voucher_void`/`surcharge`/
@@ -348,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（960 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（962 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 960 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 962 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -551,12 +554,30 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.35 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.36 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.36（Claude Code 2.1.358 真客户端 MCP 连接与握手证据）
+
+- 在隔离临时 `CLAUDE_CONFIG_DIR` 下安装/运行 Claude Code 2.1.358
+  （未动用户真实配置），注册本地 stdio MCP `couponguard` 后
+  `claude mcp get/list` 均显示 `√ Connected`。
+- 通过临时透明日志代理捕获真实客户端 JSON-RPC：先发
+  `server/discover`（2026-07-28 探测，本服务未实现返回 -32601），
+  随后标准 `initialize`（clientInfo `claude-code` 2.1.358，请求
+  2025-11-25，服务端回 2025-06-18 / serverInfo couponguard 1.35.0）
+  → `notifications/initialized` → `tools/list` 返回 `check_board`、
+  `explain_rule`、`list_rules` 3 工具。
+- 边界：隔离配置未登录，`claude -p` 返回 `no_credential`（`Not
+  logged in · Please run /login`），未完成模型自动 `tools/call`；
+  不计端到端模型调用成功，不与 Inspector/Codex 证据互相冒充。
+- 证据写入 `docs/MCP_EVIDENCE.md`（状态条目 + 文末专节）；README
+  MCP 客户端说明与数量同步；新增 `tests/test_mcp_claude_evidence_v136.py`
+  2 例；全套 962 测试；MCP 1.36.0。
 
 ## v1.35（真实公开样本再补 4 块到 11 块：Kraken-Kit 三个模块板 + ROS-Car 无线调试串口板）
 

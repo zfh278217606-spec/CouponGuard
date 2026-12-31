@@ -6,6 +6,21 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.36（2026-12-31）
+
+- Claude Code 2.1.358 真客户端 MCP 连接证据（隔离临时配置）：
+  - 临时安装 @anthropic-ai/claude-code@2.1.358；claude mcp add --scope
+    local + mcp get/list 均 √ Connected；
+  - 透明日志代理捕获 server/discover(-32601 未知方法) → initialize
+    (claude-code 2.1.358, 2025-11-25 → 服务端 2025-06-18,
+    serverInfo couponguard 1.35.0) → notifications/initialized →
+    tools/list (check_board/explain_rule/list_rules)；
+  - claude -p 隔离配置无凭证 no_credential，未完成模型 tools/call，
+    如实记为连接/握手证据而非端到端模型调用；
+  - docs/MCP_EVIDENCE.md 状态条目与专节、README MCP 说明同步；
+  - 新增 tests/test_mcp_claude_evidence_v136.py 2 例；版本 1.36.0；
+    全套 962；FAQ 同步。
+
 ## v1.35（2026-12-31）
 
 - 真实公开样本再补 4 块（7→11）：kraken-kit-ethernet/nfc/subghz
