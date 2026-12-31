@@ -32,6 +32,7 @@ import unicodedata
 
 _MAX_ENTRIES = 10_000
 _MAX_ENTRY_KEYS = 1_000
+_MAX_ATTR_LEN = 1_000  # ATTR 数组长度上限（v0.92 补齐）
 _MAX_TEXT = 10_000
 _MAX_TOTAL_FIELDS = 200_000  # 全部记录字段总预算（性能设界）
 
@@ -243,6 +244,10 @@ def _entry_finishes(entry, reasons):
     返回 None；与表面处理无关的记录返回空集不误报。
     """
     if isinstance(entry, (list, tuple)):
+        if len(entry) > _MAX_ATTR_LEN:
+            # v0.92：超长 ATTR 数组直接判畸形，不整数组复制
+            reasons.append("malformed_finish_record")
+            return None
         entry = list(entry)
         # ATTR 数组真实布局（dot 定版）：下标 7=key、8=value
         if entry and isinstance(entry[0], str) \
@@ -427,7 +432,9 @@ def _candidate(data):
     source_count = 0
     total_fields = 0
     for entry in records:
-        if isinstance(entry, dict):
+        if isinstance(entry, (dict, list, tuple)):
+            # v0.92：list/tuple 记录同样计入总预算（曾只计
+            # dict，万级×百万元素 ATTR 数组复制 30 秒）
             total_fields += len(entry)
             if total_fields > _MAX_TOTAL_FIELDS:
                 return _unknown(

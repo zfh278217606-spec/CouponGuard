@@ -6,6 +6,24 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.92（2026-12-31）
+
+- 对抗硬化第十四轮（只修真实复现）：surface_finish /
+  solder_mask / board_thickness 的字段总预算只累加 dict
+  记录，list/tuple 记录不计入；且 `_entry_finishes` /
+  `_entry_colors` / `_entry_values` 对 ATTR 数组整数组复制、
+  无长度上限——10000 条 × 100 万元素 ATTR 数组实测各约
+  30 秒并仍给候选（绕过 `_MAX_TOTAL_FIELDS=200000`）。现
+  超长 ATTR（>1000）直接判畸形灰灯（malformed_*_record），
+  list/tuple 记录计入总预算，超限快速灰灯
+  `too_many_*_fields` 不给残缺候选
+- 正常小 ATTR 记录（len 9 × 100 条）候选不变；
+  `PYTHONIOENCODING=gbk` 与全量回归通过
+- 新增 tests/test_adversarial_v092.py 3 例（合成样本）；
+  版本同步 0.92.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），README 测试数同步 747，dist
+  pyz+sha256 重建；全套 747 测试
+
 ## v0.91（2026-12-31）
 
 - 真客户端联调发现并修复：MCP 服务端在 Windows 默认
