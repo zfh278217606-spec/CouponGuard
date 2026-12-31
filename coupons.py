@@ -389,45 +389,47 @@ def _num_alias(board, *keys):
     return values[0], False
 
 
+def _same_expiry(a, b):
+    """只合并去掉首尾空白后相同的文本，非文本留给冲突或格式检查。"""
+    return isinstance(a, str) and isinstance(b, str) and a.strip() == b.strip()
+
+
 def _expiry_raw(board):
     """券到期日双字段归一：返回 (raw, 是否冲突)。
 
     v0.70：expiry_date=None 曾遮住 coupon_expiry_date
     里的过期日判绿；两处都填且不一致按冲突灰灯不猜。
     v0.80：超大整数曾在 str() 处超 4300 位上限崩溃，
-    只对字符串 strip 比较，其它形态按值比较。
+    只对字符串 strip 比较，不把其它形态转成字符串。
     """
     vals = [board.get(k) for k in ("expiry_date",
                                     "coupon_expiry_date")]
     vals = [v for v in vals if v is not None]
     if not vals:
         return None, False
-    if len(vals) == 2:
-        a, b = vals
-        same = a.strip() == b.strip() \
-            if isinstance(a, str) and isinstance(b, str) \
-            else a == b
-        if not same:
-            return a, True
+    if len(vals) == 2 and not _same_expiry(*vals):
+        return vals[0], True
     return vals[0], False
 
 
 def merge_expiry(board, expiry):
-    """把外部声明的券到期日并入 board 副本（不覆盖）。
+    """合并到期日，在副本里保留至多两个不同值，足以判定冲突。
 
-    v0.80：CLI/MCP --coupon-expiry 曾直接覆盖板内
-    coupon_expiry_date，板内已过期日被外部未来日期
-    洗成绿灯。已有值且不一致时把外部值放进另一字段，
-    走双字段冲突灰灯；一致/无已有值正常填入。
+    CG022：板内两个别名可能是同一天。此时可复用重复的槽位，
+    保留外部不同的声明。已有冲突不能被后续输入消除。
     """
     out = dict(board) if isinstance(board, dict) else {}
-    existing = out.get("coupon_expiry_date")
-    if existing is None or existing == expiry:
+    existing, conflict = _expiry_raw(out)
+    # 只有显式传入外部参数才调用本函数。null 按空声明校验，
+    # 避免与板内可省略的 null 别名混同。
+    if expiry is None:
+        expiry = ""
+    if conflict or _same_expiry(existing, expiry):
+        return out
+    if out.get("coupon_expiry_date") is None:
         out["coupon_expiry_date"] = expiry
-    elif out.get("expiry_date") is None:
+    else:
         out["expiry_date"] = expiry
-    # 两字段都已有且与外部不一致：双字段本身已冲突，
-    # 保持原样走冲突灰灯，不再覆盖任何一处
     return out
 
 
@@ -1147,14 +1149,14 @@ def apply_expiry(finding, board, coupon, today=None):
     if conflict:
         if finding["level"] == "red":
             finding = dict(finding)
-            finding["detail"] += ("；另券到期日两处声明冲突，"
+            finding["detail"] += ("；另券到期日声明冲突，"
                                    "待核对（不覆盖已知红灯）")
             return finding
         return _finding(
             coupon, "unknown",
-            "券到期日两处声明冲突（expiry_date 与 "
-            "coupon_expiry_date 不一致），是否过期待确认",
-            "只保留一处到期日后复检", "unknown")
+            "券到期日声明冲突，是否过期待确认",
+            "按券面核对 expiry_date、coupon_expiry_date 和外部传入的"
+            "到期日，统一后复检", "unknown")
     try:
         if not isinstance(raw, str) or len(raw.strip()) > 32:
             raise ValueError("expiry not ISO text")

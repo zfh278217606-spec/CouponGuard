@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.07.1"}
+SERVER_INFO = {"name": "couponguard", "version": "1.08.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -316,8 +316,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
             f"check_board 有未知参数 {_safe_repr(_unknown)}"
             f"（可用：{', '.join(sorted(_known))}），"
             "拒绝静默忽略", is_error=True)
-    if args.get("coupon_expiry") is not None \
-            and args.get("coupon") is None:
+    if "coupon_expiry" in args and args.get("coupon") is None:
         return _tool_text(
             "coupon_expiry 需与 coupon 一起传"
             "（单独传不会做到期判定）", is_error=True)
@@ -460,8 +459,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         # （红=此券不适用，SMT 券借 SMT-* 红线判定）。
         try:
             _board = dict(board)
-            if args.get("coupon_expiry") is not None:
-                # v0.80：不覆盖板内到期日，冲突走灰灯
+            if "coupon_expiry" in args:
+                # CG022：显式空值也参与校验，冲突走灰灯。
                 _board = _coupons.merge_expiry(
                     _board, args["coupon_expiry"])
             findings.append(_coupons.match_coupon(

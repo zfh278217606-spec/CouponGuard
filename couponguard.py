@@ -208,7 +208,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.07.1"
+__version__ = "1.08.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1809,7 +1809,7 @@ def main(argv=None):
                          "（osp/enig/general/color_silkscreen/lcsc/"
                          "smt/3d_print/cnc/event/jiepei240/jiepei400/"
                          "jiepei600，--coupons 看目录）")
-    ap.add_argument("--coupon-expiry", default=None, metavar="DATE",
+    ap.add_argument("--coupon-expiry", action="append", metavar="DATE",
                     help="所选券到期日 YYYY-MM-DD（券面有效期）；"
                          "过期红灯、7 天内临期黄灯（v0.30）")
     ap.add_argument("--mode", default="smt_econ",
@@ -1873,7 +1873,7 @@ def main(argv=None):
     # --coupon 曾被吞（用户以为查了到期其实没查）；
     # --coupons 与输入/券/检查组并传曾只列目录退出 0，
     # 脚本会把目录当检查通过。明确报错退出码 2。
-    if args.coupon_expiry and not args.coupon:
+    if args.coupon_expiry is not None and not args.coupon:
         print("--coupon-expiry 需与 --coupon 一起用"
               "（单独传不会做到期判定）", file=sys.stderr)
         return 2
@@ -2078,10 +2078,9 @@ def main(argv=None):
         # finding 并入报告与费用清单（红=此券不适用）。
         try:
             _board = dict(board) if isinstance(board, dict) else {}
-            if args.coupon_expiry:
-                # v0.80：不覆盖板内到期日，冲突走灰灯
-                _board = _coupons.merge_expiry(
-                    _board, args.coupon_expiry)
+            # CG022：空串也要校验，重复传参时不能只保留最后一个日期。
+            for expiry in args.coupon_expiry or ():
+                _board = _coupons.merge_expiry(_board, expiry)
             results.append(_coupons.match_coupon(
                 _board, coupon_type, findings=results))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
