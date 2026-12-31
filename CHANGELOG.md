@@ -6,6 +6,18 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.41（2026-12-31）
+
+- MCP check_board 新增 official_drc_json：
+  - inputSchema 增 object/array/string 属性与说明；_known 白名单加入；
+  - 新增 _load_official_drc_arg（对象/数组直返；字符串路径白名单
+    resolve、普通文件、<=128MB UTF-8、拒绝 NaN/Infinity 常量）；
+  - 在 checks 之后、coupon 之前调用 drc_bridge.check_official_drc
+    (raw=...) 与 dedupe_findings 合并，findings/verdict/has_red 与
+    CLI --official-drc-json 一致；异常降 OFFICIAL-DRC-ERR 灰；
+  - 测试新增 tests/test_mcp_official_drc_v141.py 3 例；版本 1.41.0；
+    全套 974；README/CHANGELOG/FAQ 同步。
+
 ## v1.40（2026-12-31）
 
 - epro2 新格式初步支持：

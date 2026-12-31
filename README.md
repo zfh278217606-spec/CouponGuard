@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（971 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（974 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 971 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 974 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,33 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.40 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.41 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.41（MCP check_board 正式支持 official_drc_json：对象/数组或受白名单约束的 JSON 文件）
+
+- `check_board` 入参与 inputSchema 新增 `official_drc_json`：
+  - 可传官方 DRC 结果 JSON 对象/数组，或 JSON 文件路径字符串；
+  - 文件路径解析符号链接后必须落在 `--allow-root` /
+    `COUPONGUARD_MCP_ROOTS` / cwd / 模块目录白名单内，仅普通文件、
+    ≤128MB、UTF-8、拒绝 NaN/Infinity 等非标准 JSON 常量；越界/
+    不存在/畸形/类型错误均返回 isError；
+  - 内部调用 `drc_bridge.check_official_drc(raw=...)` 并用
+    `dedupe_findings` 与自有 findings 合并且与 CLI
+    `--official-drc-json` 同口径；红/灰元数据规则同时生效
+    （例如 `{ok:true,value:{board,result:[],errors:[真叶]}}` 返回红
+    `OFFICIAL-UNCONNECTED` + 灰 `OFFICIAL-DRC-CONFLICT`、verdict red，
+    官方 findings 与 CLI 完全一致）。
+- 旧版 MCP schema 没有该字段、传入即未知参数拒绝，文档不再写
+  “MCP 无 official_drc_json”；不改变 MCP 对官方 DRC 实时探测仍
+  灰灯/未接通的边界（仍须用户提供离线结果 JSON）。
+- 新增 `tests/test_mcp_official_drc_v141.py` 3 例（对象与 CLI 一致、
+  路径白名单/越界/畸形/NaN/空数组、schema 暴露）；全套 974 测试；
+  MCP 1.41.0。
 
 ## v1.40（.epro2/.epru 新格式初步支持；首个 epro2 官方 Apache-2.0 样本入 Benchmark 到 16 块）
 

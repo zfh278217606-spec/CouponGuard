@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.40.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.41.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -91,6 +91,12 @@ _TOOLS = [
                                                    "pour", "motor"]}},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
+                "official_drc_json": {
+                    "type": ["object", "array", "string"],
+                    "description": "官方 DRC 结果 JSON（对象/数组）或 JSON 文件路径；"
+                                   "文件路径受 --allow-root/COUPONGUARD_MCP_ROOTS 白名单约束，"
+                                   "与 CLI --official-drc-json 同口径，结果并入 findings"
+                                   "（v1.41；MCP schema 缺此参数曾只能真实拒绝）"},
                 "coupon": {"type": "string",
                            "description": "所选嘉立创券种 id（osp/enig/"
                                           "general/color_silkscreen/lcsc/"
@@ -416,6 +422,49 @@ def _extract_claim_fields(args):
     return out
 
 
+def _reject_json_const(v):
+    raise ValueError(f"非标准 JSON 常量 {v}")
+
+
+def _load_official_drc_arg(val, allowed_roots=None):
+    """v1.41：MCP official_drc_json 参数加载。对象/数组直接返回；
+    字符串按 CLI 同口径读 JSON 文件，路径解析后必须落在允许根目录
+    内、普通文件、<=128MB，拒绝非标准 JSON 常量。"""
+    if isinstance(val, (dict, list)):
+        return val
+    if not isinstance(val, str) or not val.strip():
+        raise ValueError(
+            "official_drc_json 必须是 JSON 对象/数组或非空文件路径字符串")
+    path = Path(val)
+    try:
+        resolved = path.resolve()
+    except OSError as exc:
+        raise ValueError(f"路径无法解析：{val}（{exc}）")
+    if not any(resolved.is_relative_to(root)
+               for root in _allowed_roots(allowed_roots)):
+        raise ValueError(
+            f"官方 DRC JSON 路径不在允许范围内，已拒绝：{val}"
+            "（用 --allow-root 或 COUPONGUARD_MCP_ROOTS 追加目录）")
+    if not resolved.exists():
+        raise ValueError(f"路径不存在：{val}")
+    if not stat.S_ISREG(resolved.stat().st_mode):
+        raise ValueError(f"路径不是普通文件（FIFO/设备等），已拒绝：{val}")
+    if resolved.stat().st_size > MAX_INPUT_BYTES:
+        raise ValueError("官方 DRC JSON 超过 128MB 上限，拒绝解析")
+    with open(resolved, "rb") as fb:
+        raw = fb.read(MAX_INPUT_BYTES + 1)
+    if len(raw) > MAX_INPUT_BYTES:
+        raise ValueError("官方 DRC JSON 超过 128MB 上限，拒绝解析")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"官方 DRC JSON 编码非 UTF-8：{exc}")
+    try:
+        return json.loads(text, parse_constant=_reject_json_const)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(f"官方 DRC JSON 解析失败：{exc}")
+
+
 def _call_check_board(args, rules_path, allowed_roots=None):
     import couponguard
     if not isinstance(args, dict):
@@ -428,6 +477,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     # coupon_expiry 无 coupon 同样不静默吞。
     import order_params as _op
     _known = {"board", "path", "mode", "checks", "bill",
+              "official_drc_json",
               "coupon", "coupon_expiry", "order_params",
               *_ORDER_FIELDS, *_op.CLAIM_FIELDS}
     _unknown = [k for k in args if k not in _known]
@@ -470,6 +520,14 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     if args.get("bill") is not None \
             and not isinstance(args["bill"], bool):
         return _tool_text("bill 必须是布尔值", is_error=True)
+    official_raw = None
+    if args.get("official_drc_json") is not None:
+        try:
+            official_raw = _load_official_drc_arg(
+                args["official_drc_json"], allowed_roots)
+        except Exception as exc:
+            return _tool_text(f"官方 DRC 结果 JSON 读取失败：{exc}",
+                              is_error=True)
     board, ir = None, None
     if isinstance(args.get("board"), dict) \
             and isinstance(args.get("path"), str) and args["path"]:
@@ -585,6 +643,19 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     "detail": f"{name} 检查执行异常（{exc}），结论待确认",
                     "advice": "修复输入数据后复检",
                     "coupon_impact": "unknown"})
+    if official_raw is not None and not ruleset["error"]:
+        try:
+            import drc_bridge
+            official = drc_bridge.check_official_drc(
+                ir if ir is not None else board, raw=official_raw)
+            findings = drc_bridge.dedupe_findings(findings + official)
+        except Exception as exc:
+            findings.append({
+                "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",
+                "item": "官方 DRC",
+                "detail": f"官方 DRC 聚合异常（{exc}），待确认",
+                "advice": "核对官方结果后复检",
+                "coupon_impact": "unknown"})
     if coupon_type and not ruleset["error"]:
         findings = couponguard.filter_for_coupon(findings, coupon_type)
         # 券种匹配（v0.29，与 CLI v0.28 同口径）：按所选券判定

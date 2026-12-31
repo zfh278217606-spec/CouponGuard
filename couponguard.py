@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.41：MCP check_board 支持 official_drc_json（对象/数组或白名单
+JSON 文件路径），与 CLI --official-drc-json 同口径合并 findings；
+schema 公开字段，越界/畸形 isError。
 v1.40：.epro2/.epru `{meta}||{data}|` 新格式初步解析（按 DOCHEAD
 拆段复用旧 eprj3 防御提取）；首个官方 RA6E2.epro2 Apache-2.0
 样本入 Benchmark 到 16 块（150/157 灰）。
@@ -284,7 +287,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.40.0"
+__version__ = "1.41.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
