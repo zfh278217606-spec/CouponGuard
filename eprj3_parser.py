@@ -674,61 +674,159 @@ def _extract_components(doc):
     return comps
 
 
+def _is_finite_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) \
+        and math.isfinite(v)
+
+
+def _rect_path_points(path):
+    """v1.42：epro2 矩形板框路径 ["R", x, y, w, h, rotation, radius]。
+    旧版把 x/y/w/h 当普通点，导致宽度算成 x+w 或混入 0 原点
+    （ESP32 4500→4720 mil、fullobjects 3910→4195 mil 的假红根源）。
+    只认 w/h 为正的有限数字；rotation 缺省 0，非零时按中心旋转
+    四角返回保守包围盒（R 旋转语义仍待 dot 独立核验）。"""
+    vals = list(path[1:])
+    nums = []
+    for v in vals:
+        if _is_finite_num(v):
+            nums.append(float(v))
+        else:
+            return None
+    if len(nums) < 4:
+        return None
+    x, y, w, h = nums[0], nums[1], nums[2], nums[3]
+    if w <= 0 or h <= 0:
+        return None
+    rot = nums[4] if len(nums) >= 5 else 0.0
+    if not math.isfinite(rot):
+        return None
+    cx, cy = x + w / 2.0, y + h / 2.0
+    corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+    if rot % 360.0 == 0:
+        return corners
+    rad = math.radians(rot)
+    c, s = math.cos(rad), math.sin(rad)
+    out = []
+    for px, py in corners:
+        dx, dy = px - cx, py - cy
+        out.append((cx + dx * c - dy * s, cy + dx * s + dy * c))
+    return out
+
+
 def _path_points(path):
     """从 POLY path 提取坐标点 [(x,y),...]（mil），形状不认识返回 None。
 
-    已知形状：扁平数组混命令字母 [x,y,'L',x,y,...]（官方 CLI 示例的
-    createPolygon 入参形态）；也兼容 [[x,y],...] 与 [{'x':..,'y':..},...]。
-    弧段控制点会被当普通点进包围盒——估算性质已在 unknowns 标注。
+    v1.42 支持：
+    - ["R", x, y, w, h, rotation?, radius?] 矩形路径（见
+      _rect_path_points，修复 x/y/w/h 误当点导致板框宽度偏大）；
+    - 扁平数组混命令字母 [x,y,'L',x,y,...] / [x,y,'ARC',r,x2,y2,...]
+      （ARC 只取端点 x2,y2，弧高不展开，估算性质）；
+    - [[x,y],...] 与 [{'x':..,'y':..},...]。
+    未知命令/畸形返回 None，不把非坐标数字硬凑点。
     """
     if not isinstance(path, list) or not path or len(path) > MAX_PATH_POINTS:
         return None
-    pts = []
     if all(isinstance(p, (list, tuple)) for p in path):
+        pts = []
         for p in path:
-            if len(p) >= 2 and all(isinstance(v, (int, float))
-                                   and not isinstance(v, bool)
-                                   and math.isfinite(v) for v in p[:2]):
+            if len(p) >= 2 and _is_finite_num(p[0]) \
+                    and _is_finite_num(p[1]):
                 pts.append((float(p[0]), float(p[1])))
         return pts or None
     if all(isinstance(p, dict) for p in path):
+        pts = []
         for p in path:
             x, y = p.get("x"), p.get("y")
-            if isinstance(x, (int, float)) and isinstance(y, (int, float)) \
-                    and not isinstance(x, bool) and not isinstance(y, bool) \
-                    and math.isfinite(x) and math.isfinite(y):
+            if _is_finite_num(x) and _is_finite_num(y):
                 pts.append((float(x), float(y)))
         return pts or None
-    nums = [float(v) for v in path
-            if isinstance(v, (int, float)) and not isinstance(v, bool)
-            and math.isfinite(v)]
-    if len(nums) < 4 or len(nums) % 2:
+    # 首元素为矩形命令 R（大小写不敏感）
+    if isinstance(path[0], str) and path[0].strip().upper() == "R":
+        return _rect_path_points(path)
+    pts = []
+    i, n = 0, len(path)
+    if n >= 2 and _is_finite_num(path[0]) and _is_finite_num(path[1]):
+        pts.append((float(path[0]), float(path[1])))
+        i = 2
+    else:
         return None
-    return list(zip(nums[0::2], nums[1::2]))
+    while i < n:
+        tok = path[i]
+        if isinstance(tok, str):
+            cmd = tok.strip().upper()
+            i += 1
+            if cmd == "L":
+                while i < n and not isinstance(path[i], str):
+                    if i + 1 >= n or not _is_finite_num(path[i]) \
+                            or not _is_finite_num(path[i + 1]):
+                        return None
+                    pts.append((float(path[i]), float(path[i + 1])))
+                    i += 2
+            elif cmd == "ARC":
+                # epro2 ARC 段：start, "ARC", radius?, x2, y2
+                # （真实样本 3 个数字；只收端点，弧高不展开）
+                nums = []
+                while i < n and not isinstance(path[i], str):
+                    if not _is_finite_num(path[i]):
+                        return None
+                    nums.append(float(path[i]))
+                    i += 1
+                if len(nums) < 2 or len(nums) % 2 == 0:
+                    return None
+                pts.append((nums[-2], nums[-1]))
+            else:
+                return None
+        else:
+            if i + 1 >= n or not _is_finite_num(path[i]) \
+                    or not _is_finite_num(path[i + 1]):
+                return None
+            pts.append((float(path[i]), float(path[i + 1])))
+            i += 2
+    return pts or None
 
 
 def _extract_outline(docs, warnings):
+    """v1.42：板框提取按首个含可解析板框 POLY 的 PCB 文档聚合
+    该文档内全部 BOARD_OUTLINE/layer 7/11 POLY 的并集包围盒。
+    真实 epro2 板框可是多段 POLY/ARC 分段（SimpleFOC 18 段），
+    旧版只取第一段得出 47.7×0.04mm 的假红；并集为 55.4×53.3mm。
+    任一段形状无法识别时不返回部分包围盒（避免假红/假绿），
+    记灰灯告警返回 None。"""
     for doc in docs:
         if doc["kind"] != "pcb":
             continue
+        doc_pts = []
+        saw_outline = False
+        bad = False
         for r in doc["_records"]:
             if r["type"] != "POLY" or not r["inner"]:
                 continue
             if r["inner"].get("polyType") != "BOARD_OUTLINE" \
-                    and r["inner"].get("layerId") != BOARD_OUTLINE_LAYER_ID:
+                    and r["inner"].get("layerId") not in (
+                        BOARD_OUTLINE_LAYER_ID, 7, "7", "11"):
                 continue
+            saw_outline = True
             pts = _path_points(r["inner"].get("path"))
             if not pts:
                 _warn(warnings, doc["path"], r["line_no"],
                       "找到板框 POLY 但 path 形状无法识别，板框尺寸待确认")
-                return None
-            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-            w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
-            return {"width_mm": round(w_mil * MIL_TO_MM, 3),
-                    "height_mm": round(h_mil * MIL_TO_MM, 3),
-                    "width_mil": w_mil, "height_mil": h_mil,
-                    "source_document": doc["path"],
-                    "method": "BOARD_OUTLINE POLY 中心线包围盒（mil→mm），未扣线宽"}
+                bad = True
+                continue
+            doc_pts.extend(pts)
+        if bad:
+            return None
+        if not saw_outline:
+            continue
+        if not doc_pts:
+            return None
+        xs, ys = [p[0] for p in doc_pts], [p[1] for p in doc_pts]
+        w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
+        return {"width_mm": round(w_mil * MIL_TO_MM, 3),
+                "height_mm": round(h_mil * MIL_TO_MM, 3),
+                "width_mil": w_mil, "height_mil": h_mil,
+                "source_document": doc["path"],
+                "method": "BOARD_OUTLINE POLY/分段并集中心线包围盒"
+                          "（mil→mm），未扣线宽"}
     return None
 
 

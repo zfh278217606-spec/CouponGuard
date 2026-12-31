@@ -1,0 +1,144 @@
+"""v1.42：epro2 板框 R 矩形与分段/ARC 并集修复 + 第 17/18 块样本。
+
+- `_path_points` 支持 ["R", x, y, w, h, rotation?, radius?]：
+  旧版把 x/y/w/h 当普通点，ESP32 4500→4720 mil、fullobjects
+  3910→4195 mil，fullobjects 宽被算成 106.553mm 触发假红。
+- `_path_points` 支持 `'ARC'` 端点（不展开弧高）；`_extract_outline`
+  聚合首个含板框 PCB 文档内全部 layer 7/11/BOARD_OUTLINE POLY 的
+  并集，任一段不可解析则返回 None 记灰灯不返回部分包围盒。
+  SimpleFOC 18 段板框旧版 47.744x0.041mm 假红 → 55.419x53.255mm。
+- 新增第 17 块 easyeda/easyeda-viewer full-objects.epro2（Apache-2.0）
+  与第 18 块 simplefoc/Arduino-SimpleFOCShield v4（MIT）；18 块来自
+  12 个上游仓库，findings 204 条（灰 191/204=0.936，绿 13），解析
+  18/18，worst 18/18，Recall/Precision 仍无样本。
+"""
+import hashlib
+import json
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import eprj3_parser  # noqa: E402
+from benchmark import real_samples  # noqa: E402
+
+S_FULL = "third-party-easyeda-full-objects-epro2-f7d44877"
+S_SF = "third-party-simplefoc-shield-v4-epro2-2a5743bc"
+
+
+def _bbox(pts):
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return max(xs) - min(xs), max(ys) - min(ys)
+
+
+def test_path_points_rect_arc_and_outline_union():
+    # R 矩形：宽高取 w/h，不再把 x/y/w/h 当坐标点
+    w, h = _bbox(eprj3_parser._path_points(
+        ["R", -220, 3730, 4500, 3750, 0, 0]))
+    assert (w, h) == (4500.0, 3750.0)
+    w2, h2 = _bbox(eprj3_parser._path_points(
+        ["R", 95, 1005, 2225, 1065, 0, 0]))
+    assert (w2, h2) == (2225.0, 1065.0)
+    # 旋转 90° 宽高互换
+    w3, h3 = _bbox(eprj3_parser._path_points(
+        ["R", 0, 0, 4500, 3750, 90, 0]))
+    assert abs(w3 - 3750.0) < 1e-6 and abs(h3 - 4500.0) < 1e-6
+    assert eprj3_parser._path_points(
+        ["R", 0, 0, -10, 20, 0, 0]) is None
+    # ARC 段只取端点
+    pts = eprj3_parser._path_points(
+        [1520.983, -711.276, "ARC", 45.2731, 1524.546, -709.7902])
+    assert len(pts) == 2 and abs(pts[-1][0] - 1524.546) < 1e-6
+    # 分段板框：两段 L 合并并集；不可解析段则不返回部分并集
+    def poly(path, layer=11):
+        return {"type": "POLY", "line_no": 1,
+                "inner": {"layerId": layer, "path": path}}
+    doc = {"kind": "pcb", "path": "p", "_records": [
+        poly([0, 0, "L", 100, 0]),
+        poly([100, 0, "L", 100, 50, 0, 50, 0, 0]),
+    ]}
+    out = eprj3_parser._extract_outline([doc], [])
+    assert out is not None
+    assert abs(out["width_mm"] - 2.54) < 1e-9
+    assert abs(out["height_mm"] - 1.27) < 1e-9
+    warns = []
+    bad_doc = {"kind": "pcb", "path": "p", "_records": [
+        poly([0, 0, "L", 100, 0]),
+        poly([0, 0, "WEIRD", 100]),
+    ]}
+    assert eprj3_parser._extract_outline([bad_doc], warns) is None
+    assert any("无法识别" in w["message"] for w in warns)
+
+
+def test_epro2_fullobjects_and_simplefoc_samples():
+    reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
+    assert len(reg) == 18
+    by = {s["sample_id"]: s for s in reg}
+    f = by[S_FULL]
+    assert f["sha256"] == \
+        "b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2"
+    assert f["size_bytes"] == 1133264
+    assert (f["extraction"]["extracted_records"],
+            f["extraction"]["total_records"]) == (645, 714)
+    assert Counter(x["level"] for x in f["findings"]) == Counter(
+        {"unknown": 10, "green": 3})
+    s = by[S_SF]
+    assert s["sha256"] == \
+        "41992c66e85a8c9cbfba2a75412eff8baac606cf55697e1851e1ba77ac98c9b1"
+    assert s["size_bytes"] == 581259
+    assert (s["extraction"]["extracted_records"],
+            s["extraction"]["total_records"]) == (1023, 1716)
+    assert Counter(x["level"] for x in s["findings"]) == Counter(
+        {"unknown": 31, "green": 3})
+    for sid, lic_word in ((S_FULL, "Apache License"),
+                          (S_SF, "MIT License")):
+        d = (ROOT / by[sid]["file"]).parent
+        t = (d / "LICENSE").read_text(encoding="utf-8")
+        assert lic_word in t or (sid == S_SF and "MIT" in t)
+        md = (d / "LICENSE_AND_SOURCE.md").read_text(encoding="utf-8")
+        assert by[sid]["sha256"] in md
+    # SimpleFOC 真实 CLI 重跑：板框修复为 55.419x53.255，无红黄
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "couponguard.py"),
+         str(ROOT / s["file"]), "--json"], capture_output=True, text=True,
+        encoding="utf-8", timeout=240)
+    assert proc.returncode == 3, proc.stdout[-200:]
+    i = proc.stdout.find('{\n  "findings"')
+    pl = json.loads(proc.stdout[i:])
+    assert Counter(x["level"] for x in pl["findings"]) == Counter(
+        {"unknown": 31, "green": 3})
+    brd = [x for x in pl["findings"]
+           if x["rule_id"].startswith("BRD-SIZE")]
+    assert all(x["level"] == "green" for x in brd)
+    assert any("55.419x53.255" in x["detail"] for x in brd)
+    # fullobjects CLI 重跑：不再有 106.553mm 假红
+    proc2 = subprocess.run(
+        [sys.executable, str(ROOT / "couponguard.py"),
+         str(ROOT / f["file"]), "--json"], capture_output=True, text=True,
+        encoding="utf-8", timeout=240)
+    assert proc2.returncode == 3, proc2.stdout[-200:]
+    j = proc2.stdout.find('{\n  "findings"')
+    pl2 = json.loads(proc2.stdout[j:])
+    assert Counter(x["level"] for x in pl2["findings"]) == Counter(
+        {"unknown": 10, "green": 3})
+    brd2 = [x for x in pl2["findings"]
+            if x["rule_id"].startswith("BRD-SIZE")]
+    assert all(x["level"] == "green" for x in brd2)
+    assert any("99.314x95.377" in x["detail"] for x in brd2)
+
+
+def test_18_sample_metrics_and_docs():
+    reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
+    m = real_samples.compute_real_metrics(reg)
+    assert m["sample_count"] == m["scored_count"] == 18
+    assert m["gray_share"]["k"] == 191 and m["gray_share"]["n"] == 204
+    assert abs(m["gray_share"]["value"] - 191 / 204) < 1e-9
+    assert m["parse_success_rate"]["value"] == 1.0
+    assert m["parse_success_rate"]["n"] == 18
+    assert m["worst_level_match"]["value"] == 1.0
+    assert m["worst_level_match"]["n"] == 18
+    md = (ROOT / "benchmark" / "RESULTS_REAL.md").read_text(encoding="utf-8")
+    assert md == real_samples.render_markdown(reg, m)
+    assert "登记合格样本：18 块" in md and "191/204" in md

@@ -20,12 +20,14 @@
 | third-party-stm32-course-board-87f2af34 | STM32 电赛单片机开发板（physicsexpert 课程开源材料，GPL-3.0） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-esp32-brewha-b57aeef0 | ESP32-S3 Brewpiless 主板（sjpilot/ESP32BrewHA，GPL-3.0） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 | third-party-easyeda-ra6e2-epro2-f7d44877 | EasyEDA Viewer 官方示例 RA6E2 开发板（easyeda/easyeda-viewer，Apache-2.0，epro2 新格式） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-easyeda-full-objects-epro2-f7d44877 | EasyEDA Viewer 官方全类型测试工程（easyeda/easyeda-viewer，Apache-2.0，epro2 新格式） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
+| third-party-simplefoc-shield-v4-epro2-2a5743bc | SimpleFOCShield v4 电机驱动板（simplefoc/Arduino-SimpleFOCShield，MIT，epro2 新格式） | third_party | not_required | 0 | unknown | 检出 0/0，FP 0 |
 
 ## 真实指标
 
-- 登记合格样本：16 块（已运行计分 16 块，登记不合格拒绝计入 0 块）
+- 登记合格样本：18 块（已运行计分 18 块，登记不合格拒绝计入 0 块）
 - 预登记缺陷检出（Recall）：无样本
 - Precision：无样本
-- GRAY 占比：0.955（150/157，Wilson95% [0.911, 0.978]）
-- 解析成功率：1.000（16/16，Wilson95% [0.806, 1.000]）
-- 最严重灯色与预期一致率：1.000（16/16，Wilson95% [0.806, 1.000]）
+- GRAY 占比：0.936（191/204，Wilson95% [0.894, 0.962]）
+- 解析成功率：1.000（18/18，Wilson95% [0.824, 1.000]）
+- 最严重灯色与预期一致率：1.000（18/18，Wilson95% [0.824, 1.000]）

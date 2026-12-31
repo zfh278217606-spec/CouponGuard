@@ -6,6 +6,29 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.42（2026-12-31）
+
+- epro2 板框字段修复：
+  - _path_points 新增 _is_finite_num/_rect_path_points 支持 R 矩形
+    （x/y/w/h 不再当点；rotation 非零按中心旋转四角取包围盒）；
+    支持 ARC 段端点（3 数字形态，弧高不展开）；未知命令/畸形
+    返回 None；
+  - _extract_outline 聚合首个含板框 PCB 文档全部 layer 7/11/
+    BOARD_OUTLINE POLY 并集；任一段不可解析返回 None 并灰灯，
+    不返回部分包围盒；
+  - 实测 fullobjects 板宽 106.553→99.314mm（假红消除），
+    SimpleFOC 47.744×0.041→55.419×53.255mm（假红消除），
+    ESP32 119.888→114.3mm（仍 >100 真红），RA6E2 不变；
+- 新增第 17 块 easyeda/easyeda-viewer full-objects.epro2 @f7d44877
+  （Apache-2.0，1133264B，SHA b4436365…，645/714，3 绿+10 灰）与
+  第 18 块 simplefoc/Arduino-SimpleFOCShield v4 @2a5743bc（MIT，
+  581259B，SHA 41992c66…，1023/1716，3 绿+31 灰）；
+- 18 块来自 12 上游仓库，findings 204（灰 191/204=0.936，绿 13），
+  解析 18/18，worst 18/18；RESULTS_REAL/REAL_BENCHMARK/README/
+  CHANGELOG/FAQ/CROSS_PROMO/COMMENT_REPLIES/DEMO_FALLBACK 同步；
+- 测试新增 tests/test_epro2_outline_v142.py 3 例，v140 断言泛化；
+  版本 1.42.0；全套 977。
+
 ## v1.41（2026-12-31）
 
 - MCP check_board 新增 official_drc_json：

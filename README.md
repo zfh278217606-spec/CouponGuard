@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（974 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（977 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 974 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 977 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,38 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.41 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.42 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.42（epro2 板框 R 矩形/分段并集修复；新增第 17/18 块样本）
+
+- **修复板框提取两处真实字段错误**：
+  - `_path_points` 支持 `["R", x, y, w, h, rotation, radius]`
+    矩形路径：旧版把 x/y/w/h 当普通点，ESP32 4500→4720 mil、
+    fullobjects 3910→4195 mil，fullobjects 板宽被算成 106.553mm
+    触发假红；修复后 fullobjects 99.314×95.377mm 在免费范围；
+  - `_path_points` 支持 epro2 `'ARC'` 段端点（不展开弧高）；
+    `_extract_outline` 聚合首个含板框 PCB 文档内全部 layer 7/11
+    POLY 的并集，任一段不可解析则返回 None 记灰灯（不返回部分
+    包围盒）。SimpleFOC 18 段板框旧版 47.744×0.041mm 假红 →
+    55.419×53.255mm 正常绿。
+- **新增 2 块 epro2 样本**：
+  - 第 17 块 easyeda/easyeda-viewer `full-objects.epro2`
+    @`f7d44877`（Apache-2.0，1133264B，SHA-256 `b4436365…`，
+    645/714=90.3%，3 绿+10 灰，exit3）；
+  - 第 18 块 simplefoc/Arduino-SimpleFOCShield v4
+    `SimpleFOCShield_v4.epro2` @`2a5743bc`（MIT，581259B，
+    SHA-256 `41992c66…`，1023/1716=59.6%，3 绿+31 灰，exit3）。
+- **Benchmark**：18 块来自 12 个上游仓库，findings 204 条（灰
+  191/204=0.936，绿 13），解析 18/18，worst 18/18，Recall/Precision
+  仍无样本；不冒称生产几何或安全放行。
+- 新增 `tests/test_epro2_outline_v142.py` 3 例（R/ARC/分段并集/
+  不可解析灰灯；两块真实样本 CLI 重跑；18 块指标）；v1.40 断言
+  泛化；全套 977 测试；MCP 1.42.0。
 
 ## v1.41（MCP check_board 正式支持 official_drc_json：对象/数组或受白名单约束的 JSON 文件）
 
