@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.56.0（2027-01-01）
+
+- dot 01:04 库/绑定坏行传播：
+  - parse_record_line 告警 rec_id；_line_binding_hint 识别 PAD/META/DOCHEAD/DOCTYPE/ATTR 坏行；
+  - parse_document/parse_epru_lines/parse_epru2_lines 记 binding_parse_errors 并写入段；
+  - 引用绑定检查合并 binding_parse_errors，高 ticket 坏 PAD/META/DOCHEAD 与低 ticket 坏后合法高 ticket 均阻断旧坐标，无关 TEXT 负控保留；
+  - 新增 tests/test_dot_v156_binding_errors.py 2 例；版本 1.56.0；全套 1042。
+
 ## v1.55.0（2027-01-01）
 
 - dot 01:04 旧 array 板框归属：

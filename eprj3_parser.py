@@ -146,6 +146,27 @@ def _warn(warnings, source, line, message):
     warnings.append({"source": str(source), "line": line, "message": message})
 
 
+def _line_binding_hint(line, warn=None):
+    """v1.56（dot 01:04）：坏行是否属于库/绑定关键记录
+    （PAD/META/DOCHEAD/ATTR），用于保守阻断旧坐标绑定。"""
+    if isinstance(warn, dict) and warn.get("rec_type"):
+        rt = str(warn.get("rec_type")).strip().upper()
+        if rt in ("PAD", "META", "DOCHEAD", "DOCTYPE", "ATTR"):
+            return True
+    try:
+        raw = re.sub(r"\\u([0-9a-fA-F]{4})",
+                     lambda m: chr(int(m.group(1), 16)), str(line))
+    except (ValueError, TypeError):
+        raw = str(line)
+    low = raw.lower()
+    if re.search(r'"type"\s*:\s*"(?:pad|meta|dochead|doctype|attr)"',
+                 low):
+        return True
+    if re.search(r'\[\s*"(?:pad|meta|dochead|doctype|attr)"\s*,', low):
+        return True
+    return False
+
+
 def _line_outline_hint(line, warn=None):
     """v1.50：判断坏行是否与板框相关，用解码后的 header/type 与
     去 \\uXXXX 转义的原文，不把 META 标题 POLY 等普通文本误判。"""
@@ -215,14 +236,14 @@ def parse_record_line(line, source="", line_no=0):
         except (ValueError, TypeError, RecursionError) as e:
             w = {"source": str(source), "line": line_no,
                  "message": "内层 JSON 解析失败，已跳过该行",
-                 "rec_type": head["type"]}
+                 "rec_type": head["type"], "rec_id": head.get("id")}
             if "重复键" in str(e):
                 w["dup_key"] = True
             return None, w
         if not isinstance(inner, dict):
             return None, {"source": str(source), "line": line_no,
                           "message": "内层不是 JSON 对象，已跳过该行",
-                          "rec_type": head["type"]}
+                          "rec_type": head["type"], "rec_id": head.get("id")}
         return ({"type": head["type"], "id": head.get("id"),
                  "ticket": head.get("ticket"), "inner": inner,
                  "deleted": False, "line_no": line_no}, None)
@@ -315,6 +336,7 @@ def parse_document(path, root=None):
     total_chars = 0
     saw_replacement = False
     strict_json_errors = 0
+    binding_parse_errors = 0
     outline_parse_error = False
     if path.exists() and not _is_regular_file(path):
         truncated = True
@@ -344,6 +366,8 @@ def parse_document(path, root=None):
                     bad += 1
                     if warn.get("dup_key"):
                         strict_json_errors += 1
+                    if _line_binding_hint(line, warn):
+                        binding_parse_errors += 1
                     if _line_outline_hint(line, warn):
                         outline_parse_error = True
                     warnings.append(warn)
@@ -378,6 +402,7 @@ def parse_document(path, root=None):
         "bad_lines": bad, "deleted_records": deleted,
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "strict_json_errors": strict_json_errors,
+        "binding_parse_errors": binding_parse_errors,
         "outline_parse_error": outline_parse_error,
         "_records": resolved,
     }
@@ -1510,6 +1535,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
             for segment in segs:
                 segment["strict_json_errors"] = int(
                     any_doc.get("strict_json_errors") or 0)
+                segment["binding_parse_errors"] = int(
+                    any_doc.get("binding_parse_errors") or 0)
                 uuid = segment["uuid"]
                 if uuid in segment_by_uuid:
                     duplicate_uuids.add(uuid)
@@ -1519,6 +1546,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
         for segment in _doc_segments(any_doc):
             segment["strict_json_errors"] = int(
                 any_doc.get("strict_json_errors") or 0)
+            segment["binding_parse_errors"] = int(
+                any_doc.get("binding_parse_errors") or 0)
             uuid = segment.get("uuid")
             if not isinstance(uuid, str) or not uuid:
                 continue
@@ -1571,7 +1600,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
                 repr(inner.get("value")))
         attr_conflicts = {k for k, vals in attr_values.items()
                           if len(vals) > 1}
-        doc_strict_error = bool(doc.get("strict_json_errors"))
+        doc_strict_error = bool(doc.get("strict_json_errors")) or \
+            bool(doc.get("binding_parse_errors"))
         designators = {}
         for pid, attrs in attrs_by_parent.items():
             if (str(pid), "designator") in attr_conflicts:
@@ -1688,7 +1718,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
                 elif reason is None and (comp_id, "device") in attr_conflicts:
                     reason = "同实例多个活跃 ATTR Device 引用冲突"
                 elif reason is None and segment is not None \
-                        and segment.get("strict_json_errors"):
+                        and (segment.get("strict_json_errors") or
+                             segment.get("binding_parse_errors")):
                     reason = ("FOOTPRINT 文档含重复 JSON 键/严格解析失败，"
                               "焊盘几何待确认")
                 elif reason is None and "Device" in attrs:
@@ -1696,7 +1727,8 @@ def _extract_native_bundle(docs, uuid_docs=None):
                     device_seg, reason = library_segment(
                         attrs["Device"], "DEVICE")
                     if reason is None and device_seg is not None \
-                            and device_seg.get("strict_json_errors"):
+                            and (device_seg.get("strict_json_errors") or
+                                 device_seg.get("binding_parse_errors")):
                         reason = ("DEVICE 文档含重复 JSON 键/严格解析失败，"
                                   "焊盘几何待确认")
             if reason is None:
@@ -1919,6 +1951,7 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
     canvas = None
     saw_replacement = False
     strict_json_errors = 0
+    binding_parse_errors = 0
     outline_parse_error = False
     for i, line in enumerate(lines, 1):
         if not isinstance(line, str):
@@ -1946,6 +1979,8 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
             bad += 1
             if "重复键" in str(e):
                 strict_json_errors += 1
+            if _line_binding_hint(line):
+                binding_parse_errors += 1
             if _line_outline_hint(line):
                 outline_parse_error = True
             _warn(warnings, source, i, "JSON 解析失败，已跳过该行")
@@ -2064,6 +2099,7 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
         "bad_lines": bad, "deleted_records": 0,
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "strict_json_errors": strict_json_errors,
+        "binding_parse_errors": binding_parse_errors,
         "outline_parse_error": outline_parse_error,
         "uuid": doc_uuid, "_records": [], "_array_records": records,
     }
@@ -4394,6 +4430,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
     saw_replacement = False
     outline_parse_error = False
     strict_json_errors = 0
+    binding_parse_errors = 0
     for i, line in enumerate(lines, 1):
         if not isinstance(line, str):
             line = str(line)
@@ -4417,6 +4454,8 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
             bad += 1
             if warn.get("dup_key"):
                 strict_json_errors += 1
+            if _line_binding_hint(line, warn):
+                binding_parse_errors += 1
             warnings.append(warn)
             # v1.50：解码后的 rec_type/去转义原文判断板框相关坏行，
             # 不把 META 标题 POLY 等普通文本误判为板框失败。
@@ -4465,6 +4504,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
         "warnings": warnings, "_records": resolved,
         "outline_parse_error": outline_parse_error,
         "strict_json_errors": strict_json_errors,
+        "binding_parse_errors": binding_parse_errors,
     }
 
 
