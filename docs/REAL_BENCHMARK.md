@@ -204,6 +204,12 @@ benchmark/real_samples.json` 生成）。
   同时也表明真实工程可用性依赖用户补录订单参数与完整几何；虽达到
   N≥15 数量门槛，覆盖问题类别仍单一，真实指标不作对外主指标，只作
   稳健性/灰灯证据。
+- 已知格式缺口（v1.39 记录）：新 `.epro2` 格式 ZIP 内 `.epru` 为
+  `{meta}||{data}|` 行（如 easyeda/easyeda-viewer Apache-2.0 的
+  RA6E2/ESP32S31/full-objects/viewer_fulltest/ReuseBlock 与
+  SimpleFOC/EasyPill/HVCCPS），当前按单 JSON 解析失败（0/0 记录并
+  报大量坏行），未登记入 15 块样本，也不计入解析成功率；后续需
+  评估 epru2 适配，不以 0/0 冒充成功。
 
 ## 接入顺序
 

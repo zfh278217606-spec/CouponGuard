@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.39：DRC wrapper value 兄弟元数据（passed/status/count/
+failedItems）14 形态不再假绿，红保留另列灰；5 类同容器单位
+冲突回归；REAL_BENCHMARK 注明 epro2/epru2 0/0 格式缺口。
 v1.38：motor proven 证据改结构化（method/probe=SD/窗口覆盖 0-3ms/
 max≤low_threshold≤0.8V/high_pulse=false），文本不再判绿；DRC
 同对象多单位别名 unit:mm+units:mil 显式冲突灰。
@@ -278,7 +281,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.38.0"
+__version__ = "1.39.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

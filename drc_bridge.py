@@ -532,9 +532,112 @@ def _status_pairs(node):
     return pairs
 
 
-def _wrapper_outer_checks(node, leaves, out):
+def _wrapper_value_checks(val, leaves, out):
+    """v1.39（dot 18:05）：wrapper value 兄弟元数据（passed/status/
+    state/count/失败旗标/error）不再吞掉。旧版只检查 outer node，
+    {ok:true,value:{board,result:[],passed:false}} 等 7 类在 result
+    空数组或 {passed:true,details:[]} 时被判绿。保留显式明细后
+    追加元数据灰，绝不把矛盾元数据当完整成功。"""
+    if not isinstance(val, dict):
+        return False
+    hit = False
+    pairs = _status_pairs(val)
+    lows = {v.strip().lower() for _, v in pairs}
+    if len(lows) > 1:
+        out.append(_finding(
+            "unknown", "OFFICIAL-DRC-CONFLICT", "官方 DRC",
+            "官方 wrapper value 状态别名冲突（"
+            + "、".join(f"{k}={v}" for k, v in pairs)
+            + "），结论待确认", "重跑官方 DRC 并核对 value 状态后复检",
+            reason=REASON_CONFLICT, category="drc"))
+        hit = True
+    elif len(lows) == 1:
+        low = next(iter(lows))
+        if low in _FAIL_STATES:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+                f"官方 wrapper value 状态 {pairs[0][0]}={pairs[0][1]}"
+                "（失败/运行中/未完成），不能当完整成功，结论待确认",
+                "等待官方 DRC 完成或重跑并核对 value 后复检",
+                reason=REASON_STATE_ERROR, category="drc"))
+            hit = True
+        elif low not in _OK_STATES:
+            out.append(_finding(
+                "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                f"官方 wrapper value 状态 {pairs[0][0]}={pairs[0][1]} "
+                "无法识别，结论待确认", "核对官方结果格式后复检",
+                reason=REASON_UNRECOGNIZED, category="unknown"))
+            hit = True
+    if "passed" in val:
+        pv = val.get("passed")
+        if pv is False:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+                "官方 wrapper value passed=false（存在失败/未通过声明），"
+                "不能当完整成功，结论待确认",
+                "重跑官方 DRC 并核对 value.passed 后复检",
+                reason=REASON_STATE_ERROR, category="drc"))
+            hit = True
+        elif pv is not True:
+            out.append(_finding(
+                "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                f"官方 wrapper value passed 非布尔值（{pv!r}），结果是否"
+                "有效无法确认，结论待确认", "核对官方结果格式后复检",
+                reason=REASON_UNRECOGNIZED, category="unknown"))
+            hit = True
+    for k in _FAIL_FLAGS:
+        if val.get(k) is True:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+                f"官方 wrapper value {k}=true（失败/运行中/未完成），"
+                "不能当完整成功，结论待确认",
+                "等待官方 DRC 完成或重跑后复检",
+                reason=REASON_STATE_ERROR, category="drc"))
+            hit = True
+            break
+    err = val.get("error")
+    if err not in (None, False, "", [], {}):
+        out.append(_finding(
+            "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+            f"官方 wrapper value 带 error={_text(err) or str(err)[:160]}，"
+            "不能当完整成功，结论待确认", "核对错误后重跑复检",
+            reason=REASON_STATE_ERROR, category="drc"))
+        hit = True
+    for ck in _ALL_COUNT_KEYS:
+        if ck not in val:
+            continue
+        raw = val.get(ck)
+        if ck in ("failed", "violations") and (
+                isinstance(raw, bool)
+                or isinstance(raw, (list, tuple, dict))):
+            continue
+        cv = _valid_count_value(raw)
+        if cv is None:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-COUNT-MISMATCH", "官方 DRC",
+                f"官方 wrapper value 计数 {ck} 畸形（{raw!r}，须非负整数），"
+                "结论待确认", "重跑官方 DRC 并核对计数后复检",
+                reason=REASON_COUNT_MISMATCH, category="drc"))
+            hit = True
+            continue
+        if cv != leaves:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-COUNT-MISMATCH", "官方 DRC",
+                f"官方 wrapper value 声明 {ck}={cv}，内层实际展开叶子 "
+                f"{leaves} 条，自相矛盾，结论待确认",
+                "重跑官方 DRC 并核对结果后复检",
+                reason=REASON_COUNT_MISMATCH, category="drc",
+                extra={"declared_count": cv,
+                       "actual_leaf_count": leaves}))
+            hit = True
+    return hit
+
+
+def _wrapper_outer_checks(node, leaves, out, extra=None):
     """v1.29：wrapper 外层自身 failed/failedItems/状态与内层 passed 空
     矛盾时灰灯（旧版 ok=true 直接解包，外层 failedItems=2 被忽略假绿）。
+    v1.39（dot 18:05）：extra=value 时同步检查 value 兄弟元数据
+    （passed/status/count/failedItems/error 等）。
     返回 True 表示已追加问题灰灯。"""
     hit = False
     pairs = _status_pairs(node)
@@ -605,6 +708,9 @@ def _wrapper_outer_checks(node, leaves, out):
                 "重跑官方 DRC 并核对结果后复检",
                 reason=REASON_COUNT_MISMATCH, category="drc",
                 extra={"declared_count": cv, "actual_leaf_count": leaves}))
+            hit = True
+    if isinstance(extra, dict):
+        if _wrapper_value_checks(extra, leaves, out):
             hit = True
     return hit
 
@@ -749,17 +855,19 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 handled, hleaves = _wrapper_same_level_conflict(
                     node, res_c, category_path, out, state, depth,
                     extra=_extra)
+                _extra_val = val if isinstance(val, dict) \
+                    and "result" in val else None
                 if handled:
                     if hleaves is None:
-                        hleaves = 0
                         _rr, _rn = _flatten_official(
                             res_c, category_path, out, state, depth + 1)
                         hleaves = _rn
-                    _wrapper_outer_checks(node, hleaves, out)
+                    _wrapper_outer_checks(node, hleaves, out,
+                                          extra=_extra_val)
                     return False, hleaves
                 rec, leaves = _flatten_official(
                     res_c, category_path, out, state, depth + 1)
-                _wrapper_outer_checks(node, leaves, out)
+                _wrapper_outer_checks(node, leaves, out, extra=_extra_val)
                 return rec, leaves
             out.append(_finding(
                 "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
@@ -774,16 +882,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
         handled, hleaves = _wrapper_same_level_conflict(
             node, node["value"]["result"], category_path, out, state, depth,
             extra=node["value"])
+        _extra_v = node["value"]
         if handled:
             if hleaves is None:
                 _rr, hleaves = _flatten_official(
                     node["value"]["result"], category_path, out, state,
                     depth + 1)
-            _wrapper_outer_checks(node, hleaves, out)
+            _wrapper_outer_checks(node, hleaves, out, extra=_extra_v)
             return False, hleaves
         rec, leaves = _flatten_official(
             node["value"]["result"], category_path, out, state, depth + 1)
-        _wrapper_outer_checks(node, leaves, out)
+        _wrapper_outer_checks(node, leaves, out, extra=_extra_v)
         return rec, leaves
     if "result" in node and "board" in node \
             and isinstance(node.get("result"), (dict, list)):

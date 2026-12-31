@@ -351,10 +351,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（967 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（969 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 967 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 969 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -554,12 +554,35 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.38 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.39 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.39（dot 18:05：DRC wrapper value 兄弟元数据不再吞；单位冲突全量聚合）
+
+- **DRC `value` 元数据**：`{ok:true,value:{board,result,...,passed/status/
+  count/failedItems}}` 的 value 兄弟元数据现纳入检查，旧版只看外层
+  `ok` 与内层 `result` 导致假绿：
+  - 七类元数据：`passed:false`、`status:'failed'`、`status:'weird'`、
+    `count:-1`、`count:'bad'`、`count:false`、`failedItems:2`；
+  - 配合 `result:[]` 或 `{passed:true,details:[]}` 共 14 形态，全部
+    转灰（`OFFICIAL-DRC-STATUS-ERROR`/`OFFICIAL-UNKNOWN`/
+    `OFFICIAL-DRC-COUNT-MISMATCH`），不再绿；
+  - 换成明确红明细时保留红并另列元数据灰（CLI 有红 exit1，不因灰
+    吞红；空/无红 exit3）；`value.passed` 非布尔也灰。
+- **DRC 单位别名**：同一坐标容器（`pos`/`position`）与记录级
+  `unit/units/coord_unit/coordinate_unit/pos_unit` 全部聚合；5 类
+  冲突形态均显式 `conflict`、不写 `x_mm/y_mm`（v1.38 已加入口，本轮
+  补专项回归）。
+- **文档局限**：`docs/REAL_BENCHMARK.md` 注明 `.epro2` 新格式
+  （`.epru` 为 `{meta}||{data}|` 行）当前解析 0/0 记录并未登记入样；
+  官方 easyeda-viewer Apache-2.0 的 5 个 epro2 与 SimpleFOC/EasyPill/
+  HVCCPS 均未计入 15 块样本。
+- 新增 `tests/test_drc_wrapper_meta_v139.py` 2 例（14 形态 + 红保留
+  + CLI exit3/exit1 + 5 单位冲突）；全套 969 测试；MCP 1.39.0。
 
 ## v1.38（dot 18:01 P1/安全假绿：motor 实测证据改结构化声明；DRC 同对象多单位别名冲突）
 

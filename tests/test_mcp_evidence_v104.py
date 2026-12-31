@@ -34,12 +34,13 @@ def test_faq_no_longer_claims_unverified_mcp():
 
 
 def test_version_consistency_and_readme_section():
-    assert couponguard.__version__ == "1.38.0"
-    assert mcp_server.SERVER_INFO["version"] == "1.38.0"
+    assert couponguard.__version__ == "1.39.0"
+    assert mcp_server.SERVER_INFO["version"] == "1.39.0"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.04（MCP 真客户端端到端闭环" in readme
     assert "## v1.05（通用券官网口径修正" in readme
-    assert "v0.2–v1.38" in readme
+    assert "v0.2–v1.39" in readme
+    assert "## v1.39（" in readme
     assert "## v1.38（" in readme
     assert "## v1.37（" in readme
     assert "## v1.36（" in readme
@@ -73,8 +74,9 @@ def test_version_consistency_and_readme_section():
     assert "## v1.08（" in readme
     assert "## v1.07（" in readme
     assert "## v1.06（" in readme
-    assert "Ran 967 tests OK" in readme
+    assert "Ran 969 tests OK" in readme
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## v1.39（2026-12-31）" in changelog
     assert "## v1.38（2026-12-31）" in changelog
     assert "## v1.37（2026-12-31）" in changelog
     assert "## v1.36（2026-12-31）" in changelog

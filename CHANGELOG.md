@@ -6,6 +6,20 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.39（2026-12-31）
+
+- dot 18:05 DRC 残余：
+  - drc_bridge.py 新增 _wrapper_value_checks：检查 wrapper value 的
+    _status_pairs、passed 布尔/false、_FAIL_FLAGS、error、全部
+    _ALL_COUNT_KEYS（畸形或数值 != 实际叶子数均灰）；_wrapper_outer_checks
+    增 extra=value 调用，ok/value 分支透传 value；
+  - 七类元数据 × result [] 或 {passed:true,details:[]} 14 形态不再绿；
+    红明细 + 元数据保红另列灰，CLI exit1/3 正确；
+  - 同容器单位别名冲突 v1.38 已聚合，本轮补 5 类专项回归；
+  - REAL_BENCHMARK 注明 .epro2/epru2 新格式当前 0/0 不入样局限；
+  - 测试新增 tests/test_drc_wrapper_meta_v139.py 2 例；版本 1.39.0；
+    全套 969；README/CHANGELOG/FAQ 同步。
+
 ## v1.38（2026-12-31）
 
 - dot 18:01 P1/安全假绿：
