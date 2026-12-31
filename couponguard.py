@@ -165,6 +165,11 @@ v0.96：阻焊颜色规则按官网核对重写（PCB-BLK-2L）：双面板
 v0.97：免费打样适用范围补齐（官网核对）：新增 BRD-SIZE-MIN
 （长或宽 <1cm 不在免费范围，红）与 PCB-LAYERS-6（1–6 层
 FR-4，>6 层红）；BRD-SIZE-100 同步回填 verified。
+v0.98：券种匹配（coupons.py）补「单片出货（不拼板）」与
+「长或宽 ≥1cm」官网核对：声明拼板（panelization True/
+"2x3"/带行列 dict）废券级红、声明非法/多处冲突灰、未声明
+不要求；长或宽 <10mm 废券级红；券种目录 known_conditions
+同步。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -172,7 +177,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.97.1"
+__version__ = "0.98.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

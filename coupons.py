@@ -51,10 +51,11 @@ COUPON_CATALOG = [
         "known_conditions": [
             "适用层数 1-6 层（官网核对）",
             "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
-            "免费数量 5 片（官网核对）",
+            "长或宽小于 1cm 不在免费范围（官网核对 2026-12-31）",
+            "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
-            "板框/阻焊等免费范围另见 rules.toml 规则",
+            "板框/阻焊/板厚/阻抗等免费范围另见 rules.toml 规则",
         ],
         "unknown_conditions": ["每月张数/叠加规则/EDA 原生口径待官网核对"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
@@ -72,7 +73,8 @@ COUPON_CATALOG = [
             "券不覆盖沉金工艺费，工艺费自付：2 层 ¥30、"
             "4 层 ¥40、6 层 ¥50（官网核对）",
             "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
-            "免费数量 5 片（官网核对）",
+            "长或宽小于 1cm 不在免费范围（官网核对 2026-12-31）",
+            "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
         ],
@@ -437,6 +439,50 @@ def _finding(coupon, level, detail, advice, impact):
 _ENIG_FEE_CNY = {2: 30, 4: 40, 6: 50}  # 官网核对 2026-12-29
 
 
+def _jlc_panel_state(board):
+    """JLC 券匹配用拼板声明状态（v0.98）：True 拼板 / False 显式
+    单片 / None 非法或冲突。
+
+    复用 panelization.parse_panelization 口径（"2x3" 网格串、带
+    rows/cols 的 dict 都认拼板；{enabled: false} 为单片；
+    enabled:false 但 rows/cols>1 冲突为未知），统一
+    panelization/panel/is_panel 三处声明；缺失由调用方决定。
+    """
+    states = []
+    for key in ("panelization", "panel", "is_panel"):
+        if key not in board or board[key] is None:
+            continue
+        val = board[key]
+        if key == "is_panel":
+            states.append(val if isinstance(val, bool) else None)
+            continue
+        try:
+            import panelization as _panel_mod
+            parsed = _panel_mod.parse_panelization(val)
+        except Exception:
+            parsed = None
+        if isinstance(parsed, dict) \
+                and isinstance(parsed.get("is_panel"), bool):
+            states.append(parsed["is_panel"])
+        elif isinstance(val, dict) and val.get("enabled") is False \
+                and not any(
+                    isinstance(v, (int, float)) and not isinstance(v, bool)
+                    and v > 1 for v in (val.get("rows"), val.get("cols"))):
+            states.append(False)
+        elif val is True:
+            states.append(True)
+        elif val is False or (isinstance(val, str) and val.strip()
+                              .lower() in ("none", "single", "no")):
+            states.append(False)
+        else:
+            states.append(None)
+    if not states or None in states:
+        return None
+    if True in states and False in states:
+        return None
+    return states[0]
+
+
 def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                       allowed_layers=None):
     """OSP/沉金券：表面处理 + 层数 + EDA 原生 + 尺寸/数量判定。
@@ -444,6 +490,9 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
     v0.38 官网核对：OSP 1-6 层；沉金 2-4 层及 6 层，工艺费
     2 层 ¥30/4 层 ¥40/6 层 ¥50；尺寸 ≤100x100mm、免费
     5 片、样板限量 2 层 ≤20 片/4-6 层 ≤10 片。
+    v0.98 官网核对（页面更新 2026-11-17）：长或宽 <1cm 不在
+    免费范围（红）；单片出货（不拼板）——声明拼板红、声明
+    非法/多处冲突灰、未声明不要求；旧版拼板声明曾被忽略判绿。
     """
     finish = _finish(board)
     layers = _num(board, "layers")
@@ -486,6 +535,34 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
             "尺寸上限 10x10cm（100x100mm），此券不适用",
             "缩小板框到 100x100mm 内，或换捷配/通用券/接受付费",
             "voucher_void")
+    # v0.98 官网核对：长或宽小于 1cm 不在免费范围
+    if (width is not None and 0 < width < 10) \
+            or (height is not None and 0 < height < 10):
+        small = min(v for v in (width, height)
+                    if v is not None and v > 0)
+        return _finding(
+            coupon, "red",
+            f"长或宽 {small:g}mm 小于 1cm（10mm），官网核对不在免费"
+            "打样范围，此券不适用",
+            "放大板框到长宽均 ≥10mm（且 ≤100mm），或换其他渠道/付费",
+            "voucher_void")
+    # v0.98 官网核对：单片出货（不拼板）；声明才判，缺失不要求
+    if any(k in board and board[k] is not None
+           for k in ("panelization", "panel", "is_panel")):
+        panel_state = _jlc_panel_state(board)
+        if panel_state is True:
+            return _finding(
+                coupon, "red",
+                f"{name}官网核对免费仅单片出货（不拼板），声明已选择"
+                "拼板，此券不适用",
+                "改回单片出货（不拼板），或按付费拼板下单",
+                "voucher_void")
+        if panel_state is None:
+            return _finding(
+                coupon, "unknown",
+                f"{name}拼板声明非法/多处冲突，无法确认单片出货"
+                "（不拼板），适用性待确认",
+                "修正 panelization 声明后复检", "unknown")
     qty, qty_bad = _num_alias(board, "quantity", "pieces")
     # v0.66 对抗：负片数/0 片/非整数片数、负板框曾假绿适用
     # （捷配路径 v0.39 已有此门禁，嘉立创路径漏了）

@@ -6,6 +6,31 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.98（2026-12-31）
+
+- 券种匹配（coupons.py `_match_pcb_finish`）补官网核对项：
+  嘉立创《PCB免费打样规则及领券使用教程》（页面更新
+  2026-11-17，2026-12-31 在线核对）「数量/出货 5 片，单片
+  出货（不拼板）」，Q5 排查顺序含「数量是否为 5；是否选择
+  拼板」，任一项超出券即不可用；「长或宽小于 1cm 的板不在
+  免费范围」
+  - 声明拼板（panelization True / "2x3" / 带 rows/cols 的
+    dict / {enabled:true} / is_panel True）→ 红 voucher_void
+    「免费仅单片出货（不拼板），此券不适用」；{enabled:false}
+    与 none/single/no 为显式单片放行；声明非法/多处冲突 →
+    灰；未声明不要求（沿用既有口径）
+  - 新增 `_jlc_panel_state`（复用 panelization.parse_panelization
+    口径，仅用于 JLC 券匹配；捷配 `_jiepei_panel_state` 不动）
+  - 长或宽 <10mm → 红 voucher_void「小于 1cm 不在免费范围」；
+    恰 10mm 放行（>100mm 上限判定不变）
+  - 券种目录 osp/enig known_conditions 同步（单片出货不拼板、
+    长或宽 ≥1cm、板厚/阻焊/阻抗另见规则）
+- 数量 >5 仍黄灯「超出部分自付」不擅改：Q5「数量是否为 5」
+  与样板限量「2 层 ≤20 片、4-6 层 ≤10 片」并存，语义待 dot
+  结合下单页确认
+- 新增 tests/test_coupon_panel_size_v098.py 6 例；版本 0.98.0；
+  dist pyz+sha256 重建；全套 787 测试
+
 ## v0.97.1（2026-12-31）
 
 - 文档同步：README.en.md 免费范围口径（>100mm、<1cm、>6 层、
