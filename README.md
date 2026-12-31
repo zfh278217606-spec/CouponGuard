@@ -348,10 +348,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（953 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（958 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 953 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 958 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -551,12 +551,44 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.33 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.34 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.34（dot 17:31–17:34 残余安全假绿：motor 引脚/枚举/实测证据严格化；DRC 嵌套容器/单位跨借/未知状态与畸形计数保红；样本来源链接 40 位 commit 更正）
+
+- **Motor 残余安全假绿（P1）**：
+  - `enable.pin` 必须精确为 `SD`；缺失或 `IN`/`HO`/`COM` 等其它引脚一律
+    ⚪（旧版忽略 pin，拿 IN 低电平也判 SD 禁能绿）。
+  - `mcu_reset_pin_state` 仅收 `high_z/low/high`（`unknown` 单列待确认）；
+    `external_pull` 仅收 `none/pull_up/pull_down`（`open_drain`/未知
+    单列灰）；`gibberish` 等非法枚举即使 `proven=true` 也 ⚪；复位
+    low/high 配开漏/未知不再落入绿分支。
+  - `proven_disable_during_reset=true` 的 `disable_evidence` 须是含
+    测量手段与读数的实测描述（如「示波器 0-3ms SD<0.1V」「实测
+    SD=0.05V」）；`declared`/`unknown`/`未测`/`gibberish`/纯数字/布尔
+    → ⚪，不能用任意文字或数字冒充实测。
+  - 正控保留：复位低+none 绿、low+pull_up 灰、合法实测证据绿。
+- **官方 DRC**：
+  - `{ok:true,value:{board,result:[],errors:[真叶]}}`（含外层 value 字典
+    内 result 与 errors 并列）现保留红明细 + `OFFICIAL-DRC-CONFLICT`
+    灰，CLI 有红即 exit 1，不再吞成绿。
+  - 未知状态或畸形计数（负/小数/字符串）并存明确红明细时，先展
+    details 保留红，再列 `OFFICIAL-UNKNOWN`/`OFFICIAL-DRC-COUNT-MISMATCH`
+    灰，不再提前 return 吞红。
+  - 坐标单位不跨容器借用：`pos` 裸 xy 不再借 `position.x_mm` /
+    `position.unit`；只读选中坐标对象自身单位 + 显式 `coord_unit`
+    + 同记录顶层单位参与冲突判断；真机裸 xy 的顶层 `mil` 仍原样
+    标注非 mm，顶层泛化 `mm` 仍不洗裸 xy。
+- **样本来源链接**：v1.32 三样本 `source_url`/`LICENSE_AND_SOURCE.md`
+  的提交从误用的 64 位文件 SHA-256 改为真实 40 位 Git commit；
+  `SHA-256` 行仍保留文件哈希，原件字节不变。
+
+新增 `tests/test_motor_drc_links_v134.py` 5 例（含 CLI/MCP 三入口）；
+全套 958 测试；MCP 1.34.0。
 
 ## v1.33（真实公开样本再补 3 块到 7 块；首个可识别板框尺寸的真实样本）
 

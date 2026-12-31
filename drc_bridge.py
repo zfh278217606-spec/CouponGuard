@@ -254,90 +254,94 @@ def _unit_key(u):
 def _coords(entry, raw_units=False):
     """拆出 (x_mm, y_mm, raw_xy, unit)。
 
-    v1.26/1.29（dot 16:34、17:02）：只有「坐标对象自身的单位」（pos.unit
-    / position 等对象内 unit，或显式 coord_unit/coordinate_unit）或显式
-    x_mm/y_mm 才写 mm；顶层泛化 unit/units/pos_unit 未绑定坐标对象时
-    不再把裸 x/y 洗成 mm；显式单位冲突（顶层 mm 与 pos mil 等）不猜，
-    保留原值并记冲突；legacy 无真机叶子键扁平形态（无单位）仍按 v0.8
-    兼容视 mm。原厂/未声明单位一律不换算、禁止猜比例。
+    v1.34（dot 17:32/17:34）：单位只从「实际选中的坐标容器自身」或
+    显式 coord_unit/coordinate_unit 读取，绝不跨容器借用（pos 裸 xy
+    不能借 position.mm）；显式坐标对象之间不互相覆盖；顶层泛化
+    unit 未绑定坐标对象不洗裸 xy；legacy 无真机键扁平形态按 v0.8
+    兼容。显式单位冲突标 conflict，原值保留不猜。
     """
     real_shape = raw_units or any(
         k in entry for k in ("errorType", "errorObjType", "errorInfo",
                              "globalIndex", "pos"))
-    if "pos" in entry:
-        real_shape = True
-    unit_decls = []  # (来源键, 原始单位文本)
-    for k in ("coord_unit", "coordinate_unit", "unit", "units",
-              "pos_unit"):
-        u = _text(entry.get(k))
-        if u:
-            unit_decls.append((k, u))
-    pos_xmm = None
-    for key in ("pos", "position", "location", "coord", "point"):
+    coord_keys = ("pos", "position", "location", "coord", "point")
+    vals, kind, source_obj, source_key = None, None, None, None
+    for key in coord_keys:
         obj = entry.get(key)
         if isinstance(obj, dict):
-            for uk in ("unit", "units", "coord_unit", "coordinate_unit"):
-                u = _text(obj.get(uk))
-                if u:
-                    unit_decls.append((f"{key}.{uk}", u))
-                    break
             px, py = _num(obj.get("x_mm")), _num(obj.get("y_mm"))
-            if px is not None and py is not None and pos_xmm is None:
-                pos_xmm = (px, py)
-    def _decl_norms():
-        return {_unit_key(u) for _, u in unit_decls}
-    def _explicit_mm(vals):
-        norms = _decl_norms()
-        # 显式 x_mm/y_mm 与声明单位冲突（或声明彼此冲突）→ 不写 mm
-        if len(norms) > 1 or (norms and "mm" not in norms):
-            return None, None, vals, "conflict"
-        return vals[0], vals[1], None, "mm"
-    if pos_xmm is not None:
-        return _explicit_mm(pos_xmm)
-    expx, expy = _num(entry.get("x_mm")), _num(entry.get("y_mm"))
-    if expx is not None and expy is not None:
-        return _explicit_mm((expx, expy))
-    raw, raw_source = None, None
-    for key in ("pos", "position", "location", "coord", "point"):
-        obj = entry.get(key)
-        if isinstance(obj, dict):
+            if px is not None and py is not None:
+                vals, kind, source_obj, source_key = (px, py), "explicit_obj", obj, key
+                break
             px, py = _num(obj.get("x")), _num(obj.get("y"))
             if px is not None and py is not None:
-                raw, raw_source = (px, py), "pos"
+                vals, kind, source_obj, source_key = (px, py), "raw_obj", obj, key
                 break
         elif isinstance(obj, (list, tuple)) and len(obj) >= 2:
             px, py = _num(obj[0]), _num(obj[1])
             if px is not None and py is not None:
-                raw, raw_source = (px, py), "pos"
+                vals, kind, source_obj, source_key = (px, py), "pos_list", None, key
                 break
-    if raw is None:
+    if vals is None:
+        ex, ey = _num(entry.get("x_mm")), _num(entry.get("y_mm"))
+        if ex is not None and ey is not None:
+            vals, kind = (ex, ey), "explicit_entry"
+    if vals is None:
         tx, ty = _num(entry.get("x")), _num(entry.get("y"))
         if tx is not None and ty is not None:
-            raw, raw_source = (tx, ty), "bare"
-    if raw is None:
-        unit = unit_decls[0][1] if unit_decls else None
+            vals, kind = (tx, ty), "bare"
+    if vals is None:
+        unit = None
+        for k in ("coord_unit", "coordinate_unit", "unit", "units",
+                  "pos_unit"):
+            unit = _text(entry.get(k))
+            if unit:
+                break
         return None, None, None, unit
-    norms = _decl_norms()
+    decls = []
+    for k in ("coord_unit", "coordinate_unit"):
+        u = _text(entry.get(k))
+        if u:
+            decls.append((k, u))
+    if source_obj is not None:
+        for uk in ("unit", "units", "coord_unit", "coordinate_unit"):
+            u = _text(source_obj.get(uk))
+            if u:
+                decls.append((f"{source_key}.{uk}", u))
+                break
+    untrusted_unit = None
+    if kind != "bare" or not real_shape:
+        # 坐标对象存在（pos 等）或 legacy 无真机键扁平形态：顶层 unit
+        # 作为同一记录的单位声明参与一致性/冲突判断；真机形态裸 x/y
+        # （无坐标对象）仍不把顶层泛化 unit 当作 mm 依据。
+        for k in ("unit", "units", "pos_unit"):
+            u = _text(entry.get(k))
+            if u:
+                decls.append((k, u))
+                break
+    else:
+        for k in ("unit", "units", "pos_unit"):
+            u = _text(entry.get(k))
+            if u:
+                untrusted_unit = u
+                break
+    norms = {_unit_key(u) for _, u in decls}
     if len(norms) > 1:
-        return None, None, raw, "conflict"
-    declared = unit_decls[0][1] if unit_decls else None
-    trusted = raw_source == "pos" or any(
-        k in ("coord_unit", "coordinate_unit") for k, _ in unit_decls)
-    if not trusted and not real_shape and raw_source == "bare":
-        trusted = True  # v0.8 旧扁平演示兼容（含 legacy 显式 unit）
+        return None, None, vals, "conflict"
+    declared = decls[0][1] if decls else None
+    if kind in ("explicit_obj", "explicit_entry"):
+        if declared and _unit_key(declared) != "mm":
+            return None, None, vals, "conflict"
+        return vals[0], vals[1], None, "mm"
     if declared:
         if _unit_key(declared) == "mm":
-            if trusted:
-                return raw[0], raw[1], None, "mm"
-            # 顶层泛化 unit=mm 未绑定坐标对象：不洗成 mm
-            return None, None, raw, "unknown"
-        # 显式非 mm（如 mil）：不换算，原样标原始单位
-        return None, None, raw, declared
-    if not real_shape and raw_source == "bare":
-        return raw[0], raw[1], None, "mm"
-    if not real_shape and raw_source == "pos":
-        return raw[0], raw[1], None, "mm"
-    return None, None, raw, "unknown"
+            return vals[0], vals[1], None, "mm"
+        return None, None, vals, declared
+    if untrusted_unit and _unit_key(untrusted_unit) != "mm":
+        # 真机裸 xy 的顶层非 mm 单位可原样标注（不换算），mm 不可信
+        return None, None, vals, untrusted_unit
+    if not real_shape and kind in ("bare", "pos_list", "raw_obj"):
+        return vals[0], vals[1], None, "mm"
+    return None, None, vals, "unknown"
 
 
 def _search_objs(objs, keys, depth=0):
@@ -602,14 +606,21 @@ def _wrapper_outer_checks(node, leaves, out):
 
 
 def _wrapper_same_level_conflict(node, res_container, category_path, out,
-                                 state, depth):
+                                 state, depth, extra=None):
     """wrapper.value.result 与同层 errors/findings 等容器并存且不一致：
     保留各自明确明细（红不丢弃）+ 冲突灰灯；一致返回 None 继续单路。
+    v1.34（dot 17:32/17:34）：extra=value 字典时同时检查 value 内与
+    result 并列的 errors/findings（旧版只看外层，value.result=[] 与
+    value.errors[真叶] 被吞成绿）。
     返回 (handled, leaves)。"""
     if res_container is None:
         return False, 0
     same = [(k, node[k]) for k in _RESULT_KEYS
             if isinstance(node.get(k), (list, tuple, dict))]
+    if isinstance(extra, dict):
+        same += [(f"value.{k}", extra[k]) for k in _RESULT_KEYS
+                 if k != "result"
+                 and isinstance(extra.get(k), (list, tuple, dict))]
     if not same:
         return False, 0
     if not any(v != res_container for _, v in same):
@@ -729,8 +740,11 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 state["official_wrapper"] = True
                 res_c = val["result"] if isinstance(val, dict) \
                     and "result" in val else val
+                _extra = val if isinstance(val, dict) and "result" in val \
+                    else None
                 handled, hleaves = _wrapper_same_level_conflict(
-                    node, res_c, category_path, out, state, depth)
+                    node, res_c, category_path, out, state, depth,
+                    extra=_extra)
                 if handled:
                     if hleaves is None:
                         hleaves = 0
@@ -754,7 +768,8 @@ def _flatten_official(node, category_path, out, state, depth=0):
             and "result" in node["value"] and "board" in node["value"]:
         state["official_wrapper"] = True
         handled, hleaves = _wrapper_same_level_conflict(
-            node, node["value"]["result"], category_path, out, state, depth)
+            node, node["value"]["result"], category_path, out, state, depth,
+            extra=node["value"])
         if handled:
             if hleaves is None:
                 _rr, hleaves = _flatten_official(
@@ -796,12 +811,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 continue  # 失败布尔旗标/结果容器另行处理
             _cv = _valid_count_value(_raw)
             if _cv is None:
+                _rec, _lv = _flatten_status_payload(
+                    node, category_path, out, state, depth)
                 out.append(_finding(
                     "unknown", "OFFICIAL-DRC-COUNT-MISMATCH", "官方 DRC",
                     f"官方结果计数 {_ck} 畸形（{_raw!r}，须非负整数），"
-                    "结论待确认", "重跑官方 DRC 并核对计数后复检",
-                    reason=REASON_COUNT_MISMATCH, category="drc"))
-                return False, 0
+                    + (f"已保留其显式明细 {_lv} 条并另列计数待确认"
+                       if _lv else "结论待确认"),
+                    "重跑官方 DRC 并核对计数后复检",
+                    reason=REASON_COUNT_MISMATCH, category="drc",
+                    extra={"detail_leaf_count": _lv}))
+                return False, _lv
         _pairs = _status_pairs(node)
         _lows = {v.strip().lower() for _, v in _pairs}
         if len(_lows) > 1:
@@ -839,12 +859,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
             if _low in _OK_STATES:
                 state["explicit_success"] = True
             else:
+                _rec, _lv = _flatten_status_payload(
+                    node, category_path, out, state, depth)
                 out.append(_finding(
                     "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
-                    f"官方结果 {_k}={_sv} 状态无法识别，结论待确认",
+                    f"官方结果 {_k}={_sv} 状态无法识别，"
+                    + (f"已保留其显式明细 {_lv} 条并另列状态待确认"
+                       if _lv else "结论待确认"),
                     "核对官方结果格式后复检",
-                    reason=REASON_UNRECOGNIZED, category="unknown"))
-                return False, 0
+                    reason=REASON_UNRECOGNIZED, category="unknown",
+                    extra={"detail_leaf_count": _lv}))
+                return False, _lv
         for _k in _FAIL_FLAGS:
             if node.get(_k) is True:
                 _rec, _lv = _flatten_status_payload(

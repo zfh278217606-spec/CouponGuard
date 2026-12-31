@@ -6,6 +6,24 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.34（2026-12-31）
+
+- dot 17:31/17:32/17:34 残余：
+  - motor.py：_check_enable 增 enable.pin 精确 SD 校验；reset/pull
+    枚举白名单（非法灰）；low/high 分支 open_drain/unknown 灰；
+    新增 _enable_evidence_ok（须含测量手段 token 与数字读数，拒
+    declared/unknown/未测/gibberish/纯数字）；import re；
+  - drc_bridge.py：_coords 重写为单源坐标容器（不跨容器借单位，
+    pos.unit 与 entry unit 冲突仍 conflict，真机裸 xy 顶层非 mm 仅
+    标 raw、mm 不采信，legacy 兼容保留）；_wrapper_same_level_conflict
+    支持 extra=value 检查 value.result 与 value.errors/findings 并列；
+    畸形计数与未知状态分支先 _flatten_status_payload 保留红再列灰；
+  - real_samples.json 与 v1.32 三样本 LICENSE_AND_SOURCE.md 来源
+    commit/URL 从 64 位文件 SHA 更正为 40 位 Git commit（文件
+    SHA-256 行保留）；
+  - 测试新增 tests/test_motor_drc_links_v134.py 5 例；版本 1.34.0；
+    全套 958；README/CHANGELOG/FAQ 同步。
+
 ## v1.33（2026-12-31）
 
 - 真实公开样本再补 3 块（总数 7）：

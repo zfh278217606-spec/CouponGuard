@@ -33,6 +33,7 @@
   外层颜色不作为网名或断铜证据。
 """
 import math
+import re
 
 KNOWN_DRIVERS = {
     "IR2104": {
@@ -116,6 +117,18 @@ def _check_enable(drv):
             "缺 enable 声明（有效极性/复位窗口电平/外部上下拉），"
             "复位默认禁能无可判证据，结论待确认",
             "补 enable 字段后复检")
+    # v1.34（dot 17:31/17:32/17:34）：enable.pin 必须精确映射到原厂
+    # SD 引脚；缺 pin 或 pin='IN' 等其它引脚一律灰（旧版忽略 pin，
+    # 拿 IN 的低电平也判 SD 硬件禁能绿，属安全误导）。
+    pin_norm = _norm(en.get("pin"))
+    if pin_norm != "sd":
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"enable.pin 缺失或不是原厂 SD 关断引脚（当前 "
+            f"{en.get('pin')!r}）；{model} 仅 SD（{facts['pin']}）"
+            "具有低电平关断/高电平使能语义，其它引脚不能映射为"
+            "硬件禁能证据，结论待确认",
+            "补 enable.pin='SD' 并核对实际引脚映射后复检")
     pol = _norm(en.get("polarity"))
     if pol is None or pol in ("unknown", "unverified"):
         return _finding(
@@ -133,6 +146,24 @@ def _check_enable(drv):
     if reset_state in ("highz", "high_impedance", "floating", "hi_z"):
         reset_state = "high_z"
     ext = _norm(en.get("external_pull")) or "unknown"
+    # v1.34（dot 17:31/17:32/17:34）：枚举严格校验，未知/任意字符串
+    # （如 gibberish）不再落入 low/high 的宽松分支判绿。
+    _RESET_ENUM = {"high_z", "low", "high", "unknown"}
+    _PULL_ENUM = {"none", "pull_up", "pull_down", "open_drain",
+                  "open_drain_release", "unknown"}
+    if reset_state not in _RESET_ENUM:
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"mcu_reset_pin_state 枚举非法（{en.get('mcu_reset_pin_state')!r}），"
+            "须为 high_z/low/high，复位窗口实际电平无法确认，结论待确认",
+            "改为 high_z/low/high 后复检")
+    if ext not in _PULL_ENUM:
+        return _finding(
+            "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+            f"external_pull 枚举非法（{en.get('external_pull')!r}），"
+            "须为 none/pull_up/pull_down（开漏/未知单列灰），"
+            "外部上下拉证据无法确认，结论待确认",
+            "改为 none/pull_up/pull_down 后复检")
     proven = en.get("proven_disable_during_reset")
     evidence = _text(en.get("disable_evidence"))
     if proven is not None and not isinstance(proven, bool):
@@ -161,12 +192,15 @@ def _check_enable(drv):
                 f"{reset_state!r}（开漏释放/未知不保证整个窗口 SD 被"
                 "拉低），复位窗口禁能结论撤回，待确认",
                 "补整个上电/复位窗口 SD 保持低电平的独立证据后复检")
-        if not evidence:
+        if not _enable_evidence_ok(evidence):
             return _finding(
                 "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
-                "声明已证实复位窗口禁能但缺独立证据字段"
-                "（disable_evidence），结论待确认",
-                "补独立证据描述后复检")
+                "声明已证实复位窗口禁能但 disable_evidence 缺失或不是"
+                f"可核对的实测证据（{en.get('disable_evidence')!r}）；"
+                "须含测量手段与读数（如示波器/万用表实测电压与时间"
+                "窗口），'declared'/'unknown'/'未测' 或纯文字声明不能"
+                "代替实测，结论待确认",
+                "补示波器/万用表等实测读数（时段与 SD 电平）后复检")
         return _finding(
             "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             f"复位/上电窗口禁能通过：{model} {facts['pin']} 低电平关断"
@@ -205,6 +239,12 @@ def _check_enable(drv):
                 "复位窗口 MCU 输出低（关断）与外部上拉（使能）电平"
                 "冲突并存，实际电平待确认",
                 "确认上下拉强度/复位引脚驱动能力后复检")
+        if ext in ("open_drain", "open_drain_release", "unknown"):
+            return _finding(
+                "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+                f"复位窗口 MCU 输出低，但外部上下拉为 {ext!r}（开漏释放/"
+                "未知），复位窗口实际电平与驱动冲突无法确认，结论待确认",
+                "补外部上下拉实际装配证据后复检")
         return _finding(
             "green", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             f"复位窗口 MCU 输出低电平到 SD（{model} {facts['pin']} 低="
@@ -216,6 +256,12 @@ def _check_enable(drv):
                 "复位窗口 MCU 输出高（使能）与外部下拉到地（关断）"
                 "电平冲突并存，实际电平待确认",
                 "确认驱动强度/上下拉后复检")
+        if ext in ("open_drain", "open_drain_release", "unknown"):
+            return _finding(
+                "unknown", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
+                f"复位窗口 MCU 输出高，但外部上下拉为 {ext!r}（开漏释放/"
+                "未知），复位窗口实际电平无法确认，结论待确认",
+                "补外部上下拉实际装配证据后复检")
         return _finding(
             "yellow", "MOTOR-EN-DEFAULT", "电机驱动·使能默认禁能",
             f"MCU 复位窗口输出高电平到 SD（{model} {facts['pin']} 高="
@@ -391,6 +437,29 @@ def _evidence_text_ok(v):
                        "尚未", "没有", "未", "无")):
         return False
     return True
+
+
+_ENABLE_EVIDENCE_TOKENS = ("示波器", "实测", "测量", "波形", "万用表",
+                           "逻辑分析仪", "测得", "oscilloscope", "scope",
+                           "measured", "measurement", "waveform",
+                           "multimeter", "logic analyzer")
+
+
+def _enable_evidence_ok(v):
+    """v1.34（dot 17:31/17:34）：proven_disable_during_reset 的独立
+    证据须是含测量手段与读数的实测描述；'declared'/'unknown'/
+    '未测'/任意字符串或纯数字不能冒充实测。"""
+    t = _text(v)
+    if not t:
+        return False
+    low = t.lower()
+    if low in _BAD_EVIDENCE_WORDS or low.startswith(
+            ("no ", "not ", "none", "unknown", "unverified", "declared",
+             "尚未", "没有", "未", "无", "声明")):
+        return False
+    if not any(tok.lower() in low for tok in _ENABLE_EVIDENCE_TOKENS):
+        return False
+    return re.search(r"\d", t) is not None
 
 
 def _group_finding(rule_id, item, group, required, missing_msg, ok_msg,

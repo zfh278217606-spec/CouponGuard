@@ -3,9 +3,9 @@
 - 样本文件：`ProPrj_MotorHall.epro`（EasyEDA Pro 工程包，原始字节未修改；上游路径 `ProPrj_MotorHall.epro`）
 - 大小：111218 字节
 - SHA-256：`47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a`
-- 来源：GitHub `RealCorebb/N20-MotorHall`，提交 `47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a`
-  - https://github.com/RealCorebb/N20-MotorHall/tree/47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a
-  - 原始文件：https://github.com/RealCorebb/N20-MotorHall/blob/47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a/ProPrj_MotorHall.epro
+- 来源：GitHub `RealCorebb/N20-MotorHall`，提交 `16da13a2a1c991f4cd790b2522502f9303166421`
+  - https://github.com/RealCorebb/N20-MotorHall/tree/16da13a2a1c991f4cd790b2522502f9303166421
+  - 原始文件：https://github.com/RealCorebb/N20-MotorHall/blob/16da13a2a1c991f4cd790b2522502f9303166421/ProPrj_MotorHall.epro
 - 作者：RealCorebb
 - 许可：MIT（https://github.com/RealCorebb/N20-MotorHall/blob/16da13a2a1c991f4cd790b2522502f9303166421/LICENSE）；上游 `LICENSE` 原文见同目录 `LICENSE`（仅该样本目录适用，CouponGuard 代码仍 MIT）
 - 接入日期：2026-12-31（CouponGuard v1.32.0）

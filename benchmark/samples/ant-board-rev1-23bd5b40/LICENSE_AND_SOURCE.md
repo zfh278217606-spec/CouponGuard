@@ -3,9 +3,9 @@
 - 样本文件：`ant-board-rev1.epro`（EasyEDA Pro 工程包，原始字节未修改；上游路径 `Ant Board Rev 1.epro`）
 - 大小：76071 字节
 - SHA-256：`a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d`
-- 来源：GitHub `chilly23/ant-board-rev1`，提交 `a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d`
-  - https://github.com/chilly23/ant-board-rev1/tree/a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d
-  - 原始文件：https://github.com/chilly23/ant-board-rev1/blob/a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d/Ant%20Board%20Rev%201.epro
+- 来源：GitHub `chilly23/ant-board-rev1`，提交 `23bd5b4023797c49122f9223041700dcbf4c5da0`
+  - https://github.com/chilly23/ant-board-rev1/tree/23bd5b4023797c49122f9223041700dcbf4c5da0
+  - 原始文件：https://github.com/chilly23/ant-board-rev1/blob/23bd5b4023797c49122f9223041700dcbf4c5da0/Ant%20Board%20Rev%201.epro
 - 作者：chilly23
 - 许可：CERN-OHL-S-2.0（https://github.com/chilly23/ant-board-rev1/blob/23bd5b4023797c49122f9223041700dcbf4c5da0/LICENSE）；上游 `LICENSE` 原文见同目录 `LICENSE`（仅该样本目录适用，CouponGuard 代码仍 MIT）
 - 接入日期：2026-12-31（CouponGuard v1.32.0）

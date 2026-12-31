@@ -113,8 +113,8 @@
     {
       "sample_id": "third-party-n20-motorhall-16da13a2",
       "name": "N20-MotorHall 电机霍尔板（RealCorebb，MIT）",
-      "source": "GitHub RealCorebb/N20-MotorHall @47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a，作者 RealCorebb，许可 MIT",
-      "source_url": "https://github.com/RealCorebb/N20-MotorHall/tree/47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a",
+      "source": "GitHub RealCorebb/N20-MotorHall @16da13a2a1c991f4cd790b2522502f9303166421，作者 RealCorebb，许可 MIT",
+      "source_url": "https://github.com/RealCorebb/N20-MotorHall/tree/16da13a2a1c991f4cd790b2522502f9303166421",
       "source_category": "third_party",
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
@@ -223,8 +223,8 @@
     {
       "sample_id": "third-party-kraken-kit-bitpirate-main-38f81bbf",
       "name": "Kraken-Kit BitPirate 主控板（Lab217MX，MIT）",
-      "source": "GitHub Lab217MX/Kraken-Kit @038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa，作者 Lab217MX / Glitchboi-sudo，许可 MIT",
-      "source_url": "https://github.com/Lab217MX/Kraken-Kit/tree/038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa",
+      "source": "GitHub Lab217MX/Kraken-Kit @38f81bbf1635eae3265a3812ff715007079bd05c，作者 Lab217MX / Glitchboi-sudo，许可 MIT",
+      "source_url": "https://github.com/Lab217MX/Kraken-Kit/tree/38f81bbf1635eae3265a3812ff715007079bd05c",
       "source_category": "third_party",
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
@@ -333,8 +333,8 @@
     {
       "sample_id": "third-party-ant-board-rev1-23bd5b40",
       "name": "Ant Board Rev1 ATSAMD11 开发板（chilly23，CERN-OHL-S-2.0）",
-      "source": "GitHub chilly23/ant-board-rev1 @a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d，作者 chilly23，许可 CERN-OHL-S-2.0",
-      "source_url": "https://github.com/chilly23/ant-board-rev1/tree/a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d",
+      "source": "GitHub chilly23/ant-board-rev1 @23bd5b4023797c49122f9223041700dcbf4c5da0，作者 chilly23，许可 CERN-OHL-S-2.0",
+      "source_url": "https://github.com/chilly23/ant-board-rev1/tree/23bd5b4023797c49122f9223041700dcbf4c5da0",
       "source_category": "third_party",
       "desensitization_status": "not_required",
       "desensitization_note": "公开开源工程原件，作者主动公开发布，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",

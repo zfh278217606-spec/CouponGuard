@@ -3,9 +3,9 @@
 - 样本文件：`BitPirate_Main_PCB.epro`（EasyEDA Pro 工程包，原始字节未修改；上游路径 `Bitpirate_Main/BitPirate_Main_PCB.epro`）
 - 大小：415430 字节
 - SHA-256：`038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa`
-- 来源：GitHub `Lab217MX/Kraken-Kit`，提交 `038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa`
-  - https://github.com/Lab217MX/Kraken-Kit/tree/038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa
-  - 原始文件：https://github.com/Lab217MX/Kraken-Kit/blob/038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa/Bitpirate_Main/BitPirate_Main_PCB.epro
+- 来源：GitHub `Lab217MX/Kraken-Kit`，提交 `38f81bbf1635eae3265a3812ff715007079bd05c`
+  - https://github.com/Lab217MX/Kraken-Kit/tree/38f81bbf1635eae3265a3812ff715007079bd05c
+  - 原始文件：https://github.com/Lab217MX/Kraken-Kit/blob/38f81bbf1635eae3265a3812ff715007079bd05c/Bitpirate_Main/BitPirate_Main_PCB.epro
 - 作者：Lab217MX / Glitchboi-sudo
 - 许可：MIT（https://github.com/Lab217MX/Kraken-Kit/blob/38f81bbf1635eae3265a3812ff715007079bd05c/LICENSE）；上游 `LICENSE` 原文见同目录 `LICENSE`（仅该样本目录适用，CouponGuard 代码仍 MIT）
 - 接入日期：2026-12-31（CouponGuard v1.32.0）
