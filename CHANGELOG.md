@@ -6,6 +6,19 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.30（2026-12-31）
+
+- dot 17:04 v1.26/v1.27 残余：
+  - order_params：板厚别名收集区分显式 null（_present_thk/_null_thk），
+    null 别名与有效数值别名并存 → malformed「板厚别名语义冲突…」灰
+    不采用并清残留键；resolve_claim_fields 宽高覆盖旧值记录
+    superseded/conflict；新增 geometry_conflict_findings 输出
+    ORDER-GEOMETRY-CONFLICT 黄灯；
+  - couponguard/mcp_server：claim 溯源后追加 geometry_conflict_findings；
+  - coupons：ENIG >20% 硬拒红移到板厚无法识别/越界灰之前。
+- 测试：新增 tests/test_order_geometry_edges_v130.py 4 例；版本
+  1.30.0；全套 945；README/CHANGELOG/FAQ 同步。
+
 ## v1.29（2026-12-31）
 
 - **dot 17:01 P0（电机极性）**：

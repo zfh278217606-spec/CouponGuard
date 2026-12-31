@@ -206,14 +206,41 @@ def resolve_claim_fields(board, cli=None, config=None, config_path=None,
             continue
         out[field] = val
         final_src = src
+        entry_prov = {"value": val, "source": final_src}
         if field in ("width_mm", "height_mm"):
             old = board.get(field)
             if old not in (None, "") and old != val:
-                # 不静默覆盖：旧值在溯源里显式标出（是否与真实板框
-                # 一致仍需人工核对；几何候选比对见 BRD-OUTLINE-CANDIDATE）
+                # 不静默覆盖：旧值在溯源里显式标出，并记录证据冲突供
+                # geometry_conflict_findings 输出黄灯（dot 17:04）
                 final_src = f"{src}（覆盖输入文件旧值 {old!r}）"
-        prov[field] = {"value": val, "source": final_src}
+                entry_prov = {"value": val, "source": final_src,
+                              "superseded": old, "conflict": True}
+        prov[field] = entry_prov
     return out, prov
+
+
+def geometry_conflict_findings(prov):
+    """v1.30（dot 17:04）：外部宽高声明覆盖输入文件旧值且不一致时，
+    除溯源标注外单独报黄灯证据冲突（旧版只改来源字符串无黄灯）。"""
+    out = []
+    if not isinstance(prov, dict):
+        return out
+    for field in ("width_mm", "height_mm"):
+        p = prov.get(field)
+        if not isinstance(p, dict) or not p.get("conflict"):
+            continue
+        label = CLAIM_FIELDS[field][0]
+        val = p.get("value")
+        old = p.get("superseded")
+        out.append({
+            "level": "yellow", "rule_id": "ORDER-GEOMETRY-CONFLICT",
+            "item": "板框尺寸声明与输入不一致",
+            "detail": f"外部声明 {label}={val:g}mm（{p.get('source')}）"
+                      f"覆盖输入文件旧值 {old!r}；两者不一致属证据冲突，"
+                      "已按外部声明判定但未静默丢弃旧值，真实板框需核对",
+            "advice": "核对实际板框/工程后只保留一个一致来源再复检",
+            "coupon_impact": "unknown"})
+    return out
 
 
 def claim_provenance_finding(prov):
@@ -363,11 +390,25 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
             # v1.26（dot 16:34）：同板 thickness 别名冲突（如
             # board_thickness_mm=1.6 与 thickness_mm=0.8 并存）旧版
             # 静默取首个判绿；现逐别名校验后比较，冲突即灰不采用。
-            aliases = [(k, board.get(k))
-                       for k in ("board_thickness_mm", "thickness_mm",
-                                 "board_thickness")
+            _present_thk = [k for k in ("board_thickness_mm",
+                                        "thickness_mm", "board_thickness")
+                            if k in board]
+            _null_thk = [k for k in _present_thk
+                         if board.get(k) is None]
+            aliases = [(k, board.get(k)) for k in _present_thk
                        if board.get(k) not in (None, "")]
-            if not aliases:
+            if aliases and _null_thk:
+                # v1.30（dot 17:04）：显式 null 别名与有效数值别名并存
+                # （如 board_thickness_mm=null 与 thickness_mm=1.6）旧版
+                # 忽略 null 取数值判绿，语义不明；现按别名冲突灰、不采用。
+                shown_null = "、".join(f"{k}=null" for k in _null_thk)
+                shown_val = "、".join(f"{k}={v!r}" for k, v in aliases)
+                malformed.append((
+                    field,
+                    f"输入文件板厚别名语义冲突：{shown_null} 与 "
+                    f"{shown_val} 并存，无法确定哪项为准，拒绝猜测"))
+                value, source = None, "输入文件（板厚别名 null 与数值并存，未采用）"
+            elif not aliases:
                 value, source = None, "缺失（未提供，不猜默认值）"
                 missing.append(field)
             else:

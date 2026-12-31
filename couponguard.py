@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.30：板厚 null+数值别名语义冲突灰；ENIG 超面积红先于畸形板厚；
+宽高外部声明覆盖输入旧值不一致输出 ORDER-GEOMETRY-CONFLICT 黄灯。
 v1.29：IR2104 SD 低电平关断/高电平使能（更正 v1.25 反极性 P0）；
 MOTOR-BOOTSTRAP/证据字段严格类型语义；官方 DRC 状态 failed 保留
 真实违规红 + 状态灰，passed/容器/计数/单位冲突边角不假绿。
@@ -255,7 +257,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.29.0"
+__version__ = "1.30.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2241,6 +2243,8 @@ def main(argv=None):
         board["_claim_provenance"] = _claim_prov
         order_findings.append(
             order_params.claim_provenance_finding(_claim_prov))
+        order_findings.extend(
+            order_params.geometry_conflict_findings(_claim_prov))
     board["_order_provenance"] = provenance
     ruleset = load_rules(args.rules)
     if ruleset["error"]:

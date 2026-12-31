@@ -754,6 +754,19 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                 f"{name}：盘中孔声明无法识别（应 true/false），"
                 "适用性待确认",
                 "改为 true/false 后复检", "unknown")
+    # v1.26/v1.30（dot 16:34、17:04）：已知超沉金面积（>20%）是硬拒红，
+    # 必须优先于板厚无法识别/缺板厚/缺阻焊/缺宽高等待确认灰（旧版
+    # ENIG 21%+畸形板厚或 ENIG 21%+缺宽被券灰遮，总体红而券未红）。
+    if want_finish == "ENIG" and "enig_area_ratio" in board \
+            and board.get("enig_area_ratio") is not None:
+        ratio = parse_enig_area_ratio(board.get("enig_area_ratio"))
+        if ratio is not None and ratio > 20:
+            return _finding(
+                coupon, "red",
+                f"沉金面积 {ratio:g}% 超过整板 20%，官网核对沉金券"
+                "不享受免费，此券不适用",
+                "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
+                "voucher_void")
     # v1.23（dot 16:03）：板厚免费范围并入券种判定——4 层 0.8mm 旧版
     # 券绿而 PCB-THICK-FREE 红（分栏）；缺板厚/非法板厚不得判券绿。
     if "board_thickness_mm" in board and board.get("board_thickness_mm") is not None:
@@ -808,19 +821,6 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             coupon, "unknown",
             f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
             "修正参数后复检", "unknown")
-    # v1.26（dot 16:34）：已知超沉金面积（>20%）是硬拒红，必须优先
-    # 于缺板厚/缺阻焊/缺宽高的待确认灰（旧版 ENIG 21%+缺宽被券灰遮，
-    # 总体红而券未红）。声明且可识别才判。
-    if want_finish == "ENIG" and "enig_area_ratio" in board \
-            and board.get("enig_area_ratio") is not None:
-        ratio = parse_enig_area_ratio(board.get("enig_area_ratio"))
-        if ratio is not None and ratio > 20:
-            return _finding(
-                coupon, "red",
-                f"沉金面积 {ratio:g}% 超过整板 20%，官网核对沉金券"
-                "不享受免费，此券不适用",
-                "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
-                "voucher_void")
     # v1.23（dot 16:03）：板级适用性与实际资格区分——缺板厚 / 缺或
     # 未知阻焊颜色 / 缺板框尺寸时免费资格无证，不得判券绿，点名
     # 具体字段判灰（硬拒红与参数非法灰仍在前）。
