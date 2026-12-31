@@ -185,6 +185,8 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
+20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
 修复（fullobjects 106.6→99.3mm、SimpleFOC 0.04→53.3mm 假红
 消除）；新增 full-objects 与 SimpleFOC 两块样本到 18 块。
@@ -290,7 +292,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.42.0"
+__version__ = "1.43.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

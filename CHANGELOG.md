@@ -6,6 +6,22 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.43（2026-12-31）
+
+- 新增第 19/20 块 easyeda/easyeda-viewer @f7d44877 官方 Apache-2.0
+  epro2 样本：
+  - viewer_fulltest.epro2 882158B SHA 3dca9157…，606/668=90.7%，
+    1 绿+11 灰；BRD-SIZE-ERR 灰灯；
+  - ReuseBlock_A3967.epro2 315582B SHA c17291c2…，108/128=84.4%，
+    7 灰；BRD-SIZE-ERR 灰灯；
+  - 均无红/黄、exit3，随目录 LICENSE/LICENSE_AND_SOURCE.md；
+- Benchmark 20 块（12 上游仓库，easyeda-viewer 4 块），findings 223
+  （灰 209/223=0.937，绿 14），解析 20/20，worst 20/20；
+  RESULTS_REAL/REAL_BENCHMARK/README/CHANGELOG/FAQ/CROSS_PROMO/
+  COMMENT_REPLIES/DEMO_FALLBACK 同步；
+- 测试新增 tests/test_epro2_samples_v143.py 2 例，v1.42 断言泛化；
+  版本 1.43.0；全套 979。
+
 ## v1.42（2026-12-31）
 
 - epro2 板框字段修复：

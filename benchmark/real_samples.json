@@ -2460,6 +2460,250 @@
           "coupon_impact": "unknown"
         }
       ]
+    },
+    {
+      "sample_id": "third-party-easyeda-viewer-fulltest-epro2-f7d44877",
+      "name": "EasyEDA Viewer 官方 viewer_fulltest 测试工程（easyeda/easyeda-viewer，Apache-2.0，epro2）",
+      "source": "GitHub easyeda/easyeda-viewer @f7d4487768be0a56b4746c58dae6e3b0e3e2089a，作者 EasyEDA (easyeda/easyeda-viewer)，许可 Apache-2.0",
+      "source_url": "https://github.com/easyeda/easyeda-viewer/tree/f7d4487768be0a56b4746c58dae6e3b0e3e2089a",
+      "source_category": "third_party",
+      "desensitization_status": "not_required",
+      "desensitization_note": "公开开源工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
+      "annotated_issues": [],
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的 viewer_fulltest 工程；工程无板框（BRD-SIZE-ERR 灰灯）但元件/封装/网络等可提取，无预登记废券缺陷。v1.43 接入用于覆盖「板框缺失如实灰灯、不编造尺寸」分支；字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
+      "expected_worst_level": "unknown",
+      "expected_note": "公开示例工程未预登记废券缺陷；工程输入缺下单选项/部分几何/板框缺失转灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "sha256": "3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e",
+      "size_bytes": 882158,
+      "file": "benchmark/samples/easyeda-viewer-fulltest-epro2-f7d44877/viewer_fulltest.epro2",
+      "frozen_date": "2026-12-31",
+      "run_version": "1.42.0 (39ce190; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 ef7d187cc9c663adec2fe3b4479b3a3c91111204a3a0e906bb88425e13ed0fcc)",
+      "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/easyeda-viewer-fulltest-epro2-f7d44877/viewer_fulltest.epro2 --json",
+      "parse_ok": true,
+      "extraction": {
+        "rate": 0.907186,
+        "extracted_records": 606,
+        "total_records": 668,
+        "note": "提取率=记录识别口径 606/668，不是准确率；字段完整性/DRC/ERC/免费资格另见局限"
+      },
+      "findings": [
+        {
+          "level": "unknown",
+          "rule_id": "ORDER-PARAMS",
+          "item": "下单参数",
+          "detail": "下单参数缺失：阻焊颜色、表面处理、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=2层（工程推断（LAYER_PHYS 铜层计数））；板厚=缺失（缺失（未提供，不猜默认值））。缺失/非法项不猜默认值，相关结论待确认",
+          "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐/改正后复检",
+          "coupon_impact": "unknown",
+          "provenance": {
+            "solder_mask": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "surface_finish": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "layers": {
+              "value": 2,
+              "source": "工程推断（LAYER_PHYS 铜层计数）"
+            },
+            "board_thickness_mm": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            }
+          }
+        },
+        {
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
+          "item": "板框尺寸",
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "green",
+          "rule_id": "PCB-LAYERS-6",
+          "item": "层数",
+          "detail": "2 层在免费打样 1–6 层（FR-4）范围内",
+          "advice": "",
+          "coupon_impact": "none"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-BLK-2L",
+          "item": "阻焊颜色",
+          "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+          "advice": "下单时确认颜色与层数组合",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-ENIG-FEE",
+          "item": "表面处理",
+          "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+          "advice": "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-THICK-FREE",
+          "item": "板厚",
+          "detail": "板厚未声明（空值），免费板厚范围待确认",
+          "advice": "用 --board-thickness 声明板厚后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "SMT-PITCH-CANDIDATE",
+          "item": "封装几何间距候选 · U1",
+          "detail": "FOOTPRINT 焊盘几何间距候选待确认（missing_coordinate_unit, geometry_completeness_unverified）；单位/几何完整性未显式确认前不计算间距，候选不喂经济型 SMT 判定",
+          "advice": "补齐显式完整焊盘几何与坐标单位，或按数据手册声明 pitch 后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "SMT-PITCH-CANDIDATE",
+          "item": "封装几何间距候选 · R1",
+          "detail": "FOOTPRINT 焊盘几何间距候选待确认（missing_coordinate_unit, geometry_completeness_unverified）；单位/几何完整性未显式确认前不计算间距，候选不喂经济型 SMT 判定",
+          "advice": "补齐显式完整焊盘几何与坐标单位，或按数据手册声明 pitch 后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "SMT-PITCH-CANDIDATE",
+          "item": "封装几何间距候选 · D1",
+          "detail": "FOOTPRINT 焊盘几何间距候选待确认（missing_coordinate_unit, geometry_completeness_unverified）；单位/几何完整性未显式确认前不计算间距，候选不喂经济型 SMT 判定",
+          "advice": "补齐显式完整焊盘几何与坐标单位，或按数据手册声明 pitch 后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "SMT-PITCH-CANDIDATE",
+          "item": "封装几何间距候选 · U2",
+          "detail": "FOOTPRINT 焊盘几何间距候选待确认（missing_coordinate_unit, geometry_completeness_unverified）；单位/几何完整性未显式确认前不计算间距，候选不喂经济型 SMT 判定",
+          "advice": "补齐显式完整焊盘几何与坐标单位，或按数据手册声明 pitch 后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-COMP-UNKNOWN",
+          "item": "元件封装/间距",
+          "detail": "117 个元件没有可识别的封装/间距信息（未命名元件, 未命名元件, 未命名元件, 未命名元件, 未命名元件），经济型 SMT 适配待确认",
+          "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-VIA-IN-PAD",
+          "item": "盘中孔（几何判定）",
+          "detail": "盘中孔几何判定数据不全：无 vias 过孔几何；110 个焊盘缺坐标/半径；几何提取不完整（geometry_complete=false），未检出不等于没有，结论待确认",
+          "advice": "补齐 pads/vias 坐标与半径（或待解析器字段定版）后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
+    },
+    {
+      "sample_id": "third-party-easyeda-reuseblock-a3967-epro2-f7d44877",
+      "name": "EasyEDA Viewer 官方 ReuseBlock_A3967 工程（easyeda/easyeda-viewer，Apache-2.0，epro2）",
+      "source": "GitHub easyeda/easyeda-viewer @f7d4487768be0a56b4746c58dae6e3b0e3e2089a，作者 EasyEDA (easyeda/easyeda-viewer)，许可 Apache-2.0",
+      "source_url": "https://github.com/easyeda/easyeda-viewer/tree/f7d4487768be0a56b4746c58dae6e3b0e3e2089a",
+      "source_category": "third_party",
+      "desensitization_status": "not_required",
+      "desensitization_note": "公开开源工程原件，无账号/订单/私信/私有工程信息；保持原字节以固定 SHA-256 供复核，未改写。",
+      "annotated_issues": [],
+      "annotation_note": "未预登记应判废券的已知制造/连接缺陷（运行前登记，依据公开仓库说明；官方示例未列出制造缺陷，不代表完整验证）。官方 viewer 仓库 samples/ 中的复用块示例；工程无板框（BRD-SIZE-ERR 灰灯）、元件记录少，无预登记废券缺陷。v1.43 接入用于覆盖「板框缺失如实灰灯、不编造尺寸」分支；字段/几何/单位仍待 dot 独立复验，不作生产几何或安全放行证据；提取率仅记录识别口径。",
+      "expected_worst_level": "unknown",
+      "expected_note": "公开示例工程未预登记废券缺陷；工程输入缺下单选项/部分几何/板框缺失转灰灯，预期无红/黄 → 严格计分最严重灯色 unknown。",
+      "sha256": "c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0",
+      "size_bytes": 315582,
+      "file": "benchmark/samples/easyeda-reuseblock-a3967-epro2-f7d44877/ReuseBlock_A3967.epro2",
+      "frozen_date": "2026-12-31",
+      "run_version": "1.42.0 (39ce190; rules.toml sha256 e42d0b6b239d649352ecb7295c076df2900bf655c071694dd5d43de6e74ac65d; couponguard.py sha256 ef7d187cc9c663adec2fe3b4479b3a3c91111204a3a0e906bb88425e13ed0fcc)",
+      "run_command": "PYTHONUTF8=1 python couponguard.py benchmark/samples/easyeda-reuseblock-a3967-epro2-f7d44877/ReuseBlock_A3967.epro2 --json",
+      "parse_ok": true,
+      "extraction": {
+        "rate": 0.84375,
+        "extracted_records": 108,
+        "total_records": 128,
+        "note": "提取率=记录识别口径 108/128，不是准确率；字段完整性/DRC/ERC/免费资格另见局限"
+      },
+      "findings": [
+        {
+          "level": "unknown",
+          "rule_id": "ORDER-PARAMS",
+          "item": "下单参数",
+          "detail": "下单参数缺失：阻焊颜色、表面处理、层数、板厚。阻焊颜色=缺失（缺失（未提供，不猜默认值））；表面处理=缺失（缺失（未提供，不猜默认值））；层数=缺失（缺失（未提供，不猜默认值））；板厚=缺失（缺失（未提供，不猜默认值））。缺失/非法项不猜默认值，相关结论待确认",
+          "advice": "用 --solder-mask/--surface-finish/--layers/--board-thickness 或 --order-config 补齐/改正后复检",
+          "coupon_impact": "unknown",
+          "provenance": {
+            "solder_mask": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "surface_finish": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "layers": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            },
+            "board_thickness_mm": {
+              "value": null,
+              "source": "缺失（未提供，不猜默认值）"
+            }
+          }
+        },
+        {
+          "level": "unknown",
+          "rule_id": "BRD-SIZE-ERR",
+          "item": "板框尺寸",
+          "detail": "板框宽高缺失或非法，无法确认是否在免费范围内",
+          "advice": "补齐板框尺寸后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-BLK-2L",
+          "item": "阻焊颜色",
+          "detail": "阻焊颜色未知（下单选项，不在工程文件里），无法确认免费范围",
+          "advice": "下单时确认颜色与层数组合",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-ENIG-FEE",
+          "item": "表面处理",
+          "detail": "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+          "advice": "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-THICK-FREE",
+          "item": "板厚",
+          "detail": "板厚未声明（空值），免费板厚范围待确认",
+          "advice": "用 --board-thickness 声明板厚后复检",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "PCB-VIA-IN-PAD",
+          "item": "盘中孔",
+          "detail": "盘中孔状态无法确认",
+          "advice": "导出工程后复核",
+          "coupon_impact": "unknown"
+        },
+        {
+          "level": "unknown",
+          "rule_id": "IR-COMP-UNKNOWN",
+          "item": "元件封装/间距",
+          "detail": "28 个元件没有可识别的封装/间距信息（未命名元件, U1, REF, R1, C1），经济型 SMT 适配待确认",
+          "advice": "补齐封装/间距属性后复检",
+          "coupon_impact": "unknown"
+        }
+      ]
     }
   ]
 }

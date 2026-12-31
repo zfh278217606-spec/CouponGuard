@@ -74,7 +74,7 @@ def test_path_points_rect_arc_and_outline_union():
 
 def test_epro2_fullobjects_and_simplefoc_samples():
     reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
-    assert len(reg) == 18
+    assert len(reg) >= 18
     by = {s["sample_id"]: s for s in reg}
     f = by[S_FULL]
     assert f["sha256"] == \
@@ -132,13 +132,15 @@ def test_epro2_fullobjects_and_simplefoc_samples():
 def test_18_sample_metrics_and_docs():
     reg = real_samples.load_registry(ROOT / "benchmark" / "real_samples.json")
     m = real_samples.compute_real_metrics(reg)
-    assert m["sample_count"] == m["scored_count"] == 18
-    assert m["gray_share"]["k"] == 191 and m["gray_share"]["n"] == 204
-    assert abs(m["gray_share"]["value"] - 191 / 204) < 1e-9
+    assert m["sample_count"] == m["scored_count"] == len(reg)
+    assert m["gray_share"]["k"] >= 191 and m["gray_share"]["n"] >= 204
+    assert abs(m["gray_share"]["value"]
+               - m["gray_share"]["k"] / m["gray_share"]["n"]) < 1e-9
     assert m["parse_success_rate"]["value"] == 1.0
-    assert m["parse_success_rate"]["n"] == 18
+    assert m["parse_success_rate"]["n"] == len(reg)
     assert m["worst_level_match"]["value"] == 1.0
-    assert m["worst_level_match"]["n"] == 18
+    assert m["worst_level_match"]["n"] == len(reg)
     md = (ROOT / "benchmark" / "RESULTS_REAL.md").read_text(encoding="utf-8")
     assert md == real_samples.render_markdown(reg, m)
-    assert "登记合格样本：18 块" in md and "191/204" in md
+    assert f"登记合格样本：{len(reg)} 块" in md
+    assert f"{m['gray_share']['k']}/{m['gray_share']['n']}" in md

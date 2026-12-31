@@ -8,7 +8,7 @@ CouponGuard 现有 benchmark 是**合成变异样本**实测
 对已知缺陷形态的自洽性，**不宣称真实工程检出率**。
 本文件规定真实工程样本如何接入、脱敏、冻结与计分，
 使真实指标与合成指标**并列呈现、互不冒充**。
-当前已登记 18 块第三方公开工程样本（v1.42）：RP2350-test（GitHub
+当前已登记 20 块第三方公开工程样本（v1.43）：RP2350-test（GitHub
 `DaveKnell/RP2350-test` @`4df05174`，CC BY 4.0，81345B，995/1089）、
 N20-MotorHall（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218B，
 440/460）、Kraken-Kit BitPirate 主控板（Lab217MX/Kraken-Kit
@@ -32,11 +32,14 @@ EasyEDA Viewer 官方示例 RA6E2（easyeda/easyeda-viewer @`f7d44877`，
 Apache-2.0，1370446B，1650/3348，31 灰+3 绿）、同仓库全类型测试工程
 full-objects（Apache-2.0，1133264B，645/714，3 绿+10 灰）与
 SimpleFOCShield v4（simplefoc/Arduino-SimpleFOCShield @`2a5743bc`，
-MIT，581259B，1023/1716，3 绿+31 灰；均为 epro2 新格式初步解析，
-字段/几何/单位待 dot 独立复验）。
-18 块解析成功 18/18，findings 204 条（灰 191/204，绿 13：IOX 与
+MIT，581259B，1023/1716，3 绿+31 灰）、viewer_fulltest（882158B，
+606/668，1 绿+11 灰，板框缺失 BRD-SIZE-ERR 灰）与 ReuseBlock_A3967
+（315582B，108/128，7 灰，板框缺失灰）；后三块同属
+ easyeda/easyeda-viewer @`f7d44877`（Apache-2.0）；均为 epro2 新格式初步解析，
+字段/几何/单位待 dot 独立复验。
+20 块解析成功 20/20，findings 223 条（灰 209/223，绿 14：IOX 与
 Micro-Profilometer 板框各 2 条、RA6E2 3 条、full-objects 3 条、
-SimpleFOC 3 条），无预登记废券缺陷
+SimpleFOC 3 条、viewer_fulltest 1 条），无预登记废券缺陷
 （Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率非准确率。
 其余真实工程（dot 测试工程、作者副屏底板）待接入。
 
@@ -112,13 +115,13 @@ SimpleFOC 3 条），无预登记废券缺陷
 
 | 指标 | 合成口径（已有） | 真实口径（待填） |
 | --- | --- | --- |
-| 样本构成 | 2 正样本×18 算子=36 变异体 | 18 块第三方公开工程（12 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer RA6E2/full-objects epro2、SimpleFOCShield v4 epro2）已登记；其余待接入 |
+| 样本构成 | 2 正样本×18 算子=36 变异体 | 20 块第三方公开工程（12 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer 4 块 epro2、SimpleFOCShield v4 epro2）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 0.936（191/204，Wilson95% [0.894, 0.962]） |
-| 解析成功率 | 不适用（构造输入） | 1.000（18/18，Wilson95% [0.824, 1.000]） |
-| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（18/18，预期 unknown：无红黄、灰灯主导） |
-| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=18 区间仍宽，不足以外推） |
+| GRAY 占比 | 0.003（2/578，合成） | 0.937（209/223，Wilson95% [0.897, 0.962]） |
+| 解析成功率 | 不适用（构造输入） | 1.000（20/20，Wilson95% [0.839, 1.000]） |
+| 最严重灯色与预期一致率 | 不适用（合成） | 1.000（20/20，预期 unknown：无红黄、灰灯主导） |
+| 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=20 区间仍宽，不足以外推） |
 
 计分规则与合成一致（`benchmark/metrics.py`）：
 
@@ -171,6 +174,8 @@ benchmark/real_samples.json` 生成）。
 | third-party-easyeda-ra6e2-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 官方示例 RA6E2 开发板（epro2） | 0 | 无 | `39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5` | 2026-12-31 | 1.39.0（d824f21） | 解析成功；31 灰+3 绿；提取 1650/3348；TP=0/FN=0/FP=0 |
 | third-party-easyeda-full-objects-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer 全类型测试工程（epro2） | 0 | 无 | `b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2` | 2026-12-31 | 1.41.0（63c4661） | 解析成功；10 灰+3 绿；提取 645/714；TP=0/FN=0/FP=0 |
 | third-party-simplefoc-shield-v4-epro2-2a5743bc | 第三方开源（MIT） | SimpleFOCShield v4 电机驱动板（epro2） | 0 | 无 | `41992c66e85a8c9cbfba2a75412eff8baac606cf55697e1851e1ba77ac98c9b1` | 2026-12-31 | 1.41.0（63c4661） | 解析成功；31 灰+3 绿；提取 1023/1716；TP=0/FN=0/FP=0 |
+| third-party-easyeda-viewer-fulltest-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer viewer_fulltest（epro2，板框缺失） | 0 | 无 | `3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e` | 2026-12-31 | 1.42.0（39ce190） | 解析成功；11 灰+1 绿；提取 606/668；TP=0/FN=0/FP=0 |
+| third-party-easyeda-reuseblock-a3967-epro2-f7d44877 | 第三方开源（Apache-2.0） | EasyEDA Viewer ReuseBlock_A3967（epro2，板框缺失） | 0 | 无 | `c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0` | 2026-12-31 | 1.42.0（39ce190） | 解析成功；7 灰；提取 108/128；TP=0/FN=0/FP=0 |
 
 ### 已接入样本备注
 
@@ -220,14 +225,18 @@ benchmark/real_samples.json` 生成）。
   （fullobjects 106.553→99.314mm 假红消除）与分段 POLY/ARC 并集
   （SimpleFOC 47.744×0.041→55.419×53.255mm 假红消除）；ESP32S31
   119.888→114.3mm 仍 >100mm 真红，未纳样。
-- 局限：样本共 18 块（12 个上游仓库，其中 Kraken-Kit 4 块、ROS-Car
-  3 块、easyeda-viewer 2 块，同仓库板卡不独立）、均无预登记缺陷，
-  Recall/Precision 仍无样本；204 条 finding 中 191 灰、13 绿（IOX/
-  Micro-Profilometer/RA6E2/full-objects/SimpleFOC 板框及层规则）
-  说明工程输入缺下单选项/封装/几何时工具如实灰灯而非假绿，同时也
-  表明真实工程可用性依赖用户补录订单参数与完整几何；虽达到 N≥15
-  数量门槛，覆盖问题类别仍单一，真实指标不作对外主指标，只作
-  稳健性/灰灯证据。
+- 新增 2 块（v1.43，easyeda-viewer @f7d44877 Apache-2.0）：
+  viewer_fulltest（606/668，1 绿+11 灰）与 ReuseBlock_A3967
+  （108/128，7 灰）；两者无板框，BRD-SIZE-ERR 如实灰灯不编造尺寸，
+  覆盖板框缺失分支。
+- 局限：样本共 20 块（12 个上游仓库，其中 Kraken-Kit 4 块、ROS-Car
+  3 块、easyeda-viewer 4 块，同仓库板卡不独立）、均无预登记缺陷，
+  Recall/Precision 仍无样本；223 条 finding 中 209 灰、14 绿（IOX/
+  Micro-Profilometer/RA6E2/full-objects/SimpleFOC/viewer_fulltest
+  板框及层规则）说明工程输入缺下单选项/封装/几何时工具如实灰灯
+  而非假绿，同时也表明真实工程可用性依赖用户补录订单参数与完整
+  几何；虽达到 N≥15 数量门槛，覆盖问题类别仍单一，真实指标不作
+  对外主指标，只作稳健性/灰灯证据。
 
 ## 接入顺序
 
@@ -240,7 +249,7 @@ benchmark/real_samples.json` 生成）。
    坐标单位后，只登记脱敏结构摘要与运行输出）。
 3. 待接入：副屏底板工程定版后接自有真实工程，含 0.4mm BGA
    选型踩坑的复盘样本。
-4. 筛选规则定稿后盲选第三方开源工程补量（当前 18 块，达到 N≥15
+4. 筛选规则定稿后盲选第三方开源工程补量（当前 20 块，达到 N≥15
    数量门槛但问题类别覆盖仍单一；新样本声明不预登记为“正确设计”，
    仅作灰灯/解析稳健性与许可可追溯证据）。
 5. 每接一块跑一遍登记命令、填登记表、更新并列指标表；
