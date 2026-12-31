@@ -124,6 +124,56 @@ def test_plain_points_keep_size_verdicts(tmp_path):
             assert dict(sizes) == {"BRD-SIZE-100": level, "BRD-SIZE-MIN": "green"}
 
 
+def _assert_retraced_outline(tmp_path, paths):
+    ir, sizes = _parse_outline(tmp_path, paths)
+    assert ir["board"]["outline"] is None, paths
+    assert sizes == [("BRD-SIZE-ERR", "unknown")], (paths, sizes)
+    assert any("重复直线边" in w["message"] for w in ir["warnings"])
+
+
+def test_outline_retraced_diagonal(tmp_path):
+    # dot 19:03：一条对角线往返也能配平端点，但不能据此给出长宽。
+    for path in ([0, 0, "L", 3000, 2000, 0, 0],
+                 [3000, 2000, 0, 0, 3000, 2000],
+                 [0, 0, "L", 3000, 2000, 0.01, 0.01],
+                 [[0, 0], [3000, 2000], [0, 0]],
+                 [{"x": 0, "y": 0}, {"x": 3000, "y": 2000}, {"x": 0, "y": 0}]):
+        _assert_retraced_outline(tmp_path, [path])
+
+
+def test_outline_repeated_edge_across_records(tmp_path):
+    forward = [0, 0, "L", 3000, 2000]
+    good = ["R", 0, 0, 3000, 2000]
+    for other in (forward, [3000, 2000, "L", 0, 0],
+                  [3000.01, 2000, "L", 0, 0.01]):
+        for paths in ([forward, other], [good, forward, other],
+                      [other, forward, good]):
+            _assert_retraced_outline(tmp_path, paths)
+
+
+def test_outline_repeated_edge_in_nonzero_area_loop(tmp_path):
+    # 外伸后沿原路折返，另有合法面积也不能采用包围盒。
+    _assert_retraced_outline(tmp_path, [
+        [0, 0, "L", 3000, 0, 3000, 2000, 5000, 2500, 3000, 2000, 0, 2000, 0, 0]])
+    # 三角形的隐式闭合边与另一段路径的第一条边重合。
+    _assert_retraced_outline(tmp_path, [
+        [[0, 0], [3000, 0], [3000, 2000]],
+        [0, 0, "L", 3000, 2000, 0, 2000, 0, 0]])
+
+
+def test_outline_distinct_edges_keep_original_bounds(tmp_path):
+    # 共享端点、首尾点相同、分段倒序或容差内接合均不算重边。
+    for paths in ([[0, 0, "L", 3000, 0, 3000, 2000, 0, 2000, 0, 0]],
+                  [[[0, 0], [3000, 0], [3000, 2000], [0, 2000], [0, 0]]],
+                  [[0, 0, "L", 3000, 0, 3000, 2000],
+                   [0, 0, "L", 0, 2000, 3000.04, 2000]]):
+        ir, sizes = _parse_outline(tmp_path, paths)
+        assert ir["board"]["outline"]["width_mil"] == (
+            3000.04 if len(paths) == 2 else 3000)
+        assert ir["board"]["height_mm"] == 50.8
+        assert dict(sizes) == {"BRD-SIZE-100": "green", "BRD-SIZE-MIN": "green"}
+
+
 def test_path_points_rect_arc_and_outline_union():
     # R 矩形：宽高取 w/h，不再把 x/y/w/h 当坐标点
     w, h = _bbox(eprj3_parser._path_points(

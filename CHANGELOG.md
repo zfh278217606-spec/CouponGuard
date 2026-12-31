@@ -6,6 +6,14 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.46.0（2026-12-31）
+
+- dot 23:34 板框 authority/精度/有限性/全格式门：
+  - eprj3_parser：非 POLY 的明确板框记录灰；板框相关坏行 outline_parse_error 传播；空 L 拒；R 偏置精度损失转灰；±1e308 跨度非有限拒且不外泄；输出 width_mm_exact/height_mm_exact；
+  - couponguard：BRD-SIZE-100/MIN 用未圆整精确尺寸，100.0004/9.9996 不再误绿；board_to_check_input 透传精确值；
+  - 全格式多 PCB 统一灰（不再 legacy 失败 fallback array）；
+  - 新增 tests/test_dot_v146_outline.py 3 例，fixture 3937.007874015748 精确 100mm；版本 1.46.0，全套 1015。
+
 ## v1.45.5（2026-12-31）
 
 - 修复板框点列忽略第三个坐标或 `arc` 等附加字段后仍给出两项尺寸绿灯的问题。任一点格式不明，整段板框尺寸返回灰灯，该条 `POLY` 不计入提取成功数。

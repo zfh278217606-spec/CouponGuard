@@ -38,6 +38,7 @@ LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
 完整真实工程提取率仍待 dot 复跑验证。
 """
 import io, json, math, re, stat, unicodedata, zipfile
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
 try:
@@ -698,6 +699,11 @@ def _rect_path_points(path):
     x2, y2 = x + w, y + h
     if not (x < x2 < math.inf and y < y2 < math.inf):
         return None
+    # v1.46（dot 23:34）：大偏置相消会丢有效位（如 x=1e17,w=3937.1mil
+    # 得 3936mil 假 99.974mm）；差值无法保持输入宽高精度即转灰。
+    if abs((x2 - x) - w) > 1e-9 * max(1.0, w) \
+            or abs((y2 - y) - h) > 1e-9 * max(1.0, h):
+        return None
     corners = [(x, y), (x2, y), (x2, y2), (x, y2)]
     if rot == 0:
         return corners
@@ -758,12 +764,15 @@ def _path_points(path):
             cmd = tok.strip().upper()
             i += 1
             if cmd == "L":
+                start_i = i
                 while i < n and not isinstance(path[i], str):
                     if i + 1 >= n or not _is_finite_num(path[i]) \
                             or not _is_finite_num(path[i + 1]):
                         return None
                     pts.append((float(path[i]), float(path[i + 1])))
                     i += 2
+                if i == start_i:
+                    return None  # 空 L（尾随/重复）不接受
             elif cmd == "ARC":
                 # epro2 ARC 段：start, "ARC", radius?, x2, y2
                 # （真实样本 3 个数字；只收端点，弧高不展开）
@@ -794,44 +803,55 @@ def _outline_path_arc_free(raw):
     return True
 
 
-def _outline_chain_closed(path_pts_list, tol=0.05):
-    """v1.44：多段板框需形成闭合链（端点两两配平，容差 0.05mil），
-    否则视为开放轮廓不得用于尺寸/券资格。"""
+def _outline_chain_error(path_pts_list, tol=0.05):
+    """直线板框须配平端点且无重边。接合容差只用于识别顶点，不改包围盒。"""
+    open_chain = "板框为开放/不闭合轮廓"
+    joined = {}
+
+    def join(a, b):
+        if abs(a[0] - b[0]) > tol or abs(a[1] - b[1]) > tol:
+            return False
+        if a != b:
+            joined[max(a, b)] = min(a, b)
+        return True
+
     ends = []
     for pts in path_pts_list:
         if len(pts) < 2:
-            return False
+            return open_chain
         a, b = pts[0], pts[-1]
-        if abs(a[0] - b[0]) <= tol and abs(a[1] - b[1]) <= tol:
+        if join(a, b):
             if len(pts) < 3:
-                return False
+                return open_chain
             continue
-        ends.append((a[0], a[1]))
-        ends.append((b[0], b[1]))
-    if not ends:
-        return True
+        ends.extend((a, b))
     used = [False] * len(ends)
     for i in range(len(ends)):
         if used[i]:
             continue
-        found = False
         for j in range(i + 1, len(ends)):
-            if used[j]:
-                continue
-            if abs(ends[i][0] - ends[j][0]) <= tol \
-                    and abs(ends[i][1] - ends[j][1]) <= tol:
-                used[i] = used[j] = True
-                found = True
+            if not used[j] and join(ends[i], ends[j]):
+                used[j] = True
                 break
-        if not found:
-            return False
-    return True
+        else:
+            return open_chain
+
+    # 端点配平也可能只是 A→B→A。跨 POLY 按无向边检查，不能只看首尾。
+    seen = set()
+    for pts in path_pts_list:
+        for a, b in pairwise(pts):
+            a, b = joined.get(a, a), joined.get(b, b)
+            edge = (a, b) if a < b else (b, a)
+            if edge in seen:
+                return "板框含重复直线边（同向重复或往返重合）"
+            seen.add(edge)
+    return None
 
 
 def _extract_outline(docs, warnings):
     """v1.44（dot 18:32 P1）：尺寸/券资格须闭合轮廓与完整弧极值。
     - R 矩形为解析封闭矩形，可接受；
-    - 开放单线（如 [0,0,'L',3000,2000]）或不闭合多段 → 灰灯 None；
+    - 开放单线、不闭合多段或有重复直线边 → 灰灯 None；
     - 含 ARC 段未完整展开弧极值 → 灰灯 None；
     - epro2 (format=epru2-log) 的 layer 7 实际为 TOP_PASTE_MASK，
       只认 layer 11 或 polyType=BOARD_OUTLINE，不再把 7 当板框；
@@ -839,8 +859,7 @@ def _extract_outline(docs, warnings):
     pcb_docs = [d for d in docs if d["kind"] == "pcb"]
     # v1.45（dot 18:38）：多 PCB 文档（epro2 多板/测试变体）未明确选板时
     # 不允许先到先得/混合包围盒决定券资格与灯色；统一灰灯待选板。
-    if len(pcb_docs) > 1 and any(
-            d.get("format") == "epru2-log" for d in pcb_docs):
+    if len(pcb_docs) > 1:
         _warn(warnings, pcb_docs[0]["path"], 0,
               f"工程含 {len(pcb_docs)} 个 PCB 文档，未明确选板；板框尺寸"
               "与券资格待确认（不按先到先得/混合包围盒判定）")
@@ -848,15 +867,20 @@ def _extract_outline(docs, warnings):
     for doc in docs:
         if doc["kind"] != "pcb":
             continue
+        if doc.get("outline_parse_error"):
+            _warn(warnings, doc["path"], 0,
+                  "板框相关 POLY 记录存在解析失败（语法/非有限数），"
+                  "不能忽略坏行后用局部尺寸判绿，板框尺寸待确认")
+            return None
         is_epru2 = doc.get("format") == "epru2-log"
         doc_pts = []
         path_pts_list = []
         saw_outline = False
         bad = False
         for r in doc["_records"]:
-            if r["type"] != "POLY" or not r["inner"]:
+            inn = r["inner"] or {}
+            if not inn:
                 continue
-            inn = r["inner"]
             layer = inn.get("layerId")
             ptype = str(inn.get("polyType") or "").strip().upper()
             if is_epru2:
@@ -868,6 +892,14 @@ def _extract_outline(docs, warnings):
             if not match:
                 continue
             saw_outline = True
+            if r["type"] != "POLY":
+                # v1.46：板框层上的 ARC/LINE 等非 POLY 记录不能静默
+                # 忽略；极值未展开，统一灰灯待确认。
+                _warn(warnings, doc["path"], r["line_no"],
+                      f"板框层/类型为 {r['type']} 非 POLY（ARC/LINE 等"
+                      "极值未展开），板框尺寸待确认")
+                bad = True
+                continue
             raw = inn.get("path")
             if not _outline_path_arc_free(raw):
                 _warn(warnings, doc["path"], r["line_no"],
@@ -899,7 +931,9 @@ def _extract_outline(docs, warnings):
                           "板框点列不足 3 点，不能构成闭合轮廓，板框尺寸待确认")
                     bad = True
                     continue
-            elif not is_rect:
+                if pts[-1] != pts[0]:
+                    pts.append(pts[0])  # 点列隐式闭合边也要查重
+            if not is_rect:
                 path_pts_list.append(pts)
             doc_pts.extend(pts)
         if bad:
@@ -908,15 +942,32 @@ def _extract_outline(docs, warnings):
             continue
         if not doc_pts:
             return None
-        if path_pts_list and not _outline_chain_closed(path_pts_list):
+        problem = _outline_chain_error(path_pts_list)
+        if problem:
             _warn(warnings, doc["path"], 0,
-                  "板框为开放/不闭合轮廓，不能作为制造尺寸或券资格依据，"
+                  problem + "，不能作为制造尺寸或券资格依据，"
                   "板框尺寸待确认")
             return None
         xs, ys = [p[0] for p in doc_pts], [p[1] for p in doc_pts]
         w_mil, h_mil = max(xs) - min(xs), max(ys) - min(ys)
-        return {"width_mm": round(w_mil * MIL_TO_MM, 3),
-                "height_mm": round(h_mil * MIL_TO_MM, 3),
+        if not (math.isfinite(w_mil) and math.isfinite(h_mil)
+                and w_mil > 0 and h_mil > 0):
+            _warn(warnings, doc["path"], 0,
+                  "板框坐标跨度溢出/非有限，不能存为尺寸，板框尺寸待确认")
+            return None
+        max_abs = max(max(abs(v) for v in xs), max(abs(v) for v in ys))
+        if max_abs > 1e10 * max(1.0, w_mil, h_mil):
+            _warn(warnings, doc["path"], 0,
+                  "板框坐标偏置过大导致有效位不足，板框尺寸待确认")
+            return None
+        w_exact, h_exact = w_mil * MIL_TO_MM, h_mil * MIL_TO_MM
+        if not (math.isfinite(w_exact) and math.isfinite(h_exact)):
+            _warn(warnings, doc["path"], 0,
+                  "板框尺寸换算溢出，板框尺寸待确认")
+            return None
+        return {"width_mm": round(w_exact, 3),
+                "height_mm": round(h_exact, 3),
+                "width_mm_exact": w_exact, "height_mm_exact": h_exact,
                 "width_mil": w_mil, "height_mil": h_mil,
                 "source_document": doc["path"],
                 "method": "闭合 BOARD_OUTLINE POLY/R 矩形中心线包围盒"
@@ -3913,10 +3964,15 @@ def _extract_epru_bundle(docs, warnings):
         xs = [p[0] for p in outline_pts]
         ys = [p[1] for p in outline_pts]
         w_units, h_units = max(xs) - min(xs), max(ys) - min(ys)
-        if w_units > 0 and h_units > 0:
+        if math.isfinite(w_units) and math.isfinite(h_units) \
+                and w_units > 0 and h_units > 0:
+            w_exact, h_exact = w_units * EPRU_UNIT_MM, h_units * EPRU_UNIT_MM
+            if not (math.isfinite(w_exact) and math.isfinite(h_exact)):
+                continue
             bundle["outline"] = {
-                "width_mm": round(w_units * EPRU_UNIT_MM, 3),
-                "height_mm": round(h_units * EPRU_UNIT_MM, 3),
+                "width_mm": round(w_exact, 3),
+                "height_mm": round(h_exact, 3),
+                "width_mm_exact": w_exact, "height_mm_exact": h_exact,
                 "width_units": w_units, "height_units": h_units,
                 "source_document": outline_source,
                 "method": "BoardOutline POLY(layer 11，兼容 7)/"
@@ -3999,6 +4055,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
     truncated = False
     total_chars = 0
     saw_replacement = False
+    outline_parse_error = False
     for i, line in enumerate(lines, 1):
         if not isinstance(line, str):
             line = str(line)
@@ -4021,6 +4078,12 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
         if warn:
             bad += 1
             warnings.append(warn)
+            # v1.46：只传播板框相关坏行（POLY/BOARD_OUTLINE/layerId 11），
+            # 不把无关 META 坏行一刀切为板框失败。
+            low = line.lower()
+            if '"poly"' in low or '"board_outline"' in low \
+                    or re.search(r'"layerid"\s*:\s*11\b', low):
+                outline_parse_error = True
         if rec:
             records.append(rec)
     if saw_replacement:
@@ -4062,6 +4125,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
         "bad_lines": bad, "deleted_records": deleted,
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "_records": resolved,
+        "outline_parse_error": outline_parse_error,
     }
 
 
@@ -4482,7 +4546,20 @@ def parse_project(path):
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
     _comp_field_stats = _finalize_component_fields(components)
-    outline = _extract_outline(legacy_docs, warnings) or bundle["outline"]
+    # v1.46（dot 23:34）：全格式共用 PCB 选板/失败门；多 PCB 文档
+    # （native/epru2/array 跨格式）未明确选板统一灰，且 legacy 失败
+    # 不再回退到 array 局部绿。
+    all_pcb_docs = [d for d in docs if d["kind"] == "pcb"]
+    if len(all_pcb_docs) > 1:
+        _warn(warnings, all_pcb_docs[0]["path"], 0,
+              f"工程含 {len(all_pcb_docs)} 个 PCB 文档（跨格式合计），"
+              "未明确选板；板框尺寸与券资格待确认（不按先到先得/混合"
+              "包围盒判定）")
+        outline = None
+    elif any(d["kind"] == "pcb" for d in legacy_docs):
+        outline = _extract_outline(legacy_docs, warnings)
+    else:
+        outline = bundle["outline"]
     layers_cand = _layer_candidates(legacy_docs)
     if native["has_pcb_doc"]:
         # v0.52：native 逻辑启用/物理铜层候选分开报告，
@@ -4628,6 +4705,10 @@ def parse_project(path):
         "board": {
             "width_mm": outline["width_mm"] if outline else None,
             "height_mm": outline["height_mm"] if outline else None,
+            "width_mm_exact": (outline.get("width_mm_exact")
+                               if outline else None),
+            "height_mm_exact": (outline.get("height_mm_exact")
+                                if outline else None),
             "outline": outline,
             "layers": None, "layers_candidate": layers_cand,
             "solder_mask": None, "surface_finish": None, "via_in_pad": None,
@@ -5169,12 +5250,17 @@ def board_to_check_input(ir):
                     matched[0]["package_pitch_candidate"])
         components.append(entry)
     board = ir["board"]
-    return {"name": ir["project"]["name"],
-            "width_mm": board["width_mm"], "height_mm": board["height_mm"],
-            "layers": board["layers"], "solder_mask": board["solder_mask"],
+    out = {"name": ir["project"]["name"],
+           "width_mm": board["width_mm"], "height_mm": board["height_mm"],
+           "layers": board["layers"], "solder_mask": board["solder_mask"],
             "surface_finish": board["surface_finish"],
-            "via_in_pad": board["via_in_pad"],
-            "components": components}
+           "via_in_pad": board["via_in_pad"],
+           "components": components}
+    if board.get("width_mm_exact") is not None:
+        out["width_mm_exact"] = board["width_mm_exact"]
+    if board.get("height_mm_exact") is not None:
+        out["height_mm_exact"] = board["height_mm_exact"]
+    return out
 
 
 def parse_warning_finding(ir):

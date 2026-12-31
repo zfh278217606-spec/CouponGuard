@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.45.5 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.46.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -303,7 +303,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.45.5"
+__version__ = "1.46.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -846,7 +846,12 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     r = rule("BRD-SIZE-100")
     if not conflicted("BRD-SIZE-100", r["title"]):
         max_mm = _to_float(threshold("BRD-SIZE-100"))
-        w, h = _to_float(board.get("width_mm")), _to_float(board.get("height_mm"))
+        w, h = _to_float(board.get("width_mm_exact")), \
+            _to_float(board.get("height_mm_exact"))
+        if w is None:
+            w = _to_float(board.get("width_mm"))
+        if h is None:
+            h = _to_float(board.get("height_mm"))
         if w is None or h is None or w <= 0 or h <= 0 or max_mm is None:
             add("unknown", "BRD-SIZE-ERR", r["title"],
                 "板框宽高缺失或非法，无法确认是否在免费范围内",
@@ -868,7 +873,12 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     r = rule("BRD-SIZE-MIN")
     if not conflicted("BRD-SIZE-MIN", r["title"]):
         min_mm = _to_float(threshold("BRD-SIZE-MIN"))
-        w, h = _to_float(board.get("width_mm")), _to_float(board.get("height_mm"))
+        w, h = _to_float(board.get("width_mm_exact")), \
+            _to_float(board.get("height_mm_exact"))
+        if w is None:
+            w = _to_float(board.get("width_mm"))
+        if h is None:
+            h = _to_float(board.get("height_mm"))
         if min_mm is None or min_mm <= 0:
             add("unknown", "BRD-SIZE-MIN", r["title"],
                 "规则阈值类型非法，板框尺寸下限待确认",
