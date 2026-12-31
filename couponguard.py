@@ -185,6 +185,10 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.26：--help 的 % 转义修复；官方 DRC status/ok/failedItems/容器
+冲突校验（错误优先不假绿）；坐标 mil/pos mm/measured 单位来源；
+四制造参数重复值拒收与 MCP/TOML 逐来源严格类型；板厚别名冲突灰；
+ENIG 超面积红优先于缺尺寸灰。
 v1.25：--checks motor CG026 匿名合成电机驱动切片（使能/复位
 默认禁能、自举刷新、负载/铜/母线/叠层证据灰灯、静态 DRC 边界；
 IR2104 SD 高电平关断，缺证灰不猜极性，独立高侧电源阴性对照）。
@@ -242,7 +246,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.25.0"
+__version__ = "1.26.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1977,15 +1981,26 @@ def main(argv=None):
                     help="把报告另存为单文件离线 HTML（内嵌 CSS、无外链）")
     ap.add_argument("--bill", action="store_true",
                     help="报告后附 SMT 三态准入与费用账单（价格待确认不编造）")
-    ap.add_argument("--solder-mask", default=None, metavar="COLOR",
+    # v1.26（dot 16:34）：四个制造/订单参数重复传不同值（曾最后值
+    # 覆盖：--solder-mask red --solder-mask green 假绿）改 append +
+    # 统一冲突检测；同值重复可接受。
+    ap.add_argument("--solder-mask", action="append", default=None,
+                    metavar="COLOR",
                     help="下单阻焊颜色（如 black/green/黑色）；下单选项"
-                         "不在工程文件里，缺失报灰灯不猜默认值")
-    ap.add_argument("--surface-finish", default=None, metavar="FINISH",
-                    help="下单表面处理（如 OSP/ENIG/沉金）；缺失报灰灯")
-    ap.add_argument("--layers", type=int, default=None, metavar="N",
-                    help="下单层数（正整数）；与工程推断不一致报冲突")
-    ap.add_argument("--board-thickness", type=float, default=None,
-                    metavar="MM", help="下单板厚（mm，如 1.6）；缺失报灰灯")
+                         "不在工程文件里，缺失报灰灯不猜默认值；重复"
+                         "不同值拒绝")
+    ap.add_argument("--surface-finish", action="append", default=None,
+                    metavar="FINISH",
+                    help="下单表面处理（如 OSP/ENIG/沉金）；缺失报灰灯；"
+                         "重复不同值拒绝")
+    ap.add_argument("--layers", action="append", type=int, default=None,
+                    metavar="N",
+                    help="下单层数（正整数）；与工程推断不一致报冲突；"
+                         "重复不同值拒绝")
+    ap.add_argument("--board-thickness", action="append", type=float,
+                    default=None, metavar="MM",
+                    help="下单板厚（mm，如 1.6）；缺失报灰灯；重复不同值"
+                         "拒绝")
     ap.add_argument("--quantity", action="append", type=int, default=None,
                     metavar="N",
                     help="订单默认片数（v1.19 订单补录：工程输入不含片数；"
@@ -2009,7 +2024,7 @@ def main(argv=None):
     ap.add_argument("--enig-area-ratio", action="append", default=None,
                     metavar="PCT",
                     help="沉金面积占整板百分比 0-100（v1.22 声明层："
-                         "官网沉金券要求 ≤20%；工程输入需补录）")
+                         "官网沉金券要求 ≤20%%；工程输入需补录）")
     ap.add_argument("--impedance", action="append", default=None,
                     metavar="true|false",
                     help="是否需要阻抗控制（v1.22 声明层：官网免费打样"
@@ -2145,23 +2160,8 @@ def main(argv=None):
         print("找不到 order_params.py：下单参数需要它与 couponguard.py 同目录",
               file=sys.stderr)
         return 2
-    try:
-        config = order_params.load_order_config(args.order_config) \
-            if args.order_config else {}
-        board, provenance, order_findings = \
-            order_params.resolve_order_params(
-                board,
-                cli={"solder_mask": args.solder_mask,
-                     "surface_finish": args.surface_finish,
-                     "layers": args.layers,
-                     "board_thickness_mm": args.board_thickness},
-                config=config, config_path=args.order_config, ir=ir)
-    except order_params.OrderConfigError as exc:
-        print(f"下单参数错误：{safe_text(exc)}", file=sys.stderr)
-        return 2
-    # v1.19：订单补录声明（真实工程/JSON 输入之外的订单选项字段）
-    # v1.21：同参数重复传不同值（--quantity 6 --quantity 5 等）拒绝，
-    # 不再最后值静默覆盖；同值重复可接受。
+    # v1.21/v1.26：同参数重复传不同值拒绝，不再最后值静默覆盖；
+    # 同值重复可接受（CLI 四制造参数与八订单补录声明共用）。
     def _one_flag(vals, flag):
         if not vals:
             return None
@@ -2173,6 +2173,24 @@ def main(argv=None):
             raise order_params.OrderConfigError(
                 f"{flag} 重复传入且取值不同：{uniq}；拒绝猜测，请只传一次")
         return vals[0]
+    try:
+        config = order_params.load_order_config(args.order_config) \
+            if args.order_config else {}
+        board, provenance, order_findings = \
+            order_params.resolve_order_params(
+                board,
+                cli={"solder_mask": _one_flag(args.solder_mask,
+                                              "--solder-mask"),
+                     "surface_finish": _one_flag(args.surface_finish,
+                                                 "--surface-finish"),
+                     "layers": _one_flag(args.layers, "--layers"),
+                     "board_thickness_mm": _one_flag(
+                         args.board_thickness, "--board-thickness")},
+                config=config, config_path=args.order_config, ir=ir)
+    except order_params.OrderConfigError as exc:
+        print(f"下单参数错误：{safe_text(exc)}", file=sys.stderr)
+        return 2
+    # v1.19：订单补录声明（真实工程/JSON 输入之外的订单选项字段）
     try:
         board, _claim_prov = order_params.resolve_claim_fields(
             board,

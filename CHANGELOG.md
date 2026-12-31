@@ -6,6 +6,26 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.26（2026-12-31）
+
+- dot 16:34/16:35 紧急 P1 与边角：
+  - couponguard：--enig-area-ratio help `%` → `%%`（--help 不再
+    ValueError 崩溃）；四制造参数 append + _one_flag 上移共用冲突
+    检测；
+  - drc_bridge：常量 REASON_STATE_ERROR/REASON_CONFLICT、_FAIL_STATES/
+    _OK_STATES/_FAIL_FLAGS/_FAIL_COUNT_KEYS；_flatten_official 增加
+    ok 任意层级先验、workflow-vs-leaf 分类、status/state、失败布尔、
+    error 字段、重复结果容器冲突、count/failedItems 计数一致校验；
+    _coords 显式非 mm 单位（mil）优先于 legacy、pos 显式 x_mm/y_mm
+    与 pos.unit=mm；_normalize_entry pos 保留原值，measured/required
+    按显式 mm/unit=mm 标注，裸值标原始单位未声明；
+  - order_params：board_thickness 三别名逐别名校验+冲突/非法处理，
+    冲突未采用时清残留别名键；别名同值溯源列出键名；
+  - mcp_server：_extract_order_params 逐来源 _norm_source 严格校验
+    后再比较，显式 null 拒绝。
+- 测试：新增 tests/test_cli_drc_and_order_v126.py 6 例；版本 1.26.0；
+  全套 927 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.25（2026-12-31）
 
 - CG026 匿名合成电机驱动诊断切片（dot 15:02/15:13 需求 B–E）：

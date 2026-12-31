@@ -808,6 +808,19 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             coupon, "unknown",
             f"{name}参数非法（{'、'.join(invalid)}），适用性待确认",
             "修正参数后复检", "unknown")
+    # v1.26（dot 16:34）：已知超沉金面积（>20%）是硬拒红，必须优先
+    # 于缺板厚/缺阻焊/缺宽高的待确认灰（旧版 ENIG 21%+缺宽被券灰遮，
+    # 总体红而券未红）。声明且可识别才判。
+    if want_finish == "ENIG" and "enig_area_ratio" in board \
+            and board.get("enig_area_ratio") is not None:
+        ratio = parse_enig_area_ratio(board.get("enig_area_ratio"))
+        if ratio is not None and ratio > 20:
+            return _finding(
+                coupon, "red",
+                f"沉金面积 {ratio:g}% 超过整板 20%，官网核对沉金券"
+                "不享受免费，此券不适用",
+                "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
+                "voucher_void")
     # v1.23（dot 16:03）：板级适用性与实际资格区分——缺板厚 / 缺或
     # 未知阻焊颜色 / 缺板框尺寸时免费资格无证，不得判券绿，点名
     # 具体字段判灰（硬拒红与参数非法灰仍在前）。
@@ -848,9 +861,8 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             f"{name}适用性待确认：缺 {'、'.join(missing)}，"
             "补齐后复检，确认前不要当可用",
             "补齐下单参数后用 --coupon 复检", "unknown")
-    # v1.00 官网核对：沉金券「沉金面积 ≤ 整板 20%」，超出不享受
-    # 免费；声明才判，缺失不要求（仍走沉金工艺费黄灯）。
-    # v1.05：沉金通用券（want_finish=ENIG）同判。
+    # 沉金面积声明无法识别/越界：灰灯点名（v1.00；v1.26 保留在
+    # 缺项灰之后、硬拒红之后）
     if want_finish == "ENIG" and "enig_area_ratio" in board \
             and board.get("enig_area_ratio") is not None:
         ratio = parse_enig_area_ratio(board.get("enig_area_ratio"))
@@ -862,13 +874,6 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                 "20%），适用性待确认",
                 "改为 0–100 的百分比数值（如 15 或 \"15%\"）后复检",
                 "unknown")
-        if ratio > 20:
-            return _finding(
-                coupon, "red",
-                f"沉金面积 {ratio:g}% 超过整板 20%，官网核对沉金券"
-                "不享受免费，此券不适用",
-                "沉金面积压到整板 20% 以内，或改 OSP 用 OSP 券/付费下单",
-                "voucher_void")
     # v1.06 官网核对（2026-11-17）：OSP/沉金免费券分通用券（不限设计
     # 软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创
     # EDA 原生设计）。原生工程两者皆可；非原生工程仅通用券可用；缺

@@ -332,10 +332,50 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
         elif field == "layers" and ir is not None and exact_layers:
             value, source = exact_layers, "工程推断（LAYER_PHYS 铜层计数）"
             inferred.append(field)
+        elif field == "board_thickness_mm":
+            # v1.26（dot 16:34）：同板 thickness 别名冲突（如
+            # board_thickness_mm=1.6 与 thickness_mm=0.8 并存）旧版
+            # 静默取首个判绿；现逐别名校验后比较，冲突即灰不采用。
+            aliases = [(k, board.get(k))
+                       for k in ("board_thickness_mm", "thickness_mm",
+                                 "board_thickness")
+                       if board.get(k) not in (None, "")]
+            if not aliases:
+                value, source = None, "缺失（未提供，不猜默认值）"
+                missing.append(field)
+            else:
+                norm_vals, alias_err = [], None
+                for k, rv in aliases:
+                    try:
+                        v = _validate(field, rv, f"输入文件 {k}")
+                    except OrderConfigError as exc:
+                        alias_err = str(exc)
+                        break
+                    if v not in norm_vals:
+                        norm_vals.append(v)
+                if alias_err is not None:
+                    malformed.append((field, alias_err))
+                    if len(aliases) == 1:
+                        # 单别名非法：保留原值与旧溯源口径（v0.95 兼容）
+                        value = aliases[0][1]
+                        source = "输入文件（值非法，未采用）"
+                    else:
+                        value = None
+                        source = "输入文件（板厚别名含非法值，未采用）"
+                elif len(norm_vals) > 1:
+                    shown = "、".join(f"{k}={rv!r}" for k, rv in aliases)
+                    malformed.append((
+                        field,
+                        f"输入文件板厚别名冲突：{shown} 取值不同，"
+                        "拒绝猜测取哪个"))
+                    value, source = None, "输入文件（板厚别名冲突，未采用）"
+                else:
+                    value = norm_vals[0]
+                    keys = "/".join(k for k, _ in aliases)
+                    source = "输入文件" if keys == "board_thickness_mm" \
+                        else f"输入文件（{keys}）"
         else:
             raw = board.get(field)
-            if raw is None and field == "board_thickness_mm":
-                raw = board.get("thickness_mm")
             if raw is not None and raw != "":
                 # v0.95：输入文件字段与 CLI/TOML/MCP 同口径校验。
                 # 非法值不采用也不猜默认（原值保留进溯源便于定位），
@@ -352,6 +392,13 @@ def resolve_order_params(board, cli=None, config=None, config_path=None,
                 value, source = None, "缺失（未提供，不猜默认值）"
                 missing.append(field)
         effective[field] = value
+        if field == "board_thickness_mm" and value is None \
+                and aliases:
+            # v1.26：别名冲突未采用时清掉残留别名键，防下游券/规则
+            # 回读 thickness_mm=0.8 把冲突板重新判绿。
+            for _ak in ("thickness_mm", "board_thickness"):
+                if _ak in effective:
+                    effective[_ak] = None
         provenance[field] = {"value": value, "source": source}
     malformed_fields = {f for f, _ in malformed}
 

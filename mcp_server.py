@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.25.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.26.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -319,34 +319,52 @@ def _extract_order_params(args):
         raise ValueError(
             f"order_params 有未知键 {unknown}（可用："
             f"{', '.join(_allowed)}），拒绝静默忽略")
-    out = {}
-    for field in _ORDER_FIELDS:
-        top, inner = args.get(field), nested.get(field)
-        if top is not None and inner is not None and top != inner:
-            raise ValueError(
-                f"下单参数 {field} 顶层与 order_params 取值冲突"
-                f"（{_safe_repr(top)} vs {_safe_repr(inner)}），请只保留一处")
-        val = top if top is not None else inner
-        if val is None:
-            continue
+    def _norm_source(field, val, src):
+        # v1.26（dot 16:34）：逐来源严格类型验证后再比较——顶层
+        # layers=1 与嵌套 order_params layers=true、板厚 1.0 与 true
+        # 曾因 Python 1==True / 1.0==True 被吞成相等并假绿。
         if field == "solder_mask":
-            norm = _norm_text(val).strip().lower() if isinstance(val, str) else None
+            norm = _norm_text(val).strip().lower() \
+                if isinstance(val, str) else None
             if norm not in _MASK_ENUM:
                 raise ValueError(
-                    f"solder_mask 枚举非法：{_safe_repr(val)}（可选："
-                    f"{'/'.join(_MASK_ENUM)}）")
-            val = norm
-        elif field == "surface_finish":
-            norm = _norm_text(val).strip() if isinstance(val, str) else None
+                    f"MCP {src} solder_mask 枚举非法：{_safe_repr(val)}"
+                    f"（可选：{'/'.join(_MASK_ENUM)}）")
+            return norm
+        if field == "surface_finish":
+            norm = _norm_text(val).strip() \
+                if isinstance(val, str) else None
             if norm is not None and norm.upper() in _FINISH_ENUM:
                 norm = norm.upper()
             if norm not in _FINISH_ENUM:
                 raise ValueError(
-                    f"surface_finish 枚举非法：{_safe_repr(val)}（可选："
-                    f"{'/'.join(_FINISH_ENUM)}）")
-            val = norm
-        out[field] = order_params._validate(
-            field, val, "MCP check_board 参数")
+                    f"MCP {src} surface_finish 枚举非法：{_safe_repr(val)}"
+                    f"（可选：{'/'.join(_FINISH_ENUM)}）")
+            return norm
+        return order_params._validate(field, val, f"MCP {src} {field}")
+
+    out = {}
+    for field in _ORDER_FIELDS:
+        vals = []
+        for src, container in (("顶层", args), ("order_params", nested)):
+            if field not in container:
+                continue
+            raw = container[field]
+            if raw is None:
+                raise ValueError(
+                    f"下单参数 {field}（{src}）不接受 null，请显式给值"
+                    "或省略该键")
+            vals.append((src, _norm_source(field, raw, src)))
+        if not vals:
+            continue
+        first = vals[0][1]
+        for src, v in vals[1:]:
+            if v != first:
+                raise ValueError(
+                    f"下单参数 {field} 顶层与 order_params 取值冲突"
+                    f"（{_safe_repr(first)} vs {_safe_repr(v)}），"
+                    "请只保留一处")
+        out[field] = first
     return out
 
 

@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（921 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（927 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 921 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 927 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -547,12 +547,51 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.25 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.26 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.26（dot 16:34/16:35 紧急 P1：--help 崩溃、官方 DRC 失败假绿、四制造参数重复/严格类型、别名冲突、ENIG 超面积红优先）
+
+- **CLI `--help` 崩溃修复**：`--enig-area-ratio` 帮助文本裸 `≤20%`
+  被 argparse 当 `%` 格式符（`unsupported format character
+  0xff1b`，源码与 pyz `--help` 均 exit 1）；转义 `%%`，实测
+  `--help` exit 0 且显示 `≤20%`。
+- **官方 DRC 失败/边角假绿修复**（`drc_bridge.py`）：显式 `ok`
+  任意层级先验（`ok=false` + value:null + errors/findings 空不再
+  当完整成功；`ok=true` + value:null 灰）；`status/state` 为
+  failed/running/pending/timeout 等 → ⚪ `OFFICIAL-DRC-STATUS-ERROR`，
+  未知状态灰，passed 等成功态才继续；`failed=true` 等布尔失败旗标
+  灰；`passed=true` + `failedItems=2`、`failed=N` 与明细条数不一致、
+  `count` 与叶子数不一致 → ⚪ `OFFICIAL-DRC-COUNT-MISMATCH`；同时
+  出现多个结果容器（errors/findings 等）内容不一致 → ⚪
+  `OFFICIAL-DRC-CONFLICT` 拒绝择一；错误优先，`passed=true`+空
+  details 仍绿，内容相同的多容器不冲突。
+- **坐标与尺寸单位**：legacy 扁平显式 `unit: "mil"` 不再误标 mm；
+  `pos` 内 `x_mm/y_mm` 或 `pos.unit=mm` 真正按来源记 mm；裸
+  `measured/required` 标「原始单位未声明，未换算」，仅
+  `measured_mm/required_mm` 或显式 `unit=mm` 写 mm。
+- **四制造参数重复拒绝**：`--solder-mask`/`--surface-finish`/
+  `--layers`/`--board-thickness` 改 append + 统一冲突检测；不同值
+  重复（如 red→green、.8→1.6）exit 2「重复传入且取值不同」，同值
+  可重复。
+- **MCP 逐来源严格类型**：四制造参数顶层与 `order_params` 先各自
+  严格校验再比较；`layers=1` + 嵌套 `layers=true`、板厚 `1.0`+
+  `true`（旧版 Python `1==True` 吞成相等假绿）与显式 null 均
+  `isError`；合法同值（2 与 2.0 归一后一致）通过。
+- **同板板厚别名冲突**：`board_thickness_mm=1.6` 与
+  `thickness_mm=0.8` 并存旧版静默取首个判绿；现逐别名校验后比较，
+  冲突 → ⚪ `ORDER-PARAMS`「板厚别名冲突…未采用」且清掉残留别名
+  键，券亦灰；同值别名可接受。
+- **ENIG 超面积红优先**：21% + 缺 width/mask/thickness 旧版被缺尺寸
+  灰遮成券灰（总体红）；现已知超 20% 硬拒红先于缺声明灰（合规
+  10% + 缺 width 仍按缺尺寸灰）。
+
+新增 `tests/test_cli_drc_and_order_v126.py` 6 例；全套 927 测试；
+MCP 1.26.0。
 
 ## v1.25（CG026 匿名合成电机驱动诊断切片：`--checks motor`）
 

@@ -46,6 +46,19 @@ REASON_PENDING = "OFFICIAL_DRC_INTERFACE_UNVERIFIED"
 REASON_UNRECOGNIZED = "OFFICIAL_DRC_RESULT_UNRECOGNIZED"
 REASON_COUNT_MISMATCH = "OFFICIAL_DRC_COUNT_MISMATCH"
 REASON_PASSED_MISMATCH = "OFFICIAL_DRC_PASSED_MISMATCH"
+# v1.26（dot 16:34）：显式状态失败/未完成、结果容器冲突、计数矛盾
+REASON_STATE_ERROR = "OFFICIAL_DRC_STATE_NOT_COMPLETE"
+REASON_CONFLICT = "OFFICIAL_DRC_CONFLICT"
+_FAIL_STATES = {"failed", "fail", "error", "errored", "running", "pending",
+                "queued", "aborted", "timeout", "timed_out", "cancelled",
+                "canceled", "invalid", "incomplete", "interrupted",
+                "stopped", "unknown_error"}
+_OK_STATES = {"passed", "pass", "ok", "success", "succeeded", "done",
+              "completed", "finished", "clean", "no_error", "no_errors"}
+_FAIL_FLAGS = ("failed", "running", "pending", "aborted", "cancelled",
+               "canceled", "timed_out", "timeout", "incomplete")
+_FAIL_COUNT_KEYS = ("failed", "failedItems", "failed_items", "errorCount",
+                    "error_count", "violationCount", "violation_count")
 
 # 类别关键词 -> (rule_id 后缀, 中文归因, 修复建议)
 # 关键词同时匹配英文类别名与中文原文；未命中保留原文类别。
@@ -233,13 +246,12 @@ def _coords(entry, raw_units=False):
     """拆出 (x_mm, y_mm, raw_xy, unit)。
 
     v1.24（dot 14:46）：官方 reopen-drc 真机 wrapper 的原始位置
-    (8338.58, 2557.09) 被旧版 _coords 把顶层 x/y 当 mm 误标
-    （与 72×92 板完全不符）。现在只有显式 x_mm/y_mm，或显式
-    unit=mm 才写成 mm；真机形态（wrapper / pos{x,y} / 带 errorType
-    等真机叶子键）的原始 x/y、pos{x,y} 一律保留原值并记单位
-    「未声明/原厂单位」，不换算、禁止猜比例。
-    旧扁平演示形态（无真机叶子键、非 wrapper）的 x/y 与
-    position:[x,y] 仍按 v0.8 约定视为 mm（兼容既有测试）。
+    (8338.58, 2557.09) 曾被把顶层 x/y 当 mm 误标。
+    v1.26（dot 16:34）：legacy 扁平显式 unit=mil 不再误标 mm；
+    pos 内显式 x_mm/y_mm 或 pos.unit=mm 按对应坐标来源读取并记 mm；
+    其余原始 x/y、pos{x,y} 一律保留原值并记单位「未声明/原厂单位」，
+    不换算、禁止猜比例。仅无显式单位的旧扁平演示形态（无真机
+    叶子键、非 wrapper）x/y、position:[x,y] 仍按 v0.8 约定视 mm。
     """
     unit = _text(_first(entry, "unit", "units", "coord_unit",
                         "coordinate_unit", "pos_unit"))
@@ -247,7 +259,7 @@ def _coords(entry, raw_units=False):
     expy = _num(entry.get("y_mm"))
     if expx is not None and expy is not None:
         return expx, expy, None, "mm"
-    for key in ("position", "location", "coord", "point"):
+    for key in ("pos", "position", "location", "coord", "point"):
         pos = entry.get(key)
         if isinstance(pos, dict):
             px = _num(pos.get("x_mm"))
@@ -255,7 +267,8 @@ def _coords(entry, raw_units=False):
             if px is not None and py is not None:
                 return px, py, None, "mm"
             if not unit:
-                unit = _text(_first(pos, "unit", "units", "coord_unit"))
+                unit = _text(_first(pos, "unit", "units", "coord_unit",
+                                    "coordinate_unit"))
     raw = None
     poss = []
     if isinstance(entry.get("pos"), (dict, list, tuple)):
@@ -282,13 +295,16 @@ def _coords(entry, raw_units=False):
     real_shape = raw_units or any(
         k in entry for k in ("errorType", "errorObjType", "errorInfo",
                              "globalIndex", "pos"))
-    if isinstance(entry.get("pos"), dict) or ("pos" in entry):
+    if "pos" in entry:
         real_shape = True
-    if unit and unit.strip().lower() in _MM_UNITS:
-        return raw[0], raw[1], None, "mm"
+    if unit:
+        if unit.strip().lower() in _MM_UNITS:
+            return raw[0], raw[1], None, "mm"
+        # 显式非 mm 单位（如 mil）：原样保留，绝不按 legacy 视作 mm
+        return None, None, raw, unit
     if not real_shape:
         return raw[0], raw[1], None, "mm"  # v0.8 旧扁平演示兼容
-    return None, None, raw, unit or "unknown"
+    return None, None, raw, "unknown"
 
 
 def _search_objs(objs, keys, depth=0):
@@ -353,13 +369,7 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
         if entry.get(src_key) is not None:
             extra[dst_key] = _sanitize(entry[src_key])
     pos = entry.get("pos")
-    pos_xy = None
-    if isinstance(pos, dict):
-        px, py = _num(pos.get("x")), _num(pos.get("y"))
-        extra["pos"] = _sanitize(pos)
-        if px is not None and py is not None:
-            pos_xy = (px, py)
-    elif pos is not None:
+    if pos is not None:
         extra["pos"] = _sanitize(pos)
     if objs is not None:
         extra["objs"] = _sanitize(objs)
@@ -372,10 +382,6 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
         parts.append(f"对象 {component}")
     if layer:
         parts.append(f"层 {layer}")
-    if pos_xy is not None:
-        extra["pos"] = _sanitize({"x": pos_xy[0], "y": pos_xy[1]})
-        extra["coordinate_raw"] = {"x": pos_xy[0], "y": pos_xy[1],
-                                   "unit": coord_unit or "unknown"}
     if x is not None and y is not None:
         parts.append(f"坐标 ({x:g}, {y:g})mm")
     elif raw_xy is not None:
@@ -391,12 +397,30 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
                 "未声明，未换算，不按毫米处理；禁止猜换算比例）")
     if extra.get("global_index") is not None:
         parts.append(f"globalIndex={extra['global_index']}")
-    measured = _num(_first(entry, "measured_mm", "measured", "actual_mm"))
-    required = _num(_first(entry, "required_mm", "required", "limit_mm"))
-    if measured is not None:
-        parts.append(f"实测 {measured:g}mm")
-    if required is not None:
-        parts.append(f"要求 {required:g}mm")
+    # v1.26（dot 16:34）：measured/required 只有显式 *_mm 或显式
+    # unit=mm 才写 mm；裸 measured/required 标原始单位未声明。
+    _entry_unit = _text(_first(entry, "unit", "units", "coord_unit",
+                               "coordinate_unit"))
+
+    def _dim(mm_keys, raw_keys, label):
+        for k in mm_keys:
+            v = _num(entry.get(k))
+            if v is not None:
+                return f"{label} {v:g}mm"
+        for k in raw_keys:
+            v = _num(entry.get(k))
+            if v is not None:
+                if _entry_unit and _entry_unit.strip().lower() in _MM_UNITS:
+                    return f"{label} {v:g}mm（单位 {_entry_unit}）"
+                return f"{label} {v:g}（原始单位未声明，未换算）"
+        return None
+
+    _m = _dim(("measured_mm", "actual_mm"), ("measured",), "实测")
+    if _m:
+        parts.append(_m)
+    _r = _dim(("required_mm", "limit_mm"), ("required",), "要求")
+    if _r:
+        parts.append(_r)
     return _finding(level, f"OFFICIAL-{suffix}", f"官方 DRC·{zh}",
                     "；".join(parts), advice, category=category,
                     layer=layer, net=net, component=component,
@@ -462,38 +486,71 @@ def _flatten_official(node, category_path, out, state, depth=0):
         out.append(_normalize_entry(node, category_path,
                                     raw_units=bool(state.get("official_wrapper"))))
         return False, 0
-    # v1.24（dot 14:46 真机证据）：官方 CLI reopen-drc 原始 wrapper
-    # {ok, value:{board, result}} 直接喂/只取 value 曾被判
-    # OFFICIAL-UNKNOWN 灰；这里自动解包 ok→value→result 并回放。
-    # 真机 wrapper 内的原始坐标不再当 mm（见 _coords）。
-    if "ok" in node and "value" in node \
-            and isinstance(node.get("value"), (dict, list)):
+    # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
+    # 叶子键——{status:"failed",count:0,errors:[]} 旧版被当叶子判绿/判红。
+    _result_like = any(
+        k in node for k in ("details", "passed", "list", "count",
+                            "errors", "findings", "results", "violations",
+                            "items", "value", "ok", "failedItems",
+                            "failed_items", "drc_results", "checks",
+                            "failed", "running", "pending"))
+    _leaf_like = (not _result_like) and any(
+        k in node for k in ("errorType", "errorObjType", "errorInfo",
+                            "globalIndex", "category", "type", "rule",
+                            "code", "kind", "message", "severity", "level",
+                            "detail", "description", "msg", "text",
+                            "status", "state"))
+    # v1.26（dot 16:34）：显式 ok 在任何层级都先验——ok=false 且
+    # value:null / errors:[] / findings:[] 旧版落到空数组当完整成功；
+    # ok=true 且 value:null 同样灰；错误优先，不当通过。
+    if "ok" in node and not _leaf_like:
         okv = node.get("ok")
         if okv is False:
             detail = _text(_first(node, "error", "message", "msg",
                                   "errorInfo"))
             out.append(_finding(
                 "unknown", "OFFICIAL-DRC-WRAPPER-ERROR", "官方 DRC",
-                "官方结果 wrapper ok=false（命令失败或未返回结果）"
+                "官方结果 ok=false（命令失败、未返回结果或内层结果"
+                "失败）"
                 + (f"：{detail[:200]}" if detail else "")
-                + "，结论待确认",
+                + "，结论待确认（错误优先，不因 errors/findings 为空"
+                "当成功）",
                 "重跑官方 DRC 并核对 wrapper 后复检",
-                reason=REASON_UNRECOGNIZED, category="drc"))
+                reason=REASON_STATE_ERROR, category="drc"))
             return False, 0
         if okv is not True:
             out.append(_finding(
                 "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
-                f"官方结果 wrapper 的 ok 非布尔值（{okv!r}），"
-                "结果是否有效无法确认，结论待确认",
+                f"官方结果 ok 非布尔值（{okv!r}），结果是否有效无法"
+                "确认，结论待确认",
                 "核对官方结果格式后复检",
                 reason=REASON_UNRECOGNIZED, category="unknown"))
             return False, 0
-        state["official_wrapper"] = True
-        val = node["value"]
-        if isinstance(val, dict) and "result" in val:
-            return _flatten_official(val["result"], category_path, out,
-                                     state, depth + 1)
-        return _flatten_official(val, category_path, out, state, depth + 1)
+        state["explicit_success"] = True
+        if "value" in node:
+            val = node.get("value")
+            if val is None:
+                out.append(_finding(
+                    "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                    "官方结果 ok=true 但 value=null，无实际结果内容，"
+                    "不能当完整成功，结论待确认",
+                    "重跑官方 DRC 并核对结果后复检",
+                    reason=REASON_STATE_ERROR, category="unknown"))
+                return False, 0
+            if isinstance(val, (dict, list)):
+                state["official_wrapper"] = True
+                if isinstance(val, dict) and "result" in val:
+                    return _flatten_official(val["result"], category_path,
+                                             out, state, depth + 1)
+                return _flatten_official(val, category_path, out, state,
+                                         depth + 1)
+            out.append(_finding(
+                "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                f"官方结果 ok=true 但 value 形态无法识别"
+                f"（{type(val).__name__}），未能归一化，结论待确认",
+                "核对官方结果格式后复检",
+                reason=REASON_UNRECOGNIZED, category="unknown"))
+            return False, 0
     if "value" in node and isinstance(node.get("value"), dict) \
             and "result" in node["value"] and "board" in node["value"]:
         state["official_wrapper"] = True
@@ -504,6 +561,70 @@ def _flatten_official(node, category_path, out, state, depth=0):
         state["official_wrapper"] = True
         return _flatten_official(node["result"], category_path, out,
                                  state, depth + 1)
+    # v1.26：非叶子节点的显式状态/失败布尔/错误字段——failed、
+    # running、pending 等明确状态与计数矛盾时灰灯，错误优先。
+    if not _leaf_like:
+        _status = None
+        for _k in ("status", "state", "result_status", "run_status",
+                   "drc_status"):
+            _sv = _text(node.get(_k))
+            if _sv:
+                _status = (_k, _sv)
+                break
+        if _status is None and isinstance(node.get("result"), str):
+            _status = ("result", node["result"])
+        if _status is not None:
+            _k, _sv = _status
+            _low = _sv.strip().lower()
+            if _low in _FAIL_STATES:
+                out.append(_finding(
+                    "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+                    f"官方结果 {_k}={_sv}（失败/运行中/未完成），"
+                    "不能当完整成功，结论待确认",
+                    "等待官方 DRC 完成或重跑后复检",
+                    reason=REASON_STATE_ERROR, category="drc",
+                    extra={"state_key": _k, "state_value": _sv}))
+                return False, 0
+            if _low in _OK_STATES:
+                state["explicit_success"] = True
+            else:
+                out.append(_finding(
+                    "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                    f"官方结果 {_k}={_sv} 状态无法识别，结论待确认",
+                    "核对官方结果格式后复检",
+                    reason=REASON_UNRECOGNIZED, category="unknown"))
+                return False, 0
+        for _k in _FAIL_FLAGS:
+            if node.get(_k) is True:
+                out.append(_finding(
+                    "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+                    f"官方结果 {_k}=true（失败/运行中/未完成），不能"
+                    "当完整成功，结论待确认",
+                    "等待官方 DRC 完成或重跑后复检",
+                    reason=REASON_STATE_ERROR, category="drc"))
+                return False, 0
+        _err = node.get("error")
+        if _err not in (None, False, "", [], {}):
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
+                f"官方结果带 error={_text(_err) or str(_err)[:160]}，不能当完整成功，"
+                "结论待确认", "核对官方错误后重跑复检",
+                reason=REASON_STATE_ERROR, category="drc"))
+            return False, 0
+        # 重复错误容器冲突：同时存在多个结果容器且内容不一致，拒绝择一
+        _containers = [(k, node[k]) for k in _RESULT_KEYS
+                       if isinstance(node.get(k), (list, tuple, dict))]
+        if len(_containers) >= 2:
+            _base_k, _base_v = _containers[0]
+            if any(v != _base_v for _, v in _containers[1:]):
+                out.append(_finding(
+                    "unknown", "OFFICIAL-DRC-CONFLICT", "官方 DRC",
+                    "官方结果同时含多个结果容器（"
+                    + "、".join(k for k, _ in _containers)
+                    + "）且内容不一致，拒绝择一，结论待确认",
+                    "重跑官方 DRC 并导出唯一结果容器后复检",
+                    reason=REASON_CONFLICT, category="drc"))
+                return False, 0
     # 真机顶层：{passed, details}
     if "details" in node or "passed" in node:
         details = node.get("details")
@@ -519,6 +640,33 @@ def _flatten_official(node, category_path, out, state, depth=0):
             return False, 0
         recognized, leaves = _flatten_official(
             details, category_path, out, state, depth + 1)
+        if passed is True:
+            state["explicit_success"] = True
+        # v1.26：passed 与 failedItems/计数/明细矛盾灰灯
+        _mc = _num(node.get("count"))
+        if _mc is not None and _mc != leaves:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-COUNT-MISMATCH", "官方 DRC",
+                f"官方结果声明 count={_mc:g}，实际展开叶子 {leaves} 条，"
+                "账对不上，结论待确认",
+                "重跑官方 DRC 并核对 details 后复检",
+                reason=REASON_COUNT_MISMATCH, category="drc",
+                extra={"declared_count": _mc,
+                       "actual_leaf_count": leaves}))
+        for _ck in _FAIL_COUNT_KEYS:
+            _cv = _num(node.get(_ck))
+            if _cv is None:
+                continue
+            if _cv != leaves or (_cv > 0 and passed is True):
+                out.append(_finding(
+                    "unknown", "OFFICIAL-DRC-COUNT-MISMATCH", "官方 DRC",
+                    f"官方结果声明 {_ck}={_cv:g} 但 passed={passed!r}、"
+                    f"实际展开明细 {leaves} 条，自相矛盾，结论待确认",
+                    "重跑官方 DRC 并核对结果后复检",
+                    reason=REASON_COUNT_MISMATCH, category="drc",
+                    extra={"declared_count": _cv,
+                           "actual_leaf_count": leaves}))
+                break
         if passed is True and leaves:
             out.append(_finding(
                 "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
@@ -538,8 +686,25 @@ def _flatten_official(node, category_path, out, state, depth=0):
     # 旧扁平容器：{findings|errors|results|...: [...]}
     for key in _RESULT_KEYS:
         if isinstance(node.get(key), (list, tuple)):
-            return _flatten_official(node[key], category_path, out,
-                                     state, depth + 1)
+            _recognized, _leaves = _flatten_official(
+                node[key], category_path, out, state, depth + 1)
+            for _ck in ("count",) + _FAIL_COUNT_KEYS:
+                _cv = _num(node.get(_ck))
+                if _cv is None:
+                    continue
+                _bad = _cv != _leaves
+                if _bad:
+                    out.append(_finding(
+                        "unknown", "OFFICIAL-DRC-COUNT-MISMATCH",
+                        "官方 DRC",
+                        f"官方结果声明 {_ck}={_cv:g}，实际展开叶子 "
+                        f"{_leaves} 条，账对不上，结论待确认",
+                        "重跑官方 DRC 并核对结果后复检",
+                        reason=REASON_COUNT_MISMATCH, category="drc",
+                        extra={"declared_count": _cv,
+                               "actual_leaf_count": _leaves}))
+                    break
+            return _recognized, _leaves
     # 真机分类节点：{name, count, list}
     if _is_category_node(node):
         name = _text(node.get("name"))
@@ -558,6 +723,11 @@ def _flatten_official(node, category_path, out, state, depth=0):
                        "declared_count": declared,
                        "actual_leaf_count": leaves}))
         return recognized, leaves
+    if not _leaf_like and state.get("explicit_success") \
+            and not any(k in node for k in ("type", "message", "errorType",
+                                            "errorInfo", "globalIndex",
+                                            "category", "rule", "code")):
+        return True, 0
     if _is_leaf(node):
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
             return True, 1
