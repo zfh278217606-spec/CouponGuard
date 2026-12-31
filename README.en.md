@@ -11,8 +11,10 @@ void a JLCPCB free-prototyping coupon or cost extra: board outline
 over 100×100 mm or narrower/shorter than 1 cm on either side,
 layers beyond 6 (FR-4), solder mask that is not green on 1/4/6-layer
 boards (2-layer boards accept any colour), board thickness outside
-0.8–1.6 mm (4/6-layer boards must be 1.6 mm), ENIG process fees not
-covered by the coupon, 0.4 mm-pitch BGA forcing via-in-pad/HDI, pin
+0.8–1.6 mm (4/6-layer boards must be 1.6 mm), impedance control
+(not supported by free prototyping; declared via `impedance`),
+ENIG process fees not covered by the coupon, 0.4 mm-pitch BGA
+forcing via-in-pad/HDI, pin
 pitch and tiny packages that economy SMT rejects, and similar traps
 that otherwise only surface on the order page. It emits a
 red/yellow/green/grey report in Chinese: 🔴 coupon-voiding,
@@ -26,13 +28,13 @@ be extracted is reported as "to confirm", never as a false green.
   ZIP packages (read-only, no extraction to disk, path-traversal
   members rejected). Pure Python standard library, zero
   dependencies (Python 3.11+ for `tomllib`).
-- Coupon/process rules externalised in `rules.toml` (10 rules:
-  thresholds, wording, coupon impact; 5 verified against the
+- Coupon/process rules externalised in `rules.toml` (11 rules:
+  thresholds, wording, coupon impact; 6 verified against the
   official JLC free-prototyping page on 2026-12-31 — board size
   ≤100 mm, size ≥1 cm, layers 1–6, thickness 0.8–1.6 mm with
-  1.6 mm only for 4/6 layers, mask colours — and the rest marked
-  "to verify"), with conflict resolution and grey degradation on
-  corrupt rule files.
+  1.6 mm only for 4/6 layers, mask colours, no impedance control —
+  and the rest marked "to verify"), with conflict resolution and
+  grey degradation on corrupt rule files.
 - Optional checks via `--checks`: ERC (I2C address conflicts,
   pull-ups, power shorts, floating pins), static power checks
   (IPC-2221 trace width, voltage drop, decoupling distance),

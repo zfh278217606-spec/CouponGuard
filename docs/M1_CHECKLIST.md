@@ -29,7 +29,7 @@ commit/截图路径；判定三档：✅ 达标 / ⚠️ 部分（写缺口）/
 
 ## 官方核对
 
-- [ ] rules.toml 10 条规则逐条官网核对并回填 verified（5 条 2026-12-31 已核对：BRD-SIZE-100/BRD-SIZE-MIN/PCB-BLK-2L/PCB-THICK-FREE/PCB-LAYERS-6，其余 5 条待核对）
+- [ ] rules.toml 11 条规则逐条官网核对并回填 verified（6 条 2026-12-31 已核对：BRD-SIZE-100/BRD-SIZE-MIN/PCB-BLK-2L/PCB-THICK-FREE/PCB-LAYERS-6/PCB-IMPEDANCE，其余 5 条待核对）
       （按 RULE_VERIFICATION_HANDBOOK，截图存档）
       证据：____ 判定：__
 - [ ] SMT/沉金价格快照 verified 回填（按 PRICE_CHECK_SOP）

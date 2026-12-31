@@ -195,3 +195,23 @@ message_zh_ok = "{pkg} 在经济型 SMT 支持范围内"
 fix_hint = "换 0402 及以上封装"
 priority = 100
 applies_to = ["smt_econ"]
+
+[[rules]]
+rule_id = "PCB-IMPEDANCE"
+title = "阻抗"
+version = "1"
+effective_from = "2026-12-31"
+effective_to = ""
+source = "嘉立创《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17，2026-12-31 在线核对）：免费打样适用范围 阻抗 不支持；Q5 排查顺序含「6 层是否勾了阻抗」；6 层工艺条件「不需要阻抗」"
+verified = true
+verified_date = "2026-12-31"
+source_url = "https://www.jlc.com/portal/server_guide_65083.html"
+source_quote = "阻抗：不支持；6 层是否勾了阻抗（Q5）；6 层工艺条件：不需要阻抗"
+severity = "red"
+voucher_impact = "voucher_void"
+condition = { field = "board.impedance", operator = "==", threshold = true, unit = "bool" }
+message_zh = "官网核对：免费打样不支持阻抗；已声明需要阻抗控制，券不可用【废券级】"
+message_zh_ok = "未要求阻抗（官网核对：免费打样不支持阻抗）"
+fix_hint = "取消阻抗控制要求（按普通板下单），或按付费阻抗板下单"
+priority = 100
+applies_to = ["pcb", "smt_econ"]

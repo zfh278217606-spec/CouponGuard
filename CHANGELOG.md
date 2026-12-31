@@ -6,6 +6,27 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.99（2026-12-31）
+
+- 阻抗不支持（嘉立创《PCB免费打样规则及领券使用教程》
+  页面更新 2026-11-17，2026-12-31 在线核对）：「阻抗：不支持」；
+  Q5「6 层是否勾了阻抗」；6 层条件「不需要阻抗」
+- 新规则 PCB-IMPEDANCE（rules.toml，verified，effective_from
+  2026-12-31，threshold true）：JSON/MCP 显式声明 `impedance`
+  才判——true/yes/1/需要/是/阻抗 → 废券级红；false/no/0/
+  不需要/否/none → 绿；无法识别（"maybe"/2/{}/[true]/3）→ 灰；
+  未声明/None 不新增发现（声明式口径同 via_in_pad）
+- coupons.py 新增 parse_impedance（couponguard 共用）；OSP/沉金
+  券匹配：声明需要阻抗红 voucher_void、非法灰、false 照常；
+  known_conditions 补「阻抗不支持（官网核对 2026-12-31）」
+- billing：PCB-IMPEDANCE 红灯并入「PCB 打样（免费券失效）」；
+  cost_breakdown 新增参数级改板建议；捷配券不套用
+- 规则 11 条（6 条已核对：+PCB-IMPEDANCE），MCP list_rules 11；
+  THRESHOLD_TRACEABILITY 核对记录加行、HANDBOOK 加行、
+  M1_CHECKLIST/SUBMISSION_COUNTDOWN/README.en/FAQ/GLOSSARY 同步
+- 新增 tests/test_impedance_free_v099.py 7 例；版本 0.99.0；
+  dist pyz+sha256 重建；全套 794 测试
+
 ## v0.98（2026-12-31）
 
 - 券种匹配（coupons.py `_match_pcb_finish`）补官网核对项：

@@ -170,6 +170,9 @@ v0.98：券种匹配（coupons.py）补「单片出货（不拼板）」与
 "2x3"/带行列 dict）废券级红、声明非法/多处冲突灰、未声明
 不要求；长或宽 <10mm 废券级红；券种目录 known_conditions
 同步。
+v0.99：阻抗不支持（官网核对）：新规则 PCB-IMPEDANCE（JSON/MCP
+声明 impedance：true 红、false 绿、非法灰、未声明不报）；
+券种匹配同步；parse_impedance 共用。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -177,7 +180,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.98.0"
+__version__ = "0.99.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -198,6 +201,7 @@ THICK_VALID_MAX_MM = 10.0
 _REQUIRED_RULE_IDS = {
     "BRD-SIZE-100", "BRD-SIZE-MIN", "PCB-BLK-2L", "PCB-ENIG-FEE",
     "PCB-VIA-IN-PAD", "PCB-THICK-FREE", "PCB-LAYERS-6",
+    "PCB-IMPEDANCE",
     "SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO",
 }
 _REQUIRED_FIELDS = {
@@ -265,6 +269,7 @@ _THRESHOLD_KIND = {
     "PCB-VIA-IN-PAD": "bool",
     "PCB-THICK-FREE": "number_pair",
     "PCB-LAYERS-6": "positive_int",
+    "PCB-IMPEDANCE": "bool",
     "SMT-BGA-04": "positive_number",
     "SMT-PIN-04": "positive_number",
     "SMT-PKG-MICRO": "str_list",
@@ -551,7 +556,7 @@ def _fmt(template, fallback, **kwargs):
 # 捷配按其券面档位/禁用类目判定（coupons.py）。
 JLC_ONLY_RULE_IDS = {"BRD-SIZE-100", "BRD-SIZE-MIN", "BRD-SIZE-ERR",
                      "PCB-BLK-2L", "PCB-ENIG-FEE", "PCB-THICK-FREE",
-                     "PCB-LAYERS-6"}
+                     "PCB-LAYERS-6", "PCB-IMPEDANCE"}
 
 
 def filter_for_coupon(findings, coupon_type):
@@ -1313,6 +1318,32 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                          thickness=t, layers=layers, lo=lo, hi=hi,
                          threshold=hi),
                     r["fix_hint"], r["voucher_impact"])
+
+    # 阻抗（v0.99，官网核对 2026-12-31，页面更新 2026-11-17）：
+    # 免费打样「阻抗：不支持」；Q5 排查顺序「6 层是否勾了阻抗」；
+    # 6 层工艺条件「不需要阻抗」。下单选项不在工程文件里：JSON/
+    # MCP 声明 impedance 才判，未声明不新增灰灯（声明式口径同
+    # via_in_pad）。
+    r = rule("PCB-IMPEDANCE")
+    if not conflicted("PCB-IMPEDANCE", r["title"]):
+        if "impedance" in board and board.get("impedance") is not None:
+            import coupons as _imped_coupons
+            imp = _imped_coupons.parse_impedance(board.get("impedance"))
+            if imp is True:
+                add(r["severity"], "PCB-IMPEDANCE", r["title"],
+                    _fmt(r["message_zh"],
+                         "官网核对：免费打样不支持阻抗；已声明需要"
+                         "阻抗控制，券不可用【废券级】"),
+                    r["fix_hint"], r["voucher_impact"])
+            elif imp is False:
+                add("green", "PCB-IMPEDANCE", r["title"],
+                    _fmt(r.get("message_zh_ok"),
+                         "未要求阻抗（官网核对：免费打样不支持阻抗）"))
+            else:
+                add("unknown", "PCB-IMPEDANCE", r["title"],
+                    "impedance 声明无法识别（应 true/false），"
+                    "是否要求阻抗待确认",
+                    "改为 true/false 后复检", "unknown")
 
     # 盘中孔
     r = rule("PCB-VIA-IN-PAD")

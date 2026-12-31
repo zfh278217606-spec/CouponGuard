@@ -9,14 +9,14 @@ CouponGuard 的每条规则、每个阈值、每个价格都必须能回答三�
 
 ## 现状（如实标注）
 
-- `rules.toml` 现有 10 条规则（BRD-SIZE-100、BRD-SIZE-MIN、
+- `rules.toml` 现有 11 条规则（BRD-SIZE-100、BRD-SIZE-MIN、
   PCB-BLK-2L、PCB-ENIG-FEE、PCB-VIA-IN-PAD、PCB-THICK-FREE、
-  PCB-LAYERS-6、SMT-BGA-04、SMT-PIN-04、SMT-PKG-MICRO）。
-  其中 **BRD-SIZE-100、BRD-SIZE-MIN、PCB-BLK-2L、PCB-THICK-FREE、
-  PCB-LAYERS-6** 已于 2026-12-31 按嘉立创《PCB免费打样规则及
-  领券使用教程》（页面更新 2026-11-17，
-  <https://www.jlc.com/portal/server_guide_65083.html>）在线
-  核对并回填 verified/verified_date/source_url/source_quote；
+  PCB-LAYERS-6、PCB-IMPEDANCE、SMT-BGA-04、SMT-PIN-04、
+  SMT-PKG-MICRO）。其中 **BRD-SIZE-100、BRD-SIZE-MIN、
+  PCB-BLK-2L、PCB-THICK-FREE、PCB-LAYERS-6、PCB-IMPEDANCE**
+  已于 2026-12-31 按嘉立创《PCB免费打样规则及领券使用教程》
+  （页面更新 2026-11-17，<https://www.jlc.com/portal/server_guide_65083.html>）
+  在线核对并回填 verified/verified_date/source_url/source_quote；
   其余 5 条（PCB-ENIG-FEE、PCB-VIA-IN-PAD、SMT-BGA-04、
   SMT-PIN-04、SMT-PKG-MICRO）数值来自 2026-12 实际下单踩坑与
   嘉立创免费打样/经济型 SMT 公开规则整理，`source` 字段如实
@@ -114,8 +114,9 @@ effective 区间/snapshot_id），过期自动降级，不手工改金额绕过�
   `GRAY(UNVERIFIED_RULE)`，只报实测值，阻断绿灯与退出码 0。
 - 未核对价格：一律未知价/待确认，禁止用 0 或估算值冒充，
   账单合计随任一未知行变未知。
-- 未核对规则数值（rules.toml 10 条中 5 条；BRD-SIZE-100/
-  BRD-SIZE-MIN/PCB-BLK-2L/PCB-THICK-FREE/PCB-LAYERS-6 已核对）：
+- 未核对规则数值（rules.toml 11 条中 5 条；BRD-SIZE-100/
+  BRD-SIZE-MIN/PCB-BLK-2L/PCB-THICK-FREE/PCB-LAYERS-6/
+  PCB-IMPEDANCE 已核对）：
   判定照常运行（来自真实下单踩坑），但 `source` 必须保留
   待核对标注，对外材料（README/FAQ/视频/发布帖）引用数值时
   同步标【待核对】，不宣称「官方规定」。
@@ -132,5 +133,6 @@ effective 区间/snapshot_id），过期自动降级，不手工改金额绕过�
 | PCB-BLK-2L | 双面板支持杂色；单、四、六层板仅支持绿油（其它颜色券不可用） | 同上（原文「阻焊颜色：双面板支持杂色；单、四、六层板仅支持绿油」） | 2026-12-31 |
 | PCB-THICK-FREE | 免费打样板厚 0.8–1.6mm；4 层和 6 层只能 1.6mm | 同上（原文「板厚：0.8-1.6mm（4层和6层只能是1.6mm板厚）」） | 2026-12-31 |
 | PCB-LAYERS-6 | 免费打样层数 1–6 层（FR-4） | 同上（原文「层数：1–6 层（FR-4）、1–4 层（铝基板）、1–4 层（FPC）」） | 2026-12-31 |
+| PCB-IMPEDANCE | 免费打样不支持阻抗（声明需要的阻抗控制即废券级红） | 同上（原文「阻抗：不支持」；Q5「6 层是否勾了阻抗」；6 层条件「不需要阻抗」） | 2026-12-31 |
 
 （其余 5 条规则、DFM 阈值与价格均待核对。）

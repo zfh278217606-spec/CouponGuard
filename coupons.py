@@ -53,9 +53,10 @@ COUPON_CATALOG = [
             "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
             "长或宽小于 1cm 不在免费范围（官网核对 2026-12-31）",
             "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
+            "阻抗不支持（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
-            "板框/阻焊/板厚/阻抗等免费范围另见 rules.toml 规则",
+            "板框/阻焊/板厚等免费范围另见 rules.toml 规则",
         ],
         "unknown_conditions": ["每月张数/叠加规则/EDA 原生口径待官网核对"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
@@ -75,6 +76,7 @@ COUPON_CATALOG = [
             "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
             "长或宽小于 1cm 不在免费范围（官网核对 2026-12-31）",
             "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
+            "阻抗不支持（官网核对 2026-12-31）",
             "样板限量：2 层 ≤20 片、4-6 层 ≤10 片（官网核对）",
             "仅嘉立创 EDA 原生设计工程可用（账号记录口径）",
         ],
@@ -439,6 +441,29 @@ def _finding(coupon, level, detail, advice, impact):
 _ENIG_FEE_CNY = {2: 30, 4: 40, 6: 50}  # 官网核对 2026-12-29
 
 
+def parse_impedance(val):
+    """阻抗声明（v0.99）：True 需要 / False 不需要 / None 无法识别。
+
+    下单选项不在工程文件里，只认 JSON/MCP 显式声明
+    ``impedance``（bool 或 true/false/yes/no/1/0/需要/不需要/
+    是/否）；未声明由调用方跳过，不新增灰灯。
+    """
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        low = unicodedata.normalize("NFKC", val).strip().lower()
+        if low in {"true", "1", "yes", "需要", "是", "有", "要求",
+                   "阻抗", "impedance", "controlled"}:
+            return True
+        if low in {"false", "0", "no", "不需要", "否", "无", "none",
+                   "不要求", "普通"}:
+            return False
+        return None
+    if isinstance(val, (int, float)) and val in (0, 1):
+        return bool(val)
+    return None
+
+
 def _jlc_panel_state(board):
     """JLC 券匹配用拼板声明状态（v0.98）：True 拼板 / False 显式
     单片 / None 非法或冲突。
@@ -563,6 +588,22 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
                 f"{name}拼板声明非法/多处冲突，无法确认单片出货"
                 "（不拼板），适用性待确认",
                 "修正 panelization 声明后复检", "unknown")
+    # v0.99 官网核对：免费打样不支持阻抗；声明才判，缺失不要求
+    if "impedance" in board and board.get("impedance") is not None:
+        imp = parse_impedance(board.get("impedance"))
+        if imp is True:
+            return _finding(
+                coupon, "red",
+                f"{name}官网核对免费打样不支持阻抗，声明需要阻抗控制，"
+                "此券不适用",
+                "取消阻抗要求（按普通板下单），或按付费阻抗板下单",
+                "voucher_void")
+        if imp is None:
+            return _finding(
+                coupon, "unknown",
+                f"{name}阻抗声明无法识别（应 true/false），"
+                "适用性待确认",
+                "改为 true/false 后复检", "unknown")
     qty, qty_bad = _num_alias(board, "quantity", "pieces")
     # v0.66 对抗：负片数/0 片/非整数片数、负板框曾假绿适用
     # （捷配路径 v0.39 已有此门禁，嘉立创路径漏了）

@@ -79,6 +79,13 @@ _FIX_DETAIL = {
         "suggested": "降到 6 层以内（官网核对：免费打样 1–6 层 FR-4）",
         "side_effects": "降层数牵动布线密度/电源完整性/阻抗",
         "recheck_command": _RECHECK + " --layers 2"},
+    "PCB-IMPEDANCE": {
+        "target_param": "impedance（阻抗要求）",
+        "suggested": "取消阻抗控制（官网核对：免费打样不支持阻抗），"
+                     "按普通板下单",
+        "side_effects": "需要阻抗的射频/高速信号需改按付费阻抗板"
+                        "或另选工艺",
+        "recheck_command": _RECHECK},
     "PCB-ENIG-FEE": {
         "target_param": "surface_finish（表面处理）",
         "suggested": "沉金改喷锡/OSP 等券内工艺"
