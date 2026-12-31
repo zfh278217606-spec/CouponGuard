@@ -104,8 +104,9 @@ evidence/rules/<YYYYMMDD>-<rule_id小写>-<页面短名>-<序号>.png
 回填 `billing.py` 价格快照的 `source/verified/verified_date/
 currency/unit/effective_from/effective_to/snapshot_id`；
 任一条件对不上实际订单时快照不适用，降级未知价灰灯。
-沉金工艺费、黑板差价、标准型 SMT 差价分别核对、分别回填，
-不得用一笔总价反推分项。
+沉金工艺费、标准型 SMT 差价分别核对、分别回填，不得用一笔
+总价反推分项。（原「黑板差价」一项随 2026-12-31 官网核对取消：
+单/四/六层非绿油券不可用，按废券级红处理，不再列付费差价。）
 
 ## 回填流程
 

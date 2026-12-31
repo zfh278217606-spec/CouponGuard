@@ -122,6 +122,35 @@ def test_rule_metadata_verified():
         assert rule["voucher_impact"] == "voucher_void"
 
 
+def test_conflict_duplicate_new_rules_degrades_grey():
+    txt = (ROOT / "rules.toml").read_text(encoding="utf-8")
+    d = tempfile.mkdtemp()
+    for rid, old, new, board in (
+            ("BRD-SIZE-MIN", "threshold = 10.0", "threshold = 5.0",
+             {"width_mm": 8}),
+            ("PCB-LAYERS-6", "threshold = 6,", "threshold = 4,",
+             {"layers": 5})):
+        blk = [b for b in txt.split("[[rules]]")
+               if f'rule_id = "{rid}"' in b][0]
+        rp = Path(d) / f"{rid}.toml"
+        rp.write_text(txt + "\n[[rules]]" + blk.replace(old, new),
+                      encoding="utf-8")
+        proc, payload = _run_cli(dict(BASE, **board), "--rules", str(rp),
+                                 "--json")
+        assert proc.returncode == 3, (rid, proc.returncode)
+        hit = [f for f in payload["findings"] if f["rule_id"] == rid]
+        assert hit and hit[0]["level"] == "unknown", rid
+
+
+def test_non_integral_or_container_layers_never_green():
+    for layers in (6.5, [8], True, "8.0x"):
+        fs = couponguard.check(dict(BASE, layers=layers))
+        assert not any(f["rule_id"] == "PCB-LAYERS-6"
+                       and f["level"] == "green" for f in fs), layers
+        assert any(f["rule_id"] == "PCB-BLK-2L"
+                   and f["level"] == "unknown" for f in fs), layers
+
+
 def test_jiepei_filter_and_billing():
     fs = couponguard.check(dict(BASE, width_mm=5, height_mm=62))
     kept = couponguard.filter_for_coupon(fs, "jiepei240")

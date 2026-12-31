@@ -19,8 +19,8 @@
 - 踩坑案例：`examples/bga-trap.json --bill --html report.html`
   红灯 BGA+黄灯沉金、账单「须标准型」金额待确认、
   HTML 报告计数卡与明细表。
-- 超尺寸黑板：`examples/oversize-black.json`
-  红+黄退出码 1。
+- 超尺寸+四层非绿油：`examples/oversize-black.json`
+  红灯（超尺寸 + 四层黑色阻焊废券级）退出码 1。
 - 合成工程解析：`tests/fixtures/synthetic-demo/`
   （标注合成 fixture）BoardIR 摘要与 U1 球距红灯。
 - 异常镜头：坏 JSON/不存在路径退出码 2、

@@ -8,14 +8,16 @@
 
 CouponGuard checks, *before* you order, whether a PCB design will
 void a JLCPCB free-prototyping coupon or cost extra: board outline
-over 100×100 mm, black solder mask on more than 2 layers, ENIG
-process fees not covered by the coupon, 0.4 mm-pitch BGA forcing
-via-in-pad/HDI, pin pitch and tiny packages that economy SMT
-rejects, and similar traps that otherwise only surface on the
-order page. It emits a red/yellow/green/grey report in Chinese:
-🔴 coupon-voiding, 🟡 extra cost, 🟢 within free limits,
-⚪ unknown — data that cannot be extracted is reported as
-"to confirm", never as a false green.
+over 100×100 mm or narrower/shorter than 1 cm on either side,
+layers beyond 6 (FR-4), solder mask that is not green on 1/4/6-layer
+boards (2-layer boards accept any colour), board thickness outside
+0.8–1.6 mm (4/6-layer boards must be 1.6 mm), ENIG process fees not
+covered by the coupon, 0.4 mm-pitch BGA forcing via-in-pad/HDI, pin
+pitch and tiny packages that economy SMT rejects, and similar traps
+that otherwise only surface on the order page. It emits a
+red/yellow/green/grey report in Chinese: 🔴 coupon-voiding,
+🟡 extra cost, 🟢 within free limits, ⚪ unknown — data that cannot
+be extracted is reported as "to confirm", never as a false green.
 
 ## What it does
 
@@ -24,9 +26,13 @@ order page. It emits a red/yellow/green/grey report in Chinese:
   ZIP packages (read-only, no extraction to disk, path-traversal
   members rejected). Pure Python standard library, zero
   dependencies (Python 3.11+ for `tomllib`).
-- Coupon/process rules externalised in `rules.toml`
-  (thresholds, wording, coupon impact), with conflict resolution
-  and grey degradation on corrupt rule files.
+- Coupon/process rules externalised in `rules.toml` (10 rules:
+  thresholds, wording, coupon impact; 5 verified against the
+  official JLC free-prototyping page on 2026-12-31 — board size
+  ≤100 mm, size ≥1 cm, layers 1–6, thickness 0.8–1.6 mm with
+  1.6 mm only for 4/6 layers, mask colours — and the rest marked
+  "to verify"), with conflict resolution and grey degradation on
+  corrupt rule files.
 - Optional checks via `--checks`: ERC (I2C address conflicts,
   pull-ups, power shorts, floating pins), static power checks
   (IPC-2221 trace width, voltage drop, decoupling distance),
