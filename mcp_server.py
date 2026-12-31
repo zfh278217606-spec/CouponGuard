@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "0.93.0"}
+SERVER_INFO = {"name": "couponguard", "version": "0.94.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -545,18 +545,35 @@ _TOOL_HANDLERS = {"check_board": _call_check_board,
                   "list_rules": _call_list_rules}
 
 
+def _valid_req_id(req_id):
+    """MCP 2025-06-18：请求 id 必须是字符串或整数（不能 null/
+    bool/小数/容器）；bool 是 int 子类要单独排除。"""
+    return isinstance(req_id, (str, int)) \
+        and not isinstance(req_id, bool)
+
+
 def handle_request(req, rules_path=None, allowed_roots=None):
     """处理一条 JSON-RPC 请求 dict，返回响应 dict；
-    通知（无 id）返回 None。协议级错误走 error 对象。"""
+    通知（无 id 或 notifications/*）返回 None。协议级错误走 error 对象。"""
     if not isinstance(req, dict) or req.get("jsonrpc") != "2.0" \
             or not isinstance(req.get("method"), str):
         req_id = req.get("id") if isinstance(req, dict) else None
+        if not _valid_req_id(req_id):
+            req_id = None
         return _error(req_id, -32600, "Invalid Request")
     method, req_id = req["method"], req.get("id")
-    params = req.get("params") if isinstance(req.get("params"), dict) else {}
-
     if method.startswith("notifications/"):
         return None
+    # v0.94：MCP 通知不得带 id，接收方不得回包——无 id 的请求方法
+    # 按通知处理，不回 id:null 响应（曾违反 JSON-RPC/MCP）
+    if "id" not in req:
+        return None
+    # v0.94：MCP 请求 id MUST 为字符串或整数、MUST NOT 为 null
+    if not _valid_req_id(req_id):
+        return _error(None, -32600,
+                      "Invalid Request：请求 id 必须是字符串或整数")
+    params = req.get("params") if isinstance(req.get("params"), dict) else {}
+
     if method == "initialize":
         client_version = params.get("protocolVersion")
         version = client_version if client_version in \

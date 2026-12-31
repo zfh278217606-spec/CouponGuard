@@ -6,6 +6,23 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.94（2026-12-31）
+
+- MCP 协议规范逐项核对（2025-06-18 基础协议 / 生命周期 /
+  stdio / Tools，对照 JSON-RPC 2.0，共 23 项）：
+  核对记录新增 docs/MCP_PROTOCOL_CHECK.md
+- 修复两处违规：① 无 id 的消息（ping/tools/list/initialize/
+  tools/call/未知方法）曾被当请求回 `{"id": null, ...}`，
+  违反「通知不得回包」；现无 id 一律按通知处理不回包
+  （notifications/* 仍直接忽略）② 请求 id 为 null/bool/
+  小数/数组/对象时曾被照常执行并回显，违反「请求 id 必须
+  是字符串或整数、不得为 null」；现回 -32600 且响应 id 为
+  null（非法请求的 JSON-RPC 规定），合法字符串/整数 id 不变
+- 新增 tests/test_mcp_protocol_v094.py 3 例；版本同步
+  0.94.0（couponguard.__version__、MCP SERVER_INFO 与版本
+  断言），README 测试数同步 755，dist pyz+sha256 重建；
+  全套 755 测试
+
 ## v0.93（2026-12-31）
 
 - 对抗硬化第十五轮（只修真实复现）：五个候选模块

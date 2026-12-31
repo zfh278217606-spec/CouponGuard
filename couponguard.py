@@ -151,6 +151,9 @@ list/tuple 记录计入字段总预算，超长 ATTR 数组直接判畸形
 v0.93：对抗硬化第十五轮。五候选模块文本字符总量计入
 预算（_MAX_TOTAL_TEXT）：万级×万字符值曾跑 5.8–18.7 秒，
 现快速灰灯；正常万级小 ATTR 记录候选不变。
+v0.94：MCP 协议规范逐项核对（2025-06-18）：无 id 通知不再
+回 id:null 响应；非法请求 id（null/bool/小数/容器）回
+-32600；核对记录见 docs/MCP_PROTOCOL_CHECK.md。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -158,7 +161,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.93.0"
+__version__ = "0.94.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

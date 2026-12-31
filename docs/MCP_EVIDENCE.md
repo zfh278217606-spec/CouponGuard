@@ -143,4 +143,7 @@ UTF-8；`PYTHONIOENCODING=gbk` 下同请求不再崩、中文入参正确
   CLI 配额恢复后复跑 `tools/call`，或接入 Cursor / Claude Code
 - [ ] 真实 `.epro` 工程经 MCP `check_board` 的报告
   （脱敏，`--allow-root` 路径不入公开材料）
-- [ ] 协议版本与 MCP 官方规范逐项核对记录
+- [x] 协议版本与 MCP 官方规范逐项核对记录：见
+  [MCP 协议规范逐项核对](MCP_PROTOCOL_CHECK.md)（2025-06-18 基础协议/
+  生命周期/stdio/Tools 共 23 项；v0.94 修复「通知被回包」与
+  「非法请求 ID」两处违规）

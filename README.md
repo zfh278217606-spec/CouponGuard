@@ -344,10 +344,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（752 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化）：
+全套自动化测试（755 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 752 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 755 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -499,8 +499,10 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
   不能白嫖清单读法与禁止编造价格纪律
 - [MCP 冒烟证据](docs/MCP_EVIDENCE.md)：本地 stdio
   真客户端冒烟方法与结果（initialize/tools/list/
-  check_board 实测），如实标注非 Cursor 等第三方
-  客户端联调，待补证据清单
+  check_board 实测）与官方 MCP Inspector / Antigravity CLI
+  真客户端联调记录（v0.91 据此修复 Windows cp936 崩溃），
+  待补证据清单；[MCP 协议规范逐项核对](docs/MCP_PROTOCOL_CHECK.md)
+  对照 2025-06-18 基础协议/生命周期/stdio/Tools 23 项（v0.94）
 - [下单前最终清单](docs/FINAL_CHECKLIST.md)：券/
   板子参数/电路/费用/灰灯认领逐项打勾，退出码
   放行口径与下单后记录
@@ -537,12 +539,24 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v0.93 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v0.94 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v0.94（MCP 协议规范逐项核对修复）
+
+对照 MCP 官方规范 2025-06-18（基础协议/生命周期/stdio/Tools）
+与 JSON-RPC 2.0 逐项核对 23 项，修复两处违规：无 `id` 的
+消息（`ping` / `tools/list` / `initialize` / `tools/call`）
+曾被当请求回 `{"id": null, ...}`——规范要求通知不得回包，
+现一律按通知处理、不回包；`id` 为 null / bool / 小数 / 容器
+时曾被照常执行并回显，现回 `-32600` 且响应 `id` 为 null
+（合法字符串/整数 id 不变）。核对表与说明见
+[docs/MCP_PROTOCOL_CHECK.md](docs/MCP_PROTOCOL_CHECK.md)，
+新增 3 测试，全套 755 测试，MCP 0.94.0。
 
 ## v0.93（对抗硬化第十五轮：候选模块文本字符总量预算）
 
