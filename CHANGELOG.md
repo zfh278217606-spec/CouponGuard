@@ -6,6 +6,34 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.07（2026-12-31）
+
+- 沉金工艺费出处诚实化（不改灯色/金额，避免「记录」冒充「官网
+  核对」）：
+  - 复核官方页面：65083（2026-11-17）免费范围表沉金（沉金券，
+    面积 ≤20%）、「选中后订单金额应被抵扣至 0 元」、Q7 只列面积/
+    单面板/每月 1 次/交期；领券页（2026-11-28）沉金工艺限制只列
+    面积 20%；q7i42818（2024-03-05）「2-6 层全面支持免费沉金打样」；
+    65741（2026-12-16）「6 层板沉金+盘中孔免费打样」。`jlc.com/coupons`
+    现页 HTML 无「工艺费」「沉金费」「元/」「加收」字样；未见
+    2 层 ¥30/4 层 ¥40/6 层 ¥50 的官方页面出处。
+  - `rules.toml` PCB-ENIG-FEE：source 改记录口径 + 官方免费沉金
+    冲突说明 + 待 dot 真机结算页核实；message_zh「沉金是否另收
+    工艺费待结算页核实（记录口径：券不覆盖，2 层 ¥30/4 层 ¥40/
+    6 层 ¥50；官网页面称免费沉金，未见该金额官方出处）」；fix_hint
+    「核对结算页是否 0 元；预算敏感可改 OSP」。severity/impact
+    仍 yellow/surcharge，verified 仍未填。
+  - `coupons` 沉金 yellow 详情：不再写「官网核对：2 层 ¥30…」，
+    改「不覆盖沉金工艺费（记录口径，待核实）：记录工艺费 ¥X 自付
+    （2026-12-29 下单页记录，未找到官网页面出处；官网称「免费沉金
+    打样」，请以结算页是否 0 元为准）」；catalog enig known/
+    unknown_conditions 同步。
+  - `couponguard.py` 兜底文案与未知表面处理 advice、`cost_breakdown`
+    PCB-ENIG-FEE 建议文案同步；README/FAQ/GLOSSARY/COUPON_CALENDAR/
+    PROJECT_PAGE/RULE_VERIFICATION_HANDBOOK/THRESHOLD_TRACEABILITY 更新。
+- 测试：新增 tests/test_enig_fee_provenance_v107.py 3 例；版本 1.07.0；
+  全套 839 测试；dist pyz+sha256 重建；benchmark 无变化。
+
 ## v1.06（2026-12-31）
 
 - OSP/沉金免费券「通用券 vs EDA 专用券」设计来源判定（官网核对

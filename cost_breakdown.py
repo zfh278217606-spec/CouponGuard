@@ -96,7 +96,8 @@ _FIX_DETAIL = {
     "PCB-ENIG-FEE": {
         "target_param": "surface_finish（表面处理）",
         "suggested": "沉金改喷锡/OSP 等券内工艺"
-                     "（券覆盖范围待官网核对）",
+                     "（是否覆盖沉金工艺费记录口径与官网免费沉金"
+                     "表述冲突，待结算页核实）",
         "side_effects": "焊盘平整度/氧化/焊接手感变化，"
                         "细间距器件需评估",
         "recheck_command": _RECHECK + " --surface-finish <工艺>"},

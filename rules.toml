@@ -102,13 +102,13 @@ title = "表面处理"
 version = "1"
 effective_from = "2026-12-29"
 effective_to = ""
-source = "嘉立创免费打样公开规则整理（2026-12 下单踩坑），待与官网当期下单页逐条核对"
+source = "2026-12-29 下单页记录口径（2 层 ¥30/4 层 ¥40/6 层 ¥50 自付）；未找到该金额的官方页面出处，且《PCB免费打样规则及领券使用教程》（页面更新 2026-11-17）与领券页（2026-11-28）称「免费沉金」、2026-12-16 通知称「6 层板沉金+盘中孔免费打样」——口径冲突待 dot 真机结算页核实"
 severity = "yellow"
 voucher_impact = "surcharge"
 condition = { field = "board.surface_finish", operator = "==", threshold = "ENIG", unit = "" }
-message_zh = "沉金券不覆盖沉金工艺费，需自付（随面积/层数浮动，以当期下单页为准）"
+message_zh = "沉金是否另收工艺费待结算页核实（记录口径：券不覆盖，2 层 ¥30/4 层 ¥40/6 层 ¥50；官网页面称免费沉金，未见该金额官方出处）"
 message_zh_ok = "{finish} 无额外工艺费风险"
-fix_hint = "预算敏感可改 OSP（免费券下 ¥0）"
+fix_hint = "核对结算页是否 0 元；预算敏感可改 OSP（免费券下 ¥0）"
 priority = 100
 applies_to = ["pcb", "smt_econ"]
 

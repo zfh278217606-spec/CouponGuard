@@ -21,7 +21,8 @@ coupon_type，AI 拿着结论判断换券、改版还是接受付费。
   「待官网核对」，不编造金额/日期/链接；
 - 判定缺数据时报灰灯（unknown）待确认，绝不假绿；
   已知条件明确不满足时报红灯「此券不适用」并给换券建议；
-  沉金券即使适用也报黄灯——券不抵沉金工艺费，仍有自付项。
+  沉金券即使适用也报黄灯——记录口径称券不抵沉金工艺费，但金额
+未找到官网页面出处、官网称「免费沉金」，以结算页是否 0 元为准。
 """
 import math
 import unicodedata
@@ -72,8 +73,10 @@ COUPON_CATALOG = [
         "applies_to": "PCB 打样（表面处理沉金 ENIG）",
         "known_conditions": [
             "适用层数 2-4 层及 6 层（官网核对）",
-            "券不覆盖沉金工艺费，工艺费自付：2 层 ¥30、"
-            "4 层 ¥40、6 层 ¥50（官网核对）",
+            "沉金是否另收工艺费待结算页核实：2026-12-29 下单页"
+            "记录口径为 2 层 ¥30/4 层 ¥40/6 层 ¥50 自付，但官网 "
+            "2026-11-17/11-28 页面与 2024-03-05、2026-12-16 通知"
+            "称「免费沉金打样」，未找到该金额的官方页面出处",
             "板框尺寸 ≤10x10cm（100x100mm，官网核对）",
             "长或宽小于 1cm 不在免费范围（官网核对 2026-12-31）",
             "免费数量 5 片、单片出货（不拼板）（官网核对 2026-12-31）",
@@ -84,9 +87,11 @@ COUPON_CATALOG = [
             "沉金券分通用券（不限设计软件，上月 PCB 实付 ≥¥20 且已发货可领）与 EDA 专用券（须嘉立创 EDA 原生设计）：原生工程两者皆可，非原生工程仅通用券可用（官网核对 2026-11-17）",
         ],
         "unknown_conditions": ["3 层工艺费/每月张数/叠加规则待官网核对"
-                               "；6 层沉金工艺费 ¥50 与 2026-12-16 官方"
-                               "通知「6 层板沉金+盘中孔免费打样」口径"
-                               "冲突待真机下单核实"],
+                               "；沉金工艺费金额（2 层 ¥30/4 层 ¥40/6 层"
+                               "¥50）未找到官网页面出处，与 2024-03-05"
+                               "「2-6 层全面支持免费沉金打样」、2026-12-16"
+                               "「6 层板沉金+盘中孔免费打样」口径冲突，待"
+                               "dot 真机结算页核实是否 0 元"],
         "source": _SRC_JLC, "source_date": "2026-12-29",
         "source_url": _SRC_JLC_URL, "verified_date": "2026-12-29",
         "verified": True, "expiry_date": None,
@@ -453,7 +458,9 @@ def _finding(coupon, level, detail, advice, impact):
             "coupon_impact": impact}
 
 
-_ENIG_FEE_CNY = {2: 30, 4: 40, 6: 50}  # 官网核对 2026-12-29
+_ENIG_FEE_CNY = {2: 30, 4: 40, 6: 50}
+# v1.07：2026-12-29 下单页记录口径；未找到官网页面出处，官网称
+# 「免费沉金打样」，金额仅供提示、以结算页是否 0 元为准。
 
 
 def parse_impedance(val):
@@ -809,15 +816,17 @@ def _match_pcb_finish(board, coupon, want_finish, layer_lo, layer_hi,
     if want_finish == "ENIG":
         fee = _ENIG_FEE_CNY.get(int(layers)) \
             if float(layers).is_integer() else None
-        fee_txt = (f"工艺费 ¥{fee} 自付（官网核对：2 层 ¥30、"
-                   "4 层 ¥40、6 层 ¥50）" if fee is not None else
-                   "工艺费自付（官网核对 2 层 ¥30、4 层 ¥40、"
-                   "6 层 ¥50，本层数金额待核对）")
+        fee_txt = (f"记录工艺费 ¥{fee} 自付（2026-12-29 下单页记录，" if fee is not None else
+                   "记录工艺费自付（2 层 ¥30、4 层 ¥40、6 层 ¥50；"
+                   )
         return _finding(
             coupon, "yellow",
             f"{name}适用（{layers:g} 层沉金、{design_txt}），但券不"
-            f"覆盖沉金工艺费，{fee_txt}",
-            "接受工艺费自付，或改 OSP 用 OSP 券", "surcharge")
+            f"覆盖沉金工艺费（记录口径，待核实）：{fee_txt}"
+            "未找到官网页面出处；官网称「免费沉金打样」，请以"
+            "结算页是否 0 元为准）",
+            "核对结算页是否 0 元；预算敏感改 OSP 用 OSP 券",
+            "surcharge")
     return _finding(
         coupon, "green",
         f"{name}适用（{layers:g} 层 OSP、{design_txt}；官网核对"

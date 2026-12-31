@@ -185,6 +185,9 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 且 2026-12-22 起暂停接单（红废券级）、单层与 3/5 层/缺失灰；
 声明路径、几何判定与 osp/enig 券匹配同步；旧版逢盘中孔一律红，
 6 层板免费券（沉金+盘中孔标配）会假红。
+v1.07：沉金工艺费出处诚实化——官网称「免费沉金打样」，未找到 2 层 ¥30/
+4 层 ¥40/6 层 ¥50 官方页面出处；保留黄灯提示，文案改「记录口径、
+待结算页核实是否 0 元」。
 v1.06：OSP/沉金券设计来源判定（官网 2026-11-17）：通用券不限软件
 （上月 PCB 实付 ≥¥20）、EDA 专用券须嘉立创 EDA 原生设计——原生或
 上月 ≥¥20 任一满足即通过；非原生 + 上月 <¥20 红；缺数据灰。
@@ -205,7 +208,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.06.0"
+__version__ = "1.07.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1261,7 +1264,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
             # 漏报工艺费假绿
             add(r["severity"], "PCB-ENIG-FEE", r["title"],
                 _fmt(r["message_zh"],
-                     "沉金券不覆盖沉金工艺费，需自付（随面积/层数浮动，以当期下单页为准）",
+                     "沉金是否另收工艺费待结算页核实（记录口径：券不覆盖，2 层 ¥30/4 层 ¥40/6 层 ¥50；官网页面称免费沉金，未见该金额官方出处）",
                      finish=finish, threshold=enig),
                 r["fix_hint"], r["voucher_impact"])
         elif finish and finish not in _KNOWN_FINISHES \
@@ -1276,13 +1279,13 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         else:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
-                "下单时确认表面处理，沉金需自付工艺费", "unknown")
+                "下单时确认表面处理，沉金是否另收工艺费以结算页为准", "unknown")
 
     # 沉金面积 ≤20% 与单面板（v1.00，官网核对 2026-12-31，页面
     # 更新 2026-11-17）：沉金券「沉金面积 ≤ 整板 20%」；Q7 超出
     # 则不享受免费、单面板不支持沉金免费。面积比例不在工程文件
     # 里：JSON/MCP 声明 enig_area_ratio（0–100 百分比）才判；
-    # 未声明不新增灰灯（PCB-ENIG-FEE 仍黄灯提示工艺费自付）。
+    # 未声明不新增灰灯（PCB-ENIG-FEE 仍黄灯提示沉金工艺费待核实）。
     r = rule("PCB-ENIG-AREA")
     if not conflicted("PCB-ENIG-AREA", r["title"]):
         max_pct = _to_float(threshold("PCB-ENIG-AREA"))
