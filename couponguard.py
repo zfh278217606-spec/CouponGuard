@@ -138,6 +138,9 @@ v0.89：拼板候选防御（panelization.py）：从属性/订单
 完整来源 + 明确拼板证据 + 多来源一致时给状态，冲突/
 荒谬/不明恒 unknown 灰灯；候选只作旁证永不喂券判定，
 与声明 panelization 冲突报黄灯，待 dot 真机定版。
+v0.90：对抗硬化第十三轮。拼板候选嵌套字段计入总预算，
+防嵌套 dict/list 绕过（万级×千键曾逐键扫描十余秒）；
+组合检查回归断言。
 
 限制数值来自 2026-12 实际下单踩坑，规则以嘉立创官网当期下单页为准。
 """
@@ -145,7 +148,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "0.89.0"
+__version__ = "0.90.0"
 RULE_VERSION = "2026-12-29"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

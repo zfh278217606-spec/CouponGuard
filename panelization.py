@@ -167,6 +167,31 @@ def _collect(data, keys):
     return values, bool(values)
 
 
+def _count_fields(obj, limit):
+    """容器字段数（含嵌套 dict/list/tuple），数到超过 limit 即停。
+
+    v0.90：record 的嵌套值（如 panelization: {上千键}）曾
+    不计入总预算，万级记录绕过 _MAX_TOTAL_FIELDS 逐键扫描
+    十余秒；此处把嵌套字段一并计数防绕过。迭代实现，
+    计数上限即遍历上限，不递归不爆栈。
+    """
+    count = 0
+    stack = [obj]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, dict):
+            count += len(cur)
+            if count > limit:
+                return count
+            stack.extend(cur.values())
+        elif isinstance(cur, (list, tuple)):
+            count += len(cur)
+            if count > limit:
+                return count
+            stack.extend(cur)
+    return count
+
+
 def _parse_bool(val):
     if isinstance(val, bool):
         return val
@@ -759,7 +784,9 @@ def _candidate(data):
     budget = 0
     for entry in records:
         if isinstance(entry, (dict, list, tuple)):
-            budget += len(entry)
+            # v0.90：嵌套值字段计入总预算，防嵌套 dict 绕过
+            budget += _count_fields(
+                entry, _MAX_TOTAL_FIELDS - budget)
             if budget > _MAX_TOTAL_FIELDS:
                 return _unknown(
                     reasons + ["too_many_panelization_fields"])

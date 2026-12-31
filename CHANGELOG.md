@@ -6,6 +6,25 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v0.90（2026-12-31）
+
+- 对抗硬化第十三轮（只修真实复现）：v0.89 panelization
+  `_candidate` 字段总预算只累加 `len(entry)` 顶层键，
+  record 的嵌套 dict 值（`panelization: {990 键}`）与
+  嵌套 list 值不计入预算，10000 条×千键记录曾绕过
+  `_MAX_TOTAL_FIELDS=200000` 逐键扫描 13–21 秒，嵌套
+  dict 带 rows/cols 时 9.5 秒后仍给候选；现
+  `_count_fields` 迭代统计嵌套容器字段（数到超限即停），
+  超限快速灰灯 `too_many_panelization_fields` 不给
+  残缺候选
+- 万级正常记录（panelization:"2x3"×10000）候选不变
+  且 <5s；小块嵌套 dict（rows/cols/designs）候选不变，
+  嵌套计数不误伤
+- 新增 tests/test_adversarial_v090.py 3 例（合成样本）；
+  版本同步 0.90.0（couponguard.__version__、MCP
+  SERVER_INFO 与版本断言），README 测试数同步 742，dist
+  pyz+sha256 重建；全套 742 测试
+
 ## v0.89（2026-12-30）
 
 - 拼板候选防御：新增 `panelization.py`，
