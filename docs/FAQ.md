@@ -181,8 +181,14 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
   `../` 与绝对路径穿越一律拒绝。
 - 结果含 `verdict`/`has_unknown`：`has_unknown=true` 表示有灰灯，
   Agent 不得把灰灯总结成「检查通过」。
-- 协议版本列表待与 MCP 官方规范核对【待核对】，握手版本不一致时
-  回退共同版本；尚未与真实 MCP 客户端完成联调【待核对】。
+- 协议版本与 2025-06-18 MCP 官方规范已逐项核对（23 项，见
+  `docs/MCP_PROTOCOL_CHECK.md`），握手版本不一致时回退共同版本。
+  真客户端联调：官方 MCP Inspector CLI（`--cli`，tools/list 与
+  tools/call 均 rc=0）与 Codex CLI 0.166 端到端（模型自动调
+  `couponguard/check_board` 并正确报 SMT-BGA-04 红灯，Python
+  3.13/Windows，详见 `docs/MCP_EVIDENCE.md`）；Codex 无头需在
+  `[mcp_servers.couponguard]` 下加 `default_tools_approval_mode =
+  "approve"`。真实 `.epro` 经 MCP 调用仍待 dot 证据。
 
 ## 报错排查
 
@@ -203,7 +209,7 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
 **可以信的**：
 
 - 红灯的废券级判定逻辑（规则在 `rules.toml` 可逐条审查，
-  每条带 rule_id 与修复建议）；819 个自动化测试覆盖
+  每条带 rule_id 与修复建议）；822 个自动化测试覆盖
   规则引擎、解析器、ERC/电源/DFM/trace、HTML/MCP/账单、
   硬化与真实格式证据修复。
 - 灰灯的诚实性：查不了就说查不了，退出码 3 阻断假通过。

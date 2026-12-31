@@ -1,0 +1,44 @@
+"""v1.04：MCP 真客户端端到端证据文档校验（无网络/无 Node 依赖）。
+
+证明链：docs/MCP_EVIDENCE.md 必须保留 Codex CLI 0.166 端到端调用
+记录（approval 根因 + default_tools_approval_mode = approve + 成功
+原文）与 Inspector 2.21.0 复验；README/CHANGELOG 版本节存在；
+版本号三处一致。真实客户端执行本身不放进 CI（需 Node/账号），
+本测试只防证据文档被误删或回退。
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import couponguard  # noqa: E402
+import mcp_server  # noqa: E402
+
+
+def test_evidence_documented():
+    doc = (ROOT / "docs" / "MCP_EVIDENCE.md").read_text(encoding="utf-8")
+    for want in ("Codex CLI 0.166.0", "default_tools_approval_mode",
+                 "mcp: couponguard/check_board (completed)",
+                 "MCP tool call requires approval, but approval policy "
+                 "is never",
+                 "SMT-BGA-04 with level=red", "bill.admission=standard",
+                 "Inspector 2.21.0", "codex mcp remove couponguard"):
+        assert want in doc, want
+    assert "- [x] 端到端（模型自动选工具）真客户端调用成功" in doc
+
+
+def test_faq_no_longer_claims_unverified_mcp():
+    faq = (ROOT / "docs" / "FAQ.md").read_text(encoding="utf-8")
+    assert "尚未与真实 MCP 客户端完成联调" not in faq
+    assert "default_tools_approval_mode" in faq
+
+
+def test_version_consistency_and_readme_section():
+    assert couponguard.__version__ == "1.04.0"
+    assert mcp_server.SERVER_INFO["version"] == "1.04.0"
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v1.04（MCP 真客户端端到端闭环" in readme
+    assert "v0.2–v1.04" in readme
+    assert "Ran 822 tests OK" in readme
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## v1.04（2026-12-31）" in changelog

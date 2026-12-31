@@ -6,6 +6,30 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.04（2026-12-31）
+
+- MCP 真客户端端到端闭环（无引擎改动，证据 + 文档）：
+  - 定位 v0.90「Codex CLI 0.166 `codex mcp add` 后模型侧未拿到 MCP
+    工具」的根因：无头 `codex exec` 的 `approval: never` 以「MCP
+    tool call requires approval, but approval policy is never」
+    自动拒绝 MCP 调用（`mcp: couponguard/check_board (failed)`）。
+  - 在 `~/.codex/config.toml` 的 `[mcp_servers.couponguard]` 下加
+    `default_tools_approval_mode = "approve"` 后，Codex CLI 0.166.0
+    （gpt-6.3-astra）`codex exec` 自行发起
+    `mcp: couponguard/check_board started → completed`，返回
+    「🔴 免费券大概率失效 / 必须改版或付费；SMT-BGA-04 level=red；
+    bill.admission=standard」，rc=0、19.9 s、26,693 tokens，未用
+    shell 读文件。
+  - 官方 MCP Inspector 2.21.0 复验 `tools/list`（3 工具）与
+    `tools/call check_board`（path=examples/bga-trap.json、
+    coupon=enig、bill=true → 返回 coupon_type/bill/cost_breakdown）。
+  - `docs/MCP_EVIDENCE.md` 状态与「待补证据」勾选更新、新增
+    「v1.04 Codex CLI 端到端工具调用记录」节（注册命令、失败原文、
+    成功节选、撤销命令）；FAQ「MCP 接入」过时表述（协议版本待核对/
+    尚未真客户端联调）更正为已核对 23 项 + Inspector/Codex 实测。
+- 新增 tests/test_mcp_evidence_v104.py 3 例（证据文档关键串与版本
+  一致性）；版本 1.04.0；dist pyz+sha256 重建；全套 822 测试。
+
 ## v1.03（2026-12-31）
 
 - 免费券数量须恰为 5 片（官网 Q5 核对）：嘉立创《PCB免费打样规则

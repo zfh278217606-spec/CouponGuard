@@ -9,10 +9,24 @@
   响应，跑通 `initialize` → `tools/list` →
   `tools/call check_board` 三步。
 - **已实测（真客户端）**：官方 MCP Inspector CLI
-  （`@modelcontextprotocol/inspector --cli`，2026-12-31，v0.91）
-  作为外部客户端跑通 `tools/list`（3 个工具）与
-  `tools/call check_board`（`examples/bga-trap.json`，退出码 0，
-  约 2 秒，含 emoji 的 🔴 报告完整返回）。
+  （`@modelcontextprotocol/inspector --cli`，2026-12-31，v0.91；
+  v1.04 用 Inspector 2.21.0 复验：`tools/list` 3 工具、
+  `tools/call check_board` 带 `path=examples/bga-trap.json`、
+  `coupon=enig`、`bill=true` 返回 `coupon_type`/`bill`/
+  `cost_breakdown`，rc=0 约 2 秒）作为外部客户端跑通
+  `tools/list`（3 个工具）与 `tools/call check_board`
+  （退出码 0，含 emoji 的 🔴 报告完整返回）。
+- **已实测（真客户端端到端：模型自动选工具，v1.04）**：Codex CLI
+  0.166.0（model gpt-6.3-astra，`codex exec` 无头）注册
+  `couponguard` MCP 后，模型自行发起 `mcp: couponguard/check_board
+  started → completed`，返回「结论：🔴 免费券大概率失效 / 必须改版
+  或付费；SMT-BGA-04 level=red；bill.admission=standard」，用时
+  19.9 s、26,693 tokens、rc=0。此前 v0.90 的「模型没拿到工具」根因
+  已定位：无头 `approval: never` 会以「MCP tool call requires
+  approval, but approval policy is never」自动拒绝 MCP 调用；
+  在 `~/.codex/config.toml` 的 `[mcp_servers.couponguard]` 下设
+  `default_tools_approval_mode = "approve"` 即自动放行（仅该服务
+  工具，无需绕过沙箱）。
 - **已实测（真客户端，暴露 bug → v0.91 修复）**：Antigravity CLI
   （Google，`antigravity-client v1.0.0`，2026-12-31）经 stdio
   接入：`initialize` → `tools/list` → `tools/call check_board`
@@ -139,11 +153,65 @@ UTF-8；`PYTHONIOENCODING=gbk` 下同请求不再崩、中文入参正确
 - [x] 一家真实 MCP 客户端配置接入日志：官方 MCP Inspector CLI
   的 `tools/list` 与 `tools/call check_board` 退出码 0 记录；
   Antigravity CLI 协议握手/工具列表/`tools/call` 请求记录
-- [ ] 端到端（模型自动选工具）真客户端调用成功：待 Antigravity
-  CLI 配额恢复后复跑 `tools/call`，或接入 Cursor / Claude Code
+- [x] 端到端（模型自动选工具）真客户端调用成功：Codex CLI 0.166.0
+  （gpt-6.3-astra）2026-12-31 v1.04——`codex mcp add couponguard --`
+  注册，`[mcp_servers.couponguard]` 加
+  `default_tools_approval_mode = "approve"` 后，`codex exec` 模型
+  自动调用 `couponguard/check_board` 并给出正确结论（详见下节
+  「v1.04 Codex CLI 端到端工具调用记录」）；Antigravity CLI 与
+  Gemini CLI 因配额/停止支持仍不计入
 - [ ] 真实 `.epro` 工程经 MCP `check_board` 的报告
   （脱敏，`--allow-root` 路径不入公开材料）
 - [x] 协议版本与 MCP 官方规范逐项核对记录：见
   [MCP 协议规范逐项核对](MCP_PROTOCOL_CHECK.md)（2025-06-18 基础协议/
   生命周期/stdio/Tools 共 23 项；v0.94 修复「通知被回包」与
   「非法请求 ID」两处违规）
+
+## v1.04 Codex CLI 端到端工具调用记录（2026-12-31）
+
+环境：Windows 11，Codex CLI 0.166.0（`%APPDATA%\npm\codex.cmd`），
+model gpt-6.3-astra，`approval: never`，sandbox workspace-write。
+CouponGuard v1.03.0（本轮起 1.04.0，MCP 代码无改动）。
+
+注册（一次）：
+
+```powershell
+codex mcp add couponguard -- "C:\Users\Ra\AppData\Local\Programs\Python\Python313\python.exe" `
+  "C:\Users\Ra\.bohrium\desktop\prod\sessions\362dc89d-381c-45f0-8580-b92fed5cf9f4\bohrium\CouponGuard\repo\mcp_server.py"
+# 并在 ~/.codex/config.toml 的 [mcp_servers.couponguard] 段落补一行：
+#   default_tools_approval_mode = "approve"
+```
+
+第一次（未加 approval 行）被拒的原文：
+
+```
+mcp: couponguard/check_board started
+mcp: couponguard/check_board (failed)
+MCP tool call requires approval, but approval policy is never
+结论未获取。`check_board` 调用需要审批，当前审批策略 `never` 自动拒绝了此次调用。
+```
+
+加 `default_tools_approval_mode = "approve"` 后重跑：
+
+```powershell
+cd repo
+codex exec --skip-git-repo-check -C . "<提示：只调用 couponguard MCP 的 check_board，path=examples/bga-trap.json，coupon=enig，bill=true，回报结论行与 SMT-BGA-04 级别>"
+```
+
+实际输出（节选，rc=0，19.9 s，26,693 tokens）：
+
+```
+codex
+I’ll call `check_board` with your exact parameters and check the conclusion, rule level, and bill admission.
+mcp: couponguard/check_board started
+mcp: couponguard/check_board (completed)
+codex
+结论：🔴 免费券大概率失效 / 必须改版或付费
+Yes, findings contain SMT-BGA-04 with level=red, bill.admission=standard.
+```
+
+要点：模型没有用 shell 读文件，只经 MCP 工具拿到带 emoji 的中文
+报告并正确抽取结论、SMT-BGA-04 红灯与 `bill.admission=standard`；
+证明 stdio 握手、工具发现、调用与 UTF-8 输出在真实客户端端到端
+可用。样本为合成验收案例，不是真实工程；真实 `.epro` 经 MCP 调用
+仍待 dot 补证据。撤销注册：`codex mcp remove couponguard`。
