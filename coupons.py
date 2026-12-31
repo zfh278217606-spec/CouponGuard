@@ -513,6 +513,31 @@ def parse_enig_area_ratio(val):
     return num
 
 
+def _panel_dim_conflict(v):
+    """拼板行列声明是否与「单片」矛盾（v1.14）。None/0/1/空串 → False；
+    >1、无法解析、其他类型 → True（按冲突/未知处理）。"""
+    if v is None:
+        return False
+    if isinstance(v, bool):
+        return True
+    if isinstance(v, (int, float)):
+        return v > 1
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if not s:
+            return False
+        for sep in ("x", "×", "*", "行", "列", "款"):
+            s = s.replace(sep, " ")
+        for tok in s.split():
+            try:
+                if float(tok) > 1:
+                    return True
+            except ValueError:
+                return True
+        return False
+    return True
+
+
 def _jlc_panel_state(board):
     """JLC 券匹配用拼板声明状态（v0.98）：True 拼板 / False 显式
     单片 / None 缺失、非法或冲突。
@@ -538,11 +563,14 @@ def _jlc_panel_state(board):
         if isinstance(parsed, dict) \
                 and isinstance(parsed.get("is_panel"), bool):
             states.append(parsed["is_panel"])
-        elif isinstance(val, dict) and val.get("enabled") is False \
-                and not any(
-                    isinstance(v, (int, float)) and not isinstance(v, bool)
-                    and v > 1 for v in (val.get("rows"), val.get("cols"))):
-            states.append(False)
+        elif isinstance(val, dict) and val.get("enabled") is False:
+            # v1.14（dot 15:30）：{enabled:false, rows:"2"} 等 enabled 与
+            # 行列声明矛盾/行列不可解析曾仍判单片绿——现冲突灰灯。
+            if _panel_dim_conflict(val.get("rows")) \
+                    or _panel_dim_conflict(val.get("cols")):
+                states.append(None)
+            else:
+                states.append(False)
         elif val is True:
             states.append(True)
         elif val is False or (isinstance(val, str) and val.strip()
@@ -783,14 +811,18 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
                     "EDA 专用券，须嘉立创 EDA 原生设计），此券不适用",
                     "在嘉立创 EDA 原生重绘/另存为原生工程，或上月实付 "
                     "≥¥20 后领通用券（不限设计软件）", "voucher_void")
-            if (native is False and paid is not None and paid >= 20
-                    and shipped is False):
+            if native is False and shipped is False:
+                # v1.14（dot 15:33）：非原生 + 明确未发货即红，不再要求
+                # 同时给出实付金额（未发货排除通用券，只剩须原生的 EDA
+                # 专用券）；负/畸形实付也不遮此红。
+                paid_txt = (f"且上月 PCB 实付 ¥{paid:g} 的订单未发货"
+                            if paid is not None else "且上月订单未发货")
                 return _finding(
                     coupon, "red",
-                    f"{name}：本工程标记为非嘉立创 EDA 原生设计，且上月 "
-                    f"PCB 实付 ¥{paid:g} 的订单未发货（官网：上月实付 "
-                    "≥¥20 且订单已发货才能领通用券；未达或未发货只能领 "
-                    "EDA 专用券，须嘉立创 EDA 原生设计），此券不适用",
+                    f"{name}：本工程标记为非嘉立创 EDA 原生设计，"
+                    f"{paid_txt}（官网：上月实付 ≥¥20 且订单已发货才能"
+                    "领通用券；未发货只能领 EDA 专用券，须嘉立创 EDA "
+                    "原生设计），此券不适用",
                     "在嘉立创 EDA 原生重绘/另存为原生工程，或待上月订单"
                     "发货后本月领通用券（不限设计软件）", "voucher_void")
             if paid_invalid:
@@ -1326,20 +1358,6 @@ def _match_general(board, coupon, quantity):
     发货）——缺发货证据灰、明确未发货红（dot 14:46 反例）。
     """
     paid = _num(board, "prior_month_paid_cny")
-    if paid is not None and paid < 0:
-        return _finding(coupon, "unknown",
-                        "上月消费金额为负，参数非法待确认",
-                        "修正 prior_month_paid_cny 后复检",
-                        "unknown")
-    if paid is not None and paid < 20:
-        return _finding(
-            coupon, "red",
-            f"上月消费 ¥{paid:g} 未达通用券官网核对门槛 ¥20"
-            "（上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，未达"
-            "只能领 EDA 专用券），此券领不到",
-            "改用 OSP/沉金 EDA 专用券（须嘉立创 EDA 原生设计），"
-            "或上月消费达标后再领通用券",
-            "voucher_void")
     finish = _finish(board)
     if finish == "OSP":
         bf = _match_pcb_finish(board, coupon, quantity, "OSP", 1, 6,
@@ -1361,6 +1379,25 @@ def _match_general(board, coupon, quantity):
             f"表面处理是 {finish}，通用券只覆盖无铅 OSP 与沉金"
             "免费打样券，此券不适用",
             "改表面处理为 OSP/沉金，或换其他券种/按付费下单",
+            "voucher_void")
+    # v1.14（dot 15:33）：板级硬拒（尺寸/数量/层数/沉金面积/工艺/
+    # 拼板等）优先于实付字段非法灰——负付款 + 200mm 曾给券灰/总体红，
+    # 现券 finding 直接红。
+    if bf["level"] == "red":
+        return bf
+    if paid is not None and paid < 0:
+        return _finding(coupon, "unknown",
+                        "上月消费金额为负，参数非法待确认",
+                        "修正 prior_month_paid_cny 后复检",
+                        "unknown")
+    if paid is not None and paid < 20:
+        return _finding(
+            coupon, "red",
+            f"上月消费 ¥{paid:g} 未达通用券官网核对门槛 ¥20"
+            "（上月 PCB 实付 ≥¥20 且订单已发货才能领通用券，未达"
+            "只能领 EDA 专用券），此券领不到",
+            "改用 OSP/沉金 EDA 专用券（须嘉立创 EDA 原生设计），"
+            "或上月消费达标后再领通用券",
             "voucher_void")
     # v1.11：官网 65083（2026-11-17）「上月 PCB 实付 ≥20 元且订单已
     # 发货」才能领通用券；缺发货证据（prior_month_shipped）判灰，明确

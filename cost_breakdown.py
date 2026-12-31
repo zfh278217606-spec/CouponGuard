@@ -102,7 +102,8 @@ _FIX_DETAIL = {
                      "未找到官网页面出处）",
         "side_effects": "改 OSP 失去沉金平整度，焊接/接触可靠性"
                         "需评估；继续沉金需接受结算页实收待核",
-        "recheck_command": _RECHECK + " --surface-finish OSP"},
+        "recheck_command": _RECHECK
+        + " --surface-finish OSP --coupon osp"},
     "PCB-VIA-IN-PAD": {
         "target_param": "via_in_pad（盘中孔/填孔）",
         "suggested": "双面/四层板过孔移出焊盘，或改 6 层板"

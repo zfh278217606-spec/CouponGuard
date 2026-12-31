@@ -6,6 +6,20 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.14（2026-12-31）
+
+- dot 15:30/15:33 验收残余：
+  - 非原生 + `prior_month_shipped=false` 即红（删 paid≥20 前置，
+    缺实付/负实付也不遮）；
+  - `_match_general` 重排：板级硬拒（`bf` 红）→ 实付非法灰 →
+    实付 <20 红 → 发货证据；负付款 + 200mm/8 层券 finding 直接红；
+  - `cost_breakdown` PCB-ENIG-FEE 的 recheck_command 补
+    `--coupon osp`；
+  - `_jlc_panel_state`：`{enabled:false, rows:"2"}` 等矛盾/不可解析
+    行列 → 灰（新增 `_panel_dim_conflict`）。
+- 测试：新增 tests/test_acceptance_v114.py 4 例；版本 1.14.0；全套
+  874 测试；dist 重建；benchmark 无变化；README 同步。
+
 ## v1.13（2026-12-31）
 
 - 捷配券不再借用嘉立创盘中孔规则判红（dot 14:46：捷配 240
