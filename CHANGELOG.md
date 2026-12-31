@@ -6,6 +6,12 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.63.0（2027-01-01）
+
+- dot 01:04 相邻矩形 L/T union：
+  - _outline_chain_error 边切分/内部边对消/stitch/共线合并，支持异高异宽相邻轴对齐矩形；
+  - 相同叠放、面积重叠、角点接触仍灰；新增 tests/test_dot_v163_adjacent_l_shape.py 2 例；版本 1.63.0；全套 1056。
+
 ## v1.62.0（2027-01-01）
 
 - dot 23:03 Q68 父层7：

@@ -996,10 +996,11 @@ def _outline_segment_relation(a, b, c, d, eps=1e-9):
 def _outline_chain_error(path_pts_list, tol=0.05):
     """直线板框须配平端点、无重边/零边、无自交或零面积。"""
     open_chain = "板框为开放/不闭合轮廓"
-    # v1.58（dot 01:04）：两块同高/同宽矩形共享一整条共线边时，
-    # 其并集仍是单个简单矩形（合法相邻共线矩形）；共享边是内部边，
-    # 不应与同一轮廓内的重复边/往返重合混为一谈。仅接受恰好两块
-    # 轴对齐矩形、共享一条完整边且位于共享边两侧；其余重复/重叠仍拒绝。
+    # v1.58/v1.63（dot 01:04）：两块轴对齐矩形无面积重叠且沿共线边
+    # 相邻（可同高/同宽，也可异高/异宽形成 L/T 形）时，其并集是单个
+    # 简单多边形；共享内部边对消，外边界拼接后继续既有闭合/重边/
+    # 自交/4度/零面积校验。相同叠放、半偏移面积重叠、仅点接触或
+    # 分离仍拒绝（不整并、走原有重复/自交/开放链检查）。
     if len(path_pts_list) == 2:
         def _axis_rect(pts):
             if len(pts) < 4:
@@ -1024,25 +1025,92 @@ def _outline_chain_error(path_pts_list, tol=0.05):
         if ra is not None and rb is not None:
             ax0, ay0, ax1, ay1 = ra
             bx0, by0, bx1, by1 = rb
-            merged = None
-            # 左右相邻：x 边界相接且 y 区间完全相同（共享完整竖边）
-            if abs(ax1 - bx0) <= tol and abs(ay0 - by0) <= tol \
-                    and abs(ay1 - by1) <= tol and ax0 < ax1 < bx1:
-                merged = (ax0, ay0, bx1, by1)
-            elif abs(bx1 - ax0) <= tol and abs(ay0 - by0) <= tol \
-                    and abs(ay1 - by1) <= tol and bx0 < bx1 < ax1:
-                merged = (bx0, ay0, ax1, ay1)
-            # 上下相邻：y 边界相接且 x 区间完全相同（共享完整横边）
-            elif abs(ay1 - by0) <= tol and abs(ax0 - bx0) <= tol \
-                    and abs(ax1 - bx1) <= tol and ay0 < ay1 < by1:
-                merged = (ax0, ay0, ax1, by1)
-            elif abs(by1 - ay0) <= tol and abs(ax0 - bx0) <= tol \
-                    and abs(ax1 - bx1) <= tol and by0 < by1 < ay1:
-                merged = (bx0, by0, ax1, ay1)
-            if merged is not None:
-                x0, y0, x1, y1 = merged
-                path_pts_list = [[(x0, y0), (x1, y0), (x1, y1),
-                                  (x0, y1), (x0, y0)]]
+            ovx = min(ax1, bx1) - max(ax0, bx0)
+            ovy = min(ay1, by1) - max(ay0, by0)
+            if not (ovx > tol and ovy > tol):
+                xs = sorted({ax0, ax1, bx0, bx1})
+                ys = sorted({ay0, ay1, by0, by1})
+                segs = []
+
+                def _k(pt):
+                    return (round(pt[0], 9), round(pt[1], 9))
+
+                def _add_h(y, xa, xb, fwd=True):
+                    cuts = [x for x in xs if min(xa, xb) + tol < x < max(xa, xb) - tol]
+                    pts = sorted([xa, xb] + cuts)
+                    if not fwd:
+                        pts = pts[::-1]
+                    for i in range(len(pts) - 1):
+                        p0, p1 = (pts[i], y), (pts[i + 1], y)
+                        if abs(p0[0] - p1[0]) > tol:
+                            segs.append((_k(p0), _k(p1)))
+
+                def _add_v(x, ya, yb, fwd=True):
+                    cuts = [y for y in ys if min(ya, yb) + tol < y < max(ya, yb) - tol]
+                    pts = sorted([ya, yb] + cuts)
+                    if not fwd:
+                        pts = pts[::-1]
+                    for i in range(len(pts) - 1):
+                        p0, p1 = (x, pts[i]), (x, pts[i + 1])
+                        if abs(p0[1] - p1[1]) > tol:
+                            segs.append((_k(p0), _k(p1)))
+
+                for x0, y0, x1, y1 in (ra, rb):
+                    _add_h(y0, x0, x1, True)
+                    _add_v(x1, y0, y1, True)
+                    _add_h(y1, x1, x0, False)
+                    _add_v(x0, y1, y0, False)
+                cnt = {}
+                for seg in segs:
+                    cnt[seg] = cnt.get(seg, 0) + 1
+                keep = []
+                for (p0, p1), n in list(cnt.items()):
+                    rev = cnt.get((p1, p0), 0)
+                    m = n - min(n, rev) if (p1, p0) in cnt else n
+                    if m > 0:
+                        keep.extend([(p0, p1)] * m)
+                if keep:
+                    out = {}
+                    indeg = {}
+                    ok = True
+                    for p0, p1 in keep:
+                        if p0 in out or p0 == p1:
+                            ok = False
+                            break
+                        out[p0] = p1
+                        indeg[p1] = indeg.get(p1, 0) + 1
+                    if ok and len(out) == len(keep) and \
+                            all(indeg.get(v, 0) == 1 for v in out):
+                        start = min(out)
+                        loop = [start]
+                        cur = out.get(start)
+                        seen = {start}
+                        while cur is not None and cur not in seen:
+                            loop.append(cur)
+                            seen.add(cur)
+                            cur = out.get(cur)
+                        if cur == start and len(loop) == len(out) and \
+                                loop[0] != loop[-1]:
+                            loop.append(start)
+                            # 合并共线中间顶点（并集外边界只保留角点），
+                            # 避免相邻共线边被既有自交检查误判为重叠。
+                            simp = [loop[0]]
+                            for i in range(1, len(loop) - 1):
+                                prev, curp, nxt = simp[-1], loop[i], loop[i + 1]
+                                c1 = (curp[0] - prev[0]) * (nxt[1] - curp[1]) - \
+                                    (curp[1] - prev[1]) * (nxt[0] - curp[0])
+                                sc = max(1.0, abs(curp[0] - prev[0]) +
+                                         abs(curp[1] - prev[1])) * \
+                                    max(1.0, abs(nxt[0] - curp[0]) +
+                                        abs(nxt[1] - curp[1]))
+                                dot = (curp[0] - prev[0]) * (nxt[0] - curp[0]) + \
+                                    (curp[1] - prev[1]) * (nxt[1] - curp[1])
+                                if abs(c1) <= 1e-12 * sc and dot > 0:
+                                    continue
+                                simp.append(curp)
+                            simp.append(simp[0])
+                            if len(simp) >= 4:
+                                path_pts_list = [simp]
     joined = {}
 
     def join(a, b):
