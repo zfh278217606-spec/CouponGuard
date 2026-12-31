@@ -91,6 +91,19 @@ printf '%s\n' \
 `--allow-root <工程目录>` 或设环境变量
 `COUPONGUARD_MCP_ROOTS`。
 
+## 可复现探针脚本（v1.67）
+
+仓库提供纯标准库探针 `tools/mcp_stdio_probe.py`：通过真实管道启动
+`mcp_server.py`，发送 `initialize` → `notifications/initialized` →
+`tools/list` → `tools/call check_board`（默认 `examples/bga-trap.json`），
+校验 3 行响应、协议版本、3 个工具、`isError=false` 及红灯
+`SMT-BGA-04`/🔴，输出单行 JSON 摘要并以退出码 0/1 表示成功/失败。
+
+```bash
+python tools/mcp_stdio_probe.py
+# 预期：{"ok": true, ..., "tools": ["check_board","explain_rule","list_rules"], "has_red_bga": true}
+```
+
 ## 冒烟结果（2026-12-29 实测）
 
 进程退出码 0，stdout 共 3 行 JSON-RPC 响应，启动日志

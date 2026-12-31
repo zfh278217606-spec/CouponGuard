@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.67.0（2027-01-01）
+
+- 新增 tools/mcp_stdio_probe.py 真管道 MCP 探针（initialize/tools/list/tools/call check_board，校验 3 工具/协议/isError/SMT-BGA-04 红灯，rc0/1）；docs/MCP_EVIDENCE.md 补可复现命令；新增 tests/test_dot_v167_mcp_stdio_probe.py 1 例；版本 1.67.0；全套 1060。
+
 ## v1.66.0（2027-01-01）
 
 - 修正 MCP 证据分级：EVIDENCE 记录 Inspector CLI 与 Codex CLI 模型自动 tools/call 端到端成功、Antigravity/gemini 部分、Claude Code 握手、Cursor 配置发现；REGRESSION_STATUS 同步；明确 Cursor/Claude Code 端到端与真实 .epro MCP 未测。
