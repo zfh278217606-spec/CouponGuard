@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.55（2027-01-02）
+
+- STM public legacy Device→Footprint 7 目标焊盘输出 source-only 绑定（121 total），不升几何；新增 test_dot_v1155_stm_legacy_device_bindings.py；全套 1277；版本 1.99.55；仍待 dot 独立复验。
+
 ## v1.99.54（2027-01-02）
 
 - 固化公开实板 Kraken 9/9、STM 105 件 100 extracted/5 missing_footprint、Origin 27 ambiguous/0 数值间距回归；新增 test_dot_v1154_public_real_metadata.py；全套 1276；版本 1.99.54；仍待 dot 独立复验。

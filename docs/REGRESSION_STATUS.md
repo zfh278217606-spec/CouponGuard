@@ -1,10 +1,11 @@
-# 真实工程回归状态
+﻿# 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.54）
+## 当前状态（截至 2027-01-02，v1.99.55）
 
-- **本机测试**：全套 **1276/1276** 通过（Python 3.13，46–49s）；公开 CI #394（v1.99.53 `5970310`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1277/1277** 通过（Python 3.13，46–49s）；公开 CI #395（v1.99.54 `04c249e`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.55 STM legacy Device 绑定**：公开 STM 目标 DC1/SCREW1–4 经 project.json Device→Footprint 唯一映射+PAD_NET 双射输出 7 个 generic source-only 绑定（总 121），不写 pads/不升 geometry/孔属性。
 - **v1.99.54 公开实板元数据回归**：Kraken 实际 9/9 extracted（e265 44 source-only 绑定）、STM 105 件 100 extracted/5 missing_footprint（C1 等 −90° 恢复 270°）、Origin 27 ambiguous/0 数值间距；固化回归测试。
 - **v1.99.53 DRC 218/218 私有回放**：本地只读私证 218 例匿名 DRC 矩阵语义匹配 218/218（v1.99.14 186/218；v1.99.51 210/218），无假绿；修复剩余 7 个 affected false red 与 1 个回归（typed warning details/items/checks affected、untyped warning affected、scoped KiCad provider error/warning、unknown provider report wrapper）。
 - **v1.99.52 1.8 COMPONENT 结构定类**：私证 bad_angle 45°、bad_layer 99、bad_partition 1、component_true_xy 1/2 与两个显式冲突变体核对，消除旧回退读错（45°恢复 Top1[2.54,.0508]；layer99 unknown malformed_layer 保位置正确；partition/正控 extracted；冲突保持 unknown）。

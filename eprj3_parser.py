@@ -4715,7 +4715,7 @@ def _array_footprint_template(doc):
         if kind not in ("PAD", "VIA"):
             continue
         if len(f) < 6 or not isinstance(f[1], str) or not re.fullmatch(
-                r"e[0-9]+", f[1]) or f[1] in expected:
+                r"e[0-9A-Fa-f]+", f[1]) or f[1] in expected:
             return None
         if kind == "PAD":
             if not isinstance(f[5], str) or not f[5]:
@@ -4737,7 +4737,7 @@ def _array_footprint_template(doc):
     return vias, expected, _array_center_rect(pads, version), pads
 
 
-def _array_instance_geometry(docs, archive):
+def _array_instance_geometry(docs, archive, project_devices=None):
     """BrewHA U11/U41、STM32 课程板 U2 同提交钻孔表和双面铜图核对。
 
     v1.99.41（dot 02:38 Origin 多板）：原单板门控扩展到同 archive 的
@@ -4792,6 +4792,7 @@ def _array_instance_geometry(docs, archive):
     for board in boards:
         # 按原始行检查重复绑定，不能让后写胜消除冲突。先建索引，库只扫描一次。
         components, refs, pins, attr_ids = {}, {}, {}, set()
+        device_vals = {}
         designators, label_counts = {}, {}
         for record in board["_array_records"]:
             kind, f = record["type"], record["fields"]
@@ -4807,6 +4808,9 @@ def _array_instance_geometry(docs, archive):
                 attr = _canonical_id_text(f[7])
                 if attr in ("FOOTPRINT", "FOOTPRINTID", "FOOTPRINT_REF", "封装"):
                     refs.setdefault(f[3], []).append(f[8] if f[7] == "Footprint" else None)
+                elif attr == "DEVICE":
+                    device_vals.setdefault(f[3], []).append(
+                        f[8] if isinstance(f[8], str) and f[8] else None)
                 elif attr == "DESIGNATOR":
                     # 位号只用于展示，冲突时保留实例 ID，不按位号选封装。
                     label = f[8] if isinstance(f[8], str) and len(f[8]) <= 80 else ""
@@ -4823,6 +4827,17 @@ def _array_instance_geometry(docs, archive):
 
         for cid, comp in components.items():
             keys = refs.get(cid, [])
+            from_device = False
+            # v1.99.55（dot 02:41 STM legacy）：无显式 Footprint 引用时，
+            # 仅允许 project.json Device→Footprint 唯一映射回退到库；
+            # 显式引用存在（含冲突/畸形）或 Device 重复一律不回退。
+            if not keys and project_devices:
+                _dvals = device_vals.get(cid) or []
+                if len(_dvals) == 1 and _dvals[0]:
+                    _fp = project_devices.get(_dvals[0])
+                    if isinstance(_fp, str) and _fp in libraries:
+                        keys = [_fp]
+                        from_device = True
             if len(keys) != 1 or not isinstance(keys[0], str) or keys[0] not in libraries:
                 continue
             lib = libraries[keys[0]]
@@ -4830,7 +4845,8 @@ def _array_instance_geometry(docs, archive):
             _lib_has_pad = bool(lib["record_counts"].get("PAD"))
             if not _lib_has_via and not _lib_has_pad:
                 continue
-            if not re.fullmatch(r"e[0-9]+", cid) or comp[2:4] != [0, 1] or comp[8] != 0 \
+            if not re.fullmatch(r"e[0-9]+", cid) or comp[2:4] != [0, 1] \
+                    or not (comp[8] == 0 or (from_device and comp[8] == 1)) \
                     or any(type(comp[i]) is not int for i in (2, 3, 8)) \
                     or any(_cf_safe_num(v) is None for v in comp[4:7]) or comp[6] not in (0, 90) \
                     or not isinstance(comp[7], dict) or comp[7].get("Reuse Block") != "" \
@@ -4838,8 +4854,9 @@ def _array_instance_geometry(docs, archive):
                         "Unique ID", "Reuse Block", "Group ID", "Channel ID", "Standardization Check"}:
                 continue
             if keys[0] not in templates:
+                _vers = ("1.3", "1.6", "1.8") if from_device else ("1.3", "1.8")
                 templates[keys[0]] = (_array_footprint_template(lib) if
-                    header(lib, "FOOTPRINT", ("1.3", "1.8")) else None)
+                    header(lib, "FOOTPRINT", _vers) else None)
             template = templates[keys[0]]
             if not template:
                 continue
@@ -5571,7 +5588,8 @@ def parse_epro_archive(path):
             # v0.39 dot 回归：真实 .epro 成员可能无 .epru 后缀
             # （UUID 命名），按内容嗅探 DOCHEAD/数组记录再解析，
             # 不再只认扩展名导致 0 文档。
-            if not base.endswith(EPRU_SUFFIX) and base != "project2.json":
+            if not base.endswith(EPRU_SUFFIX) and base not in (
+                    "project2.json", "project.json"):
                 head = data[:4096].decode("utf-8-sig", "ignore").lstrip()
                 first = head.splitlines()[0].strip() if head else ""
                 sniff = False
@@ -5589,6 +5607,30 @@ def parse_epro_archive(path):
                     archive_info["skipped_members"] += 1
                     continue
             archive_info["parsed_members"].append(safe)
+            if base == "project.json":
+                # v1.99.55（dot 02:41 STM legacy）：仅提取实例项目 Device→
+                # Footprint 唯一映射，供无显式封装引用的 source-only 候选；
+                # 不改变工程元数据输出、不升级物理几何。
+                try:
+                    meta = _loads(data.decode("utf-8-sig"))
+                except (ValueError, TypeError, RecursionError,
+                        UnicodeDecodeError):
+                    meta = None
+                dev_map = {}
+                if isinstance(meta, dict) and isinstance(
+                        meta.get("devices"), dict):
+                    for _did, _dev in meta["devices"].items():
+                        if not isinstance(_did, str) or not isinstance(
+                                _dev, dict):
+                            continue
+                        _attrs = _dev.get("attributes")
+                        _fp = _attrs.get("Footprint") if isinstance(
+                            _attrs, dict) else None
+                        if isinstance(_fp, str) and _fp:
+                            dev_map[_did] = _fp
+                if dev_map:
+                    archive_info["_project_devices"] = dev_map
+                continue
             if base == "project2.json":
                 index_files.append(safe)
                 try:
@@ -5840,7 +5882,11 @@ def parse_project(path):
     epru2_docs = [d for d in docs if d.get("format") == "epru2-log"]
     clean_input = not warnings
     bundle = _extract_epru_bundle(docs, warnings)
-    nested_vias, nested_pads, nested_pth = _array_instance_geometry(docs, archive_info) if archive_clean else ([], [], [])
+    _devmap = (archive_info or {}).get("_project_devices")
+    nested_vias, nested_pads, nested_pth = _array_instance_geometry(
+        docs, archive_info, _devmap) if archive_clean else ([], [], [])
+    if archive_info is not None:
+        archive_info.pop("_project_devices", None)
     bundle["vias"].extend(nested_vias)
     bundle["pads"].extend(nested_pads)
     bundle["footprint_instance_pad_bindings"] = nested_pth
