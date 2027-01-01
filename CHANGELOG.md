@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.28（2027-01-02）
+
+- warning checks/list 带 errorType 身份红 child 保留不吞；新增 2 测试；全套 1234；版本 1.99.28。
+
 ## v1.99.27（2027-01-02）
 
 - 混合 VIA+PAD 库输出 generic source-only pad binding；新增 1 测试；全套 1232；版本 1.99.27。

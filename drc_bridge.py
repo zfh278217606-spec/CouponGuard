@@ -1128,13 +1128,40 @@ def _flatten_official(node, category_path, out, state, depth=0):
                        and (_fviol_type or _fsev_desc
                             or not _fl_container))) \
             and not _is_category_node(node):
+        # v1.99.28（dot 02:04 DRC 残余）：warning typed+index 叶的
+        # checks/list 内若另有带显式 errorType/errorInfo 身份的独立
+        # 红 child（真实违规），不能整根吞成 yellow；无 errorType 的
+        # affected/相邻对象（旧 v1107 控制）仍不冒红。
+        _extra_red = 0
+        if _fl_idx_only and not _fl_err_id and not _fhard:
+            _sv = (_text(_first(node, "severity", "level")) or "").lower()
+            if _LEVEL_MAP.get(_sv) == "yellow":
+                for _wk in ("checks", "list"):
+                    _wv = node.get(_wk)
+                    _wch = _wv if isinstance(_wv, (list, tuple)) else (
+                        [_wv] if isinstance(_wv, dict) else [])
+                    for _c in _wch:
+                        if not isinstance(_c, dict):
+                            continue
+                        if not any(_k in _c for _k in (
+                                "errorType", "errorObjType", "errorInfo")):
+                            continue
+                        if not any(_k in _c for _k in (
+                                "type", "category", "rule", "code")):
+                            continue
+                        _extra_red += _preserve_explicit_red(
+                            _c, out, category_path, depth + 1,
+                            None, True)
+                if _extra_red and state.get("leaf_total", 0) \
+                        + _extra_red >= _MAX_LEAVES:
+                    _extra_red = 0
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
             return True, 1
-        state["leaf_total"] = state.get("leaf_total", 0) + 1
+        state["leaf_total"] = state.get("leaf_total", 0) + 1 + _extra_red
         out.append(_normalize_entry(
             node, category_path,
             raw_units=bool(state.get("official_wrapper"))))
-        return True, 1
+        return True, 1 + _extra_red
     # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
     # 叶子键——{status:"failed",count:0,errors:[]} 旧版被当叶子判绿/判红。
     _result_like = any(

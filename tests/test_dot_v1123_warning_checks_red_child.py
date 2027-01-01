@@ -1,0 +1,31 @@
+"""v1.99.28（dot 02:04 DRC）：warning typed+index 叶 checks/list 内带 errorType 身份的独立红 child 不整根吞成 yellow；无 errorType affected 不冒红。"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import drc_bridge  # noqa: E402
+
+
+def test_warning_checks_list_error_identity_child_preserves_red():
+    for key in ("checks", "list"):
+        raw = {"severity": "warning", "type": "track_dangling",
+               "globalIndex": 34, "description": "w",
+               key: [{"type": "clearance", "errorType": "Clearance Error",
+                      "globalIndex": 31, "description": "real"}]}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert any(f["level"] == "red" and f.get("global_index") == 31
+                   for f in rows), key
+        assert any(f["level"] == "yellow" and f.get("global_index") == 34
+                   for f in rows), key
+
+
+def test_warning_checks_affected_without_error_type_stays_no_red():
+    raw = {"severity": "warning", "type": "track_dangling",
+           "globalIndex": 34, "description": "w", "checks": [{
+               "severity": "error", "type": "clearance",
+               "globalIndex": 9, "description": "affected"}]}
+    rows = drc_bridge.normalize_official_findings(raw)
+    assert not any(f["level"] == "red" for f in rows)
+    assert any(f["level"] == "yellow" and f.get("global_index") == 34
+               for f in rows)
