@@ -2811,7 +2811,13 @@ def _epru_attr_multi_map(doc):
     """_epru_attr_map 的多来源版（v0.71）：保留每条 ATTR
     来源供冲突检测，不让同 key 后写胜吞掉冲突声明。"""
     out = {}
-    for r in _epru_resolved(doc):
+    # v1.99.18（dot 02:38 Origin）：按 raw 记录遍历，相同 ATTR ID
+    # 后写胜不得吞掉另一真库 reference/冲突；相同重复仍保多来源，
+    # 由 _component_fields 多值冲突判 unknown。
+    _raw_records = doc.get("_array_records")
+    _iter = _raw_records if isinstance(_raw_records, list) \
+        else _epru_resolved(doc)
+    for r in _iter:
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
