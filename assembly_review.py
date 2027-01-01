@@ -194,6 +194,14 @@ def _conditions_issues(data, approved):
     return issues
 
 
+def _safe_val(value):
+    try:
+        text = str(value)
+    except Exception:
+        return "<unprintable>"
+    return text[:77] + "..." if len(text) > 80 else text
+
+
 def _mpn_value(data):
     """返回 (mpn_map, value_map, issues)；不静默覆盖重复 ref。"""
     mpn, value, issues = {}, {}, []
@@ -225,21 +233,39 @@ def _mpn_value(data):
         # 冲突/额外键以 issue 标记，仍保留 bom_items 值供审查但不洗白。
         if isinstance(data.get("mpn"), dict):
             for ref, val in data["mpn"].items():
+                if not isinstance(ref, str) or not ref.strip() \
+                        or ref != ref.strip():
+                    issues.append("mpn_map_key_invalid")
+                    continue
                 if ref not in mpn:
                     issues.append(f"mpn_map_extra_ref:{ref}")
                 elif mpn[ref] != val:
                     issues.append(f"mpn_source_conflict:{ref}")
         if isinstance(data.get("value"), dict):
             for ref, val in data["value"].items():
+                if not isinstance(ref, str) or not ref.strip() \
+                        or ref != ref.strip():
+                    issues.append("value_map_key_invalid")
+                    continue
                 if ref not in value:
                     issues.append(f"value_map_extra_ref:{ref}")
                 elif value[ref] != val:
                     issues.append(f"value_source_conflict:{ref}")
         return mpn, value, issues
     if isinstance(data.get("mpn"), dict):
-        mpn = dict(data["mpn"])
+        for ref, val in data["mpn"].items():
+            if not isinstance(ref, str) or not ref.strip() \
+                    or ref != ref.strip():
+                issues.append("mpn_map_key_invalid")
+                continue
+            mpn[ref] = val
     if isinstance(data.get("value"), dict):
-        value = dict(data["value"])
+        for ref, val in data["value"].items():
+            if not isinstance(ref, str) or not ref.strip() \
+                    or ref != ref.strip():
+                issues.append("value_map_key_invalid")
+                continue
+            value[ref] = val
     return mpn, value, issues
 
 
@@ -454,12 +480,12 @@ def review_assembly(data):
         extra_val = set(value_map) - bom
         if extra_mpn:
             issues.append("mpn_map_extra_ref_without_bom_items:"
-                          + ",".join(sorted(extra_mpn)))
+                          + ",".join(sorted(map(str, extra_mpn))))
         if extra_val:
             issues.append("value_map_extra_ref_without_bom_items:"
-                          + ",".join(sorted(extra_val)))
+                          + ",".join(sorted(map(str, extra_val))))
     conflict_markers = ("source_conflict", "extra_ref", "refs_vs_bom",
-                        "map_not_dict", "bom_items_not_list")
+                        "map_not_dict", "bom_items_not_list", "key_invalid")
     source_conflicts = [i for i in issues
                         if any(m in i for m in conflict_markers)]
     plain_issues = [i for i in issues if i not in source_conflicts]
@@ -492,7 +518,7 @@ def review_assembly(data):
         if mpn_empty:
             findings.append(_finding(
                 "unknown", "ASSY-MPN-EMPTY", "装配审查",
-                f"{ref}: MPN 为空（即使 Value={value!r} 是普通无源规格），"
+                f"{ref}: MPN 为空（即使 Value={_safe_val(value)!r} 是普通无源规格），"
                 "也不能证明订购身份/料号已验",
                 "提供权威厂商+可订购 MPN 后复检"))
         if mpn_invalid:
@@ -503,7 +529,7 @@ def review_assembly(data):
         if (mpn_empty or mpn_invalid) and _looks_like_model(value):
             findings.append(_finding(
                 "unknown", "ASSY-MPN-VALUE-MODEL", "装配审查",
-                f"{ref}: MPN 为空/非法而 Value={value!r} 恰似精确型号；"
+                f"{ref}: MPN 为空/非法而 Value={_safe_val(value)!r} 恰似精确型号；"
                 "不从 Value 推造 MPN",
                 "请求权威料号映射后复检"))
 

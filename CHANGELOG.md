@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.94.0（2027-01-02）
+
+- P0 批次：MPN 非文本元数据不崩保独立红、重复 conflict 顺序无关；assembly 大 int/非字符串 key；DRC 根报告角色不误红且保 child；VIP typed 声明严格灰、矛盾不清钻；SMB 不完整/重复/别名保局部红、SQUARE 不等灰；新增 4 测试；全套 1177；版本 1.94.0。
+
 ## v1.93.0（2027-01-02）
 
 - span lookup_failed/span_issue 与声明矛盾降灰；layer_count 接受 integral float 4.0 与层数口径一致；新增 2 测试；全套 1173；版本 1.93.0。

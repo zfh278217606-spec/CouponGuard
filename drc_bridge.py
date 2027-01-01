@@ -210,6 +210,23 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
             and leaf_type.strip().lower() in (
                 "report", "drc_report", "summary", "drc", "result"):
         leaf_shape = False
+    # v1.94（dot 00:03 P0）：根报告角色（只有 description/severity/
+    # provider/report_status + items，无违例身份 errorType/globalIndex/
+    # type/category/rule）不是违例叶；不把 report job failed 当红，且
+    # 继续递归 items 以保留真实 child ID31 红。
+    violation_identity = any(k in node for k in (
+        "errorType", "errorObjType", "errorInfo", "globalIndex",
+        "error_type", "error_obj_type", "error_info", "global_index",
+        "type", "category", "rule", "code"))
+    report_root = ("items" in node and "description" in node
+                   and "severity" in node and not violation_identity)
+    if report_root:
+        n = 0
+        for key in ("items", "details", "list", "violations"):
+            if key in node:
+                n += _preserve_explicit_red(node[key], out, category_path,
+                                            depth + 1, seen)
+        return n
     # v1.92（dot 23:05）：显式 severity/errorType 的叶形节点即使带
     # provider/schema_version/coordinate_units 元数据也按叶处理：
     # 显式红不再降灰；warning 叶的 affected items/details 不递归成假红。

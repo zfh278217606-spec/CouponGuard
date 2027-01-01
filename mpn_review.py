@@ -68,8 +68,8 @@ def _valid_text(value):
 def _index_entries(entries, side, findings):
     """按 ref 唯一索引；重复/畸形/空白位号均不静默覆盖。
 
-    返回 (index, ok, conflict_refs)；同一 ref 重复且内容矛盾时，
-    顺序无关地把该 ref 列为冲突，不进入红/灰比较。
+    返回 (index, ok, conflict_refs)；同一 ref 重复且内容矛盾时按组
+    只报一次 MPN-DUPLICATE-CONFLICT，顺序无关，且该 ref 不进入红/灰比较。
     """
     index = {}
     conflict_refs = set()
@@ -86,6 +86,7 @@ def _index_entries(entries, side, findings):
             f"提供条目列表后复检"))
         return index, False, conflict_refs
     ok = True
+    groups = {}
     for entry in entries:
         if not isinstance(entry, dict):
             ok = False
@@ -102,20 +103,23 @@ def _index_entries(entries, side, findings):
                 "位号缺失、非字符串或含首尾空白，不能做精确连接",
                 "使用精确位号后复检"))
             continue
-        if ref in index:
+        groups.setdefault(ref, []).append(entry)
+    for ref, items in groups.items():
+        if len(items) > 1:
             ok = False
-            if index[ref] != entry:
+            distinct = any(item != items[0] for item in items[1:])
+            if distinct:
                 conflict_refs.add(ref)
                 findings.append(_finding(
                     "unknown", "MPN-DUPLICATE-CONFLICT", f"{side} MPN 清单",
                     f"{ref}: 位号重复且记录内容互相矛盾；"
-                    "不按输入顺序选边，保持 unknown 且不进入红/灰比较",
+                    "按组只报一次、顺序无关，保持 unknown 且不进入红/灰比较",
                     "为每个位号仅保留一条权威记录后复检"))
             findings.append(_finding(
                 "unknown", "MPN-SOURCE-REF", f"{side} MPN 清单",
                 f"{ref}: 位号重复，不静默覆盖", "去重后复检"))
             continue
-        index[ref] = entry
+        index[ref] = items[0]
     return index, ok, conflict_refs
 
 
@@ -251,9 +255,17 @@ def review_mpn_identity(data):
             mpn = entry.get("mpn")
             if not _valid_mpn(mpn):
                 continue
-            meta = (entry.get("manufacturer"),
-                    entry.get("function_class"), entry.get("package"))
-            by_mpn.setdefault(mpn, set()).add(meta)
+            manufacturer = entry.get("manufacturer")
+            function_class = entry.get("function_class")
+            package = entry.get("package")
+            # v1.94（dot 00:03 P0）：JSON list/dict 等不可哈希元数据
+            # 不得送进 set() 触发 TypeError 吞已算独立红；仅合法文本参与。
+            if not (_valid_text(manufacturer)
+                    and _valid_text(function_class)
+                    and _valid_text(package)):
+                continue
+            by_mpn.setdefault(mpn, set()).add(
+                (manufacturer, function_class, package))
     for mpn, metas in sorted(by_mpn.items()):
         if len(metas) > 1:
             findings.append(_finding(

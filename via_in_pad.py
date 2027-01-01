@@ -342,13 +342,19 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
             hr = _num(_first(obj, "hole_radius_mm", "hole_radius"))
             if hole_r is None and hr is not None and 0 < hr <= _RADIUS_LIMIT_MM:
                 hole_r = hr
+            hole_geo_keys = ("hole_diameter_mm", "hole_diameter",
+                             "drill_mm", "hole_radius_mm", "hole_radius",
+                             "slot_width_mm", "slot_length_mm",
+                             "slot_endpoints_mm")
             slot_present = any(k in obj for k in (
                 "slot_width_mm", "slot_length_mm",
                 "slot_endpoints_mm"))
+            # v1.94（dot 00:03 P0）：任何孔径/半径/槽几何字段（含负、
+            # 0、坏首 alias 遮蔽后正 alias）都算真实孔声明，不允许
+            # 哨兵静默清钻；仅完全无孔几何且声明一致才可 no-hole。
             explicit_hole = bool(
-                (hd is not None and hd > 0)
-                or (hr is not None and hr > 0)
-                or slot_present or hole_type == "SLOT")
+                any(obj.get(k) is not None for k in hole_geo_keys)
+                or hole_type == "SLOT")
             sentinel_claim = (obj.get("no_hole_sentinel") is True
                               or obj.get("hole_present") is False)
             # v1.90（dot 23:33 P0）：只有字段一致、无真实孔几何且
@@ -356,11 +362,25 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
             # 非法哨兵（plated=1/2/null）、hole_present=false+正孔径、
             # sentinel=true+hole_present=true+正孔/槽孔均属物理矛盾，
             # 必须保持 HOLE-UNKNOWN 灰，不得清钻误红。
+            layer_code = obj.get("layer_code")
+            plated_flag = obj.get("plated")
+            pth_flag = obj.get("pth")
+            npth_flag = obj.get("npth")
+            geometry_ok = ("geometry_valid" not in obj
+                           or obj.get("geometry_valid") is True)
+            class_ok = ("hole_classification_unknown" not in obj
+                        or obj.get("hole_classification_unknown") is False)
+            flags_ok = (
+                ("plated" not in obj or plated_flag is False)
+                and ("pth" not in obj or pth_flag is False)
+                and ("npth" not in obj or npth_flag is False)
+                and (layer_code is None or (
+                    not isinstance(layer_code, bool)
+                    and layer_code in (1, 2))))
             valid_no_hole = bool(
                 obj.get("no_hole_sentinel") is True
                 and obj.get("hole_present") is False
-                and obj.get("hole_classification_unknown") is not True
-                and obj.get("geometry_valid") is not False
+                and class_ok and geometry_ok and flags_ok
                 and hole_type in ("ROUND", "")
                 and not explicit_hole)
             if valid_no_hole:

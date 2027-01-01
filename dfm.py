@@ -355,6 +355,8 @@ def _mask_opening_shape(op, expansion):
             return None, err
         if w is None or h is None:
             return None, "矩形开窗缺正宽高"
+        if norm == "SQUARE" and abs(w - h) > EPS:
+            return None, "SQUARE 宽高不等，形状声明矛盾"
         rot_present = any(k in op and op[k] is not None for k in (
             "rotation_deg", "angle_deg", "angle", "rotation"))
         if rot_present:
@@ -467,6 +469,7 @@ def _check_mask_bridge(ir, thresholds):
     # 逐来源逐条验证；任何畸形/重复 id 另列 problem，但不 early-return
     # 吞其他来源可证的独立红。
     parsed_sources = []
+    malformed_ids = set()
     for key, items in lists:
         parsed = []
         for idx, op in enumerate(items):
@@ -480,16 +483,19 @@ def _check_mask_bridge(ir, thresholds):
             side, err = _mask_side(op)
             if side is None:
                 problems.append(f"{key}:{oid} side非法:{err}")
+                malformed_ids.add(oid)
                 continue
             expansion, err = _mask_alias_num(
                 op, ("expansion_mm", "mask_expansion_mm",
                      "opening_expansion_mm"), nonneg=True)
             if err or expansion is None:
                 problems.append(f"{key}:{oid} expansion非法:{err or '缺失'}")
+                malformed_ids.add(oid)
                 continue
             shape, err = _mask_opening_shape(op, expansion)
             if shape is None:
                 problems.append(f"{key}:{oid} 几何非法:{err}")
+                malformed_ids.add(oid)
                 continue
             parsed.append((side, oid, shape))
         parsed_sources.append((key, parsed))
@@ -509,14 +515,22 @@ def _check_mask_bridge(ir, thresholds):
                     problems.append(
                         f"{key}:{oid} 同来源重复 id 且几何/板面矛盾，"
                         "分组消歧剔除不判红")
-                else:
-                    problems.append(f"{key}:{oid} 同来源重复 id")
-                ambiguous.add(oid)
-                continue
+                    ambiguous.add(oid)
+                    continue
+                problems.append(f"{key}:{oid} 同来源重复 id（几何一致，"
+                                "去重后仍参与本来源配对）")
             kept.append(entries[0])
         cleaned_sources.append((key, kept))
 
-    # 跨别名同 ID：几何/板面相同可去重；矛盾则剔除，不把矛盾同 ID 当红。
+    # 可识别同 ID 的畸形记录与有效记录并存：该 ID 归歧义灰剔除，
+    # 其他独立对仍保留红。
+    valid_ids = {e[1] for _, p in cleaned_sources for e in p}
+    for oid in malformed_ids & valid_ids:
+        ambiguous.add(oid)
+    cleaned_sources = [(k, [e for e in p if e[1] not in ambiguous])
+                       for k, p in cleaned_sources]
+
+    # 跨别名同 ID：只剔除矛盾；几何一致则各自来源内仍可参与配对。
     seen = {}
     final_sources = []
     for key, parsed in cleaned_sources:
@@ -531,8 +545,10 @@ def _check_mask_bridge(ir, thresholds):
                     problems.append(
                         f"跨来源同 id={oid} 几何/板面矛盾，不判红")
                     ambiguous.add(oid)
-                continue
-            seen[oid] = geom
+                    continue
+                # 一致同 ID 保留在本来源内参与各自配对（不跨源配对）
+            else:
+                seen[oid] = geom
             final.append(entry)
         final_sources.append((key, final))
     if ambiguous:
@@ -565,9 +581,16 @@ def _check_mask_bridge(ir, thresholds):
             "明示唯一 id/side/权威 shape/合法范围；修复后复检",
             reason=REASON_MISSING_MASK)
 
-    # geometry_complete 非布尔 true 时整体保持 unknown（不绿不红）。
+    # geometry_complete 非布尔 true：整体阻断绿；但来源内可证真红
+    # 不吞（red+不完整灰），其他情况保持 unknown。
     if incomplete:
-        return [_unknown_problems()]
+        t_incomplete = _threshold(
+            thresholds, rule_id, "threshold_mm", "value", "min_mm")
+        if norm_pairs and t_incomplete is not None \
+                and _judge(_worst(norm_pairs)[0], t_incomplete) == "red":
+            pass
+        else:
+            return [_unknown_problems()]
     if not norm_pairs:
         if problems:
             return [_unknown_problems()]
