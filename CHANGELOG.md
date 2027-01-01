@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.12（2027-01-02）
+
+- DRC 泛 severity 根保 child31、空状态不虚绿、长 objs 尾哈希、unsupported 红计数真实；新增 3 测试；全套 1216；版本 1.99.12。
+
 ## v1.99.11（2027-01-02）
 
 - ERP 1.8 COMPONENT 7 字段/len22 ATTR null XY/PAD_NET 6 字段尾 0 定向修复；新增 1 测试；全套 1213；版本 1.99.11。

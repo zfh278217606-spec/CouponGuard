@@ -238,9 +238,13 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
                   and any(k in node for k in ("description", "message",
                                               "detail", "msg", "text",
                                               "errorInfo")))
+    _ehard = any(k in node for k in (
+        "details", "errors", "findings", "violations", "result",
+        "results", "value"))
     if _has_err_identity or (_has_idx_only
                              and not _etype_report
                              and not _ecode.upper().startswith("REPORT_")
+                             and not _ehard
                              and (_eviol_type or _esev_desc
                                   or not _has_container)):
         if explicit_sev:
@@ -352,7 +356,15 @@ def _sanitize(val, depth=0):
     if isinstance(val, (int, float)):
         return val if isinstance(val, int) or math.isfinite(val) else None
     if isinstance(val, str):
-        return val[:500] + "…（已截断）" if len(val) > 500 else val
+        if len(val) > 500:
+            try:
+                _h = hashlib.sha256(
+                    val.encode("utf-8", "replace")).hexdigest()[:8]
+            except Exception:
+                _h = ""
+            return val[:500] + (f"…（已截断#{_h}）" if _h
+                               else "…（已截断）")
+        return val
     if depth >= 6:
         return "…（嵌套过深已截断）"
     if isinstance(val, (list, tuple)):
@@ -1039,7 +1051,12 @@ def _flatten_official(node, category_path, out, state, depth=0):
         # error/fatal/critical 的已知红条目仍单独保留，避免被未知/
         # 异常吞掉；警告与未支持通道（unconnected_items/
         # schematic_parity）不在此解释，交由拒收灰灯覆盖。
+        _out_before = len(out)
         _preserved = _preserve_explicit_red(node, out, category_path)
+        _preserved_red = sum(
+            1 for _f in out[_out_before:]
+            if isinstance(_f, dict) and _f.get("level") == "red")
+        _preserved = _preserved_red
         out.append(_finding(
             "unknown", "OFFICIAL-DRC-UNSUPPORTED", "官方 DRC",
             f"DRC 报告来源、格式或版本未支持（{marker}），已拒绝导入。"
@@ -1074,9 +1091,13 @@ def _flatten_official(node, category_path, out, state, depth=0):
                   and any(k in node for k in ("description", "message",
                                               "detail", "msg", "text",
                                               "errorInfo")))
+    _fhard = any(k in node for k in (
+        "details", "errors", "findings", "violations", "result",
+        "results", "value"))
     if (_fl_err_id or (_fl_idx_only
                        and not _ftype_report
                        and not _fcode.upper().startswith("REPORT_")
+                       and not _fhard
                        and (_fviol_type or _fsev_desc
                             or not _fl_container))) \
             and not _is_category_node(node):
@@ -1411,6 +1432,22 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 "重跑官方 DRC 并导出完整 details 后复检",
                 reason=REASON_PASSED_MISMATCH, category="drc"))
             return True, 0
+        _status_only_success = (
+            passed is None
+            and not any(node.get(_k) is True for _k in ("passed", "ok"))
+            and any(_k in node for _k in (
+                "status", "state", "severity", "level",
+                "result_status", "run_status", "drc_status"))
+            and "value" not in node and "result" not in node)
+        if (_status_only_success and leaves == 0 and not out
+                and recognized):
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-EMPTY-UNVERIFIED", "官方 DRC",
+                "官方结果仅状态成功且 details 无叶子，缺 passed/board "
+                "完整成功证据，不能当完整通过，结论待确认",
+                "重跑官方 DRC 并导出 passed/details 后复检",
+                reason=REASON_STATE_ERROR, category="drc"))
+            return False, 0
         return recognized, leaves
     # 旧扁平容器：{findings|errors|results|...: [...]}
     for key in _RESULT_KEYS:
@@ -1485,6 +1522,22 @@ def _flatten_official(node, category_path, out, state, depth=0):
             return False, 0
         if _wl or _wr:
             return _wr, _wl
+    _status_only = (any(k in node for k in (
+        "status", "state", "severity", "level", "result_status",
+        "run_status", "drc_status"))
+        and not any(node.get(k) is True for k in ("passed", "ok"))
+        and "value" not in node and "result" not in node)
+    if _status_only and state.get("explicit_success") and all(
+            isinstance(node.get(k), (list, tuple, dict)) and not node.get(k)
+            for k in ("details", "checks", "items", "list", "violations",
+                      "errors", "findings", "results") if k in node):
+        out.append(_finding(
+            "unknown", "OFFICIAL-DRC-EMPTY-UNVERIFIED", "官方 DRC",
+            "官方结果仅状态成功且明细为空，缺 passed/board 完整成功证据，"
+            "不能当完整通过，结论待确认",
+            "重跑官方 DRC 并导出 passed/details 后复检",
+            reason=REASON_STATE_ERROR, category="drc"))
+        return False, 0
     if not _leaf_like and state.get("explicit_success") \
             and not any(k in node for k in ("type", "message", "errorType",
                                             "errorInfo", "globalIndex",
