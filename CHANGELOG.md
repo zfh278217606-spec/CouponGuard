@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.37（2027-01-02）
+
+- ok 根带红 child 不整板绿；裸空容器（findings/items/details/list/checks）不假绿；新增 2 测试；全套 1247；版本 1.99.37。
+
 ## v1.99.36（2027-01-02）
 
 - warning checks/list/items 无 errorType 显式红+定位 child 保留；新增 2 测试；全套 1245；版本 1.99.36。

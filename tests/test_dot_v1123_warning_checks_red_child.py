@@ -80,3 +80,32 @@ def test_warning_items_unsupported_marker_still_preserves_red_child():
                for f in rows)
     assert any(f["rule_id"] == "OFFICIAL-DRC-UNSUPPORTED"
                and f["level"] == "unknown" for f in rows)
+
+
+def test_ok_status_root_checks_items_list_red_child_not_whole_board_green():
+    child = {"severity": "error", "type": "clearance",
+             "description": "independent clearance", "globalIndex": 31,
+             "layer": "top", "net": "A"}
+    for key in ("checks", "list", "items"):
+        raw = {"status": "ok", "severity": "ok",
+               "description": "report executed successfully",
+               "globalIndex": 7, key: [child]}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert any(f["level"] == "red" and f.get("global_index") == 31
+                   for f in rows), key
+        assert not any(f["level"] == "green" for f in rows), key
+        assert any(f["level"] == "unknown" and f.get("global_index") == 7
+                   for f in rows), key
+
+
+def test_bare_empty_result_containers_not_green_except_public_controls():
+    for raw in ({"findings": []}, {"items": []}, {"details": []},
+                {"list": []}, {"checks": []},
+                {"status": "ok", "severity": "ok", "description": "x",
+                 "globalIndex": 7, "findings": []}):
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert rows and all(f["level"] == "unknown" for f in rows), raw
+    for raw in ({"violations": []}, {"errors": []},
+                {"passed": True, "details": []}):
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert rows and all(f["level"] == "green" for f in rows), raw

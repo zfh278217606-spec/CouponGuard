@@ -1101,6 +1101,31 @@ def _flatten_official(node, category_path, out, state, depth=0):
         out.append(_normalize_entry(node, category_path,
                                     raw_units=bool(state.get("official_wrapper"))))
         return False, 0
+    # v1.99.37（dot 02:04 空集合无完整证据绿）：仅含空结果容器的
+    # 裸对象（如 {status:ok, findings:[]}）不是完整官方通过证据；
+    # 保留公开契约 [] / {violations:[]} / {passed:true,details:[]} 绿，
+    # 其余空容器裸对象归 unknown（外层 ok/value 等已有专门校验）。
+    _empty_keys = {"findings", "items", "checks", "errors", "details",
+                   "list", "result", "results"}
+    if node and set(node) <= (_empty_keys | {"status", "severity",
+                            "description", "globalIndex", "global_index",
+                            "passed"}) \
+            and ("findings" in node or "items" in node
+                 or "checks" in node or "details" in node
+                 or "list" in node or "result" in node
+                 or "results" in node) \
+            and all(v is None or (isinstance(v, (list, tuple, dict, str))
+                                  and len(v) == 0)
+                    for k, v in node.items()
+                    if k in _empty_keys) \
+            and "passed" not in node \
+            and "violations" not in node:
+        out.append(_finding(
+            "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+            "官方 DRC 仅含空结果容器且无完整通过证据，结论待确认",
+            "重跑官方 DRC 并导出完整结果后复检",
+            reason=REASON_STATE_ERROR, category="unknown"))
+        return False, 0
     marker = _unsupported_drc_marker(node)
     if marker:
         # v1.69/v1.72（dot 20:05/21:06）：未支持报告整体拒收，但报告
@@ -1165,8 +1190,11 @@ def _flatten_official(node, category_path, out, state, depth=0):
         _extra_red = 0
         if _fl_idx_only and not _fl_err_id and not _fhard:
             _sv = (_text(_first(node, "severity", "level")) or "").lower()
-            if _LEVEL_MAP.get(_sv) == "yellow":
-                for _wk in ("checks", "list"):
+            # v1.99.37（dot 02:38 DRC）：checks/items/list 内独立红 child
+            # 在 warning/ok/green 根下都要扫描保留；ok 根带红 child 时
+            # 根 green 降为 unknown（不再整板绿）。
+            if True:
+                for _wk in ("checks", "list", "items"):
                     _wv = node.get(_wk)
                     _wch = _wv if isinstance(_wv, (list, tuple)) else (
                         [_wv] if isinstance(_wv, dict) else [])
@@ -1209,9 +1237,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
             return True, 1
         state["leaf_total"] = state.get("leaf_total", 0) + 1 + _extra_red
-        out.append(_normalize_entry(
+        _lf = _normalize_entry(
             node, category_path,
-            raw_units=bool(state.get("official_wrapper"))))
+            raw_units=bool(state.get("official_wrapper")))
+        if _extra_red and isinstance(_lf, dict) \
+                and _lf.get("level") == "green":
+            _lf = dict(_lf)
+            _lf.update(level="unknown", rule_id="OFFICIAL-UNKNOWN",
+                       reason=REASON_UNRECOGNIZED,
+                       detail="根状态 ok/green 与独立红 child 冲突，"
+                              "结论待确认")
+        out.append(_lf)
         return True, 1 + _extra_red
     # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
     # 叶子键——{status:"failed",count:0,errors:[]} 旧版被当叶子判绿/判红。
