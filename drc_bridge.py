@@ -315,11 +315,19 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
                 for _c in _ich:
                     _csev = (_text(_first(_c, "severity", "level"))
                              or "").lower()
-                    if isinstance(_c, dict) and _csev \
-                            and _LEVEL_MAP.get(_csev) == "red" \
-                            and any(_k in _c for _k in (
-                                "globalIndex", "global_index", "errorType",
-                                "errorObjType", "errorInfo")):
+                    _c_has_type = any(_k in _c for _k in (
+                        "type", "category", "rule", "code")) \
+                        and not (_text(_c.get("code")) or ""
+                                 ).upper().startswith("REPORT_") \
+                        and (_text(_c.get("type")) or "").lower() not in (
+                            "report", "drc_report", "summary", "drc",
+                            "result")
+                    _c_has_id = any(_k in _c for _k in (
+                        "globalIndex", "global_index", "errorType",
+                        "errorObjType", "errorInfo"))
+                    if isinstance(_c, dict) and _c_has_id and (
+                            (_csev and _LEVEL_MAP.get(_csev) == "red")
+                            or (not _csev and _c_has_type)):
                         _nw += _preserve_explicit_red(
                             _c, out, category_path, depth + 1, seen,
                             True)
