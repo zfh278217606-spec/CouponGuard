@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.27（2027-01-02）
+
+- 混合 VIA+PAD 库输出 generic source-only pad binding；新增 1 测试；全套 1232；版本 1.99.27。
+
 ## v1.99.26（2027-01-02）
 
 - DRC warning items 无 severity 但显式类型+身份红 child 保留；新增 2 测试；全套 1231；版本 1.99.26。

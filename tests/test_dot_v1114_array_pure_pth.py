@@ -72,3 +72,33 @@ def test_nonempty_number_unmapped_placeholder_blocks_binding():
             z.writestr(LIB, "\n".join(map(json.dumps, lib)))
         ir = parser.parse_project(path)
     assert ir.get("footprint_instance_pad_bindings", []) == []
+
+
+def test_mixed_via_and_pad_footprint_emits_generic_pad_binding():
+    board = [
+        ["DOCTYPE", "PCB", "1.8"],
+        ["COMPONENT", "e2", 0, 1, 100, -80, 0,
+         {"Group ID": "", "Reuse Block": ""}, 0],
+        ["ATTR", "e4", 0, "e2", 3, 100, -80, "Footprint", REF, 0, 0,
+         "default", 45, 6, 0, 0, 3, 450, 0, 0, 0, 0],
+        ["PAD_NET", "e2", "1", "GND", "e6", 0],
+        ["PAD_NET", "e2", "e7", "GND", "e7", 0],
+    ]
+    lib = [
+        ["DOCTYPE", "FOOTPRINT", "1.8"],
+        ["PAD", "e6", 0, "", 1, "1", 0, 0, 0, None,
+         ["RECT", 40, 40], [], 0, 0, 0, 1, 0, None, None, None, None, 0],
+        ["VIA", "e7", 0, "", "", 0, 0, 20, 40, 0, None, None, 0],
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "mixed.epro"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(PCB, "\n".join(map(json.dumps, board)))
+            z.writestr(LIB, "\n".join(map(json.dumps, lib)))
+        ir = parser.parse_project(path)
+    pads = ir.get("footprint_instance_pad_bindings", [])
+    assert len(pads) == 1
+    assert pads[0]["local_id"] == "e6" and pads[0]["number"] == "1"
+    assert pads[0]["source_only_candidate"] is True
+    assert pads[0]["hole_classification_unknown"] is True
+    assert ir["geometry_complete"] is False

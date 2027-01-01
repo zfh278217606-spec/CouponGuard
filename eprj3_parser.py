@@ -4827,7 +4827,10 @@ def _array_instance_geometry(docs, archive):
         # v1.99.15（dot 02:04 Kraken）：纯 PTH 库（无嵌套 VIA）且
         # 显式 Ref + 唯一 PAD_NET 双射时，保留 source-only 通孔候选；
         # 不冒充铜环/整板几何/制造订单；position 未逐字段定版不编造。
-        if not _lib_has_via and rect is None:
+        # v1.99.27（dot 02:41 STM）：混合库（含嵌套 VIA 亦有 PAD）也
+        # 单独输出 generic source-only pad binding；不冒充孔/铜环，
+        # VIA 仍走原 via 提取，PAD_NET 全集双射门槛不变。
+        if rect is None:
             for _prec in _pad_records:
                 _p = _prec["fields"]
                 _pnet = nets.get(_p[1])
