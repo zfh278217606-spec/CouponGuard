@@ -3559,7 +3559,8 @@ def _extract_footprints(docs):
                     elif r["type"] == "PAD":
                         num = None
                         for key in ("num", "number", "padNumber",
-                                    "pinNumber"):
+                                    "pinNumber", "Num", "Number",
+                                    "PadNumber", "PinNumber"):
                             if inner.get(key) is not None:
                                 num = inner[key]
                                 break
@@ -3571,7 +3572,9 @@ def _extract_footprints(docs):
                         geometry = {"num": num}
                         for key in ("centerX", "centerY", "x",
                                     "y", "positionX",
-                                    "positionY"):
+                                    "positionY", "CenterX",
+                                    "CenterY", "X", "Y",
+                                    "PositionX", "PositionY"):
                             if key in inner:
                                 geometry[key] = inner[key]
                         pads_geometry.append(geometry)
