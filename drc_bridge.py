@@ -1109,7 +1109,8 @@ def _flatten_official(node, category_path, out, state, depth=0):
                    "list", "result", "results"}
     if node and set(node) <= (_empty_keys | {"status", "severity",
                             "description", "globalIndex", "global_index",
-                            "passed"}) \
+                            "passed", "ok"}) \
+            and node.get("ok") is not False \
             and ("findings" in node or "items" in node
                  or "checks" in node or "details" in node
                  or "list" in node or "result" in node

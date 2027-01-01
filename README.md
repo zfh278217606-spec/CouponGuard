@@ -560,12 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.38 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.39 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.39（dot 02:04 DRC：ok=true + 空 findings/errors/details/checks 不假绿）
+
+- `{"ok":true,"findings":[]}`、`{"ok":true,"errors":[]}`、`{"ok":true,"details":[]}`、`{"ok":true,"checks":[]}` 直接空结果容器归 unknown，不再假绿；`ok=false` 仍走既有 wrapper error 优先分支不改语义；`ok/value` 专门空容器校验保持。增补 `test_dot_v1123_warning_checks_red_child.py` 断言；全套 1247 测试；版本 1.99.39。
 
 ## v1.99.38（dot 02:04 DRC：status ok + errors=[] 不再假绿）
 
