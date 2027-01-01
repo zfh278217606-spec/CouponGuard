@@ -560,12 +560,17 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.70.0 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.71.0 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.71（回归状态当前口径同步到 v1.71 / 1111 测试 / CI #312）
+
+- `docs/REGRESSION_STATUS.md` 当前段更新：1111/1111、CI #312（v1.70.0 `5eeb62a`）；补充 KiCad 原生报告拒收与显式已知红保留的当前状态，Q98–Q108 解析降灰标注待 dot 独立复验；历史 v0.58 基线保留不改。
+- `tests/test_dot_v164_regression_status.py` 同步锚点；版本 1.71.0；全套 1111 测试。
 
 ## v1.70（严重性口径锁定：明确 severity 优先，不按规则名降级）
 

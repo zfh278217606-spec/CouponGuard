@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.71.0（2027-01-01）
+
+- docs/REGRESSION_STATUS.md 当前段同步到 v1.71/1111/CI #312，补充 P0 拒收与 Q98–Q108 待复验状态；test_dot_v164 锚点更新；版本 1.71.0；全套 1111。
+
 ## v1.70.0（2027-01-01）
 
 - 锁定 severity 权威口径（dot 20:54 starved_thermal=error）：test_drc_provider 增 1 例，同类型 error 保留红、warning 仅 unsupported；全套 1111；版本 1.70.0。
