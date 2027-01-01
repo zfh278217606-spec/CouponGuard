@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.16（2027-01-02）
+
+- efoo 库 bare UUID + HEAD title/uuid 读取修复 join；新增 1 测试；全套 1221；版本 1.99.16。
+
 ## v1.99.15（2027-01-02）
 
 - Kraken 纯 PTH 阵列 source-only 候选字段 footprint_instance_pths；新增 1 测试；全套 1220；版本 1.99.15。

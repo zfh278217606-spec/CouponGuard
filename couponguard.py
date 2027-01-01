@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.99.15 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.99.16 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -308,21 +308,22 @@ v1.98：SMB 冲突别名ID歧义剔除；同物理对
 来源/唯一计数。
 v1.99：--assembly-review/--mpn-review CLI；
 MCP review_assembly/review_mpn。
-v1.99.15：FOC span 18 组合成回归。
-v1.99.15：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
-v1.99.15：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
-v1.99.15：DRC indexed wrapper 空/false passed 不虚绿。
-v1.99.15：DRC provider 无 type 报告头不误红；objs 去重。
-v1.99.15：SMB 空白差异坏 ID 归歧义降灰。
-v1.99.15：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
-v1.99.15：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
-v1.99.15：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
-v1.99.15：SMB verified+不完整区分几何完整性灰。
-v1.99.15：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
-v1.99.15：DRC 泛severity根/空状态/长objs/红计数。
-v1.99.15：DRC warning根items显式红child不吞。
-v1.99.15：DRC passed+globalIndex list/result/value 容器保 child31。
-v1.99.15：Kraken 纯PTH阵列 source-only 候选字段。
+v1.99.16：FOC span 18 组合成回归。
+v1.99.16：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
+v1.99.16：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
+v1.99.16：DRC indexed wrapper 空/false passed 不虚绿。
+v1.99.16：DRC provider 无 type 报告头不误红；objs 去重。
+v1.99.16：SMB 空白差异坏 ID 归歧义降灰。
+v1.99.16：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
+v1.99.16：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
+v1.99.16：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
+v1.99.16：SMB verified+不完整区分几何完整性灰。
+v1.99.16：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
+v1.99.16：DRC 泛severity根/空状态/长objs/红计数。
+v1.99.16：DRC warning根items显式红child不吞。
+v1.99.16：DRC passed+globalIndex list/result/value 容器保 child31。
+v1.99.16：Kraken 纯PTH阵列 source-only 候选字段。
+v1.99.16：efoo bare UUID/HEAD title join。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -430,7 +431,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.15"
+__version__ = "1.99.16"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

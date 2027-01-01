@@ -2528,6 +2528,19 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
                         doc_type = obj[key]
                         break
                 title = obj.get("title") or title
+            elif rtype in ("HEAD", "HEADER"):
+                # v1.99.16（dot 02:38 Origin）：真实 .efoo 库 HEAD
+                # dict 的 title/name 未读取导致 85 库 name=null/join 0；
+                # 只采显式非空字符串，不猜字段布局。
+                _ht = obj.get("title")
+                if isinstance(_ht, str) and _ht.strip():
+                    title = _ht.strip()
+                elif isinstance(obj.get("name"), str) \
+                        and obj["name"].strip():
+                    title = obj["name"].strip()
+                if doc_uuid is None and isinstance(obj.get("uuid"), str) \
+                        and obj["uuid"].strip():
+                    doc_uuid = obj["uuid"].strip()
             elif rtype == "CANVAS":
                 canvas = {k: v for k, v in obj.items()
                           if k != "type" and isinstance(
@@ -3473,11 +3486,15 @@ def _extract_footprints(docs):
                         "num": num,
                         "x": f[6] if len(f) > 6 else None,
                         "y": f[7] if len(f) > 7 else None})
+                _fp_bare = str(doc["path"]).rsplit("/", 1)[-1]
+                if _fp_bare.endswith(".efoo"):
+                    _fp_bare = _fp_bare[:-5]
                 sources = [{"title": doc.get("title")}] \
                     + attrs_multi.get(str(doc["path"]), []) \
+                    + attrs_multi.get(_fp_bare, []) \
                     + attrs_multi.get("FOOTPRINT", [])
                 entries.append(_footprint_entry(
-                    doc["path"], doc["path"], "epru-doc",
+                    _fp_bare, doc["path"], "epru-doc",
                     sources, pad_numbers=pad_numbers,
                     require_pads=True,
                     pads_geometry=pads_geometry))
