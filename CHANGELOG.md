@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.87.0（2027-01-01）
+
+- DFM-SMB-01：别名冲突/旋转非法/数值超限 unknown；畸形条目保留其他合法独立红；空alias/两alias冲突/geometry_complete=false 空开窗不再绿；新增 4 测试；全套 1154；版本 1.87.0。
+
 ## v1.86.0（2027-01-01）
 
 - via_in_pad_candidate 遇未知 span/盲埋缺层序/带孔 pad 保持 unknown 不冒充 full1；新增 2 测试；全套 1150；版本 1.86.0；DRC 重复计数下轮。

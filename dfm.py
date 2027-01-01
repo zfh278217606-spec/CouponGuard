@@ -254,46 +254,141 @@ def _check_annular(ir, thresholds):
 
 
 # ---------------------------------------------------------------- DFM-SMB-01
-def _mask_opening_id(op, idx):
-    raw = _first(op, "id", "name", "designator", "ref")
-    if isinstance(raw, str) and raw.strip() and raw == raw.strip():
-        return raw
-    return None
+_MASK_LIMIT_MM = 1e6
+
+
+def _mask_alias_num(obj, keys, *, positive=False, nonneg=False):
+    """同一语义多个别名：非法/超范围/互相冲突 -> (None, error)。"""
+    vals = []
+    for key in keys:
+        if key in obj and obj[key] is not None:
+            val = _num(obj[key])
+            if val is None:
+                return None, f"{key} 非数值"
+            if abs(val) > _MASK_LIMIT_MM:
+                return None, f"{key} 超出安全范围"
+            if positive and val <= 0:
+                return None, f"{key} 非正"
+            if nonneg and val < 0:
+                return None, f"{key} 为负"
+            vals.append((key, val))
+    if not vals:
+        return None, None
+    if len(vals) > 1 and any(abs(v - vals[0][1]) > EPS
+                             for _, v in vals[1:]):
+        return None, "别名冲突:" + "/".join(k for k, _ in vals)
+    return vals[0][1], None
+
+
+def _mask_opening_id(op):
+    vals = []
+    for key in ("id", "name", "designator", "ref"):
+        if key in op and op[key] is not None:
+            raw = op[key]
+            if not isinstance(raw, str) or not raw.strip() \
+                    or raw != raw.strip():
+                return None, f"{key} 缺失/空白/非字符串"
+            vals.append(raw)
+    if not vals:
+        return None, "缺唯一 id/name"
+    if len(set(vals)) > 1:
+        return None, "id/name 别名冲突"
+    return vals[0], None
+
+
+def _mask_side(op):
+    vals = []
+    for key in ("side", "board_side"):
+        if key in op and op[key] is not None:
+            raw = op[key]
+            if not isinstance(raw, str):
+                return None, f"{key} 非字符串"
+            norm = " ".join(raw.strip().lower().split())
+            if norm not in ("top", "bottom"):
+                return None, f"{key} 未知板面"
+            vals.append(norm)
+    if not vals and isinstance(op.get("layer"), str):
+        raw = op["layer"].strip().lower()
+        if raw in ("top", "bottom"):
+            vals.append(raw)
+    if not vals:
+        return None, "side 缺失/未知"
+    if len(set(vals)) > 1:
+        return None, "side/board_side 冲突"
+    return vals[0], None
 
 
 def _mask_opening_shape(op, expansion):
-    """返回 (shape_dict, error)。shape_dict: (kind, x, y, half_w/half_h or r)。"""
-    x, y = _xy(op)
+    """返回 (shape_dict, error)。shape_dict: (kind, x, y, r or (w,h))。"""
+    x, err = _mask_alias_num(op, ("x_mm", "x"))
+    if err:
+        return None, err
+    y, err = _mask_alias_num(op, ("y_mm", "y"))
+    if err:
+        return None, err
     if x is None or y is None:
         return None, "缺坐标"
     shape = op.get("shape")
+    if shape is not None and not isinstance(shape, str):
+        return None, "shape 非字符串"
     norm = shape.strip().upper() if isinstance(shape, str) else ""
-    has_rect = any(k in op for k in ("width_mm", "height_mm",
-                                     "rect_width_mm", "rect_height_mm"))
-    circle_fields = any(k in op for k in (
-        "radius_mm", "pad_radius_mm", "diameter_mm", "pad_diameter_mm"))
+    rect_fields = ("width_mm", "height_mm",
+                   "rect_width_mm", "rect_height_mm")
+    circle_fields = ("radius_mm", "pad_radius_mm",
+                     "diameter_mm", "pad_diameter_mm")
+    has_rect = any(k in op for k in rect_fields)
+    has_circle = any(k in op for k in circle_fields)
     if norm in ("RECT", "RECTANGLE", "SQUARE") or (has_rect and not norm):
-        w = _pos(_first(op, "width_mm", "rect_width_mm"))
-        h = _pos(_first(op, "height_mm", "rect_height_mm"))
-        if w is None or h is None:
-            return None, "矩形开窗缺正宽高/形状字段"
-        if circle_fields:
+        if has_circle:
             return None, "显式矩形与 radius/diameter 圆字段矛盾"
-        angle = _num(_first(op, "rotation_deg", "angle_deg", "angle",
-                            "rotation"))
-        if angle is not None and abs(angle) > EPS:
-            return None, "矩形开窗含旋转角，当前仅支持轴对齐，几何待确认"
-        return ("rect", x, y, (w + 2 * expansion, h + 2 * expansion)), None
-    if norm in ("", "CIRCLE", "ROUND", "OVAL"):
-        if norm == "OVAL":
-            return None, "OVAL 开窗形状未支持，几何待确认"
-        radius = _pos(_first(op, "radius_mm", "pad_radius_mm"))
-        if radius is None:
-            dia = _pos(_first(op, "diameter_mm", "pad_diameter_mm"))
-            radius = dia / 2 if dia is not None else None
+        w, err = _mask_alias_num(op, ("width_mm", "rect_width_mm"),
+                                 positive=True)
+        if err:
+            return None, err
+        h, err = _mask_alias_num(op, ("height_mm", "rect_height_mm"),
+                                 positive=True)
+        if err:
+            return None, err
+        if w is None or h is None:
+            return None, "矩形开窗缺正宽高"
+        rot_present = any(k in op and op[k] is not None for k in (
+            "rotation_deg", "angle_deg", "angle", "rotation"))
+        if rot_present:
+            angle, err = _mask_alias_num(
+                op, ("rotation_deg", "angle_deg", "angle", "rotation"))
+            if err:
+                return None, f"矩形旋转非法:{err}"
+            if angle is None:
+                return None, "矩形旋转字段非法"
+            if abs(angle) > EPS:
+                return None, "矩形开窗含旋转角，仅支持轴对齐"
+        ew, eh = w + 2 * expansion, h + 2 * expansion
+        if not (math.isfinite(ew) and math.isfinite(eh)) \
+                or ew > 2 * _MASK_LIMIT_MM or eh > 2 * _MASK_LIMIT_MM:
+            return None, "矩形开窗外扩后尺寸溢出/超限"
+        return ("rect", x, y, (ew, eh)), None
+    if norm in ("", "CIRCLE", "ROUND"):
+        if norm in ("CIRCLE", "ROUND") and has_rect:
+            return None, "显式圆与矩形尺寸字段矛盾"
+        r, err = _mask_alias_num(op, ("radius_mm", "pad_radius_mm"),
+                                 positive=True)
+        if err:
+            return None, err
+        d, err = _mask_alias_num(op, ("diameter_mm", "pad_diameter_mm"),
+                                 positive=True)
+        if err:
+            return None, err
+        if r is not None and d is not None and abs(2 * r - d) > EPS:
+            return None, "radius 与 diameter 矛盾"
+        radius = r if r is not None else (d / 2 if d is not None else None)
         if radius is None:
             return None, "缺半径/直径"
-        return ("circle", x, y, radius + expansion), None
+        er = radius + expansion
+        if not math.isfinite(er) or er > _MASK_LIMIT_MM:
+            return None, "圆开窗外扩后半径溢出/超限"
+        return ("circle", x, y, er), None
+    if norm == "OVAL":
+        return None, "OVAL 开窗形状未支持"
     return None, "未识别开窗形状"
 
 
@@ -301,102 +396,92 @@ def _mask_pair_gap(s1, s2):
     k1, x1, y1, a1 = s1
     k2, x2, y2, a2 = s2
     if k1 == "circle" and k2 == "circle":
-        return math.hypot(x1 - x2, y1 - y2) - a1 - a2
-    if k1 == "rect" and k2 == "rect":
+        gap = math.hypot(x1 - x2, y1 - y2) - a1 - a2
+    elif k1 == "rect" and k2 == "rect":
         dx = abs(x1 - x2) - (a1[0] + a2[0]) / 2
         dy = abs(y1 - y2) - (a1[1] + a2[1]) / 2
         if dx >= 0 and dy >= 0:
-            return math.hypot(dx, dy)
-        if dx >= 0:
-            return dx
-        if dy >= 0:
-            return dy
-        return max(dx, dy)
-    if k1 == "rect":
-        k1, x1, y1, a1, k2, x2, y2, a2 = \
-            k2, x2, y2, a2, k1, x1, y1, a1
-    # k1 circle, k2 rect (expanded sizes a2=[w,h])
-    rr = a1
-    w, h = a2
-    dx = abs(x1 - x2) - w / 2
-    dy = abs(y1 - y2) - h / 2
-    if dx > 0 or dy > 0:
-        return math.hypot(max(dx, 0.0), max(dy, 0.0)) - rr
-    return max(dx, dy) - rr
+            gap = math.hypot(dx, dy)
+        elif dx >= 0:
+            gap = dx
+        elif dy >= 0:
+            gap = dy
+        else:
+            gap = max(dx, dy)
+    else:
+        if k1 == "rect":
+            k1, x1, y1, a1, k2, x2, y2, a2 = \
+                k2, x2, y2, a2, k1, x1, y1, a1
+        rr = a1
+        w, h = a2
+        dx = abs(x1 - x2) - w / 2
+        dy = abs(y1 - y2) - h / 2
+        if dx > 0 or dy > 0:
+            gap = math.hypot(max(dx, 0.0), max(dy, 0.0)) - rr
+        else:
+            gap = max(dx, dy) - rr
+    return gap if math.isfinite(gap) else None
 
 
 def _check_mask_bridge(ir, thresholds):
     rule_id, item = "DFM-SMB-01", "阻焊桥"
-    openings, present, bad = _list_field(ir, "mask_openings",
-                                         "solder_mask_openings")
-    if not present:
+    alias_present = [(k, ir[k]) for k in (
+        "mask_openings", "solder_mask_openings") if k in ir]
+    if not alias_present:
         return [_finding("unknown", rule_id, item,
                          "无 mask_openings 阻焊开窗几何字段，阻焊桥待确认",
                          "解析器提取开窗几何或用 JSON 补齐后复检",
                          reason=REASON_MISSING_MASK)]
-    if bad:
+    if any(not isinstance(v, list) for _, v in alias_present):
         return [_finding("unknown", rule_id, item,
-                         f"{bad} 条开窗记录格式非法，未参与检查，阻焊桥待确认",
+                         "开窗字段非列表，阻焊桥待确认",
                          "修复 mask_openings 数据后复检",
                          reason=REASON_MISSING_MASK)]
+    alias_conflict = len(alias_present) > 1 and any(
+        v != alias_present[0][1] for _, v in alias_present[1:])
+    openings = next((v for _, v in alias_present if v), [])
+    problems = []
+    if alias_conflict:
+        problems.append("mask_openings/solder_mask_openings 别名冲突/不一致")
     if len(openings) > 2000:
         return [_finding("unknown", rule_id, item,
                          f"阻焊开窗 {len(openings)} 个超过两两配对上限，待确认",
                          "分区域拆分后复检", reason=REASON_MISSING_MASK)]
 
-    # v1.85（dot 22:34）：先逐条验证唯一 id、明示板面与真实 shape，
-    # 单畸形条目不能因 <2 直接绿“不适用”；未知一律灰。
+    # v1.87（dot 23:04）：先逐条验证唯一 id、明示同面与全字段别名/
+    # 形状/数值安全；畸形条目另列灰但保留其他合法条目的独立红。
     parsed = []
     ids = set()
     for idx, op in enumerate(openings):
         if not isinstance(op, dict):
-            return [_finding(
-                "unknown", rule_id, item,
-                f"第 {idx + 1} 条开窗不是对象，阻焊桥待确认",
-                "修复开窗记录后复检", reason=REASON_MISSING_MASK)]
-        oid = _mask_opening_id(op, idx)
+            problems.append(f"第 {idx + 1} 条开窗不是对象")
+            continue
+        oid, err = _mask_opening_id(op)
         if oid is None:
-            return [_finding(
-                "unknown", rule_id, item,
-                f"{_label(op, idx, '开窗')} 缺唯一 id/name，不能精确配对",
-                "为每个开窗提供唯一 id 后复检", reason=REASON_MISSING_MASK)]
+            problems.append(f"开窗{idx + 1} id非法:{err}")
+            continue
         if oid in ids:
-            return [_finding(
-                "unknown", rule_id, item,
-                f"开窗 id 重复（{oid}），禁止重复 id 自配对/跨条误配",
-                "去重并为每个开窗提供唯一 id 后复检",
-                reason=REASON_MISSING_MASK)]
+            problems.append(f"开窗 id 重复:{oid}")
+            continue
         ids.add(oid)
-        side_raw = _first(op, "side", "board_side", "layer")
-        side = side_raw.strip().lower() if isinstance(side_raw, str) else ""
-        if side not in ("top", "bottom"):
-            return [_finding(
-                "unknown", rule_id, item,
-                f"{oid} 板面 side 缺失/未知（{side_raw!r}），"
-                "不能跨面或猜测同面比较",
-                "明示 side=top/bottom 后复检", reason=REASON_MISSING_MASK)]
-        expansion = _num(_first(op, "expansion_mm", "mask_expansion_mm",
-                                "opening_expansion_mm"))
-        if expansion is None or expansion < 0:
-            return [_finding(
-                "unknown", rule_id, item,
-                f"{oid} 缺开窗外扩量或为负，阻焊桥待确认",
-                "补齐合法 expansion_mm 后复检",
-                reason=REASON_MISSING_MASK)]
+        side, err = _mask_side(op)
+        if side is None:
+            problems.append(f"{oid} side非法:{err}")
+            continue
+        expansion, err = _mask_alias_num(
+            op, ("expansion_mm", "mask_expansion_mm",
+                 "opening_expansion_mm"), nonneg=True)
+        if err or expansion is None:
+            problems.append(f"{oid} expansion非法:{err or '缺失'}")
+            continue
         shape, err = _mask_opening_shape(op, expansion)
         if shape is None:
-            return [_finding(
-                "unknown", rule_id, item,
-                f"{oid} 开窗几何非法/矛盾/未支持：{err}，"
-                "不能简化成圆或跳过",
-                "提供真实 shape 与唯一几何后复检",
-                reason=REASON_MISSING_MASK)]
+            problems.append(f"{oid} 几何非法:{err}")
+            continue
         parsed.append((side, oid, shape))
 
-    if len(parsed) < 2:
-        return [_finding("green", rule_id, item,
-                         "阻焊开窗仅 1 个（已验证合法），无同面第二开窗，"
-                         "本规则不适用；不代表全板或工艺放行")]
+    if ir.get("geometry_complete") is False and not openings:
+        problems.append("geometry_complete=false 且开窗为空，不能判不适用")
 
     measured_by_side = {}
     for i in range(len(parsed)):
@@ -406,31 +491,51 @@ def _check_mask_bridge(ir, thresholds):
             if side1 != side2:
                 continue
             bridge = _mask_pair_gap(s1, s2)
+            if bridge is None:
+                problems.append(f"{side1}:{n1}-{n2} 净距计算非有限")
+                continue
             measured_by_side.setdefault(side1, []).append(
                 (bridge, f"{n1}-{n2}"))
-    if not measured_by_side:
-        return [_finding("green", rule_id, item,
-                         "各板面均无同面开窗对（top/bottom 各 ≤1），"
-                         "阻焊桥规则不适用；不代表全板或工艺放行")]
     norm_pairs = []
     for side in sorted(measured_by_side):
-        pairs = measured_by_side[side]
-        # 保留每面最小桥；报告最差面与总同面对数。
-        for bridge, label in pairs:
+        for bridge, label in measured_by_side[side]:
             norm_pairs.append((bridge, f"{side}:{label}"))
+
+    def _unknown_problems():
+        return _finding(
+            "unknown", rule_id, item,
+            "阻焊桥待确认：" + "；".join(problems[:8]),
+            "明示唯一 id/side/权威 shape/合法范围；修复后复检",
+            reason=REASON_MISSING_MASK)
+
+    if not norm_pairs:
+        if problems:
+            return [_unknown_problems()]
+        return [_finding("green", rule_id, item,
+                         "验证合法但无同面开窗对（单开窗或 top/bottom 各 ≤1），"
+                         "阻焊桥规则不适用；不代表全板或工艺放行")]
+
     worst, label = _worst(norm_pairs)
     t = _threshold(thresholds, rule_id, "threshold_mm", "value", "min_mm")
     if t is None:
-        return [_unverified(rule_id, item,
-                            f"同面最小阻焊桥 {worst:.4f}mm（{label}），"
-                            f"共 {len(norm_pairs)} 对同面配对", worst)]
-    level = _judge(worst, t)
-    detail = (f"同面最小阻焊桥 {worst:.4f}mm（{label}，"
-              f"共 {len(norm_pairs)} 对同面配对；跨面不比较），"
-              f"核对阈值 {t:g}mm")
-    advice = "拉开焊盘间距或减小开窗外扩" if level != "green" else ""
-    return [_finding(level, rule_id, item, detail, advice,
-                     measured_mm=worst)]
+        pair_finding = _unverified(
+            rule_id, item,
+            f"同面最小阻焊桥 {worst:.4f}mm（{label}），"
+            f"共 {len(norm_pairs)} 对同面配对", worst)
+    else:
+        level = _judge(worst, t)
+        detail = (f"同面最小阻焊桥 {worst:.4f}mm（{label}，"
+                  f"共 {len(norm_pairs)} 对同面配对；跨面不比较），"
+                  f"核对阈值 {t:g}mm")
+        advice = "拉开焊盘间距或减小开窗外扩" if level != "green" else ""
+        pair_finding = _finding(level, rule_id, item, detail, advice,
+                                measured_mm=worst)
+    if problems:
+        if pair_finding["level"] == "red":
+            return [pair_finding, _unknown_problems()]
+        return [_unknown_problems(), pair_finding] if \
+            pair_finding["level"] != "green" else [_unknown_problems()]
+    return [pair_finding]
 
 
 # ---------------------------------------------------------------- DFM-FID-01
