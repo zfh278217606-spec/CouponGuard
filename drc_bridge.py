@@ -1146,12 +1146,10 @@ def _flatten_official(node, category_path, out, state, depth=0):
                         if not any(_k in _c for _k in (
                                 "errorType", "errorObjType", "errorInfo")):
                             continue
-                        _csv = (_text(_first(_c, "severity", "level"))
-                                or "").lower()
-                        if not (_csv and _LEVEL_MAP.get(_csv) == "red") \
-                                and not any(_k in _c for _k in (
-                                    "type", "category", "rule", "code")):
-                            continue
+                        # v1.99.32（dot 02:04）：errorType/errorInfo 强身份
+                        # 本身即红；无 severity/type 也保留于 warning 根
+                        # checks/list 的红 child（旧无 errorType affected
+                        # 控制仍不冒红）。
                         _extra_red += _preserve_explicit_red(
                             _c, out, category_path, depth + 1,
                             None, True)

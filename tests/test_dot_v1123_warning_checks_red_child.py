@@ -41,3 +41,14 @@ def test_warning_checks_explicit_red_error_type_without_type_preserved():
                for f in rows)
     assert any(f["level"] == "yellow" and f.get("global_index") == 34
                for f in rows)
+
+
+def test_warning_checks_error_type_only_child_preserves_red():
+    raw = {"severity": "warning", "type": "track_dangling",
+           "globalIndex": 34, "description": "w", "checks": [{
+               "errorType": "Clearance Error", "globalIndex": 31}]}
+    rows = drc_bridge.normalize_official_findings(raw)
+    assert any(f["level"] == "red" and f.get("global_index") == 31
+               for f in rows)
+    assert any(f["level"] == "yellow" and f.get("global_index") == 34
+               for f in rows)
