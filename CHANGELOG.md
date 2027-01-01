@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.48（2027-01-02）
+
+- DRC status ok details 空时 checks/items 独立红保留红+CONFLICT；新增 1 测试；全套 1257；版本 1.99.48。
+
 ## v1.99.47（2027-01-02）
 
 - DRC failed 状态 details 空时遍历其他容器保留显式红 child；新增 1 测试；全套 1256；版本 1.99.47。
