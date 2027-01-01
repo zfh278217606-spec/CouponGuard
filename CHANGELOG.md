@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.1（2027-01-02）
+
+- FOC 相关 4 层 via span 18 组合成回归测试；全套 1192；版本 1.99.1。
+
 ## v1.99.0（2027-01-02）
 
 - assembly/mpn 离线审查接入 CLI `--assembly-review`/`--mpn-review` 与 MCP `review_assembly`/`review_mpn`；非绿 exit3/红 exit1、release_allowed 恒 false；新增 2 测试；全套 1191；版本 1.99.0。
