@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.74.0（2027-01-01）
+
+- dot 21:07 Origin 多 PCB 来源冲突：board_to_check_input 收集原理图显式 footprint 引用，双 PCB 同位号 PCB 侧无引用但原理图显式不同引用时返回 ambiguous_pcb_footprint unknown（不再 name-only）；真实 Origin 27 例；新增 1 测试；全套 1115；版本 1.74.0。
+
 ## v1.73.0（2027-01-01）
 
 - dot 21:07 PTH layer scope：_native_pad_geometry 分开 component_layer_code 与有效 pad layer_code（本地 layerId=12 MULTI），via_in_pad 将 12 视为贯穿；FOC 37 ROUND PTH layer_code=12、171 SMD=1；旧 v053 测试更新；新增 tests/test_dot_v173_pth_layer_scope.py 2 例；全套 1114；版本 1.73.0。

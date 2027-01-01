@@ -118,3 +118,51 @@ def test_real_projects_ambiguous_candidates_survive_reversed_components():
             assert all(q["status"] == "unknown" and not q["feeds_smt"] for _, q in rows)
             snapshots.append(dict(rows))
         assert snapshots[0] == snapshots[1]
+
+
+def test_schematic_ref_conflict_marks_origin_multi_pcb_ambiguous():
+    """v1.74（dot 21:07 Origin）：双 PCB 同位号 PCB 侧无显式
+    footprint，但同名位号在原理图侧显式 footprint 不同，不能缩成
+    name-only；真实 Origin 样本应恰好 27 个 ambiguous 灰灯、无数值。
+    """
+    def part(doc, kind, ref=None):
+        p = _part(doc, ref, kind=kind)
+        if ref is None:
+            p["footprint"] = None
+            p["footprint_ref"] = None
+        return p
+
+    def board(parts):
+        return parser.board_to_check_input(dict(
+            project={"name": "multi"},
+            components=parts, footprints=[],
+            board=dict.fromkeys(("width_mm", "height_mm", "layers",
+                                 "solder_mask", "surface_finish",
+                                 "via_in_pad")),
+            documents=[dict(path="p1", kind="pcb"),
+                       dict(path="p2", kind="pcb")]))
+
+    parts = [part("s1", "sch", "fp-a"), part("s2", "sch", "fp-b"),
+             part("p1", "pcb"), part("p2", "pcb")]
+    comp, = board(parts)["components"]
+    assert comp["name"] == "U1"
+    cand = comp["package_pitch_candidate"]
+    assert cand["status"] == "unknown"
+    assert cand["unknown_reasons"] == ["ambiguous_pcb_footprint"]
+    assert cand["min_center_spacing_mm"] is None and comp.keys() == {
+        "name", "package_pitch_candidate"}
+    same = board([part("s1", "sch", "fp-a"), part("s2", "sch", "fp-a"),
+                  part("p1", "pcb"), part("p2", "pcb")])
+    assert same["components"] == [{"name": "U1"}]
+
+    path = next((ROOT / "benchmark/samples").glob(
+        "origin-my-user04-*/*.epro"))
+    ir = parser.parse_project(path)
+    out = parser.board_to_check_input(ir)
+    rows = [(c["name"], c["package_pitch_candidate"])
+            for c in out["components"] if "package_pitch_candidate" in c]
+    assert len(rows) == 27
+    assert all(c["unknown_reasons"] == ["ambiguous_pcb_footprint"]
+               and c["min_center_spacing_mm"] is None
+               and c["pad_count"] is None and c["feeds_smt"] is False
+               for _, c in rows)

@@ -6383,8 +6383,15 @@ def _component_for_check(comp, index):
     return entry, fp
 
 
-def _pcb_group_for_check(group, index, pcb_numbers):
-    """多 PCB 同位号先逐文档取证，不能用首个实例替其他板作答。"""
+def _pcb_group_for_check(group, index, pcb_numbers,
+                         schematic_ref_conflict=False):
+    """多 PCB 同位号先逐文档取证，不能用首个实例替其他板作答。
+
+    v1.74（dot 21:07 Origin）：若各板 PCB COMPONENT 本身没有
+    显式 footprint 引用，但同名位号在原理图侧出现不同显式
+    footprint 引用，不能缩成 name-only；保留 unknown 的
+    ambiguous_pcb_footprint 旁证（无数值、不喂 SMT）。
+    """
     rows = [_component_for_check(c, index) for c in group]
     first, fp = rows[0]
     if len(rows) == 1:
@@ -6393,10 +6400,17 @@ def _pcb_group_for_check(group, index, pcb_numbers):
     for entry, _ in rows:
         entry["name"] = name
     # 即使焊盘数、间距都一样，不同封装也不能视为同一个来源。
-    if all(other is fp and entry == first for entry, other in rows):
+    if not schematic_ref_conflict and all(other is fp and entry == first
+                                         for entry, other in rows):
         return [first]
     if all(entry.keys() <= {"name", "package_pitch_candidate"} for entry, _ in rows):
         if not any("package_pitch_candidate" in entry for entry, _ in rows):
+            if schematic_ref_conflict:
+                candidate = _footprint_pitch_candidate([], None)
+                candidate.update(pad_count=None, comparison_status="unknown",
+                                 unknown_reasons=["ambiguous_pcb_footprint"])
+                return [{"name": name,
+                         "package_pitch_candidate": candidate}]
             return [{"name": name}]
         # 仅有候选时按位号保留一条灰灯，原始逐板证据仍在 BoardIR。
         candidate = _footprint_pitch_candidate([], None)
@@ -6424,6 +6438,18 @@ def board_to_check_input(ir):
     by_key = {}
     pcb_numbers = {d["path"]: i for i, d in enumerate(
         (d for d in ir.get("documents", []) if d["kind"] == "pcb"), 1)}
+    # v1.74：先收集同位号在非 PCB 文档上的显式 footprint 引用，
+    # 供多 PCB 同名位号判定来源冲突（Origin 双 PCB 27 例）。
+    sch_refs = {}
+    for comp in ir["components"]:
+        if comp.get("doc_kind") == "pcb" or not comp.get("designator"):
+            continue
+        ref = comp.get("footprint_ref") or comp.get("footprint")
+        if isinstance(ref, str) and ref.strip():
+            key = ("designator", _canonical_id_text(comp["designator"]))
+            sch_refs.setdefault(key, set()).add((
+                _canonical_id_text(ref),
+                _canonical_id_text(comp.get("footprint_name") or "")))
     for comp in ir["components"]:
         key = (("designator", _canonical_id_text(comp["designator"]))
                if comp["designator"] else ("id", comp["document"], str(comp["id"])))
@@ -6437,8 +6463,10 @@ def board_to_check_input(ir):
             group[None] = comp
     index = _footprint_index(ir.get("footprints") or [])
     components = []
-    for group in by_key.values():
-        components.extend(_pcb_group_for_check(list(group.values()), index, pcb_numbers))
+    for key, group in by_key.items():
+        components.extend(_pcb_group_for_check(
+            list(group.values()), index, pcb_numbers,
+            schematic_ref_conflict=len(sch_refs.get(key, ())) > 1))
     board = ir["board"]
     out = {"name": ir["project"]["name"],
            # v1.49：解析器内部精确尺寸直接作为权威 width_mm 透传；
