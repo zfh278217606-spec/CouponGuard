@@ -251,7 +251,37 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
             if red:
                 out.append(_normalize_entry(node, category_path))
                 return 1
-            return 0
+            # v1.99.36（dot 02:38 DRC）：warning 根（含 items 触发
+            # UNSUPPORTED 的同一形状）中带 errorType 强身份，或显式
+            # 红 severity+type+layer/net/几何定位的独立红 child 仍
+            # 保留；无定位 affected 控制不冒红。
+            _nw0 = 0
+            for _ik in ("items", "details", "checks", "list"):
+                _iv = node.get(_ik)
+                _ich = _iv if isinstance(_iv, (list, tuple)) else (
+                    [_iv] if isinstance(_iv, dict) else [])
+                for _c in _ich:
+                    if not isinstance(_c, dict):
+                        continue
+                    _cs = (_text(_first(_c, "severity", "level"))
+                           or "").lower()
+                    _ct = any(_k in _c for _k in (
+                        "type", "category", "rule", "code"))
+                    _cg = any(_k in _c and _c.get(_k) is not None
+                              for _k in (
+                                  "layer", "layer_code", "net", "net1",
+                                  "net2", "layer1", "layer2", "x", "y",
+                                  "x_mm", "y_mm", "x1", "y1", "x2",
+                                  "y2", "distance", "clearance",
+                                  "actual_mm", "required_mm"))
+                    if any(_k in _c for _k in (
+                            "errorType", "errorObjType", "errorInfo")) \
+                            or (_LEVEL_MAP.get(_cs) == "red"
+                                and _ct and _cg):
+                        _nw0 += _preserve_explicit_red(
+                            _c, out, category_path, depth + 1, seen,
+                            True)
+            return _nw0
         out.append(_normalize_entry(node, category_path))
         return 1
     # v1.94（dot 00:03 P0）：根报告角色（只有 description/severity/
@@ -1143,8 +1173,28 @@ def _flatten_official(node, category_path, out, state, depth=0):
                     for _c in _wch:
                         if not isinstance(_c, dict):
                             continue
-                        if not any(_k in _c for _k in (
-                                "errorType", "errorObjType", "errorInfo")):
+                        _c_strong = any(_k in _c for _k in (
+                            "errorType", "errorObjType", "errorInfo"))
+                        # v1.99.36（dot 02:38 DRC 真实 checks 形状）：
+                        # 无 errorType 但显式红 severity/type 且带
+                        # layer/net/几何定位字段的独立红 child 也保留；
+                        # 旧无 errorType、无定位 affected(description)
+                        # 控制仍不冒红。
+                        _csev = (_text(_first(_c, "severity", "level"))
+                                 or "").lower()
+                        _c_typed = any(_k in _c for _k in (
+                            "type", "category", "rule", "code"))
+                        _c_geo = any(_k in _c and _c.get(_k) is not None
+                                     for _k in (
+                                         "layer", "layer_code", "net",
+                                         "net1", "net2", "layer1",
+                                         "layer2", "x", "y", "x_mm",
+                                         "y_mm", "x1", "y1", "x2", "y2",
+                                         "distance", "clearance",
+                                         "actual_mm", "required_mm"))
+                        if not (_c_strong or (
+                                _LEVEL_MAP.get(_csev) == "red"
+                                and _c_typed and _c_geo)):
                             continue
                         # v1.99.32（dot 02:04）：errorType/errorInfo 强身份
                         # 本身即红；无 severity/type 也保留于 warning 根

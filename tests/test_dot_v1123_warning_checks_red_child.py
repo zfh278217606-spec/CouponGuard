@@ -52,3 +52,31 @@ def test_warning_checks_error_type_only_child_preserves_red():
                for f in rows)
     assert any(f["level"] == "yellow" and f.get("global_index") == 34
                for f in rows)
+
+
+def test_warning_checks_explicit_red_layer_net_child_without_error_type_preserved():
+    for key in ("checks", "list"):
+        raw = {"severity": "warning", "type": "track_dangling",
+               "globalIndex": 34, "description": "w", key: [{
+                   "severity": "error", "type": "clearance",
+                   "description": "independent clearance",
+                   "globalIndex": 31, "layer": "top", "net": "A"}]}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert any(f["level"] == "red" and f.get("global_index") == 31
+                   for f in rows), key
+        assert any(f["level"] == "yellow" and f.get("global_index") == 34
+                   for f in rows), key
+        assert not any(f.get("global_index") == 9 for f in rows), key
+
+
+def test_warning_items_unsupported_marker_still_preserves_red_child():
+    raw = {"severity": "warning", "type": "track_dangling",
+           "globalIndex": 34, "description": "w", "items": [{
+               "severity": "error", "type": "clearance",
+               "description": "independent clearance",
+               "globalIndex": 31, "layer": "top", "net": "A"}]}
+    rows = drc_bridge.normalize_official_findings(raw)
+    assert any(f["level"] == "red" and f.get("global_index") == 31
+               for f in rows)
+    assert any(f["rule_id"] == "OFFICIAL-DRC-UNSUPPORTED"
+               and f["level"] == "unknown" for f in rows)
