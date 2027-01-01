@@ -159,7 +159,17 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
     独立通道不解释，Wrapper 元数据不冒充红。"""
     if seen is None:
         seen = set()
-    if depth > 8:
+    if depth > 32:
+        # v1.92（dot 23:05）：深 9/12 层 wrapper 不再被 8 层上限吞红；
+        # 超过 32 层仍截断但明确附加灰灯截断标记。
+        if not any(f.get("rule_id") == "OFFICIAL-DRC-TRUNCATED"
+                   and f.get("reason") == "OFFICIAL_DRC_TRUNCATED_DEPTH"
+                   for f in out if isinstance(f, dict)):
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-TRUNCATED", "官方 DRC",
+                "官方结果包装嵌套超过 32 层，已截断，结论待确认",
+                "分批导出官方结果后复检",
+                reason="OFFICIAL_DRC_TRUNCATED_DEPTH", category="drc"))
         return 0
     if isinstance(node, (list, tuple)):
         n = 0
@@ -200,13 +210,14 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
             and leaf_type.strip().lower() in (
                 "report", "drc_report", "summary", "drc", "result"):
         leaf_shape = False
-    if leaf_shape and not strong_wrapper and not meta_wrapper:
+    # v1.92（dot 23:05）：显式 severity/errorType 的叶形节点即使带
+    # provider/schema_version/coordinate_units 元数据也按叶处理：
+    # 显式红不再降灰；warning 叶的 affected items/details 不递归成假红。
+    if leaf_shape and not strong_wrapper:
         if explicit_sev:
             if red:
                 out.append(_normalize_entry(node, category_path))
                 return 1
-            # 显式 warning/info 违例叶：叶子及自身 affected items/details
-            # 都是终态，绝不递归成子违规；也不冒充红。
             return 0
         if red:
             out.append(_normalize_entry(node, category_path))
@@ -1419,7 +1430,11 @@ def _dedupe_key(finding):
     layer = _text(finding.get("layer")) or ""
     x, y = _num(finding.get("x_mm")), _num(finding.get("y_mm"))
     if x is not None and y is not None:
-        # 坐标量化到 0.01mm：同一位置的官方/自有报告视为同一问题
+        # 坐标量化到 0.01mm；但不同 globalIndex 身份不得因同/近位置
+        # 被合并（v1.92 dot 23:05：31/32 被误合成 1 且 detail 称 2）。
+        if finding.get("global_index") is not None:
+            return (category, layer, _coord_quant(x), _coord_quant(y),
+                    "globalIndex", str(finding["global_index"]))
         return (category, layer, _coord_quant(x), _coord_quant(y))
     # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
     # 避免同分类同网络的不同叶子被误合并丢条
@@ -1434,6 +1449,7 @@ def _dedupe_key(finding):
     # 无坐标时用 网络+对象+分类路径 区分，避免误合并
     return (category, layer, _text(finding.get("net")) or "",
             _text(finding.get("component")) or "",
+            str(finding.get("global_index", "")),
             str(finding.get("rule_id", "")),
             "/".join(finding.get("category_path") or []))
 
