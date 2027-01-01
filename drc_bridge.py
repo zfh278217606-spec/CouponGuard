@@ -31,6 +31,7 @@ results|violations 键的 dict / 单条 dict）保持兼容。
 等 dot 复跑确认调用通道后，再把真实调用接进
 check_official_drc；在此之前绝不假装跑过官方 DRC。
 """
+import hashlib
 import json
 import math
 import re
@@ -599,8 +600,9 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
     suffix, zh, advice, category = _categorize(raw_category)
     level_raw = _text(_first(entry, "severity", "level", "status"))
     level = _LEVEL_MAP.get(level_raw.lower(), "red") if level_raw else "red"
-    message = _text(_first(entry, "message", "detail", "description",
-                           "msg", "text", "errorInfo"))
+    _raw_message = _first(entry, "message", "detail", "description",
+                          "msg", "text", "errorInfo")
+    message = _text(_raw_message)
     objs = entry.get("objs")
     net = _text(_first(entry, "net", "net_name", "network")
                 or _search_objs(objs, ("net", "netName", "net_name",
@@ -619,11 +621,35 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
         extra["category_path"] = list(category_path)
     for src_key, dst_key in (("errorType", "error_type"),
                              ("errorObjType", "error_obj_type"),
-                             ("errorInfo", "error_info"),
-                             ("globalIndex", "global_index"),
-                             ("global_index", "global_index")):
+                             ("errorInfo", "error_info")):
         if entry.get(src_key) is not None:
             extra[dst_key] = _sanitize(entry[src_key])
+    _gi_vals = []
+    for src_key in ("globalIndex", "global_index"):
+        if entry.get(src_key) is not None:
+            _gi_vals.append((src_key, _sanitize(entry[src_key])))
+    if len(_gi_vals) >= 2:
+        _uniq = []
+        for _, _gv in _gi_vals:
+            if _gv not in _uniq:
+                _uniq.append(_gv)
+        if len(_uniq) > 1:
+            extra["global_index_conflict"] = True
+            extra["global_index_values"] = [gv for _, gv in _gi_vals]
+            level = "unknown"
+            message = ((message or "") + " globalIndex/global_index 冲突；").strip()
+        else:
+            extra["global_index"] = _gi_vals[0][1]
+    elif len(_gi_vals) == 1:
+        extra["global_index"] = _gi_vals[0][1]
+    if _raw_message is not None and len(str(_raw_message).strip()) > 500:
+        try:
+            _h = hashlib.sha256(
+                str(_raw_message).encode("utf-8", "replace")
+            ).hexdigest()[:8]
+            message = (message or "") + f" [#{_h}]"
+        except Exception:
+            pass
     pos = entry.get("pos")
     if pos is not None:
         extra["pos"] = _sanitize(pos)
@@ -1613,7 +1639,7 @@ def _dedupe_key(finding):
         if finding.get("global_index") is not None:
             return (category, layer, _coord_quant(x), _coord_quant(y),
                     "globalIndex", str(finding["global_index"]),
-                    "detail", _text(finding.get("detail")) or "",
+                    "detail", str(finding.get("detail") or ""),
                     "objs", _objs_key(finding.get("objs")))
         return (category, layer, _coord_quant(x), _coord_quant(y),
                 "net", _text(finding.get("net")) or "")
@@ -1622,7 +1648,7 @@ def _dedupe_key(finding):
     if finding.get("global_index") is not None:
         return (category, layer, "globalIndex",
                 str(finding["global_index"]),
-                "detail", _text(finding.get("detail")) or "",
+                "detail", str(finding.get("detail") or ""),
                 "objs", _objs_key(finding.get("objs")))
     pos = finding.get("pos")
     if isinstance(pos, dict) and _num(pos.get("x")) is not None \
@@ -1658,9 +1684,10 @@ def dedupe_findings(findings) -> list[dict]:
             # 且官方优先。
             if kept.get("source") == "official" \
                     and finding.get("source") == "official" \
-                    and (_text(kept.get("detail")) or "") \
-                    != (_text(finding.get("detail")) or ""):
-                key = (key, "detail", _text(finding.get("detail")) or "")
+                    and ((str(kept.get("detail") or ""))
+                         != (str(finding.get("detail") or ""))
+                         ):
+                key = (key, "detail", str(finding.get("detail") or ""))
         if key not in index_by_key:
             index_by_key[key] = len(out)
             out.append(finding)

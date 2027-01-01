@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.9（2027-01-02）
+
+- DRC 长 detail 尾哈希不吞、camel+snake globalIndex 冲突降灰；新增 2 测试；全套 1211；版本 1.99.9。
+
 ## v1.99.8（2027-01-02）
 
 - DRC typed+index 真 leaf（带 checks/items）保 31、warning 34 不冒 9 红；新增 3 测试；全套 1209；版本 1.99.8。
