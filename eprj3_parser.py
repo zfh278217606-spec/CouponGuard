@@ -2874,17 +2874,28 @@ def _epru_components(doc):
         cid = f[1] if len(f) > 1 else None
         attrs = attrs_by_parent.get(str(cid), {})
         positional = {}
-        # v1.99.11（dot 02:04）：真实 1.8 COMPONENT
-        # [id, partition, layer, x, y, angle]（7 字段）；
-        # 旧 positionals(2..5) 会把 partition/layer 当 x/y。
-        _new18 = (len(f) >= 7
-                  and ((type(f[2]) is int and f[2] in (0, 1)) or
-                       (type(f[2]) is str and f[2] in ("0", "1")))
-                  and type(f[3]) is int and f[3] in (1, 2)
-                  and _cf_safe_num(f[4]) is not None
-                  and _cf_safe_num(f[5]) is not None
-                  and type(f[6]) is int
-                  and f[6] in (0, 90, 180, 270))
+        # v1.99.52（dot 02:38 真实 940 件）：真实 1.8 COMPONENT 为
+        # 9/10 字段 [id, partition, layer, x, y, angle, meta_dict, ...]；
+        # 先按结构定类，再逐字段校验（不因非整数 partition/非 90° 角
+        # 或非法 layer 回退旧索引把 x/y 读错）。旧 7 字段最小合成形
+        # 保留 0/1、1/2、cardinal 的兼容判定。
+        _f18_struct = (len(f) >= 8 and isinstance(f[7], dict)
+                       and not isinstance(f[2], bool)
+                       and isinstance(f[2], (int, str))
+                       and not isinstance(f[3], bool)
+                       and isinstance(f[3], (int, str))
+                       and _cf_safe_num(f[4]) is not None
+                       and _cf_safe_num(f[5]) is not None
+                       and _cf_safe_num(f[6]) is not None)
+        _f18_min = (len(f) >= 7
+                    and ((type(f[2]) is int and f[2] in (0, 1)) or
+                         (type(f[2]) is str and f[2] in ("0", "1")))
+                    and type(f[3]) is int and f[3] in (1, 2)
+                    and _cf_safe_num(f[4]) is not None
+                    and _cf_safe_num(f[5]) is not None
+                    and type(f[6]) is int
+                    and f[6] in (0, 90, 180, 270))
+        _new18 = _f18_struct or _f18_min
         if _new18:
             positional = {"layerId": f[3], "x": f[4],
                           "y": f[5], "angle": f[6]}

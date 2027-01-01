@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.52（2027-01-02）
+
+- 1.8 COMPONENT 9/10 字段结构定类，修 partition 字符串/signed angle/非法 layer 回退旧索引读错；私证 6 变体核对；新增 test_dot_v1152_component_18_schema.py；全套 1269；版本 1.99.52；仍待 dot 独立复验。
+
 ## v1.99.51（2027-01-02）
 
 - DRC 角色/身份/独立证据边界修复（见 README v1.99.51）；本地回放 dot 218 例 210/218；新增 test_dot_v1151_drc_role_boundaries.py；全套 1268；版本 1.99.51；仍待 dot 独立复验。
