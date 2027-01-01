@@ -493,9 +493,12 @@ def _check_mask_bridge(ir, thresholds):
                 # 歧义剔除，不能把冲突几何当可靠红（v1.98 dot 00:32）。
                 for alias_key in ("id", "name", "designator", "ref"):
                     raw_id = op.get(alias_key)
-                    if isinstance(raw_id, str) and raw_id.strip() \
-                            and raw_id == raw_id.strip():
-                        malformed_ids.add(raw_id)
+                    if isinstance(raw_id, str) and raw_id.strip():
+                        # v1.99.6（dot 01:04）：' A ' 这类仅空白差异 ID
+                        # 若协议 trim 后与真 A 同物理，须归歧义降灰，
+                        # 不能拿冲突/畸形几何当可靠红；真独立 C 不受
+                        # 影响（仅当 valid_ids 中确有该 ID 才剔除）。
+                        malformed_ids.add(raw_id.strip())
                 continue
             side, err = _mask_side(op)
             if side is None:
