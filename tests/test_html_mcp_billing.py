@@ -88,7 +88,7 @@ def test_mcp_initialize_unknown_version_falls_back():
 def test_mcp_tools_list():
     resp = _rpc("tools/list")
     names = [t["name"] for t in resp["result"]["tools"]]
-    assert names == ["check_board", "explain_rule", "list_rules"]
+    assert names == ["check_board", "review_assembly", "review_mpn", "explain_rule", "list_rules"]
     for tool in resp["result"]["tools"]:
         assert tool["inputSchema"]["type"] == "object"
 

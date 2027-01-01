@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.0（2027-01-02）
+
+- assembly/mpn 离线审查接入 CLI `--assembly-review`/`--mpn-review` 与 MCP `review_assembly`/`review_mpn`；非绿 exit3/红 exit1、release_allowed 恒 false；新增 2 测试；全套 1191；版本 1.99.0。
+
 ## v1.98.0（2027-01-02）
 
 - SMB 冲突别名候选 ID 歧义剔除、同物理 pair 来源/唯一计数；VIP 混合独立红+灰；新增 3 测试；全套 1189；版本 1.98.0。

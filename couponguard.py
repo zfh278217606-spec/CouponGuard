@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.98.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.99.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -302,8 +302,12 @@ v1.96：DRC leaf checks 保真ID；report_status根；
 同ID不同detail/无ID不同net不误并。
 v1.97：DRC 根容器/别名；SMB 阈值冲突灰；
 VIP provenance/layer 畸形灰。
+v1.99：--assembly-review/--mpn-review 离线 CLI；
+MCP review_assembly/review_mpn。
 v1.98：SMB 冲突别名ID歧义剔除；同物理对
 来源/唯一计数。
+v1.99：--assembly-review/--mpn-review CLI；
+MCP review_assembly/review_mpn。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -411,7 +415,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.98.0"
+__version__ = "1.99.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2286,6 +2290,12 @@ def main(argv=None):
                     metavar="true|false",
                     help="是否有盘中孔（v1.22 声明层：2/4 层盘中孔不在"
                          "免费券范围；工程输入需补录）")
+    ap.add_argument("--assembly-review", default=None, metavar="PATH",
+                    help="离线装配审查 JSON（DNP/BOM/CPL/MPN 局部一致性，"
+                         "release_allowed 恒 false；v1.99）")
+    ap.add_argument("--mpn-review", default=None, metavar="PATH",
+                    help="离线 MPN 身份审查 JSON（批准与实际 MPN/厂商/"
+                         "功能/封装；v1.99）")
     ap.add_argument("--order-config", default=None, metavar="PATH",
                     help="下单参数 TOML（solder_mask/surface_finish/"
                          "layers/board_thickness_mm，v1.19 起还可写 "
@@ -2321,6 +2331,42 @@ def main(argv=None):
             return 2
         print(_coupons.format_catalog())
         return 0
+    if args.assembly_review or args.mpn_review:
+        if args.assembly_review and args.mpn_review:
+            print("--assembly-review 与 --mpn-review 不能同时使用",
+                  file=sys.stderr)
+            return 2
+        if args.input:
+            print("--assembly-review/--mpn-review 是独立离线审查，"
+                  "不能与板输入文件同时传", file=sys.stderr)
+            return 2
+        review_path = Path(args.assembly_review or args.mpn_review)
+        try:
+            if not review_path.exists() or not _is_regular_file(review_path):
+                print("审查输入不是普通文件，已拒绝", file=sys.stderr)
+                return 2
+            payload = json.loads(review_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            print(f"审查输入 JSON 读取失败：{safe_text(exc)}",
+                  file=sys.stderr)
+            return 2
+        try:
+            if args.assembly_review:
+                import assembly_review as _ar
+                result = _ar.review_assembly(payload)
+            else:
+                import mpn_review as _mr
+                result = _mr.review_mpn_identity(payload)
+        except ImportError:
+            print("找不到审查模块：需要与 couponguard.py 同目录",
+                  file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2)
+              .encode("utf-8", "replace").decode("utf-8"))
+        if any(f.get("level") == "red"
+               for f in result.get("findings", [])):
+            return 1
+        return 3  # release_allowed 恒 false：灰/局部一致均不得当通过
     if not args.input:
         ap.error("需要输入文件（或用 --coupons 列券种目录）")
     coupon_type = None

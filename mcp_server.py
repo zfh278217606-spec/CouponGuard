@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.98.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.99.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -184,6 +184,29 @@ _TOOLS = [
                     "additionalProperties": False,
                 },
             },
+        },
+    },
+    {
+        "name": "review_assembly",
+        "description": "离线装配局部一致性审查（DNP/BOM/CPL/MPN），"
+                       "输入匿名 JSON 对象；release_allowed 恒 false，"
+                       "只作预制造审查提示，不代替全板放行。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"data": {"type": "object",
+                                    "description": "装配审查输入对象"}},
+            "required": ["data"],
+        },
+    },
+    {
+        "name": "review_mpn",
+        "description": "离线 MPN 身份审查（批准 vs 实际 MPN/厂商/功能/封装），"
+                       "输入匿名 JSON 对象；release_allowed 恒 false。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"data": {"type": "object",
+                                    "description": "MPN 审查输入对象"}},
+            "required": ["data"],
         },
     },
     {
@@ -726,6 +749,22 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     return _tool_text(payload)
 
 
+def _call_review_assembly(args, rules_path, allowed_roots=None):
+    import assembly_review
+    data = args.get("data") if isinstance(args, dict) else None
+    if not isinstance(data, dict):
+        return _tool_text("review_assembly 需要 data 对象", is_error=True)
+    return _tool_text(assembly_review.review_assembly(data))
+
+
+def _call_review_mpn(args, rules_path, allowed_roots=None):
+    import mpn_review
+    data = args.get("data") if isinstance(args, dict) else None
+    if not isinstance(data, dict):
+        return _tool_text("review_mpn 需要 data 对象", is_error=True)
+    return _tool_text(mpn_review.review_mpn_identity(data))
+
+
 def _call_explain_rule(args, rules_path, allowed_roots=None):
     import couponguard
     rule_id = args.get("rule_id") if isinstance(args, dict) else None
@@ -758,6 +797,8 @@ def _call_list_rules(args, rules_path, allowed_roots=None):
 
 
 _TOOL_HANDLERS = {"check_board": _call_check_board,
+                  "review_assembly": _call_review_assembly,
+                  "review_mpn": _call_review_mpn,
                   "explain_rule": _call_explain_rule,
                   "list_rules": _call_list_rules}
 

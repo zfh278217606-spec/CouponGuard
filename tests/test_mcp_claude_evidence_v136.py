@@ -30,7 +30,7 @@ def test_mcp_initialize_and_tools_list_match_documented_handshake():
     tools = mcp_server.handle_request(
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     names = [t["name"] for t in tools["result"]["tools"]]
-    assert names == ["check_board", "explain_rule", "list_rules"]
+    assert names == ["check_board", "review_assembly", "review_mpn", "explain_rule", "list_rules"]
     # client 的 2026-07-28 discover 探测未实现时返回 JSON-RPC 错误而非崩溃
     disc = mcp_server.handle_request({
         "jsonrpc": "2.0", "id": "server-discover-probe-1",
