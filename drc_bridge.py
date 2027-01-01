@@ -220,7 +220,8 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
         "globalIndex", "global_index")) and not _has_err_identity
     _has_container = any(k in node for k in (
         "details", "checks", "items", "list", "violations", "errors",
-        "findings", "result", "results"))
+        "findings", "result", "results", "passed", "ok", "value",
+        "status", "state", "result_status", "run_status", "drc_status"))
     if _has_err_identity or (_has_idx_only and not _has_container):
         if explicit_sev:
             if red:
@@ -1012,7 +1013,8 @@ def _flatten_official(node, category_path, out, state, depth=0):
         "globalIndex", "global_index")) and not _fl_err_id
     _fl_container = any(k in node for k in (
         "details", "checks", "items", "list", "violations", "errors",
-        "findings", "result", "results"))
+        "findings", "result", "results", "passed", "ok", "value",
+        "status", "state", "result_status", "run_status", "drc_status"))
     if (_fl_err_id or (_fl_idx_only and not _fl_container)) \
             and not _is_category_node(node):
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
@@ -1281,6 +1283,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
             return False, 0
         recognized, leaves = _flatten_official(
             details, category_path, out, state, depth + 1)
+        _has_index_marker = any(
+            node.get(_gk) is not None
+            for _gk in ("globalIndex", "global_index"))
+        if _has_index_marker and leaves == 0 and not out:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
+                "官方结果带 globalIndex 索引但 details 无任何叶子，"
+                "不能确认完整成功，结论待确认",
+                "重跑官方 DRC 并导出完整 details 后复检",
+                reason=REASON_PASSED_MISMATCH, category="drc"))
+            return False, 0
         if passed is True:
             state["explicit_success"] = True
         # v1.26/1.29：passed 与 failedItems/计数/明细矛盾灰灯；totalCount/

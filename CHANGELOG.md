@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.4（2027-01-02）
+
+- 修 DRC indexed wrapper：globalIndex 空/false passed 不虚绿不误红，保 child31；unsupported indexed report 不误红；新增 2 测试；全套 1199；版本 1.99.4。
+
 ## v1.99.3（2027-01-02）
 
 - SMB 不完整/阈值冲突保局部测量灰、有符号零同物理对只计 1；DRC snake global_index 与官方同位置不同详情不误并；新增 3 测试；全套 1197；版本 1.99.3。
