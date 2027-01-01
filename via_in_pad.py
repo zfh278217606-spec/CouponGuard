@@ -46,7 +46,12 @@ _LAYER_NAME_CODES = {
     "bottomlayer": 2, "bottom": 2,
     "topsilkscreen": 3, "boardoutline": 7,
     "multilayer": 11,
+    # v1.76（dot 21:35）：EPCB LayerId 12 为 MULTI；与 Top1 并存
+    # 是矛盾而不是 Top-only，必须走冲突灰灯；与 MultiLayer(11)
+    # 并存仍按既有冲突灰灯处理（code12+MultiLayer 不假绿）。
+    "multi": 12, "multi(多层,dot实测)": 12,
 }
+_KNOWN_LAYER_CODES = {1, 2, 3, 7, 11, 12} | set(range(15, 47))
 # 几何合理性上限（v0.76）：坐标/半径荒谬值（1e308mm
 # 焊盘、1e-320mm 孔径）曾判红或让网格除法溢出崩溃，
 # 一律按数据不全灰灯，不冒充判定。
@@ -114,6 +119,85 @@ def _layer(obj):
     return None
 
 
+def _invalid_layer(obj):
+    """v1.76（dot 21:35）：无效/未识别显式层不是任意贯穿层。
+    code 99、畸形 code、未知自定义层名均不得参与几何配对，
+    由调用方按数据不全降灰；缺失 layer_code/layer 保持旧
+    兼容（由 span 或 Multi 层语义决定）。"""
+    code = obj.get("layer_code")
+    if code is not None:
+        if isinstance(code, bool) or not isinstance(code, int) \
+                or code not in _KNOWN_LAYER_CODES:
+            return True
+    name = obj.get("layer")
+    if isinstance(name, str) and name.strip():
+        norm = _norm_layer_name(name)
+        if norm not in _MULTILAYER_NAMES and norm not in _LAYER_NAME_CODES:
+            return True
+    return False
+
+
+def _via_span_profile(obj):
+    """v1.76：过孔物理 span 与孔目的分开权威。
+
+    返回 dict：
+    - through：effective 贯穿，配对任何层（span 声明优先于对象
+      携带的具体 layer_code，避免 span through+code1 对底层假绿）；
+    - blind/buried：仅允许与 span 覆盖的层/多层焊盘配对（避免
+      盲埋/未知 span 被当任意层导致假红）；
+    - unknown：显式 span_unknown/非法/无法确定，不配对并降灰；
+    - legacy：无 via_span 字段的旧输入维持旧层配对行为。
+    """
+    if "via_span" not in obj:
+        return {"state": "legacy"}
+    span = obj.get("via_span")
+    if not isinstance(span, dict):
+        return {"state": "unknown"}
+    kind = span.get("via_kind")
+    declared = span.get("declared")
+    if span.get("span_unknown") is True or kind == "unknown" \
+            or declared == "unknown":
+        return {"state": "unknown"}
+    if declared == kind == "through":
+        return {"state": "through", "through": True, "allowed": None}
+    if kind in ("blind", "buried"):
+        start, end = span.get("start_layer_code"), span.get("end_layer_code")
+        if not (isinstance(start, int) and not isinstance(start, bool)
+                and isinstance(end, int) and not isinstance(end, bool)
+                and start in _KNOWN_LAYER_CODES
+                and end in _KNOWN_LAYER_CODES):
+            return {"state": "unknown"}
+        allowed = {11, 12}
+        for code in (start, end):
+            if code in (1, 2) or code >= 15:
+                allowed.add(code)
+        lo, hi = sorted((start, end))
+        for code in range(15, 47):
+            if lo <= code <= hi:
+                allowed.add(code)
+        return {"state": kind, "through": False, "allowed": allowed}
+    return {"state": "unknown"}
+
+
+def _via_pad_layer_ok(via, pad):
+    if via.get("span_unknown"):
+        return False
+    if via.get("through"):
+        return True
+    allowed = via.get("span_allowed")
+    if allowed is not None:
+        p_layer = pad.get("layer")
+        if p_layer is None:
+            return True  # 多层/贯穿焊盘与任一层盲埋孔在孔铜接触
+        if isinstance(p_layer, tuple) and p_layer[0] == "code":
+            return p_layer[1] in allowed
+        return False
+    if via.get("layer") and pad.get("layer") \
+            and via["layer"] != pad["layer"]:
+        return False
+    return True
+
+
 def _layer_conflict(obj):
     """layer_code 与已知层名对不上（含 MultiLayer 与
     具体层并存）即冲突（v0.76：曾静默取 code，
@@ -177,7 +261,7 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False):
                 or abs(x) > _COORD_LIMIT_MM \
                 or abs(y) > _COORD_LIMIT_MM \
                 or not _RADIUS_MIN_MM <= r <= _RADIUS_LIMIT_MM \
-                or _layer_conflict(obj):
+                or _layer_conflict(obj) or _invalid_layer(obj):
             incomplete += 1
             continue
         filled = None
@@ -189,13 +273,36 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False):
             elif isinstance(raw, str) and raw.strip().lower() in (
                     "true", "false", "yes", "no"):
                 filled = raw.strip().lower() in ("true", "yes")
-        span = obj.get("via_span")
-        through = (kind == "via" and isinstance(span, dict)
-                   and span.get("declared") == span.get("via_kind") == "through"
-                   and span.get("span_unknown") is False)
-        shapes.append({"x": x, "y": y, "r": r, "layer": _layer(obj),
+        span_unknown = False
+        span_allowed = None
+        if kind == "via":
+            profile = _via_span_profile(obj)
+            state = profile.get("state")
+            if state == "unknown":
+                span_unknown = True
+                layer = None
+                through = False
+            elif state == "through":
+                layer = None
+                through = True
+            elif state in ("blind", "buried"):
+                layer = None
+                through = False
+                span_allowed = profile.get("allowed")
+            else:  # legacy
+                layer = _layer(obj)
+                through = (isinstance(obj.get("via_span"), dict)
+                           and obj["via_span"].get("declared")
+                           == obj["via_span"].get("via_kind") == "through"
+                           and obj["via_span"].get("span_unknown") is False)
+        else:
+            layer = _layer(obj)
+            through = False
+        shapes.append({"x": x, "y": y, "r": r, "layer": layer,
                        "label": _label(obj, idx, "焊盘" if kind == "pad" else "过孔"),
-                       "rect": rect, "through": through, "filled": filled})
+                       "rect": rect, "through": through, "filled": filled,
+                       "span_unknown": span_unknown,
+                       "span_allowed": span_allowed})
     return shapes, incomplete
 
 
@@ -214,7 +321,9 @@ def _group_shapes(shapes, with_filled):
     groups = {}
     for c in shapes:
         key = (c["x"], c["y"], c["r"], c["layer"], c.get("rect"), c.get("through"),
-               c.get("filled") if with_filled else None)
+               c.get("filled") if with_filled else None,
+               c.get("span_unknown"),
+               tuple(sorted(c.get("span_allowed") or ())))
         group = groups.get(key)
         if group is None:
             group = groups[key] = {**c, "count": 0, "labels": []}
@@ -257,8 +366,7 @@ def _overlap_summary(pads, vias):
                     if checks > _PAIR_BUDGET:
                         summary["truncated"] = True
                         return summary
-                    if via["layer"] and pad["layer"] \
-                            and via["layer"] != pad["layer"]:
+                    if not _via_pad_layer_ok(via, pad):
                         continue
                     dx, dy = abs(via["x"] - pad["x"]), abs(via["y"] - pad["y"])
                     d = math.hypot(dx, dy)
@@ -359,6 +467,10 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
         problems.append(f"{via_bad} 个过孔缺坐标/孔半径")
     if data.get("geometry_complete") is False:
         problems.append("几何提取不完整（geometry_complete=false）")
+    span_unknown_count = sum(1 for v in vias if v.get("span_unknown"))
+    if span_unknown_count:
+        problems.append(
+            f"{span_unknown_count} 个过孔 span 未知/未定版，未按贯穿层配对")
 
     findings = []
     if pads and vias:
@@ -610,6 +722,9 @@ def _strict_circles(items, kind, factor):
             continue
         if _layer_conflict(obj):
             reasons.append(f"conflicting_{kind}_layer")
+            continue
+        if _invalid_layer(obj):
+            reasons.append(f"invalid_{kind}_layer")
             continue
         label = _first(obj, "name", "id", "designator")
         if label is not None:

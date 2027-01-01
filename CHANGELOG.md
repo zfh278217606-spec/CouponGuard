@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.76.0（2027-01-01）
+
+- 过孔 span/层边界：through span 优先于通过对象携带的 code1；blind/buried 按 span 限层；span_unknown/code99/非法层/未知自定义层/层名矛盾降灰不假绿假红；旧无 via_span 兼容；新增 test_dot_v176_via_span_boundary.py；全套 1118；版本 1.76.0。
+
 ## v1.75.0（2027-01-01）
 
 - 修 v1.73 回归：DRC 恢复报告层 items 扫描，违例叶 details/items 不作 wrapper，顶层/嵌套显式红保留；PTH/SMD local layerId1 随元件面镜像（45 底层 SMD→Bottom2、126 顶层→Top1、37 PTH→MULTI12），local2/缺失层打 unverified；新增 2 例；全套 1117；版本 1.75.0。
