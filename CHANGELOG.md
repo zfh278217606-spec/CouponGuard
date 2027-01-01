@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.81.0（2027-01-01）
+
+- assembly_review：TBD/unknown/待定/N/A 等 MPN 占位值→ASSY-MPN-PLACEHOLDER unknown；summary 增 mpn_placeholder_count；匿名 150-ref 合成回归（29 placeholder + 27 model）；全套 1133；版本 1.81.0。未实现批准 MPN 功能/封装匹配，不称已修。
+
 ## v1.80.0（2027-01-01）
 
 - 锁定 dot 22:05 span 精确场景：4 层 bottom blind 2↔16 仅覆盖 2/16（Inner15 不假红）；畸形布尔端点/越界层数/非法 through 端点 unknown；模块文档同步；新增 2 测试；全套 1131；版本 1.80.0。

@@ -75,6 +75,35 @@ def _looks_like_model(value):
     return bool(re.search(r"[A-Za-z]", text) and re.search(r"[0-9]", text))
 
 
+_PLACEHOLDER_EXACT = {
+    "tbd", "tba", "unknown", "unk", "n/a", "na", "none", "null", "nil",
+    "-", "--", "?", "待定", "未定", "待确认", "未知", "暂定", "dummy",
+    "placeholder", "x", "xx", "xxx",
+}
+
+
+def _mpn_placeholder(value):
+    """v1.81（dot 22:18）：TBD/unknown/待定等占位不是订购身份。
+
+    只识别占位词，不猜具体厂商/料号；空字符串继续走空 MPN 分支。
+    """
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not text:
+        return False
+    low = text.lower()
+    if low in _PLACEHOLDER_EXACT:
+        return True
+    # TBD / unknown / 待定 后接说明（如 TBD (see BOM)）仍属占位。
+    for token in ("tbd", "tba", "unknown", "待定", "未定", "待确认",
+                  "未知", "暂定"):
+        if low.startswith(token) and (
+                len(low) == len(token) or not low[len(token)].isalnum()):
+            return True
+    return False
+
+
 def _safe_num(val):
     """v1.79：拒绝超大 int/非有限/非数值，绝不因 float(10**400) 崩溃。"""
     if isinstance(val, bool):
@@ -296,6 +325,7 @@ def review_assembly(data):
 
     # D：MPN 为空/非法但 Value 恰似精确型号 -> 只灰并请求权威映射。
     mpn_map, value_map, mpn_issues = _mpn_value(data)
+    placeholder_count = 0
     if mpn_issues:
         findings.append(_finding(
             "unknown", "ASSY-BOM-ITEMS", "装配审查",
@@ -307,6 +337,14 @@ def review_assembly(data):
         value = value_map.get(ref)
         mpn_invalid = mpn is not None and not isinstance(mpn, str)
         mpn_empty = mpn is None or (isinstance(mpn, str) and not mpn.strip())
+        mpn_placeholder = _mpn_placeholder(mpn)
+        if mpn_placeholder:
+            placeholder_count += 1
+            findings.append(_finding(
+                "unknown", "ASSY-MPN-PLACEHOLDER", "装配审查",
+                f"{ref}: MPN={mpn!r} 是 TBD/unknown/待定等占位值，"
+                "不是权威厂商+可订购身份",
+                "请求厂商+可订购料号权威映射后复检；占位值不视为已验证"))
         if mpn_invalid:
             findings.append(_finding(
                 "unknown", "ASSY-MPN-INVALID", "装配审查",
@@ -337,4 +375,5 @@ def review_assembly(data):
             "findings": findings,
             "summary": {"joined_refs": len(all_refs),
                         "bom": len(bom), "cpl": len(cpl),
-                        "approved": len(approved)}}
+                        "approved": len(approved),
+                        "mpn_placeholder_count": placeholder_count}}
