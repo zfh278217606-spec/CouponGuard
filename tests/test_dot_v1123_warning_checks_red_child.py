@@ -145,3 +145,20 @@ def test_warning_checks_mapping_nested_red_child_preserves_red():
                for f in rows)
     assert any(f["level"] == "yellow" and f.get("global_index") == 34
                for f in rows)
+
+
+def test_minimal_ok_root_dict_mapping_red_child_preserved():
+    child = {"severity": "error", "type": "clearance",
+             "description": "independent clearance", "globalIndex": 31,
+             "layer": "top", "net": "A"}
+    for key in ("checks", "items", "list", "findings"):
+        raw = {"status": "ok", "globalIndex": 7, key: {"31": child}}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert any(f["level"] == "red" and f.get("global_index") == 31
+                   for f in rows), key
+        assert not any(f["level"] == "green" for f in rows), key
+    raw = {"checks": {"31": child}}
+    rows = drc_bridge.normalize_official_findings(raw)
+    assert any(f["level"] == "red" and f.get("global_index") == 31
+               for f in rows)
+    assert not any(f["level"] == "green" for f in rows)

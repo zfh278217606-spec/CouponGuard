@@ -1681,6 +1681,31 @@ def _flatten_official(node, category_path, out, state, depth=0):
                        "declared_count": declared,
                        "actual_leaf_count": leaves}))
         return recognized, leaves
+    # v1.99.44（dot 02:38 DRC）：checks/findings 等可能是 {id: leaf}
+    # 纯映射字典（无任何已知报告/违例键）；遍历其值保留显式红 child，
+    # 不能把映射当不可识别空容器丢掉红明细（旧 status ok/globalIndex
+    # + checks:{31:红31} 只报 PASSED-MISMATCH 丢红）。
+    _known_map_keys = (
+        "errorType", "errorObjType", "errorInfo", "globalIndex",
+        "global_index", "type", "category", "rule", "code", "severity",
+        "level", "description", "message", "detail", "msg", "text",
+        "status", "state", "passed", "ok", "count", "list", "items",
+        "checks", "details", "findings", "errors", "results", "violations",
+        "value", "result", "name", "provider", "report_status",
+        "reportStatus", "error", "failedItems", "failed_items",
+        "errorCount", "error_count", "totalCount", "total_count",
+        "violationCount", "violation_count")
+    if node and not any(k in node for k in _known_map_keys) and all(
+            isinstance(v, (dict, list, tuple)) for v in node.values()):
+        _mr, _ml = False, 0
+        for _mv in node.values():
+            _r, _l = _flatten_official(
+                _mv, category_path, out, state, depth + 1)
+            _mr = _mr or _r
+            _ml += _l
+        if _ml:
+            return _mr, _ml
+
     # v1.99.7（dot 01:34）：status ok/globalIndex 的 value/result/findings
     # 等容器 wrapper 不能落到 _is_leaf 当绿/红叶；递归容器保真实 child。
     _wrap_containers = ("value", "result", "results", "checks", "errors",
