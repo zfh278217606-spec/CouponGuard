@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.89.0（2027-01-01）
+
+- 装配 bad_source 不吞独立红；alias 冲突专报；缺 approved excluded 仍专报；畸形 MPN map/bom_items/额外 map ref 专报；空 passive MPN 明报；MPN API 安全 repr/重复矛盾顺序无关/跨 ref 同 MPN 元数据冲突；新增 6 测试；全套 1162；版本 1.89.0。
+
 ## v1.88.0（2027-01-01）
 
 - via_span.declared/kind 非字符串不崩降灰；native SMD no_hole_sentinel/hole_present=false 视为无孔不误红灰；新增 2 测试；全套 1156；版本 1.88.0。

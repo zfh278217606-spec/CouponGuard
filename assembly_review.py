@@ -35,17 +35,25 @@ def _finding(level, rule_id, item, detail, advice=""):
 
 
 def _refs(value):
-    """返回 (set, invalid, duplicates)。拒绝非字符串/空白/重复。"""
+    """返回 (set, invalid, duplicates, alias_conflict)。
+
+    条目若同时含 ref/reference/designator 且值冲突，不静默取第一个；
+    视为 invalid 并专报 alias 冲突。
+    """
     if not isinstance(value, list):
-        return None, False, False
-    refs, dup, invalid = set(), False, False
+        return None, False, False, False
+    refs, dup, invalid, alias = set(), False, False, False
     for entry in value:
         raw = None
         if isinstance(entry, dict):
-            for key in _REF_ITEM_KEYS:
-                if key in entry:
-                    raw = entry[key]
-                    break
+            present = [(key, entry[key]) for key in _REF_ITEM_KEYS
+                       if key in entry and entry[key] is not None]
+            if len(present) > 1 and any(v != present[0][1]
+                                        for _, v in present[1:]):
+                alias = True
+                invalid = True
+                continue
+            raw = present[0][1] if present else None
         else:
             raw = entry
         if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
@@ -55,7 +63,7 @@ def _refs(value):
         if ref in refs:
             dup = True
         refs.add(ref)
-    return refs, invalid, dup
+    return refs, invalid, dup, alias
 
 
 def _looks_like_model(value):
@@ -190,6 +198,12 @@ def _mpn_value(data):
     """返回 (mpn_map, value_map, issues)；不静默覆盖重复 ref。"""
     mpn, value, issues = {}, {}, []
     items = data.get("bom_items")
+    if "bom_items" in data and not isinstance(items, list):
+        issues.append("bom_items_not_list")
+    if "mpn" in data and not isinstance(data.get("mpn"), dict):
+        issues.append("mpn_map_not_dict")
+    if "value" in data and not isinstance(data.get("value"), dict):
+        issues.append("value_map_not_dict")
     if isinstance(items, list):
         seen = set()
         for entry in items:
@@ -250,8 +264,10 @@ def review_assembly(data):
     bad_source = False
     # v1.83（dot 22:33）：缺失/None 来源仅标该来源不可用，继续独立
     # approved 漏装红与 BOM/CPL 差；语法错误/重复 ref 仍 insufficient。
+    # v1.89（dot 23:04）：畸形/重复无关来源只在最后不降级独立红，
+    # 绝不 early-return 吞 approved/BOM/CPL 已明确红。
     for name in ("text_dnp", "schematic_dnp", "pcb_dnp", "bom", "cpl"):
-        refs, invalid, dup = _refs(data.get(name))
+        refs, invalid, dup, alias = _refs(data.get(name))
         if refs is None:
             findings.append(_finding(
                 "unknown", "ASSY-SOURCE-REF", "装配审查",
@@ -260,32 +276,44 @@ def review_assembly(data):
                 "补齐无重复精确位号列表后复检"))
             fields[name] = set()
             available[name] = False
+        elif alias:
+            bad_source = True
+            findings.append(_finding(
+                "unknown", "ASSY-SOURCE-REF-CONFLICT", "装配审查",
+                f"{name} 条目 ref/reference/designator 别名值冲突，"
+                "拒绝静默取第一个",
+                "每个位号只保留一个权威 ref 别名后复检"))
+            fields[name] = set()
+            available[name] = False
         elif invalid or dup:
             bad_source = True
             findings.append(_finding(
                 "unknown", "ASSY-SOURCE-REF", "装配审查",
-                f"{name} 含空白/空元素/畸形或重复位号，无法做精确唯一连接",
+                f"{name} 含空白/空元素/畸形或重复位号，无法做精确唯一连接；"
+                "继续其他独立检查",
                 "为每个来源提供无重复的精确位号列表后复检"))
             fields[name] = set()
             available[name] = False
         else:
             fields[name] = refs
             available[name] = True
-    approved_refs, approved_invalid, approved_dup = _refs(
+    approved_refs, approved_invalid, approved_dup, approved_alias = _refs(
         data.get("approved_install"))
     approved_available = not (approved_refs is None or approved_invalid
-                              or approved_dup)
+                              or approved_dup or approved_alias)
     approved = approved_refs if approved_available else set()
+    if approved_alias:
+        findings.append(_finding(
+            "unknown", "ASSY-SOURCE-REF-CONFLICT", "装配审查",
+            "approved_install 条目 ref/reference/designator 别名值冲突，"
+            "拒绝静默取第一个",
+            "每个位号只保留一个权威 ref 别名后复检"))
     if not approved_available:
         findings.append(_finding(
             "unknown", "ASSY-APPROVED-MISSING", "装配审查",
-            "approved_install 缺失、非列表、空白、空元素或重复；"
+            "approved_install 缺失、非列表、空白、空元素、重复或别名冲突；"
             "阻断放行但不吞并独立 DNP/BOM/CPL/MPN 局部问题",
             "提供无重复的精确批准拟装清单后复检"))
-    if bad_source:
-        return {"status": "insufficient", "release_allowed": False,
-                "local_consistent": False, "findings": findings,
-                "summary": {"source_invalid": True}}
 
     text_dnp = fields["text_dnp"]
     sch_dnp = fields["schematic_dnp"]
@@ -314,14 +342,13 @@ def review_assembly(data):
             "unknown", "ASSY-CONDITIONS", "装配审查",
             "side/variant/excluded 条件缺失、非法或形态不明，不能按精确连接比较",
             "补齐合法 side、variant 与 excluded 条件后复检"))
-    if approved_available:
-        cond_issues = _conditions_issues(data, approved)
-        if cond_issues:
-            findings.append(_finding(
-                "unknown", "ASSY-CONDITIONS-CONFLICT", "装配审查",
-                f"conditions.excluded 语义冲突/重复/与批准拟装重叠："
-                f"{cond_issues}，不静默接受",
-                "去除重复 excluded 并核对 excluded 与批准拟装范围后复检"))
+    cond_issues = _conditions_issues(data, approved)
+    if cond_issues:
+        findings.append(_finding(
+            "unknown", "ASSY-CONDITIONS-CONFLICT", "装配审查",
+            f"conditions.excluded 语义冲突/重复/与批准拟装重叠："
+            f"{cond_issues}，不静默接受",
+            "去除重复 excluded 并核对 excluded 与批准拟装范围后复检"))
     if not _placement_ok(data):
         findings.append(_finding(
             "unknown", "ASSY-PLACEMENT", "装配审查",
@@ -404,8 +431,9 @@ def review_assembly(data):
         extra_bom = bom - approved if bom_avail else set()
         extra_cpl = cpl - approved if cpl_avail else set()
         if missing_bom or missing_cpl or extra_bom or extra_cpl:
-            scope = "" if conditions_ok else \
-                "；side/variant/excluded 条件未定，批准集差仅限当前输入 scope"
+            scope = "" if conditions_ok else (
+                "；side/variant/excluded 条件未定，批准集差仅限当前输入 scope，"
+                "不代表实板/实物")
             findings.append(_finding(
                 "red", "ASSY-APPROVED-MISMATCH", "装配审查",
                 f"批准拟装 {len(approved)} 项与实际可用来源不一致："
@@ -421,7 +449,17 @@ def review_assembly(data):
     if bom_avail and isinstance(data.get("bom_items"), list) \
             and set(mpn_map) != bom:
         issues.append("bom_items_refs_vs_bom")
-    conflict_markers = ("source_conflict", "extra_ref", "refs_vs_bom")
+    if bom_avail and not isinstance(data.get("bom_items"), list):
+        extra_mpn = set(mpn_map) - bom
+        extra_val = set(value_map) - bom
+        if extra_mpn:
+            issues.append("mpn_map_extra_ref_without_bom_items:"
+                          + ",".join(sorted(extra_mpn)))
+        if extra_val:
+            issues.append("value_map_extra_ref_without_bom_items:"
+                          + ",".join(sorted(extra_val)))
+    conflict_markers = ("source_conflict", "extra_ref", "refs_vs_bom",
+                        "map_not_dict", "bom_items_not_list")
     source_conflicts = [i for i in issues
                         if any(m in i for m in conflict_markers)]
     plain_issues = [i for i in issues if i not in source_conflicts]
@@ -451,6 +489,12 @@ def review_assembly(data):
                 f"{ref}: MPN={mpn!r} 是 TBD/unknown/DNP/待定等占位值，"
                 "不是权威厂商+可订购身份",
                 "请求厂商+可订购料号权威映射后复检；占位值不视为已验证"))
+        if mpn_empty:
+            findings.append(_finding(
+                "unknown", "ASSY-MPN-EMPTY", "装配审查",
+                f"{ref}: MPN 为空（即使 Value={value!r} 是普通无源规格），"
+                "也不能证明订购身份/料号已验",
+                "提供权威厂商+可订购 MPN 后复检"))
         if mpn_invalid:
             findings.append(_finding(
                 "unknown", "ASSY-MPN-INVALID", "装配审查",
@@ -466,6 +510,8 @@ def review_assembly(data):
     levels = [f["level"] for f in findings]
     if "red" in levels:
         status = "red"
+    elif bad_source:
+        status = "insufficient"
     elif not findings:
         status = "unknown"
         findings.append(_finding(
