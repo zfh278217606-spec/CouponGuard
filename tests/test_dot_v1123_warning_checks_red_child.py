@@ -225,3 +225,36 @@ def test_status_ok_details_empty_checks_red_preserved():
                    for f in rows), key
         assert not any(f["level"] == "green" for f in rows), key
         assert any(f["level"] == "unknown" for f in rows), key
+
+
+def test_drc_matrix_all_roots_containers_preserve_red_and_no_ok_green():
+    red_geo = {"severity": "error", "type": "clearance",
+               "description": "independent clearance", "globalIndex": 31,
+               "layer": "top", "net": "A"}
+    strong = {"errorType": "Clearance Error", "globalIndex": 31,
+              "description": "x"}
+    roots = (
+        ("full_ok", lambda k, v: {"status": "ok", "severity": "ok",
+                                  "description": "x", "globalIndex": 7,
+                                  k: v}),
+        ("min_ok", lambda k, v: {"status": "ok", "globalIndex": 7, k: v}),
+        ("warn", lambda k, v: {"severity": "warning",
+                               "type": "track_dangling", "globalIndex": 34,
+                               "description": "w", k: v}),
+        ("passed_true", lambda k, v: {"passed": True, "details": [], k: v}),
+        ("passed_false", lambda k, v: {"passed": False, "details": [], k: v}),
+        ("failed", lambda k, v: {"status": "failed", "details": [], k: v}),
+        ("bare", lambda k, v: {k: v}),
+    )
+    for _rn, rf in roots:
+        for key in ("checks", "list", "items", "findings", "errors", "results"):
+            for child in (red_geo, strong):
+                for value in ([child], {"31": child}, {"items": [child]}):
+                    rows = drc_bridge.normalize_official_findings(
+                        rf(key, value))
+                    assert any(f["level"] == "red"
+                               and f.get("global_index") == 31
+                               for f in rows), (_rn, key, child, value)
+                    if _rn in ("full_ok", "min_ok"):
+                        assert not any(f["level"] == "green" for f in rows), \
+                            (_rn, key, child, value)
