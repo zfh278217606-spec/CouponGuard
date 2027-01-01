@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.95.0（2027-01-02）
+
+- 装配 excluded 与 fitted 重叠在缺/空 approved 时专项灰；bom_items ref/reference alias 冲突专报；新增 2 测试；全套 1179；版本 1.95.0。
+
 ## v1.94.0（2027-01-02）
 
 - P0 批次：MPN 非文本元数据不崩保独立红、重复 conflict 顺序无关；assembly 大 int/非字符串 key；DRC 根报告角色不误红且保 child；VIP typed 声明严格灰、矛盾不清钻；SMB 不完整/重复/别名保局部红、SQUARE 不等灰；新增 4 测试；全套 1177；版本 1.94.0。

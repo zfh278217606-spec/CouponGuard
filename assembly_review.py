@@ -171,8 +171,8 @@ def _conditions_ok(data):
     return True
 
 
-def _conditions_issues(data, approved):
-    """v1.83：excluded 重复或与批准拟装重叠须专项灰，不静默接受。"""
+def _conditions_issues(data, approved, fitted=None):
+    """v1.83/v1.95：excluded 重复或与批准拟装/实际 fitted 重叠须专项灰。"""
     cond = data.get("conditions")
     if not isinstance(cond, dict):
         return []
@@ -191,6 +191,10 @@ def _conditions_issues(data, approved):
     overlap = sorted(set(valid) & set(approved)) if approved else []
     if overlap:
         issues.append(f"excluded_in_approved:{overlap}")
+    if fitted:
+        fitted_overlap = sorted(set(valid) & set(fitted))
+        if fitted_overlap:
+            issues.append(f"excluded_in_fitted:{fitted_overlap}")
     return issues
 
 
@@ -218,7 +222,13 @@ def _mpn_value(data):
             if not isinstance(entry, dict):
                 issues.append("bom_items_entry_not_object")
                 continue
-            ref = entry.get("ref")
+            present = [(k, entry[k]) for k in _REF_ITEM_KEYS
+                       if k in entry and entry[k] is not None]
+            if len(present) > 1 and any(v != present[0][1]
+                                        for _, v in present[1:]):
+                issues.append("bom_items_ref_alias_conflict")
+                continue
+            ref = present[0][1] if present else None
             if not isinstance(ref, str) or not ref.strip() \
                     or ref != ref.strip():
                 issues.append("bom_items_ref_invalid")
@@ -368,7 +378,12 @@ def review_assembly(data):
             "unknown", "ASSY-CONDITIONS", "装配审查",
             "side/variant/excluded 条件缺失、非法或形态不明，不能按精确连接比较",
             "补齐合法 side、variant 与 excluded 条件后复检"))
-    cond_issues = _conditions_issues(data, approved)
+    fitted_set = set()
+    if bom_avail:
+        fitted_set |= bom
+    if cpl_avail:
+        fitted_set |= cpl
+    cond_issues = _conditions_issues(data, approved, fitted_set)
     if cond_issues:
         findings.append(_finding(
             "unknown", "ASSY-CONDITIONS-CONFLICT", "装配审查",
@@ -485,7 +500,8 @@ def review_assembly(data):
             issues.append("value_map_extra_ref_without_bom_items:"
                           + ",".join(sorted(map(str, extra_val))))
     conflict_markers = ("source_conflict", "extra_ref", "refs_vs_bom",
-                        "map_not_dict", "bom_items_not_list", "key_invalid")
+                        "map_not_dict", "bom_items_not_list", "key_invalid",
+                        "alias_conflict")
     source_conflicts = [i for i in issues
                         if any(m in i for m in conflict_markers)]
     plain_issues = [i for i in issues if i not in source_conflicts]
