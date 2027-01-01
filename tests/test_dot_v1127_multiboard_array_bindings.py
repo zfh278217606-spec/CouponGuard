@@ -81,3 +81,44 @@ def test_multi_pcb_archive_invalid_second_board_drops_whole_batch():
             z.writestr(LIB, "\n".join(map(json.dumps, lib)))
         ir = parser.parse_project(path)
     assert ir.get("footprint_instance_pad_bindings", []) == []
+
+
+def test_multi_pcb_same_designator_different_explicit_refs_ambiguous_end_to_end():
+    ref_b = "c" * 32
+    lib_a = [
+        ["DOCTYPE", "FOOTPRINT", "1.8"],
+        ["PAD", "e6", 0, "", 1, "1", 0, 0, 0, None,
+         ["RECT", 40, 40], [], 0, 0, 0, 1, 0, None, None, None, None, 0],
+        ["PAD", "e7", 0, "", 1, "2", 100, 0, 100, None,
+         ["RECT", 40, 40], [], 0, 0, 0, 1, 0, None, None, None, None, 0],
+    ]
+    lib_b = [
+        ["DOCTYPE", "FOOTPRINT", "1.8"],
+        ["PAD", "e6", 0, "", 1, "1", 0, 0, 0, None,
+         ["RECT", 40, 40], [], 0, 0, 0, 1, 0, None, None, None, None, 0],
+        ["PAD", "e7", 0, "", 1, "2", 200, 0, 200, None,
+         ["RECT", 40, 40], [], 0, 0, 0, 1, 0, None, None, None, None, 0],
+    ]
+    board_b = _board("A", "B")
+    board_b[-1] = ["PAD_NET", "e2", "1", "A", "e6", 0]
+    board_b.append(["PAD_NET", "e2", "2", "B", "e7", 0])
+    board_b.append(["PAD_NET", "e2", "", "", "e99", 0])
+    board_b[2] = ["ATTR", "e4", 0, "e2", 3, 100, -80,
+                  "Footprint", ref_b, 0, 0, "default", 45, 6, 0, 0, 3,
+                  450, 0, 0, 0, 0]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "multi_diff_ref.epro"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(P1, "\n".join(map(json.dumps, _board("GND", "VCC"))))
+            z.writestr(P2, "\n".join(map(json.dumps, board_b)))
+            z.writestr(LIB, "\n".join(map(json.dumps, lib_a)))
+            z.writestr(f"FOOTPRINT/{ref_b}.efoo",
+                       "\n".join(map(json.dumps, lib_b)))
+        ir = parser.parse_project(path)
+    check = parser.board_to_check_input(ir)
+    rows = [c for c in check["components"] if c.get("name") == "U1"]
+    assert rows and any(
+        r.get("package_pitch_candidate", {}).get("status") == "unknown"
+        and "ambiguous_pcb_footprint" in r["package_pitch_candidate"].get(
+            "unknown_reasons", [])
+        for r in rows)
