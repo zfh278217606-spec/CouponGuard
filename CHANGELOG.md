@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.40（2027-01-02）
+
+- generic pad binding local_x_units/local_y_units 正向断言；代码无变化；全套 1247；版本 1.99.40。
+
 ## v1.99.39（2027-01-02）
 
 - ok=true 直接空 findings/errors/details/checks 容器归 unknown；全套 1247；版本 1.99.39。

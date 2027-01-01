@@ -560,12 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.39 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.40 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.40（generic pad binding 局部中心单位断言）
+
+- `test_dot_v1114_array_pure_pth.py` 正向断言 generic pad binding 保留源局部中心单位 `local_x_units=0`/`local_y_units=0`（v1.99.34 字段）且不声明几何完整；代码无行为变化，全套 1247 测试；版本 1.99.40。
 
 ## v1.99.39（dot 02:04 DRC：ok=true + 空 findings/errors/details/checks 不假绿）
 

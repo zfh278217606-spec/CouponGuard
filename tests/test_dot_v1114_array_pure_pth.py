@@ -41,6 +41,7 @@ def test_pure_pth_footprint_emits_source_only_candidates():
     p = pads[0]
     assert p["number"] == "1" and p["net"] == "GND"
     assert p["source_only_candidate"] is True
+    assert p["local_x_units"] == 0 and p["local_y_units"] == 0
     assert p["geometry_complete"] is False
     assert p["hole_classification_unknown"] is True
     assert "layer_code" not in p and "layer" not in p
