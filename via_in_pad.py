@@ -181,9 +181,12 @@ def _via_span_profile(obj, layer_count=None):
     kind = span.get("via_kind")
     declared = span.get("declared")
     # span_unknown 必须显式为布尔 False；非布尔/缺失不得当已知。
-    if span.get("span_unknown") is not False or kind == "unknown" \
-            or declared == "unknown" \
-            or kind not in ("through", "blind", "buried"):
+    # v1.88（dot 23:05）：declared/kind 非字符串（如 []/{}）不得进入
+    # set 成员判断触发 TypeError，一律降灰。
+    if span.get("span_unknown") is not False \
+            or not isinstance(kind, str) or not isinstance(declared, str) \
+            or kind not in ("through", "blind", "buried") \
+            or declared == "unknown":
         return {"state": "unknown"}
     # v1.83（dot 22:33）：真实 eprj3 parser 对 RULE blindVia 关联的盲/埋孔
     # 写 declared="blind_via_rule"、via_kind=blind/buried；二者兼容。
@@ -333,7 +336,16 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
             hr = _num(_first(obj, "hole_radius_mm", "hole_radius"))
             if hole_r is None and hr is not None and 0 < hr <= _RADIUS_LIMIT_MM:
                 hole_r = hr
-            if hole_type == "SLOT":
+            no_hole_flag = (obj.get("no_hole_sentinel") is True
+                            or obj.get("hole_present") is False)
+            if no_hole_flag:
+                # v1.88（dot 23:05）：真实 native SMD 无孔 ROUND 哨兵
+                # （hole_present=false/no_hole_sentinel=true）不是 drilled；
+                # 旧版按 hole_type=ROUND 误降 HOLE-UNKNOWN 吞真实红。
+                hole_shape = None
+                hole_r = None
+                hole_unknown = False
+            elif hole_type == "SLOT":
                 # 槽孔 capsule：槽宽/2 为半径，slot_endpoints_mm 为刀心端点；
                 # 缺端点/槽宽/总长等几何不全保持灰，不按旧单点孔误红。
                 sw = _num(obj.get("slot_width_mm"))
