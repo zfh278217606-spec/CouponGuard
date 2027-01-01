@@ -19,9 +19,19 @@ def test_public_stm_legacy_device_target_7_source_only_bindings():
               ("e31", "e77", "e78", "e79", "e80")]
     assert len(target) == 7
     assert len([b for b in target if b["component_id"] == "e31"]) == 3
-    assert {(b["component_id"], b["local_id"], b["number"])
-            for b in target if b["component_id"] == "e77"} == {
-        ("e77", "e2e2", "1")}
+    assert {(b["component_id"], b["local_id"], b["number"], b["net"],
+             b["footprint_document"]) for b in target} == {
+        (f"e{i}", "e2e2", "1", "GND",
+         "FOOTPRINT/909c5e4a73b246f99532306956270fc7.efoo")
+        for i in (77, 78, 79, 80)
+    } | {
+        ("e31", "e1", "1", "$2N821",
+         "FOOTPRINT/3e24b29633214ddca974a99785a3a112.efoo"),
+        ("e31", "e2", "2", "GND",
+         "FOOTPRINT/3e24b29633214ddca974a99785a3a112.efoo"),
+        ("e31", "e3", "3", "GND",
+         "FOOTPRINT/3e24b29633214ddca974a99785a3a112.efoo"),
+    }
     assert all(b["layout"] == "epro-footprint-pad-binding"
                and b["source_only_candidate"] is True
                and b["geometry_complete"] is False

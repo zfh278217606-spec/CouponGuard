@@ -560,18 +560,22 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.57 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.58 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.58（STM legacy 7 目标身份精确回归）
+
+- test_dot_v1155 收紧为逐条断言 7 个 STM 目标 (component_id, local_id, number, net, footprint_document) 与 dot 候选清单完全一致；代码无行为变化；全套 1280；仍待 dot 独立复验。
+- 复核否决接受 Origin 底面 comp[3]=2 扩展：既有 	est_bad_placement_or_pin_mismatch 明确把该放置字段值视为非法，保持 comp[2:4]==[0,1] 保守契约。
 ## v1.99.57（Origin 16-hex 库 source-only 132 绑定；签名不含板级网络名）
 
 - 公开真实 Origin ProPrj_Origin.epro 的 85 个 footprint 库名为 16-hex（非32-hex）；库键校验兼容 16/32-hex，提取 132 个 generic source-only pad binding（含局部中心坐标；pads 仍空、ias 1139、geometry_complete=false、无 layer_code/孔/铜属性），archive 无新增内部字段。
 - 跨板同封装签名改为仅比较局部源身份/几何 (local_id, number, local_x_units, local_y_units)，不含板级网络名；Origin C25 两板同 7cba 封装仅网络名不同不再误判 ambiguous，显式不同封装仍 27 例 ambiguous、0 数值 pitch。
-- 新增 test_dot_v1157_origin_16hex_bindings.py；更新 v1127 同名跨板仅网络不同的 name-only 语义；全套 1280；公共 20 样本源/pyz 与 CI 待本轮构建后核对；仍待 dot 独立复验。
+- 新增 test_dot_v1157_origin_16hex_bindings.py；更新 v1127 同名跨板仅网络不同的 name-only 语义；全套 1280；公共 20 样本源/pyz 20/20；CI #398 success；仍待 dot 独立复验。
 ## v1.99.56（legacy Device 回退保守负控）
 
 - 新增 test_dot_v1156_stm_legacy_negative_controls.py：正向唯一 Device→Footprint+PAD_NET 双射输出 1 条 source-only；显式 Footprint（含坏引用）、重复 Device、缺/矛盾 PAD_NET、库内重复本地 PAD ID 全部保持空输出，不回退猜数据。
