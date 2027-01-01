@@ -444,6 +444,38 @@ def _mask_pair_gap(s1, s2):
     return gap if math.isfinite(gap) else None
 
 
+def _mask_alias_canonical_map(val):
+    """v1.99.35（dot 01:33 SMB）：等义 alias 列表规范化映射。
+
+    仅当全部记录合法、来源内 id 唯一且可得到 (id -> (side, shape))
+    时返回值；否则 None（保守保持原 raw 冲突判定）。
+    """
+    if not isinstance(val, list):
+        return None
+    out = {}
+    for op in val:
+        if not isinstance(op, dict):
+            return None
+        oid, err = _mask_opening_id(op)
+        if err or oid is None:
+            return None
+        side, err = _mask_side(op)
+        if err or side is None:
+            return None
+        expansion, err = _mask_alias_num(
+            op, ("expansion_mm", "mask_expansion_mm",
+                 "opening_expansion_mm"), nonneg=True)
+        if err or expansion is None:
+            return None
+        shape, err = _mask_opening_shape(op, expansion)
+        if shape is None:
+            return None
+        if oid in out:
+            return None
+        out[oid] = (side, shape)
+    return out
+
+
 def _check_mask_bridge(ir, thresholds):
     rule_id, item = "DFM-SMB-01", "阻焊桥"
     alias_present = [(k, ir[k]) for k in (
@@ -462,6 +494,15 @@ def _check_mask_bridge(ir, thresholds):
         problems.append("geometry_complete 非布尔 true（不完整），不能判不适用/绿")
     alias_conflict = len(alias_present) > 1 and any(
         v != alias_present[0][1] for _, v in alias_present[1:])
+    if alias_conflict:
+        # v1.99.35：两个等义 alias 仅记录逆序，或仅 id/name 等已支持
+        # 别名表达不同，但合法、来源内 id 唯一且规范化
+        # (id -> (side, shape)) 集合完全一致时，不再判别名冲突，
+        # 保留真实局部测量（如 .40 红）；任一坏项/重复/真实矛盾仍灰。
+        _amaps = [_mask_alias_canonical_map(v) for _, v in alias_present]
+        if all(_m is not None for _m in _amaps) and all(
+                _m == _amaps[0] for _m in _amaps[1:]):
+            alias_conflict = False
     if alias_conflict:
         problems.append("mask_openings/solder_mask_openings 别名冲突/不一致")
     lists = []
