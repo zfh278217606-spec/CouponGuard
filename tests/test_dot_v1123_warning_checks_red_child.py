@@ -101,8 +101,11 @@ def test_ok_status_root_checks_items_list_red_child_not_whole_board_green():
 def test_bare_empty_result_containers_not_green_except_public_controls():
     for raw in ({"findings": []}, {"items": []}, {"details": []},
                 {"list": []}, {"checks": []},
+                {"status": "ok", "errors": []},
                 {"status": "ok", "severity": "ok", "description": "x",
-                 "globalIndex": 7, "findings": []}):
+                 "globalIndex": 7, "findings": []},
+                {"status": "ok", "severity": "ok", "description": "x",
+                 "globalIndex": 7, "errors": []}):
         rows = drc_bridge.normalize_official_findings(raw)
         assert rows and all(f["level"] == "unknown" for f in rows), raw
     for raw in ({"violations": []}, {"errors": []},

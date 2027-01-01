@@ -1113,7 +1113,8 @@ def _flatten_official(node, category_path, out, state, depth=0):
             and ("findings" in node or "items" in node
                  or "checks" in node or "details" in node
                  or "list" in node or "result" in node
-                 or "results" in node) \
+                 or "results" in node
+                 or ("errors" in node and len(node) > 1)) \
             and all(v is None or (isinstance(v, (list, tuple, dict, str))
                                   and len(v) == 0)
                     for k, v in node.items()

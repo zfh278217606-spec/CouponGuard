@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.38（2027-01-02）
+
+- status ok errors=[] 空结果容器归 unknown（保留裸 errors=[] 旧契约）；全套 1247；版本 1.99.38。
+
 ## v1.99.37（2027-01-02）
 
 - ok 根带红 child 不整板绿；裸空容器（findings/items/details/list/checks）不假绿；新增 2 测试；全套 1247；版本 1.99.37。

@@ -560,12 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.37 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.38 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.38（dot 02:04 DRC：status ok + errors=[] 不再假绿）
+
+- 仅含 `{"errors": []}` 的旧公开契约保持 green；`{"status":"ok","errors":[]}`、`{"status":"ok","severity":"ok","description":"x","globalIndex":7,"errors":[]}` 等带状态/元数据的空 errors 容器归 unknown，不冒完整通过。增补 `test_dot_v1123_warning_checks_red_child.py` 断言；全套 1247 测试；版本 1.99.38。
 
 ## v1.99.37（dot 02:38 DRC：ok 根带红 child 不整板绿；裸空容器不假绿）
 
