@@ -336,15 +336,35 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
             hr = _num(_first(obj, "hole_radius_mm", "hole_radius"))
             if hole_r is None and hr is not None and 0 < hr <= _RADIUS_LIMIT_MM:
                 hole_r = hr
-            no_hole_flag = (obj.get("no_hole_sentinel") is True
-                            or obj.get("hole_present") is False)
-            if no_hole_flag:
-                # v1.88（dot 23:05）：真实 native SMD 无孔 ROUND 哨兵
-                # （hole_present=false/no_hole_sentinel=true）不是 drilled；
-                # 旧版按 hole_type=ROUND 误降 HOLE-UNKNOWN 吞真实红。
+            slot_present = any(k in obj for k in (
+                "slot_width_mm", "slot_length_mm",
+                "slot_endpoints_mm"))
+            explicit_hole = bool(
+                (hd is not None and hd > 0)
+                or (hr is not None and hr > 0)
+                or slot_present or hole_type == "SLOT")
+            sentinel_claim = (obj.get("no_hole_sentinel") is True
+                              or obj.get("hole_present") is False)
+            # v1.90（dot 23:33 P0）：只有字段一致、无真实孔几何且
+            # 非 UNKNOWN 的合法 native SMD 无孔 ROUND 哨兵才可按无孔；
+            # 非法哨兵（plated=1/2/null）、hole_present=false+正孔径、
+            # sentinel=true+hole_present=true+正孔/槽孔均属物理矛盾，
+            # 必须保持 HOLE-UNKNOWN 灰，不得清钻误红。
+            valid_no_hole = bool(
+                obj.get("no_hole_sentinel") is True
+                and obj.get("hole_present") is False
+                and obj.get("hole_classification_unknown") is not True
+                and obj.get("geometry_valid") is not False
+                and hole_type in ("ROUND", "")
+                and not explicit_hole)
+            if valid_no_hole:
                 hole_shape = None
                 hole_r = None
                 hole_unknown = False
+            elif sentinel_claim:
+                hole_shape = "unknown"
+                hole_r = None
+                hole_unknown = True
             elif hole_type == "SLOT":
                 # 槽孔 capsule：槽宽/2 为半径，slot_endpoints_mm 为刀心端点；
                 # 缺端点/槽宽/总长等几何不全保持灰，不按旧单点孔误红。
