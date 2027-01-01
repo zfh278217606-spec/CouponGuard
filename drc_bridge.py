@@ -223,7 +223,25 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
         "details", "checks", "items", "list", "violations", "errors",
         "findings", "result", "results", "passed", "ok", "value",
         "status", "state", "result_status", "run_status", "drc_status"))
-    if _has_err_identity or (_has_idx_only and not _has_container):
+    _ecode = _text(node.get("code")) or ""
+    _etype = _text(node.get("type")) or ""
+    _etl = _etype.lower()
+    _etype_report = (_etl in ("report", "drc_report", "report_status",
+                              "summary", "drc", "result")
+                     or _etl.startswith("report_"))
+    _eviol_type = (any(k in node for k in ("type", "category", "rule",
+                                           "code"))
+                   and not _ecode.upper().startswith("REPORT_")
+                   and not _etype_report)
+    _esev_desc = (any(k in node for k in ("severity", "level"))
+                  and any(k in node for k in ("description", "message",
+                                              "detail", "msg", "text",
+                                              "errorInfo")))
+    if _has_err_identity or (_has_idx_only
+                             and not _etype_report
+                             and not _ecode.upper().startswith("REPORT_")
+                             and (_eviol_type or _esev_desc
+                                  or not _has_container)):
         if explicit_sev:
             if red:
                 out.append(_normalize_entry(node, category_path))
@@ -1016,7 +1034,25 @@ def _flatten_official(node, category_path, out, state, depth=0):
         "details", "checks", "items", "list", "violations", "errors",
         "findings", "result", "results", "passed", "ok", "value",
         "status", "state", "result_status", "run_status", "drc_status"))
-    if (_fl_err_id or (_fl_idx_only and not _fl_container)) \
+    _fcode = _text(node.get("code")) or ""
+    _ftype = _text(node.get("type")) or ""
+    _ftl = _ftype.lower()
+    _ftype_report = (_ftl in ("report", "drc_report", "report_status",
+                              "summary", "drc", "result")
+                     or _ftl.startswith("report_"))
+    _fviol_type = (any(k in node for k in ("type", "category", "rule",
+                                           "code"))
+                   and not _fcode.upper().startswith("REPORT_")
+                   and not _ftype_report)
+    _fsev_desc = (any(k in node for k in ("severity", "level"))
+                  and any(k in node for k in ("description", "message",
+                                              "detail", "msg", "text",
+                                              "errorInfo")))
+    if (_fl_err_id or (_fl_idx_only
+                       and not _ftype_report
+                       and not _fcode.upper().startswith("REPORT_")
+                       and (_fviol_type or _fsev_desc
+                            or not _fl_container))) \
             and not _is_category_node(node):
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
             return True, 1

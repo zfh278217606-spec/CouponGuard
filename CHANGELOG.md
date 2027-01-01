@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.8（2027-01-02）
+
+- DRC typed+index 真 leaf（带 checks/items）保 31、warning 34 不冒 9 红；新增 3 测试；全套 1209；版本 1.99.8。
+
 ## v1.99.7（2027-01-02）
 
 - DRC 修 value/result 嵌套 child31 虚绿、pass true 空 details 旁真实 findings/errors 保留、objs canonical；新增 3 测试；全套 1206；版本 1.99.7。
