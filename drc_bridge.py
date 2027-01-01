@@ -1146,8 +1146,11 @@ def _flatten_official(node, category_path, out, state, depth=0):
                         if not any(_k in _c for _k in (
                                 "errorType", "errorObjType", "errorInfo")):
                             continue
-                        if not any(_k in _c for _k in (
-                                "type", "category", "rule", "code")):
+                        _csv = (_text(_first(_c, "severity", "level"))
+                                or "").lower()
+                        if not (_csv and _LEVEL_MAP.get(_csv) == "red") \
+                                and not any(_k in _c for _k in (
+                                    "type", "category", "rule", "code")):
                             continue
                         _extra_red += _preserve_explicit_red(
                             _c, out, category_path, depth + 1,

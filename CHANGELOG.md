@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.29（2027-01-02）
+
+- warning checks/list 显式红 severity+errorType 无 type 也保留；新增 1 测试；全套 1235；版本 1.99.29。
+
 ## v1.99.28（2027-01-02）
 
 - warning checks/list 带 errorType 身份红 child 保留不吞；新增 2 测试；全套 1234；版本 1.99.28。
