@@ -388,6 +388,23 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
                 "violations", "errors", "findings", "results", "checks")
             n += _preserve_explicit_red(node[key], out, category_path,
                                         depth + 1, seen, child_viol)
+    # v1.99.45（dot 02:38 DRC）：纯映射字典（如 checks:{id:leaf}）无
+    # 已知容器键名，递归其值避免丢显式红 child。
+    _preserve_known_keys = (
+        "errorType", "errorObjType", "errorInfo", "globalIndex",
+        "global_index", "type", "category", "rule", "code", "severity",
+        "level", "description", "message", "detail", "msg", "text",
+        "status", "state", "passed", "ok", "count", "list", "items",
+        "checks", "details", "findings", "errors", "results", "violations",
+        "value", "result", "name", "provider", "report_status",
+        "reportStatus", "error", "failedItems", "failed_items",
+        "errorCount", "error_count", "totalCount", "total_count",
+        "violationCount", "violation_count")
+    if node and not any(k in node for k in _preserve_known_keys) and all(
+            isinstance(v, (dict, list, tuple)) for v in node.values()):
+        for _mv in node.values():
+            n += _preserve_explicit_red(
+                _mv, out, category_path, depth + 1, seen, in_violations)
     return n
 
 
@@ -1259,13 +1276,33 @@ def _flatten_official(node, category_path, out, state, depth=0):
         _lf = _normalize_entry(
             node, category_path,
             raw_units=bool(state.get("official_wrapper")))
-        if _extra_red and isinstance(_lf, dict) \
-                and _lf.get("level") == "green":
-            _lf = dict(_lf)
-            _lf.update(level="unknown", rule_id="OFFICIAL-UNKNOWN",
-                       reason=REASON_UNRECOGNIZED,
-                       detail="根状态 ok/green 与独立红 child 冲突，"
-                              "结论待确认")
+        if isinstance(_lf, dict) and _lf.get("level") == "green":
+            _map_bad = False
+            for _mk in ("checks", "list", "items"):
+                _mv = node.get(_mk)
+                if not isinstance(_mv, dict) or not _mv:
+                    continue
+                _map_has_leaf = False
+                for _mc in _iter_nested_container_dicts(_mv):
+                    if any(_k in _mc for _k in (
+                            "errorType", "errorObjType", "errorInfo",
+                            "globalIndex", "global_index", "type",
+                            "category", "rule", "code", "severity",
+                            "level", "status", "description",
+                            "message", "detail", "msg", "text")):
+                        _map_has_leaf = True
+                    _msev = (_text(_first(_mc, "severity", "level"))
+                             or "").lower()
+                    if _LEVEL_MAP.get(_msev) == "red":
+                        _map_bad = True
+                if not _map_has_leaf:
+                    _map_bad = True
+            if _extra_red or _map_bad:
+                _lf = dict(_lf)
+                _lf.update(level="unknown", rule_id="OFFICIAL-UNKNOWN",
+                           reason=REASON_UNRECOGNIZED,
+                           detail="根状态 ok/green 与独立红 child/无法识别的"
+                                  "明细映射冲突，结论待确认")
         out.append(_lf)
         return True, 1 + _extra_red
     # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
@@ -1572,6 +1609,43 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 "重跑官方 DRC 并导出完整 details 后复检",
                 reason=REASON_PASSED_MISMATCH, category="drc"))
             return False, _extra_leaves
+        if passed is True and leaves == 0 and not _has_index_marker:
+            _p_reds = 0
+            for _pk in ("checks", "items", "list", "findings", "errors",
+                        "results", "violations", "value", "result"):
+                if _pk == "details" or _pk not in node:
+                    continue
+                _pv = node.get(_pk)
+                if not isinstance(_pv, (list, tuple, dict)):
+                    continue
+                for _pc in _iter_nested_container_dicts(_pv):
+                    _psev = (_text(_first(_pc, "severity", "level"))
+                             or "").lower()
+                    _ptyped = any(_k in _pc for _k in (
+                        "type", "category", "rule", "code"))
+                    _pgeo = any(_k in _pc and _pc.get(_k) is not None
+                                for _k in (
+                                    "layer", "layer_code", "net", "net1",
+                                    "net2", "layer1", "layer2", "x", "y",
+                                    "x_mm", "y_mm", "x1", "y1", "x2",
+                                    "y2", "distance", "clearance",
+                                    "actual_mm", "required_mm"))
+                    _pstrong = any(_k in _pc for _k in (
+                        "errorType", "errorObjType", "errorInfo"))
+                    if not (_pstrong or (
+                            _LEVEL_MAP.get(_psev) == "red"
+                            and _ptyped and _pgeo)):
+                        continue
+                    _p_reds += _preserve_explicit_red(
+                        _pc, out, category_path, depth + 1, None, True)
+            if _p_reds:
+                out.append(_finding(
+                    "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
+                    f"官方 passed=true 但其他容器含 {_p_reds} 条独立红 "
+                    "child，结果自相矛盾，结论待确认",
+                    "重跑官方 DRC 并核对结果后复检",
+                    reason=REASON_PASSED_MISMATCH, category="drc"))
+                return False, _p_reds
         if passed is True:
             state["explicit_success"] = True
         # v1.26/1.29：passed 与 failedItems/计数/明细矛盾灰灯；totalCount/

@@ -162,3 +162,25 @@ def test_minimal_ok_root_dict_mapping_red_child_preserved():
     assert any(f["level"] == "red" and f.get("global_index") == 31
                for f in rows)
     assert not any(f["level"] == "green" for f in rows)
+
+
+def test_ok_root_checks_dict_malformed_or_empty_values_not_green():
+    for checks in ({"31": []}, {"31": 1}, {"foo": {"bar": []}}):
+        raw = {"status": "ok", "severity": "ok", "description": "x",
+               "globalIndex": 7, "checks": checks}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert rows and not any(f["level"] == "green" for f in rows), checks
+        assert any(f["level"] == "unknown" for f in rows), checks
+
+
+def test_passed_true_with_checks_dict_explicit_red_not_green():
+    child = {"severity": "error", "type": "clearance",
+             "description": "independent clearance", "globalIndex": 31,
+             "layer": "top", "net": "A"}
+    raw = {"passed": True, "details": [], "checks": {"31": child}}
+    rows = drc_bridge.normalize_official_findings(raw)
+    assert any(f["level"] == "red" and f.get("global_index") == 31
+               for f in rows)
+    assert not any(f["level"] == "green" for f in rows)
+    assert any(f.get("rule_id") == "OFFICIAL-DRC-PASSED-MISMATCH"
+               and f["level"] == "unknown" for f in rows)
