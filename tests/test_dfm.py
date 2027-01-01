@@ -104,10 +104,10 @@ def test_annular_missing_and_strict():
 # ------------------------------------------------------------- DFM-SMB-01
 def _smb_ir(dist=1.0, r=0.3, o=0.05):
     return {"mask_openings": [
-        {"name": "A", "x_mm": 0, "y_mm": 0, "radius_mm": r,
-         "expansion_mm": o},
-        {"name": "B", "x_mm": dist, "y_mm": 0, "radius_mm": r,
-         "expansion_mm": o}]}
+        {"id": "A", "side": "top", "x_mm": 0, "y_mm": 0,
+         "radius_mm": r, "expansion_mm": o},
+        {"id": "B", "side": "top", "x_mm": dist, "y_mm": 0,
+         "radius_mm": r, "expansion_mm": o}]}
 
 
 def test_mask_bridge_green_red_boundary():
