@@ -172,24 +172,42 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
     if id(node) in seen:
         return 0
     seen.add(id(node))
-    sev = (_text(_first(node, "severity", "level", "status")) or "").lower()
-    if sev:
+    # v1.79（dot 22:02）：status:error 的外层报告 wrapper 不是违例叶；
+    # warning 违例叶的 items/details 是受影响对象/元数据，必须终止，
+    # 不把其后代当子违规扫描（避免 warning affected items 假红）；
+    # 只有显式 severity/level（或 errorType/errorInfo）且叶形节点才保留。
+    sev = (_text(_first(node, "severity", "level")) or "").lower()
+    explicit_sev = bool(sev)
+    if explicit_sev:
         red = _LEVEL_MAP.get(sev) == "red"
     else:
         red = any(k in node for k in ("errorType", "errorObjType",
                                       "errorInfo"))
     strong_wrapper = any(k in node for k in _PRESERVE_STRONG_WRAPPER_KEYS)
+    meta_wrapper = any(k in node for k in (
+        "provider", "kicad_version", "$schema", "schema",
+        "schema_version", "schemaVersion", "source", "tool", "generator",
+        "unconnected_items", "schematic_parity", "included_severities",
+        "ignored_checks", "coordinate_units"))
     leaf_shape = any(k in node for k in (
         "type", "errorType", "errorObjType", "errorInfo", "message",
         "description", "msg", "text", "category", "rule", "code"))
     leaf_type = node.get("type")
-    if not strong_wrapper and leaf_shape and isinstance(leaf_type, str) \
+    if leaf_shape and isinstance(leaf_type, str) \
             and leaf_type.strip().lower() in (
                 "report", "drc_report", "summary", "drc", "result"):
         leaf_shape = False
-    if red and leaf_shape and not strong_wrapper:
-        out.append(_normalize_entry(node, category_path))
-        return 1
+    if leaf_shape and not strong_wrapper and not meta_wrapper:
+        if explicit_sev:
+            if red:
+                out.append(_normalize_entry(node, category_path))
+                return 1
+            # 显式 warning/info 违例叶：叶子及自身 affected items/details
+            # 都是终态，绝不递归成子违规；也不冒充红。
+            return 0
+        if red:
+            out.append(_normalize_entry(node, category_path))
+            return 1
     n = 0
     for key in _PRESERVE_RED_CONTAINERS:
         if key in node:

@@ -119,34 +119,48 @@ def _layer(obj):
     return None
 
 
+_COPPER_LAYER_CODES = {1, 2, 11, 12} | set(range(15, 47))
+
+
 def _invalid_layer(obj):
-    """v1.76（dot 21:35）：无效/未识别显式层不是任意贯穿层。
-    code 99、畸形 code、未知自定义层名均不得参与几何配对，
-    由调用方按数据不全降灰；缺失 layer_code/layer 保持旧
-    兼容（由 span 或 Multi 层语义决定）。"""
+    """v1.76/v1.79（dot 21:35/22:02）：无效/未识别/非铜显式层不是任意
+    贯穿层。code 99、畸形 code、丝印/板框(3/7)、未知自定义层名均不得
+    参与几何配对，由调用方按数据不全降灰；缺失 layer_code/layer 保持
+    旧兼容（由 span 或 Multi 层语义决定）。"""
     code = obj.get("layer_code")
     if code is not None:
         if isinstance(code, bool) or not isinstance(code, int) \
-                or code not in _KNOWN_LAYER_CODES:
+                or code not in _COPPER_LAYER_CODES:
             return True
     name = obj.get("layer")
     if isinstance(name, str) and name.strip():
         norm = _norm_layer_name(name)
-        if norm not in _MULTILAYER_NAMES and norm not in _LAYER_NAME_CODES:
+        if norm not in _MULTILAYER_NAMES and (
+                norm not in _LAYER_NAME_CODES
+                or _LAYER_NAME_CODES[norm] not in _COPPER_LAYER_CODES):
             return True
     return False
 
 
-def _via_span_profile(obj):
-    """v1.76：过孔物理 span 与孔目的分开权威。
+def _copper_order(layer_count):
+    """明示铜层数 -> 物理层序（Top1, Inner15.., Bottom2）。"""
+    if isinstance(layer_count, bool) or not isinstance(layer_count, int) \
+            or not 2 <= layer_count <= 32:
+        return None
+    if layer_count == 2:
+        return [1, 2]
+    return [1] + list(range(15, 15 + layer_count - 2)) + [2]
 
-    返回 dict：
-    - through：effective 贯穿，配对任何层（span 声明优先于对象
-      携带的具体 layer_code，避免 span through+code1 对底层假绿）；
-    - blind/buried：仅允许与 span 覆盖的层/多层焊盘配对（避免
-      盲埋/未知 span 被当任意层导致假红）；
-    - unknown：显式 span_unknown/非法/无法确定，不配对并降灰；
-    - legacy：无 via_span 字段的旧输入维持旧层配对行为。
+
+def _via_span_profile(obj, layer_count=None):
+    """v1.76/v1.79：过孔物理 span 与孔目的分开权威。
+
+    - through：仅端点缺失或恰好为物理 Top/Bottom 两端且端点齐全/
+      合法；显式异常端点（如 15/16）不冒充贯穿，降灰；
+    - blind/buried：须 declared==kind，端点均在明示铜层序内且不同；
+      按真实层序取覆盖层段（4 层 bottom 2→15 必含 Inner16）；
+    - unknown：span_unknown/端点矛盾/非铜/同端/层序未知，不配对降灰；
+    - legacy：无 via_span 字段维持旧输入行为。
     """
     if "via_span" not in obj:
         return {"state": "legacy"}
@@ -156,27 +170,33 @@ def _via_span_profile(obj):
     kind = span.get("via_kind")
     declared = span.get("declared")
     if span.get("span_unknown") is True or kind == "unknown" \
-            or declared == "unknown":
+            or declared == "unknown" or declared != kind \
+            or kind not in ("through", "blind", "buried"):
         return {"state": "unknown"}
-    if declared == kind == "through":
-        return {"state": "through", "through": True, "allowed": None}
-    if kind in ("blind", "buried"):
-        start, end = span.get("start_layer_code"), span.get("end_layer_code")
+    start = span.get("start_layer_code")
+    end = span.get("end_layer_code")
+    if kind == "through":
+        if start is None and end is None:
+            return {"state": "through", "through": True, "allowed": None}
         if not (isinstance(start, int) and not isinstance(start, bool)
-                and isinstance(end, int) and not isinstance(end, bool)
-                and start in _KNOWN_LAYER_CODES
-                and end in _KNOWN_LAYER_CODES):
+                and isinstance(end, int) and not isinstance(end, bool)):
             return {"state": "unknown"}
-        allowed = {11, 12}
-        for code in (start, end):
-            if code in (1, 2) or code >= 15:
-                allowed.add(code)
-        lo, hi = sorted((start, end))
-        for code in range(15, 47):
-            if lo <= code <= hi:
-                allowed.add(code)
-        return {"state": kind, "through": False, "allowed": allowed}
-    return {"state": "unknown"}
+        order = _copper_order(layer_count)
+        top_bottom = {1, 2} if order is None else {order[0], order[-1]}
+        if start == end or {start, end} != top_bottom:
+            return {"state": "unknown"}
+        return {"state": "through", "through": True, "allowed": None}
+    order = _copper_order(layer_count)
+    if order is None:
+        return {"state": "unknown"}
+    if not (isinstance(start, int) and not isinstance(start, bool)
+            and isinstance(end, int) and not isinstance(end, bool)):
+        return {"state": "unknown"}
+    if start == end or start not in order or end not in order:
+        return {"state": "unknown"}
+    ia, ib = sorted((order.index(start), order.index(end)))
+    allowed = set(order[ia:ib + 1])
+    return {"state": kind, "through": False, "allowed": allowed}
 
 
 def _via_pad_layer_ok(via, pad):
@@ -237,7 +257,7 @@ def _instance_half_extents(obj):
     return h / 2, w / 2
 
 
-def _parse_shapes(items, kind, *, allow_instance_rects=False):
+def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
     """返回 (shapes, incomplete_count)。矩形的 r 只用于网格索引。"""
     shapes, incomplete = [], 0
     for idx, obj in enumerate(items):
@@ -288,7 +308,7 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False):
         span_unknown = False
         span_allowed = None
         if kind == "via":
-            profile = _via_span_profile(obj)
+            profile = _via_span_profile(obj, layer_count)
             state = profile.get("state")
             if state == "unknown":
                 span_unknown = True
@@ -482,9 +502,14 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
     if not isinstance(vias_raw, list):
         problems.append("无 vias 过孔几何")
         vias_raw = []
+    layer_count = None
+    if isinstance(layer_src, int) and not isinstance(layer_src, bool):
+        layer_count = layer_src
+    elif isinstance(layer_src, str) and layer_src.strip().isdigit():
+        layer_count = int(layer_src.strip())
     pads, pad_bad = _parse_shapes(pads_raw, "pad",
                                   allow_instance_rects=data.get("geometry_complete") is False)
-    vias, via_bad = _parse_shapes(vias_raw, "via")
+    vias, via_bad = _parse_shapes(vias_raw, "via", layer_count=layer_count)
     if pad_bad:
         problems.append(f"{pad_bad} 个焊盘缺坐标/半径")
     if via_bad:

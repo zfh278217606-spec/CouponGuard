@@ -357,10 +357,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（1125 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（1129 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1125 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1129 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -560,12 +560,19 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.78.0 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.79.0 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.79（修 dot 22:02/22:03 三项新反馈：DRC 假红 / 装配审查吞项 / span 层序）
+
+- **DRC**：`_preserve_explicit_red` 不再用 `status:error` 判违例叶（provider wrapper 不假红、不吞真实子 CLEARANCE）；显式 `severity/level` 违例叶为终态，warning 叶自身 `items` 受影响对象不再递归成假红；显式红仍保留，warning 只返回 unsupported。
+- **assembly_review**：`approved_install` 缺失只加 `ASSY-APPROVED-MISSING unknown` 阻断，不再 early-return 吞掉独立 DNP/BOM/MPN 局部问题；双 native DNP 无文本但 BOM/CPL 仍含/仅 text 省去等均给具体 `ASSY-DNP-CONFLICT`；C 漏装红与 text_dnp 无关；`bom_items` 重复不静默覆盖；数字 MPN 判 `ASSY-MPN-INVALID`；空白 ref/非法 side/excluded 拒绝；`10uF25V X7R`/`470k0.1%` 等不误识精确型号；超大 int 位置安全降灰且保已知红。
+- **via span**：按明示铜层数生成物理层序（4 层 1/15/16/2），bottom blind 2→15 覆盖 Inner16 不再假绿；through 显式端点 15/16、blind 同端/丝印层端点/非铜 pad、declared 与 kind 矛盾均灰灯不假红；非铜 pad 层不参与配对。
+- 新增 `tests/test_dot_v179_regressions.py` 4 例；版本 1.79.0；全套 1129 测试。
 
 ## v1.78（PTH 原孔内重复钻不冒充盘中孔 VIP，dot 21:35 残留）
 

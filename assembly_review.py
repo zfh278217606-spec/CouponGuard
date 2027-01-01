@@ -19,9 +19,13 @@ import re
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 _REF_ITEM_KEYS = ("ref", "reference", "designator")
 _PASSIVE_VALUE = re.compile(
-    r"^(?:\d+(?:\.\d+)?\s*)?"
-    r"(?:[rRkKmMuUnNpP]?\d*|ohm|Ω|f|h|v|a|w|%)"
-    r"\s*(?:ohm|Ω|f|h|v|a|w|%)?$", re.IGNORECASE)
+    r"^\s*\d+(?:\.\d+)?\s*"
+    r"(?:[rRkKmMuUnNpP]\d*)?\s*"
+    r"(?:ohm|Ω|f|h|v|a|w|%)?\s*$", re.IGNORECASE)
+_PASSIVE_CONTENT = re.compile(
+    r"(?:ohm|Ω|\b(?:pf|nf|uf|mf|nf|pf|uh|nh|mh|mv|ma|kw|hz|khz|mhz)\b|"
+    r"\d\s*(?:%|v|a|w|f|h)\b|\bx5r\b|\bx7r\b|\bx7s\b|\bc0g\b|"
+    r"\bnp0\b|\by5v\b)", re.IGNORECASE)
 
 
 def _finding(level, rule_id, item, detail, advice=""):
@@ -44,10 +48,10 @@ def _refs(value):
                     break
         else:
             raw = entry
-        if not isinstance(raw, str) or not raw.strip():
+        if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
             invalid = True
             continue
-        ref = raw.strip()
+        ref = raw
         if ref in refs:
             dup = True
         refs.add(ref)
@@ -58,9 +62,30 @@ def _looks_like_model(value):
     if not isinstance(value, str):
         return False
     text = value.strip()
-    if len(text) < 5 or _PASSIVE_VALUE.match(text):
+    if len(text) < 5 or any(ch.isspace() for ch in text):
+        return False
+    if "%" in text or _PASSIVE_VALUE.match(text) \
+            or _PASSIVE_CONTENT.search(text):
+        return False
+    if any(tok in text.lower() for tok in ("uf", "nf", "pf", "ohm",
+                                           "x7r", "x5r", "c0g", "np0")):
+        return False
+    if re.fullmatch(r"[0-9.]+", text):
         return False
     return bool(re.search(r"[A-Za-z]", text) and re.search(r"[0-9]", text))
+
+
+def _safe_num(val):
+    """v1.79：拒绝超大 int/非有限/非数值，绝不因 float(10**400) 崩溃。"""
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        if abs(val) >= 10 ** 15:
+            return None
+        return float(val)
+    if isinstance(val, float) and math.isfinite(val):
+        return val
+    return None
 
 
 def _placement_ok(data):
@@ -71,47 +96,66 @@ def _placement_ok(data):
         return False
     nums = []
     for key in ("x_min", "x_max", "y_min", "y_max"):
-        val = span.get(key)
-        if isinstance(val, bool) or not isinstance(val, (int, float)) \
-                or not math.isfinite(float(val)):
+        val = _safe_num(span.get(key))
+        if val is None:
             return False
-        nums.append(float(val))
+        nums.append(val)
     x_min, x_max, y_min, y_max = nums
     return x_min <= x_max and y_min <= y_max
+
+
+_VALID_SIDES = {"top", "bottom", "both", "single", "double",
+                "top+bottom"}
 
 
 def _conditions_ok(data):
     cond = data.get("conditions")
     if not isinstance(cond, dict):
         return False
-    if not isinstance(cond.get("side"), str) or not cond["side"].strip():
+    side = cond.get("side")
+    if not isinstance(side, str) or side.strip().lower() not in _VALID_SIDES:
         return False
-    if not isinstance(cond.get("variant"), str) or not cond["variant"].strip():
+    variant = cond.get("variant")
+    if not isinstance(variant, str) or not variant.strip() \
+            or variant != variant.strip():
         return False
-    if not isinstance(cond.get("excluded"), list):
+    excluded = cond.get("excluded")
+    if not isinstance(excluded, list):
         return False
+    for item in excluded:
+        if not isinstance(item, str) or not item.strip() \
+                or item != item.strip():
+            return False
     return True
 
 
 def _mpn_value(data):
-    """返回 (mpn_map, value_map)；bom_items 优先，其次映射。"""
-    mpn, value = {}, {}
+    """返回 (mpn_map, value_map, issues)；不静默覆盖重复 ref。"""
+    mpn, value, issues = {}, {}, []
     items = data.get("bom_items")
     if isinstance(items, list):
+        seen = set()
         for entry in items:
             if not isinstance(entry, dict):
+                issues.append("bom_items_entry_not_object")
                 continue
             ref = entry.get("ref")
-            if not isinstance(ref, str) or not ref.strip():
+            if not isinstance(ref, str) or not ref.strip() \
+                    or ref != ref.strip():
+                issues.append("bom_items_ref_invalid")
                 continue
-            mpn[ref.strip()] = entry.get("mpn")
-            value[ref.strip()] = entry.get("value")
-        return mpn, value
+            if ref in seen:
+                issues.append(f"bom_items_duplicate_ref:{ref}")
+                continue
+            seen.add(ref)
+            mpn[ref] = entry.get("mpn")
+            value[ref] = entry.get("value")
+        return mpn, value, issues
     if isinstance(data.get("mpn"), dict):
         mpn = dict(data["mpn"])
     if isinstance(data.get("value"), dict):
         value = dict(data["value"])
-    return mpn, value
+    return mpn, value, issues
 
 
 def review_assembly(data):
@@ -132,18 +176,29 @@ def review_assembly(data):
                 "summary": {}}
     fields = {}
     bad_source = False
-    for name in ("text_dnp", "schematic_dnp", "pcb_dnp",
-                 "bom", "cpl", "approved_install"):
+    # v1.79：approved 缺失只阻断放行，不能吞掉独立 DNP/MPN 局部问题。
+    for name in ("text_dnp", "schematic_dnp", "pcb_dnp", "bom", "cpl"):
         refs, invalid, dup = _refs(data.get(name))
         if refs is None or invalid or dup:
             bad_source = True
             findings.append(_finding(
                 "unknown", "ASSY-SOURCE-REF", "装配审查",
-                f"{name} 缺失、非列表、空元素或位号重复，无法做精确唯一连接",
+                f"{name} 缺失、非列表、空元素、空白或位号重复，无法做精确唯一连接",
                 "为每个来源提供无重复的精确位号列表后复检"))
             fields[name] = set()
         else:
             fields[name] = refs
+    approved_refs, approved_invalid, approved_dup = _refs(
+        data.get("approved_install"))
+    approved_available = not (approved_refs is None or approved_invalid
+                              or approved_dup)
+    approved = approved_refs if approved_available else set()
+    if not approved_available:
+        findings.append(_finding(
+            "unknown", "ASSY-APPROVED-MISSING", "装配审查",
+            "approved_install 缺失、非列表、空白、空元素或重复；"
+            "阻断放行但不吞并独立 DNP/BOM/CPL/MPN 局部问题",
+            "提供无重复的精确批准拟装清单后复检"))
     if bad_source:
         return {"status": "insufficient", "release_allowed": False,
                 "local_consistent": False, "findings": findings,
@@ -154,12 +209,11 @@ def review_assembly(data):
     pcb_dnp = fields["pcb_dnp"]
     bom = fields["bom"]
     cpl = fields["cpl"]
-    approved = fields["approved_install"]
     all_refs = text_dnp | sch_dnp | pcb_dnp | bom | cpl | approved
 
     # E：来源哈希、side/variant/排除条件、位置/朝向范围不明一律灰。
     sha = data.get("source_sha256")
-    if not isinstance(sha, str) or not _HEX64.match(sha.strip()):
+    if not isinstance(sha, str) or not _HEX64.match(sha):
         findings.append(_finding(
             "unknown", "ASSY-SOURCE-SHA", "装配审查",
             "source_sha256 缺失或不是 64 位十六进制，来源不可绑定",
@@ -167,14 +221,14 @@ def review_assembly(data):
     if not _conditions_ok(data):
         findings.append(_finding(
             "unknown", "ASSY-CONDITIONS", "装配审查",
-            "side/variant/excluded 条件缺失或形态不明，不能按精确连接比较",
-            "补齐 side、variant 与 excluded 条件后复检"))
+            "side/variant/excluded 条件缺失、非法或形态不明，不能按精确连接比较",
+            "补齐合法 side、variant 与 excluded 条件后复检"))
     if not _placement_ok(data):
         findings.append(_finding(
             "unknown", "ASSY-PLACEMENT", "装配审查",
-            "封装朝向或位置范围未明确（orientation_complete/placement_range_mm），"
-            "同 refs 也不能证明装配可行",
-            "补齐朝向与 XY 范围证据后复检"))
+            "封装朝向或位置范围缺失/非法/超大（orientation_complete/"
+            "placement_range_mm），同 refs 也不能证明装配可行",
+            "补齐有限数值朝向与 XY 范围证据后复检"))
 
     # BOM 与 CPL 不一致（未被 DNP 解释）先记灰，不靠总数或集合相减洗白。
     if bom != cpl:
@@ -184,7 +238,7 @@ def review_assembly(data):
             f"CPL 独有 {sorted(cpl - bom)}，需逐位号核对",
             "逐位号核对 BOM/CPL 与 DNP 排除条件"))
 
-    # A/B/混合：文本 DNP 与 SCH/PCB 双 flag、BOM/CPL 输出的关系。
+    # A/B/混合/native 双 flag：文本 DNP 与 SCH/PCB flag、BOM/CPL 输出。
     local_consistent = False
     for ref in sorted(text_dnp | sch_dnp | pcb_dnp):
         in_text = ref in text_dnp
@@ -192,14 +246,15 @@ def review_assembly(data):
         in_pcb = ref in pcb_dnp
         in_bom = ref in bom
         in_cpl = ref in cpl
-        if in_text and in_sch and in_pcb and not in_bom and not in_cpl:
-            # B：局部一致，但不是全板装配通过；不产生绿/红。
+        if in_sch and in_pcb and not in_bom and not in_cpl:
+            # B：双 flag DNP 且两输出缺失（有无文本均局部一致）；
+            # 不产生绿/红，也不是全板装配通过。
             local_consistent = True
             findings.append(_finding(
                 "unknown", "ASSY-DNP-LOCAL-CONSISTENT", "装配审查",
-                f"{ref}: 文本 DNP、SCH/PCB 双 DNP flag 且 BOM/CPL 均缺失，"
-                "仅局部一致；不证明全板装配意图或其余位号正确",
-                "仍需全板拟装清单与来源哈希独立确认"))
+                f"{ref}: SCH/PCB 双 DNP flag（text={in_text}）且 BOM/CPL "
+                "均缺失，仅局部一致；不证明全板装配意图或其余位号正确",
+                "仍需全板拟装清单、批准清单与来源哈希独立确认"))
         elif in_text and not in_sch and not in_pcb and in_bom and in_cpl:
             # A：文本 DNP 与双 flag 拟装、BOM/CPL 均有冲突 -> unknown 阻断。
             findings.append(_finding(
@@ -207,47 +262,66 @@ def review_assembly(data):
                 f"{ref}: 文本 DNP 与 SCH dnp=no、PCB FP_DNP 未置且 BOM/CPL "
                 "均有冲突，装配意图不明；不猜文本优先",
                 "由权威装配意图/批准清单确认后复检，暂阻断放行"))
-        elif (in_sch != in_pcb) or (in_text and (in_sch or in_pcb) and
-                                    (in_bom or in_cpl)):
-            # 混合 flag 或声明 DNP 却被任一输出包含：不猜，灰灯阻断。
+        elif in_sch and in_pcb and (in_bom or in_cpl):
+            # 双 native DNP 但输出仍包含：明确具体冲突，不落泛灰。
             findings.append(_finding(
                 "unknown", "ASSY-DNP-CONFLICT", "装配审查",
-                f"{ref}: 文本/SCH/PCB DNP flags 与 BOM/CPL 输出不一致"
+                f"{ref}: SCH/PCB 双 DNP flag（text={in_text}）但 "
+                f"BOM={in_bom}/CPL={in_cpl} 仍包含，原生 DNP 与输出冲突",
+                "逐字段核对原生 DNP 与导出条件后复检"))
+        else:
+            # 混合 flag、仅 text 省去双 flag 拟装、声明 DNP 却被输出
+            # 包含/缺失等未归类情形：保留具体 ASSY-DNP-CONFLICT，不泛灰。
+            findings.append(_finding(
+                "unknown", "ASSY-DNP-CONFLICT", "装配审查",
+                f"{ref}: 文本/SCH/PCB DNP 与 BOM/CPL 输出不一致组合"
                 f"（text={in_text}, sch={in_sch}, pcb={in_pcb}, "
                 f"bom={in_bom}, cpl={in_cpl}），装配意图不明",
                 "逐字段核对 DNP 与导出条件，不按单一来源覆盖"))
 
     # C：已批准拟装清单与实际 BOM/CPL 的漏件/多装 -> 明确红。
-    missing_bom = approved - bom
-    missing_cpl = approved - cpl
-    extra_bom = bom - approved
-    extra_cpl = cpl - approved
-    if missing_bom or missing_cpl or extra_bom or extra_cpl:
-        findings.append(_finding(
-            "red", "ASSY-APPROVED-MISMATCH", "装配审查",
-            f"批准拟装 {len(approved)} 项与实际不一致："
-            f"缺于 BOM {sorted(missing_bom)}、缺于 CPL {sorted(missing_cpl)}、"
-            f"BOM 多装 {sorted(extra_bom)}、CPL 多装 {sorted(extra_cpl)}",
-            "逐位号修正 BOM/CPL 或批准清单后复检"))
+    # 与 text_dnp 是否存在无关；approved 缺失时只灰不伪造红。
+    if approved_available:
+        missing_bom = approved - bom
+        missing_cpl = approved - cpl
+        extra_bom = bom - approved
+        extra_cpl = cpl - approved
+        if missing_bom or missing_cpl or extra_bom or extra_cpl:
+            findings.append(_finding(
+                "red", "ASSY-APPROVED-MISMATCH", "装配审查",
+                f"批准拟装 {len(approved)} 项与实际不一致："
+                f"缺于 BOM {sorted(missing_bom)}、缺于 CPL {sorted(missing_cpl)}、"
+                f"BOM 多装 {sorted(extra_bom)}、CPL 多装 {sorted(extra_cpl)}",
+                "逐位号修正 BOM/CPL 或批准清单后复检"))
 
-    # D：MPN 为空但 Value 恰似精确型号 -> 只灰并请求权威映射。
-    mpn_map, value_map = _mpn_value(data)
+    # D：MPN 为空/非法但 Value 恰似精确型号 -> 只灰并请求权威映射。
+    mpn_map, value_map, mpn_issues = _mpn_value(data)
+    if mpn_issues:
+        findings.append(_finding(
+            "unknown", "ASSY-BOM-ITEMS", "装配审查",
+            f"bom_items 存在重复/畸形位号或条目不唯一：{sorted(set(mpn_issues))}；"
+            "不静默覆盖",
+            "提供唯一精确 ref 的 BOM 条目后复检"))
     for ref in sorted(bom | cpl):
         mpn = mpn_map.get(ref)
         value = value_map.get(ref)
+        mpn_invalid = mpn is not None and not isinstance(mpn, str)
         mpn_empty = mpn is None or (isinstance(mpn, str) and not mpn.strip())
-        if mpn_empty and _looks_like_model(value):
+        if mpn_invalid:
+            findings.append(_finding(
+                "unknown", "ASSY-MPN-INVALID", "装配审查",
+                f"{ref}: MPN 为非字符串/非法类型，不能当作有效料号",
+                "提供权威字符串 MPN 映射后复检"))
+        if (mpn_empty or mpn_invalid) and _looks_like_model(value):
             findings.append(_finding(
                 "unknown", "ASSY-MPN-VALUE-MODEL", "装配审查",
-                f"{ref}: MPN 为空而 Value={value!r} 恰似精确型号；"
+                f"{ref}: MPN 为空/非法而 Value={value!r} 恰似精确型号；"
                 "不从 Value 推造 MPN",
                 "请求权威料号映射后复检"))
 
     levels = [f["level"] for f in findings]
     if "red" in levels:
         status = "red"
-    elif not findings and local_consistent:
-        status = "local_consistent"
     elif not findings:
         status = "unknown"
         findings.append(_finding(
