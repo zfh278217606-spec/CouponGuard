@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.54（2027-01-02）
+
+- 固化公开实板 Kraken 9/9、STM 105 件 100 extracted/5 missing_footprint、Origin 27 ambiguous/0 数值间距回归；新增 test_dot_v1154_public_real_metadata.py；全套 1276；版本 1.99.54；仍待 dot 独立复验。
+
 ## v1.99.53（2027-01-02）
 
 - DRC 私有 218 例本地回放 218/218（v1.99.51 210/218），修剩余 affected 元数据 false red 与 1 回归；新增 test_dot_v1153_drc_affected_role.py；全套 1273；版本 1.99.53；仍待 dot 独立复验。
