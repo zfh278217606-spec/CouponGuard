@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.5（2027-01-02）
+
+- DRC provider 无 type 报告头 error 不误红、value 根递归保 child；同 ID/detail 不同 objs 不误并；新增 2 测试；全套 1201；版本 1.99.5。
+
 ## v1.99.4（2027-01-02）
 
 - 修 DRC indexed wrapper：globalIndex 空/false passed 不虚绿不误红，保 child31；unsupported indexed report 不误红；新增 2 测试；全套 1199；版本 1.99.4。

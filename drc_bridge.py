@@ -253,15 +253,15 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
     sev_keys = ("severity", "level", "status", "report_status",
                 "reportStatus")
     cont_keys = ("items", "details", "list", "violations", "errors",
-                 "findings", "result", "results", "checks")
+                 "findings", "result", "results", "checks", "value")
     report_marker = (report_code or type_report
                      or any(k in node for k in (
                          "provider", "report_status", "reportStatus")))
-    report_root = (any(k in node for k in sev_keys)
-                   and any(k in node for k in cont_keys)
-                   and not violation_identity
+    _has_sev = any(k in node for k in sev_keys)
+    _has_cont = any(k in node for k in cont_keys)
+    report_root = (not violation_identity and _has_sev
                    and (report_marker
-                        or (not in_violations
+                        or (_has_cont and not in_violations
                             and any(k in node for k in desc_keys))))
     if report_root:
         n = 0
@@ -1531,7 +1531,8 @@ def _dedupe_key(finding):
         if finding.get("global_index") is not None:
             return (category, layer, _coord_quant(x), _coord_quant(y),
                     "globalIndex", str(finding["global_index"]),
-                    "detail", _text(finding.get("detail")) or "")
+                    "detail", _text(finding.get("detail")) or "",
+                    "objs", repr(finding.get("objs")))
         return (category, layer, _coord_quant(x), _coord_quant(y),
                 "net", _text(finding.get("net")) or "")
     # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
@@ -1539,7 +1540,8 @@ def _dedupe_key(finding):
     if finding.get("global_index") is not None:
         return (category, layer, "globalIndex",
                 str(finding["global_index"]),
-                "detail", _text(finding.get("detail")) or "")
+                "detail", _text(finding.get("detail")) or "",
+                "objs", repr(finding.get("objs")))
     pos = finding.get("pos")
     if isinstance(pos, dict) and _num(pos.get("x")) is not None \
             and _num(pos.get("y")) is not None:
