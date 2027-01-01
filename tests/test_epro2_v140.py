@@ -78,7 +78,7 @@ def test_epro2_sample_and_16_metrics():
     assert "Apache License" in lic and "Version 2.0" in lic
     md = (d / "LICENSE_AND_SOURCE.md").read_text(encoding="utf-8")
     assert SHA in md and COMMIT in md and "Apache-2.0" in md
-    # 真实 sample 经 CLI --json 重跑与登记一致（exit3，无红黄）
+    # 保留发布版登记。当前 CLI 不能将未确认的铜层计数判绿。
     proc = subprocess.run(
         [sys.executable, str(ROOT / "couponguard.py"), str(ROOT / FILE),
          "--json"], capture_output=True, text=True, encoding="utf-8",
@@ -89,7 +89,9 @@ def test_epro2_sample_and_16_metrics():
     assert payload["extraction"]["extracted_records"] == 1650
     assert payload["extraction"]["total_records"] == 3348
     lv2 = Counter(f["level"] for f in payload["findings"])
-    assert lv2 == Counter({"unknown": 33, "green": 1})
+    assert lv2 == Counter({"unknown": 34})
+    assert Counter(f["rule_id"] for f in payload["findings"]) == Counter(
+        f["rule_id"] for f in s["findings"])
     ir = eprj3_parser.parse_project(ROOT / FILE)
     assert ir["stats"]["epru2_documents"] > 0
     assert any(u.get("field") == "epru2_field_layout"

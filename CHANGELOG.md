@@ -6,6 +6,12 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.68.0（2027-01-01）
+
+- Q109 P0：drc_bridge 拒绝 KiCad 原生 drc.v1 报告与未支持 provider/schema/版本，返回 OFFICIAL-DRC-UNSUPPORTED；独立已知红保留；tests/test_drc_provider.py 6 例。
+- Q98–Q108：多 PCB pitch 隔离、层数候选灰灯、第 7/11 层坏 LINE 阻断、epru2 NORMAL 通孔/Device 元数据实例焊盘/板级 PAD 补提、旧 .epro 嵌套封装通孔与实例矩形焊盘补提；新增对应 8 个测试文件；全套 1109。
+- 文档同步；版本 1.68.0。
+
 ## v1.67.0（2027-01-01）
 
 - 新增 tools/mcp_stdio_probe.py 真管道 MCP 探针（initialize/tools/list/tools/call check_board，校验 3 工具/协议/isError/SMT-BGA-04 红灯，rc0/1）；docs/MCP_EVIDENCE.md 补可复现命令；新增 tests/test_dot_v167_mcp_stdio_probe.py 1 例；版本 1.67.0；全套 1060。

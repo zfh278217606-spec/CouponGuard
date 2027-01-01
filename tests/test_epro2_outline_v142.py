@@ -248,8 +248,9 @@ def test_epro2_fullobjects_and_simplefoc_samples():
     assert proc.returncode == 3, proc.stdout[-200:]
     i = proc.stdout.find('{\n  "findings"')
     pl = json.loads(proc.stdout[i:])
-    assert Counter(x["level"] for x in pl["findings"]) == Counter(
-        {"unknown": 33, "green": 1})
+    assert Counter(x["level"] for x in pl["findings"]) == Counter({"unknown": 34})
+    assert Counter(x["rule_id"] for x in pl["findings"]) == Counter(
+        x["rule_id"] for x in s["findings"])
     brd = [x for x in pl["findings"]
            if x["rule_id"].startswith("BRD-SIZE")]
     assert len(brd) == 1 and brd[0]["rule_id"] == "BRD-SIZE-ERR"
@@ -264,8 +265,9 @@ def test_epro2_fullobjects_and_simplefoc_samples():
     assert proc2.returncode == 3, proc2.stdout[-200:]
     j = proc2.stdout.find('{\n  "findings"')
     pl2 = json.loads(proc2.stdout[j:])
-    assert Counter(x["level"] for x in pl2["findings"]) == Counter(
-        {"unknown": 12, "green": 1})
+    assert Counter(x["level"] for x in pl2["findings"]) == Counter({"unknown": 13})
+    assert Counter(x["rule_id"] for x in pl2["findings"]) == Counter(
+        x["rule_id"] for x in f["findings"])
     brd2 = [x for x in pl2["findings"]
             if x["rule_id"].startswith("BRD-SIZE")]
     assert len(brd2) == 1 and brd2[0]["rule_id"] == "BRD-SIZE-ERR"

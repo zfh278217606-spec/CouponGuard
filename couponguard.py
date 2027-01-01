@@ -40,7 +40,7 @@ v0.11：按 dot 真机证据（嘉立创 EDA 专业版 V4.1.140）修复：
 板框/铜层候选，字段布局不确定处灰灯不编造。
 v0.13：下单参数显式输入（order_params.py：--solder-mask/
 --surface-finish/--layers/--board-thickness 与 --order-config
-TOML，优先级 CLI>配置>输入文件/工程推断，缺失灰灯退出码 3
+TOML，优先级 CLI>配置>输入文件，工程铜层计数仅供核对，缺失灰灯退出码 3
 不猜默认值，溯源进报告，层数冲突黄/灰）+ 盘中孔几何判定
 （via_in_pad.py：pads/vias 圆心距判定完全落入/部分重叠，
 空间网格避 O(n²)，填孔未知灰灯，数据不全灰灯不假绿）。
@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.67.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.68.0 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -243,6 +243,8 @@ v1.66：MCP 证据分级修正（Inspector/Codex 端到端已测，
 Claude/Cursor 仅配置/握手，真实 .epro 经 MCP 未测）。
 v1.67：新增 MCP stdio 可复现探针（真实管道 initialize/
 tools/list/tools/call 校验红灯）。
+v1.68：降灰/防假绿批次——KiCad 原生 DRC 报告拒收灰灯，
+多 PCB pitch/层数候选/坏 LINE/旧格式保守补提。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -350,7 +352,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.67.0"
+__version__ = "1.68.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -1457,7 +1459,11 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         else:
             layers = _parse_layers(board.get("layers"))
             if layers is None:
-                pass  # 层数缺失/非法：PCB-BLK-2L 与入口 ORDER-PARAMS 灰灯
+                # 原先有工程计数的板仍逐项报告，缺声明时不能按候选判绿或判红。
+                if board.get("_layers_candidate_only") is True:
+                    add("unknown", "PCB-LAYERS-6", r["title"],
+                        "工程 LAYER_PHYS 铜层计数仅为候选，目标板下单层数未确认",
+                        "核对目标板叠层后用 --layers 或下单配置声明层数", "unknown")
             elif layers > max_layers:
                 add(r["severity"], "PCB-LAYERS-6", r["title"],
                     _fmt(r["message_zh"],
@@ -2149,7 +2155,7 @@ def main(argv=None):
                     help="聚合官方 DRC：探测 lceda-pro 并归一化结果；"
                          "命令接口未实机确认前报灰灯，不假绿")
     ap.add_argument("--official-drc-json", default=None, metavar="PATH",
-                    help="官方 DRC 结果 JSON 文件，归一化后并入报告"
+                    help="嘉立创 EDA 官方 DRC 结果 JSON 文件，不支持 KiCad 原生报告"
                          "（演示/离线结果；implies --official-drc）")
     ap.add_argument("--official-cli", action="store_true",
                     help="官方 CLI 只读桥接骨架：探测 lceda-pro 并"
@@ -2173,7 +2179,7 @@ def main(argv=None):
                          "重复不同值拒绝")
     ap.add_argument("--layers", action="append", type=int, default=None,
                     metavar="N",
-                    help="下单层数（正整数）；与工程推断不一致报冲突；"
+                    help="下单层数（正整数）；与工程候选不一致报冲突；"
                          "重复不同值拒绝")
     ap.add_argument("--board-thickness", action="append", type=float,
                     default=None, metavar="MM",
@@ -2227,7 +2233,7 @@ def main(argv=None):
                          "quantity/is_panel/prior_month_paid_cny/"
                          "prior_month_shipped/eda_native，v1.22 起 "
                          "enig_area_ratio/impedance/via_in_pad）；优先级 "
-                         "CLI > 配置 > 输入文件/工程推断")
+                         "CLI > 配置 > 输入文件，工程铜层计数仅供核对")
     args = ap.parse_args(argv)
     # v0.74：--mode 全角写法归一，非法仍退出码 2
     args.mode = _norm_text(args.mode).strip().lower()
@@ -2346,7 +2352,7 @@ def main(argv=None):
         if not isinstance(board, dict):
             print("板子参数 JSON 顶层必须是对象", file=sys.stderr)
             return 2
-    # 下单参数：CLI > --order-config > 输入文件/工程推断，缺失灰灯
+    # 下单参数：CLI > --order-config > 输入文件，缺失灰灯
     # 不猜默认值（v0.13，order_params.py）。配置/取值非法退出码 2。
     try:
         import order_params

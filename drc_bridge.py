@@ -44,6 +44,7 @@ CANDIDATE_NAMES = ("lceda-pro", "lceda_pro", "lcedapro", "lceda-pro.exe",
 REASON_UNAVAILABLE = "OFFICIAL_DRC_UNAVAILABLE"
 REASON_PENDING = "OFFICIAL_DRC_INTERFACE_UNVERIFIED"
 REASON_UNRECOGNIZED = "OFFICIAL_DRC_RESULT_UNRECOGNIZED"
+REASON_UNSUPPORTED = "OFFICIAL_DRC_UNSUPPORTED_FORMAT"
 REASON_COUNT_MISMATCH = "OFFICIAL_DRC_COUNT_MISMATCH"
 REASON_PASSED_MISMATCH = "OFFICIAL_DRC_PASSED_MISMATCH"
 # v1.26（dot 16:34）：显式状态失败/未完成、结果容器冲突、计数矛盾
@@ -110,6 +111,43 @@ _LEVEL_MAP = {
 
 _RESULT_KEYS = ("findings", "errors", "results", "violations", "items",
                 "drc_results", "checks")
+
+
+def _unsupported_drc_marker(node):
+    """检查报告本身，避免把其他格式的 violations 或 items 当成全部结果。
+
+    KiCad drc.v1 的三个通道相互独立。即使数组为空、版本损坏或
+    只剩一个通道，也不能据此断言嘉立创 DRC 通过。当前没有经验证的
+    带 provider/schema 声明的适配器。只返回键名，不回显用户路径。
+    """
+    for key in ("kicad_version", "unconnected_items", "schematic_parity",
+                "included_severities", "ignored_checks", "$schema", "schema",
+                "schema_version", "schemaVersion", "provider"):
+        if key in node:
+            return key
+    for key in ("source", "tool", "generator"):
+        value = node.get(key)
+        if isinstance(value, str) and value.strip().lower().startswith("kicad"):
+            return key
+    source = node.get("source")
+    if isinstance(source, str) and source.strip().lower().endswith(".kicad_pcb"):
+        return "source"
+    if "version" in node and any(k in node for k in (
+            *_RESULT_KEYS, "value", "result", "details", "passed", "ok", "status")):
+        return "version"
+    if "violations" in node and "coordinate_units" in node:
+        return "coordinate_units"
+    # 剥离报告头后的原生违规项，其 items 是受影响对象，不是子违规。
+    if "items" in node and "severity" in node and "type" in node:
+        return "items"
+    return None
+
+
+def _wrapper_payload(value):
+    """仅解开已识别的 value，保留未支持报告的原始边界和外层独立明细。"""
+    if isinstance(value, dict) and "result" in value and not _unsupported_drc_marker(value):
+        return value["result"], value
+    return value, None
 
 
 def _finding(level, rule_id, item, detail, advice="", reason=None,
@@ -797,6 +835,15 @@ def _flatten_official(node, category_path, out, state, depth=0):
         out.append(_normalize_entry(node, category_path,
                                     raw_units=bool(state.get("official_wrapper"))))
         return False, 0
+    marker = _unsupported_drc_marker(node)
+    if marker:
+        out.append(_finding(
+            "unknown", "OFFICIAL-DRC-UNSUPPORTED", "官方 DRC",
+            f"DRC 报告来源、格式或版本未支持（{marker}），已拒绝导入。"
+            "嘉立创 EDA 官方 DRC 入口不支持 KiCad 原生报告，无法确认通过。",
+            "请在原工具中核对完整报告，或提供嘉立创 EDA 的 passed/details 结果",
+            reason=REASON_UNSUPPORTED, category="drc"))
+        return False, 0
     # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
     # 叶子键——{status:"failed",count:0,errors:[]} 旧版被当叶子判绿/判红。
     _result_like = any(
@@ -854,15 +901,10 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 return False, 0
             if isinstance(val, (dict, list)):
                 state["official_wrapper"] = True
-                res_c = val["result"] if isinstance(val, dict) \
-                    and "result" in val else val
-                _extra = val if isinstance(val, dict) and "result" in val \
-                    else None
+                res_c, _extra_val = _wrapper_payload(val)
                 handled, hleaves = _wrapper_same_level_conflict(
                     node, res_c, category_path, out, state, depth,
-                    extra=_extra)
-                _extra_val = val if isinstance(val, dict) \
-                    and "result" in val else None
+                    extra=_extra_val)
                 if handled:
                     if hleaves is None:
                         _rr, _rn = _flatten_official(
@@ -885,19 +927,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
     if "value" in node and isinstance(node.get("value"), dict) \
             and "result" in node["value"] and "board" in node["value"]:
         state["official_wrapper"] = True
+        res_c, _extra_v = _wrapper_payload(node["value"])
         handled, hleaves = _wrapper_same_level_conflict(
-            node, node["value"]["result"], category_path, out, state, depth,
-            extra=node["value"])
-        _extra_v = node["value"]
+            node, res_c, category_path, out, state, depth, extra=_extra_v)
         if handled:
             if hleaves is None:
                 _rr, hleaves = _flatten_official(
-                    node["value"]["result"], category_path, out, state,
-                    depth + 1)
+                    res_c, category_path, out, state, depth + 1)
             _wrapper_outer_checks(node, hleaves, out, extra=_extra_v)
             return False, hleaves
         rec, leaves = _flatten_official(
-            node["value"]["result"], category_path, out, state, depth + 1)
+            res_c, category_path, out, state, depth + 1)
         _wrapper_outer_checks(node, leaves, out, extra=_extra_v)
         return rec, leaves
     if "result" in node and "board" in node \

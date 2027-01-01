@@ -392,6 +392,13 @@ def candidate_finding(candidate, declared_pitch_mm=None, name=""):
             if isinstance(raw, list):
                 reasons = [str(r)[:80] for r in raw
                            if isinstance(r, str)][:6]
+        if "ambiguous_pcb_footprint" in reasons:
+            return {"level": "unknown", "rule_id": "SMT-PITCH-CANDIDATE",
+                    "item": item,
+                    "detail": "工程含多个 PCB，未选板。同位号元件的封装引用"
+                              "不一致或缺失，无法确定焊盘间距。",
+                    "advice": "请导出单个 PCB，核对该位号的封装和间距后复检",
+                    "coupon_impact": "unknown"}
         detail = "FOOTPRINT 焊盘几何间距候选待确认"
         if reasons:
             detail += f"（{', '.join(reasons)}）"

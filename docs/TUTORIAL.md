@@ -82,8 +82,8 @@ python3 couponguard.py project.epro \
 python3 couponguard.py project.epro --order-config examples/order-config.toml
 ```
 
-优先级：CLI 参数 > 配置文件 > 输入文件字段/工程推断。报告会
-打印每项的溯源，层数与工程推断冲突时报黄/灰灯提醒核对。
+参数按 CLI > 配置文件 > JSON 输入字段的优先级读取。报告会
+打印每项的来源。工程铜层计数仅用于核对，缺少层数声明时仍为灰灯。
 
 ## 第 3 步：按你手里的券判定
 

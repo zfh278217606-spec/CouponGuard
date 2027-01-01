@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.67.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.68.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -93,7 +93,8 @@ _TOOLS = [
                          "description": "是否附 SMT 准入与费用账单"},
                 "official_drc_json": {
                     "type": ["object", "array", "string"],
-                    "description": "官方 DRC 结果 JSON（对象/数组）或 JSON 文件路径；"
+                    "description": "嘉立创 EDA 官方 DRC 结果 JSON（对象/数组）或 JSON 文件路径。"
+                                   "不支持 KiCad 原生报告。"
                                    "文件路径受 --allow-root/COUPONGUARD_MCP_ROOTS 白名单约束，"
                                    "与 CLI --official-drc-json 同口径，结果并入 findings"
                                    "（v1.41；MCP schema 缺此参数曾只能真实拒绝）"},
@@ -592,7 +593,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
             "（可选 erc,power,dfm,trace,panel,silkscreen,"
             "advanced,mech,pour,motor）",
             is_error=True)
-    # 下单参数（v0.15）：MCP 参数 > 输入文件字段/工程推断（仅层数），
+    # 下单参数：MCP 参数 > 输入文件字段，工程铜层计数仅供核对，
     # 缺失灰灯不猜默认值，溯源进结果；枚举/取值非法 isError。
     try:
         mcp_order = _extract_order_params(args)
@@ -704,7 +705,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
         # cost_breakdown.coupon_type 一致，供 AI 判断换券/改版
         "coupon_type": coupon_type,
         "rules_version": ruleset["version"],
-        # 下单参数溯源：每项值+来源（MCP 参数/输入文件/工程推断/缺失）
+        # 下单参数溯源：每项值+来源（MCP 参数/输入文件/缺失）
         "order_params": provenance,
         "has_red": any(f["level"] == "red" for f in findings),
         # 灰灯状态不丢：调用方不得只看 has_red 把待确认当通过

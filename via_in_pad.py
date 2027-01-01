@@ -1,11 +1,11 @@
 """CouponGuard 盘中孔几何判定（v0.13）。
 
 此前盘中孔只有用户自报 via_in_pad 布尔，工程输入恒 ⚪ 灰灯。
-本模块用 IR 的 pads/vias 坐标+半径做圆-圆几何判定：
+本模块用 IR 的 pads/vias 坐标和尺寸判定。圆形焊盘按圆心距判断，
+旧工程已核对的 90° 实例矩形按四条边和最近点判断，仅配对明确贯穿的过孔：
 
-- 完全落入：圆心距 d + 过孔半径 r <= 焊盘半径 R + EPS
-  -> 盘中孔（via-in-pad），🔴 废券级（与 rules.toml
-  PCB-VIA-IN-PAD 同口径）。
+- 完全落入：圆形满足 d + r <= R + EPS，矩形满足孔到四边的净距均不小于 -EPS。
+  检出的盘中孔按声明层数分档，未声明时保留灰灯。
 - 部分重叠：d < R + r - EPS 且非完全落入（孔咬到焊盘边缘）
   -> 🟡 警告：孔破坏焊盘完整性，焊接/工艺风险，下单前确认。
 - 相切（d == R + r）：不重叠，不报。
@@ -27,9 +27,8 @@ via_radius_mm 或 hole_diameter_mm/drill_mm/diameter_mm。
 坐标认 x_mm/y_mm（或 x/y）。图层：双方都有具体层且不同则不配对；
 MultiLayer（layer_code 11）/未知层视为贯穿，与任何层配对。
 
-复杂度：均匀空间网格。格宽 = 最大 (R+r)，焊盘按圆心入格，
-过孔只查自身及相邻 8 格——任何可能重叠的焊盘圆心距必小于
-格宽，必在相邻格内。避免 pads×vias 两两 O(n²)。
+复杂度：均匀空间网格。格宽 = 最大 (R+r)，矩形以较大半边长为 R。
+任何相交对的 X、Y 单轴距离都不超过格宽，只查自身及相邻 8 格。
 """
 import math
 import re
@@ -141,18 +140,33 @@ def _label(obj, idx, prefix):
     return f"{prefix}{idx + 1}"
 
 
-def _parse_circles(items, kind):
-    """解析 pads/vias 为圆列表；返回 (circles, incomplete_count)。
-    circles: [{x, y, r, layer, label, filled}]，filled 仅 vias 有意义
-    （True/False/None 未知）。"""
-    circles, incomplete = [], 0
+def _instance_half_extents(obj):
+    """仅支持解析器已核对的顶层 90° 中心矩形，局部宽高交换成板面轴。"""
+    w, h = (_strict_num(obj.get(k)) for k in ("pad_width_mm", "pad_height_mm"))
+    if obj.get("shape") != "RECT" or _strict_num(obj.get("angle")) != 90 \
+            or _strict_num(obj.get("layer_code")) != 1 \
+            or any(obj.get(k) is not None for k in (
+                "radius_mm", "pad_radius_mm", "diameter_mm", "pad_diameter_mm")) \
+            or any(n is None or not _RADIUS_MIN_MM <= n / 2 <= _RADIUS_LIMIT_MM
+                   for n in (w, h)):
+        return None
+    return h / 2, w / 2
+
+
+def _parse_shapes(items, kind, *, allow_instance_rects=False):
+    """返回 (shapes, incomplete_count)。矩形的 r 只用于网格索引。"""
+    shapes, incomplete = [], 0
     for idx, obj in enumerate(items):
         if not isinstance(obj, dict):
             incomplete += 1
             continue
         x = _num(_first(obj, "x_mm", "x"))
         y = _num(_first(obj, "y_mm", "y"))
-        if kind == "pad":
+        rect = None
+        if kind == "pad" and obj.get("layout") == "epro-footprint-rect":
+            rect = _instance_half_extents(obj) if allow_instance_rects else None
+            r = max(rect) if rect else None
+        elif kind == "pad":
             r = _radius(obj, ("radius_mm", "pad_radius_mm"),
                         ("pad_diameter_mm", "diameter_mm"))
         else:
@@ -175,11 +189,14 @@ def _parse_circles(items, kind):
             elif isinstance(raw, str) and raw.strip().lower() in (
                     "true", "false", "yes", "no"):
                 filled = raw.strip().lower() in ("true", "yes")
-        circles.append({"x": x, "y": y, "r": r, "layer": _layer(obj),
-                        "label": _label(obj, idx,
-                                        "焊盘" if kind == "pad" else "过孔"),
-                        "filled": filled})
-    return circles, incomplete
+        span = obj.get("via_span")
+        through = (kind == "via" and isinstance(span, dict)
+                   and span.get("declared") == span.get("via_kind") == "through"
+                   and span.get("span_unknown") is False)
+        shapes.append({"x": x, "y": y, "r": r, "layer": _layer(obj),
+                       "label": _label(obj, idx, "焊盘" if kind == "pad" else "过孔"),
+                       "rect": rect, "through": through, "filled": filled})
+    return shapes, incomplete
 
 
 def _finding(level, rule_id, item, detail, advice="", impact="none",
@@ -190,13 +207,13 @@ def _finding(level, rule_id, item, detail, advice="", impact="none",
     return out
 
 
-def _group_circles(circles, with_filled):
+def _group_shapes(shapes, with_filled):
     """同几何（坐标/半径/层[/填孔]）分组乘计数：
     万级同点焊盘/过孔不再两两枚举（v0.76）。每组
     保留至多 20 个标签供报告举例。"""
     groups = {}
-    for c in circles:
-        key = (c["x"], c["y"], c["r"], c["layer"],
+    for c in shapes:
+        key = (c["x"], c["y"], c["r"], c["layer"], c.get("rect"), c.get("through"),
                c.get("filled") if with_filled else None)
         group = groups.get(key)
         if group is None:
@@ -220,8 +237,8 @@ def _overlap_summary(pads, vias):
                "truncated": False}
     if not pads or not vias:
         return summary
-    pad_groups = _group_circles(pads, with_filled=False)
-    via_groups = _group_circles(vias, with_filled=True)
+    pad_groups = _group_shapes(pads, with_filled=False)
+    via_groups = _group_shapes(vias, with_filled=True)
     cell = max(max(p["r"] for p in pad_groups)
                + max(v["r"] for v in via_groups), 1e-6)
     grid = {}
@@ -243,10 +260,20 @@ def _overlap_summary(pads, vias):
                     if via["layer"] and pad["layer"] \
                             and via["layer"] != pad["layer"]:
                         continue
-                    d = math.hypot(via["x"] - pad["x"],
-                                   via["y"] - pad["y"])
+                    dx, dy = abs(via["x"] - pad["x"]), abs(via["y"] - pad["y"])
+                    d = math.hypot(dx, dy)
+                    if pad.get("rect"):
+                        if not via.get("through"):
+                            continue
+                        hx, hy = pad["rect"]
+                        full = max(dx - hx, dy - hy) + via["r"] <= EPS
+                        # 圆心到矩形最近点的距离，角部不能按扩大的外包框判相交。
+                        overlaps = math.hypot(max(dx - hx, 0), max(dy - hy, 0)) < via["r"] - EPS
+                    else:
+                        full = d + via["r"] <= pad["r"] + EPS
+                        overlaps = d < pad["r"] + via["r"] - EPS
                     pairs = via["count"] * pad["count"]
-                    if d + via["r"] <= pad["r"] + EPS:
+                    if full:
                         summary["full_count"] += pairs
                         if via.get("filled") is None:
                             summary["full_filled_unknown"] += pairs
@@ -254,7 +281,7 @@ def _overlap_summary(pads, vias):
                             summary["full_filled_known"] += pairs
                         _add_examples(summary["full_examples"],
                                       via, pad, d)
-                    elif d < pad["r"] + via["r"] - EPS:
+                    elif overlaps:
                         summary["partial_count"] += pairs
                         _add_examples(summary["partial_examples"],
                                       via, pad, d)
@@ -323,8 +350,9 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
     if not isinstance(vias_raw, list):
         problems.append("无 vias 过孔几何")
         vias_raw = []
-    pads, pad_bad = _parse_circles(pads_raw, "pad")
-    vias, via_bad = _parse_circles(vias_raw, "via")
+    pads, pad_bad = _parse_shapes(pads_raw, "pad",
+                                  allow_instance_rects=data.get("geometry_complete") is False)
+    vias, via_bad = _parse_shapes(vias_raw, "via")
     if pad_bad:
         problems.append(f"{pad_bad} 个焊盘缺坐标/半径")
     if via_bad:
@@ -337,7 +365,7 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
         summary = _overlap_summary(pads, vias)
         full_count = summary["full_count"]
         partial_count = summary["partial_count"]
-        at_least = "至少 " if summary["truncated"] else ""
+        at_least = "至少 " if summary["truncated"] or any(p["rect"] for p in pads) else ""
         if summary["truncated"]:
             problems.append(
                 "几何配对规模超审查预算，未查完（计数为下限）")

@@ -123,14 +123,13 @@ python3 couponguard.py project.epro --solder-mask black \
 python3 couponguard.py project.epro --order-config examples/order-config.toml
 ```
 
-优先级：CLI 参数 > `--order-config` TOML > 输入文件字段/
-工程推断（仅层数，只认 LAYER_PHYS 铜层计数，推断值报
-🟡 提示核对）。每个值的来源进报告「下单参数溯源」与
-`--json` 的 `findings` 里 `ORDER-PARAMS.provenance`；
-下单层数与工程
-推断不一致报 `ORDER-LAYERS-CONFLICT`（🟡，小于工程铜层
-下界 ⚪），判定仍按下单值。配置里拼错键名/错类型直接
-退出码 2，不静默忽略——忽略了你会以为参数已生效。
+按 CLI 参数 > `--order-config` TOML > JSON 输入字段的优先级读取。
+在报告的「下单参数溯源」或 JSON 的 `ORDER-PARAMS.provenance` 中可查看来源。
+工程的 `LAYER_PHYS` 计数可能合并多个 PCB 的记录。只有候选计数时，
+层数值仍为空，层数检查为灰灯。核对目标板后可用 `--layers` 声明层数，
+也可以在 MCP 的 `order_params.layers` 中填写。声明与候选不符时
+`ORDER-LAYERS-CONFLICT` 提示 🟡，低于工程中观察到的铜层代码数时
+提示 ⚪，判定仍按声明值。配置键名或类型错误时退出码为 2。
 
 **盘中孔是怎么判的？**
 输入（工程 IR 或 JSON）带 `pads`/`vias` 坐标+半径时做
@@ -225,7 +224,7 @@ python3 mcp_server.py --allow-root <工程目录>  # 追加允许读取的根目
 **可以信的**：
 
 - 红灯的废券级判定逻辑（规则在 `rules.toml` 可逐条审查，
-  每条带 rule_id 与修复建议）；1060 个自动化测试覆盖
+  每条带 rule_id 与修复建议）；1109 个自动化测试覆盖
   规则引擎、解析器、ERC/电源/DFM/trace、HTML/MCP/账单、
   硬化与真实格式证据修复。
 - 灰灯的诚实性：查不了就说查不了，退出码 3 阻断假通过。

@@ -1,6 +1,6 @@
 """v0.13：下单参数输入 + 盘中孔几何判定。
 
-下单参数：CLI > --order-config TOML > 输入文件/工程推断，
+下单参数：CLI > --order-config TOML > 输入文件，工程铜层计数只提示核对，
 缺失灰灯退出码 3 不猜默认值，溯源进报告，层数冲突黄/灰。
 盘中孔：pads/vias 圆心距判定完全落入（红）/部分重叠（黄），
 填孔未知灰灯，数据不全灰灯，空间网格与暴力两两结果一致。
@@ -66,14 +66,15 @@ def test_missing_params_grey_no_silent_default():
     assert "板厚" in findings[0]["detail"]
 
 
-def test_project_layer_inference_yellow():
+def test_project_layer_count_without_confirmation_stays_unknown():
     ir = {"board": {"layers_candidate": {"layer_phys_copper_count": 4}}}
     board = {k: v for k, v in NORMAL.items() if k != "layers"}
     effective, prov, findings = order_params.resolve_order_params(
         board, ir=ir)
-    assert effective["layers"] == 4
-    assert "工程推断" in prov["layers"]["source"]
-    assert findings[0]["level"] == "yellow"
+    assert effective["layers"] is None and prov["layers"]["value"] is None
+    assert "LAYER_PHYS" in prov["layers"]["source"] and "未采用" in prov["layers"]["source"]
+    assert findings[0]["level"] == "unknown"
+    assert "layers" not in board
 
 
 def test_lower_bound_not_used_as_exact_layers():

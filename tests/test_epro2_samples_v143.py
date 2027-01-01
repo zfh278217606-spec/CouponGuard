@@ -56,10 +56,10 @@ def test_viewerfull_reuseblock_samples_and_grey_board():
         assert proc.returncode == 3, proc.stdout[-200:]
         i = proc.stdout.find('{\n  "findings"')
         pl = json.loads(proc.stdout[i:])
-        assert Counter(x["level"] for x in pl["findings"]) == Counter(
-            {x["level"]: sum(1 for y in s["findings"]
-                             if y["level"] == x["level"])
-             for x in s["findings"]})
+        # 逐条对照发布版登记。仅未确认的工程层数由绿改灰。
+        assert Counter((x["rule_id"], x["level"]) for x in pl["findings"]) == Counter(
+            (x["rule_id"], "unknown" if x["rule_id"] == "PCB-LAYERS-6" else x["level"])
+            for x in s["findings"])
         brd = [x for x in pl["findings"]
                if x["rule_id"].startswith("BRD-SIZE")]
         assert len(brd) == 1 and brd[0]["rule_id"] == "BRD-SIZE-ERR"
