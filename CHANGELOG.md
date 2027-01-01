@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.82.0（2027-01-01）
+
+- 新增 mpn_review.review_mpn_identity：批准 MPN/实际料号身份+厂商/功能/封装三类审查（采购差异 unknown、明确功能/封装冲突 red、缺权威灰、精确匹配仅身份一致不放行）；不做后缀规范化；新增 3 例匿名合成测试；全套 1136；版本 1.82.0。仅审查 API，未接 CLI/MCP。
+
 ## v1.81.0（2027-01-01）
 
 - assembly_review：TBD/unknown/待定/N/A 等 MPN 占位值→ASSY-MPN-PLACEHOLDER unknown；summary 增 mpn_placeholder_count；匿名 150-ref 合成回归（29 placeholder + 27 model）；全套 1133；版本 1.81.0。未实现批准 MPN 功能/封装匹配，不称已修。
