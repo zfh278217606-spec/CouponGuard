@@ -42,3 +42,31 @@ def test_duplicate_attr_id_conflicting_footprint_not_last_wins():
     assert comp["component_fields_status"] == "unknown"
     assert comp["footprint"] is None
     assert any("footprint" in r for r in comp["component_unknown_reasons"])
+
+
+def test_duplicate_attr_id_across_parents_marks_both_unknown():
+    board = [
+        ["DOCTYPE", "PCB", "1.8"],
+        ["COMPONENT", "e2", 0, 1, 100, -80, 0,
+         {"Group ID": "", "Reuse Block": ""}, 0],
+        ["COMPONENT", "e3", 0, 1, 200, -80, 0,
+         {"Group ID": "", "Reuse Block": ""}, 0],
+        ["ATTR", "e5", 0, "e2", 3, 100, -80, "Designator", "U1", 0, 0,
+         "default", 45, 6, 0, 0, 3, 450, 0, 0, 0, 0],
+        ["ATTR", "e6", 0, "e3", 3, 200, -80, "Designator", "U2", 0, 0,
+         "default", 45, 6, 0, 0, 3, 450, 0, 0, 0, 0],
+        ["ATTR", "e4", 0, "e2", 3, 100, -80, "Footprint", REF, 0, 0,
+         "default", 45, 6, 0, 0, 3, 450, 0, 0, 0, 0],
+        ["ATTR", "e4", 0, "e3", 3, 200, -80, "Footprint", REF2, 0, 0,
+         "default", 45, 6, 0, 0, 3, 450, 0, 0, 0, 0],
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "dup_parents.epro"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(PCB, "\n".join(map(json.dumps, board)))
+        ir = parser.parse_project(path)
+    assert len(ir["components"]) == 2
+    for comp in ir["components"]:
+        assert comp["component_fields_status"] == "unknown"
+        assert comp["footprint"] is None
+        assert any("footprint" in r for r in comp["component_unknown_reasons"])

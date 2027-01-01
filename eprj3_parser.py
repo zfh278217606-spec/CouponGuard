@@ -2811,12 +2811,14 @@ def _epru_attr_multi_map(doc):
     """_epru_attr_map 的多来源版（v0.71）：保留每条 ATTR
     来源供冲突检测，不让同 key 后写胜吞掉冲突声明。"""
     out = {}
-    # v1.99.18（dot 02:38 Origin）：按 raw 记录遍历，相同 ATTR ID
-    # 后写胜不得吞掉另一真库 reference/冲突；相同重复仍保多来源，
-    # 由 _component_fields 多值冲突判 unknown。
+    # v1.99.18/v1.99.33（dot 02:38 Origin）：按 raw 记录遍历，相同
+    # ATTR ID 后写胜不得吞掉另一真库 reference/冲突；同一 ATTR ID
+    # 若跨不同 parent 重复且字段不同，所有涉及 parent 都接收各变体，
+    # 由 _component_fields 多值冲突判 unknown（不按 parent 各取一份）。
     _raw_records = doc.get("_array_records")
     _iter = _raw_records if isinstance(_raw_records, list) \
         else _epru_resolved(doc)
+    _parsed = []
     for r in _iter:
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
@@ -2834,7 +2836,25 @@ def _epru_attr_multi_map(doc):
             pid, key, value = f[2], f[3], f[4]
         if pid is None or not isinstance(key, str):
             continue
-        out.setdefault(str(pid), []).append({key: value})
+        aid = r.get("id")
+        if aid is None and len(f) > 1 and f[1] is not None:
+            aid = f[1]
+        _parsed.append((str(aid) if aid is not None else None,
+                        str(pid), key, value))
+    _by_id = {}
+    for aid, pid, key, value in _parsed:
+        if aid is not None:
+            _by_id.setdefault(aid, []).append((pid, key, value))
+    _dup = {}
+    for aid, items in _by_id.items():
+        if len({repr((k, v)) for _p, k, v in items}) > 1:
+            _dup[aid] = items
+    for aid, pid, key, value in _parsed:
+        out.setdefault(pid, []).append({key: value})
+        if aid in _dup:
+            for _p2, k2, v2 in _dup[aid]:
+                if (k2, v2) != (key, value):
+                    out[pid].append({k2: v2})
     return out
 
 
