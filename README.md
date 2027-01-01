@@ -560,12 +560,18 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.16 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.17 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.17（dot 02:41 Kraken 候选更正：generic pad bindings + 严格占位过滤）
+
+- 原 `footprint_instance_pths`/`epro-footprint-pth-candidate` 更名 `footprint_instance_pad_bindings`/`epro-footprint-pad-binding`：不把普通 PAD 绑定称 PTH，不硬写 `layer_code=1`/TopLayer；只留源真实 identity/number/net/component/footprint 与 `source_only_candidate=true`/`geometry_complete=false`/`hole_classification_unknown=true`，不冒充孔形状/孔径/镀层/铜环/整板几何。
+- 阵列 PAD_NET 严格占位过滤：仅当 **空号 + 空网 + local_id 不在真实库 PAD 集合** 三条同时满足才丢弃；任何非空/歧义/重复/越界不删并继续走既有拒绝；真实 Kraken 原 99=44 真实+55 占位场景可由 source-only 44 绑定按原工程验证，不改原件。
+- 更新 `test_dot_v1114_array_pure_pth.py`（含两个严格空占位仍只 1 绑定、无假层字段）；版本 1.99.17；全套 1221 测试。待 dot 用真实 Kraken 44 复验。
 
 ## v1.99.16（dot 02:38 Origin：efoo 库 ID/HEAD title join）
 

@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.17（2027-01-02）
+
+- Kraken 候选更正为 generic footprint_instance_pad_bindings、无硬写层；严格三条件过滤空占位；全套 1221；版本 1.99.17。
+
 ## v1.99.16（2027-01-02）
 
 - efoo 库 bare UUID + HEAD title/uuid 读取修复 join；新增 1 测试；全套 1221；版本 1.99.16。

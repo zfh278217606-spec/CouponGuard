@@ -22,6 +22,8 @@ def test_pure_pth_footprint_emits_source_only_candidates():
         ["ATTR", "e4", 0, "e2", 3, 100, -80, "Footprint", REF, 0, 0,
          "default", 45, 6, 0, 0, 3, 450, 0, 0, 0, 0],
         ["PAD_NET", "e2", "1", "GND", "e6", 0],
+        ["PAD_NET", "e2", "", "", "e99", 0],
+        ["PAD_NET", "e2", "", "", "e98", 0],
     ]
     lib = [
         ["DOCTYPE", "FOOTPRINT", "1.8"],
@@ -34,13 +36,14 @@ def test_pure_pth_footprint_emits_source_only_candidates():
             z.writestr(PCB, "\n".join(map(json.dumps, board)))
             z.writestr(LIB, "\n".join(map(json.dumps, lib)))
         ir = parser.parse_project(path)
-    pads = ir.get("footprint_instance_pths", [])
+    pads = ir.get("footprint_instance_pad_bindings", [])
     assert len(pads) == 1
     p = pads[0]
     assert p["number"] == "1" and p["net"] == "GND"
     assert p["source_only_candidate"] is True
     assert p["geometry_complete"] is False
     assert p["hole_classification_unknown"] is True
+    assert "layer_code" not in p and "layer" not in p
     assert not ir["vias"]
     assert not ir["pads"]
     assert ir["geometry_complete"] is False

@@ -4765,6 +4765,13 @@ def _array_instance_geometry(docs, archive):
             continue
         vias, expected, rect, _pad_records = template
         links = pins.get(cid, [])
+        # v1.99.17（dot 02:41 Kraken）：真实 1.8 PAD_NET 含 55 条
+        # 空号+空网+local_id 不在真实库 PAD 的占位；仅当同时满足
+        # 三条才过滤，任何非空/歧义/重复仍保并走后续拒绝。
+        links = [f for f in links if not (
+            not str(f[2] if len(f) > 2 else "").strip()
+            and not str(f[3] if len(f) > 3 else "").strip()
+            and (f[4] if len(f) > 4 else None) not in expected)]
         nets = {f[4]: f[3] for f in links}
         if len(links) != len(nets) or len(links) != len(expected) or any(
                 expected.get(f[4]) != f[2] for f in links):
@@ -4798,14 +4805,13 @@ def _array_instance_geometry(docs, archive):
                     continue
                 pth_pads.append({
                     "id": f"{cid}/{_p[1]}",
-                    "layout": "epro-footprint-pth-candidate",
+                    "layout": "epro-footprint-pad-binding",
                     "document": board["path"],
                     "component_id": cid,
                     "footprint_document": lib["path"],
                     "local_id": _p[1], "line_no": _prec["line_no"],
                     "number": _p[5],
                     "net": _pnet.strip() or None,
-                    "layer_code": 1, "layer": _layer_name(1),
                     "source_only_candidate": True,
                     "geometry_complete": False,
                     "hole_classification_unknown": True,
@@ -5745,7 +5751,7 @@ def parse_project(path):
     nested_vias, nested_pads, nested_pth = _array_instance_geometry(docs, archive_info) if archive_clean else ([], [], [])
     bundle["vias"].extend(nested_vias)
     bundle["pads"].extend(nested_pads)
-    bundle["footprint_instance_pths"] = nested_pth
+    bundle["footprint_instance_pad_bindings"] = nested_pth
     native = _extract_native_bundle(legacy_docs, uuid_docs=docs, clean_input=clean_input)
     # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
     # 冲突/重名/多单元/隐藏脚 unknown，见 _extract_symbol_pins）
@@ -6188,9 +6194,9 @@ def parse_project(path):
                 bundle["unextracted"].get(t) for t in ("LINE", "ARC"))
             if bundle["pads"] or not bundle["pad_via_records"]:
                 ir["pads"] = bundle["pads"]
-            if bundle.get("footprint_instance_pths"):
-                ir["footprint_instance_pths"] = \
-                    bundle["footprint_instance_pths"]
+            if bundle.get("footprint_instance_pad_bindings"):
+                ir["footprint_instance_pad_bindings"] = \
+                    bundle["footprint_instance_pad_bindings"]
             if bundle["vias"] or not bundle["pad_via_records"]:
                 ir["vias"] = bundle["vias"]
             ir["geometry_complete"] = not any(
