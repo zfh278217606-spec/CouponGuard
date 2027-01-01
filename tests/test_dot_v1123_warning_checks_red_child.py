@@ -115,3 +115,33 @@ def test_bare_empty_result_containers_not_green_except_public_controls():
                 {"passed": True, "details": []}):
         rows = drc_bridge.normalize_official_findings(raw)
         assert rows and all(f["level"] == "green" for f in rows), raw
+
+
+def test_ok_root_checks_mapping_red_child_not_green():
+    child = {"severity": "error", "type": "clearance",
+             "description": "independent clearance", "globalIndex": 31,
+             "layer": "top", "net": "A"}
+    for checks in ({"items": [child]}, {"31": child}):
+        raw = {"status": "ok", "severity": "ok",
+               "description": "report executed successfully",
+               "globalIndex": 7, "checks": checks}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert any(f["level"] == "red" and f.get("global_index") == 31
+                   for f in rows), checks
+        assert not any(f["level"] == "green" for f in rows), checks
+        assert any(f["level"] == "unknown" and f.get("global_index") == 7
+                   for f in rows), checks
+
+
+def test_warning_checks_mapping_nested_red_child_preserves_red():
+    child = {"severity": "error", "type": "clearance",
+             "description": "independent clearance", "globalIndex": 31,
+             "layer": "top", "net": "A"}
+    raw = {"severity": "warning", "type": "track_dangling",
+           "globalIndex": 34, "description": "w",
+           "checks": {"items": [child]}}
+    rows = drc_bridge.normalize_official_findings(raw)
+    assert any(f["level"] == "red" and f.get("global_index") == 31
+               for f in rows)
+    assert any(f["level"] == "yellow" and f.get("global_index") == 34
+               for f in rows)

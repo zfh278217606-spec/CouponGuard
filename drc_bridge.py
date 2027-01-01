@@ -154,6 +154,21 @@ def _unsupported_drc_marker(node):
     return None
 
 
+def _iter_nested_container_dicts(value, depth_left=6):
+    """v1.99.43（dot 02:38 DRC）：checks/items 等可能是 {id: leaf} 或
+    {items:[leaf]} 嵌套映射；递归枚举其中字典候选，供显式红 child 保留。
+    仅产出容器内字典本身，由调用方按同一显式身份/红+定位门槛筛选。"""
+    if depth_left < 0:
+        return
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _iter_nested_container_dicts(item, depth_left - 1)
+    elif isinstance(value, dict):
+        yield value
+        for item in value.values():
+            yield from _iter_nested_container_dicts(item, depth_left - 1)
+
+
 def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
                            in_violations=False):
     """v1.72（dot 21:06）：未支持报告整体拒收前，递归保留嵌套
@@ -256,13 +271,14 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
             # 红 severity+type+layer/net/几何定位的独立红 child 仍
             # 保留；无定位 affected 控制不冒红。
             _nw0 = 0
+            _nw0_seen = set()
             for _ik in ("items", "details", "checks", "list"):
                 _iv = node.get(_ik)
-                _ich = _iv if isinstance(_iv, (list, tuple)) else (
-                    [_iv] if isinstance(_iv, dict) else [])
+                _ich = _iter_nested_container_dicts(_iv)
                 for _c in _ich:
-                    if not isinstance(_c, dict):
+                    if id(_c) in _nw0_seen:
                         continue
+                    _nw0_seen.add(id(_c))
                     _cs = (_text(_first(_c, "severity", "level"))
                            or "").lower()
                     _ct = any(_k in _c for _k in (
@@ -1196,13 +1212,14 @@ def _flatten_official(node, category_path, out, state, depth=0):
             # 在 warning/ok/green 根下都要扫描保留；ok 根带红 child 时
             # 根 green 降为 unknown（不再整板绿）。
             if True:
+                _w_seen = set()
                 for _wk in ("checks", "list", "items"):
                     _wv = node.get(_wk)
-                    _wch = _wv if isinstance(_wv, (list, tuple)) else (
-                        [_wv] if isinstance(_wv, dict) else [])
+                    _wch = _iter_nested_container_dicts(_wv)
                     for _c in _wch:
-                        if not isinstance(_c, dict):
+                        if id(_c) in _w_seen:
                             continue
+                        _w_seen.add(id(_c))
                         _c_strong = any(_k in _c for _k in (
                             "errorType", "errorObjType", "errorInfo"))
                         # v1.99.36（dot 02:38 DRC 真实 checks 形状）：
