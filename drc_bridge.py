@@ -31,6 +31,7 @@ results|violations 键的 dict / 单条 dict）保持兼容。
 等 dot 复跑确认调用通道后，再把真实调用接进
 check_official_drc；在此之前绝不假装跑过官方 DRC。
 """
+import json
 import math
 import re
 import shutil
@@ -1287,13 +1288,22 @@ def _flatten_official(node, category_path, out, state, depth=0):
             node.get(_gk) is not None
             for _gk in ("globalIndex", "global_index"))
         if _has_index_marker and leaves == 0 and not out:
+            _extra_leaves = 0
+            for _ek in ("findings", "errors", "results", "checks",
+                        "violations", "items", "list", "value", "result"):
+                if _ek in node and isinstance(
+                        node.get(_ek), (list, tuple, dict)) and node[_ek]:
+                    _er, _el = _flatten_official(
+                        node[_ek], category_path, out, state, depth + 1)
+                    _extra_leaves += _el
             out.append(_finding(
                 "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
-                "官方结果带 globalIndex 索引但 details 无任何叶子，"
-                "不能确认完整成功，结论待确认",
+                "官方结果带 globalIndex 索引但 details 无任何叶子"
+                + (f"，其他容器显式明细 {_extra_leaves} 条已保留，"
+                   "结论待确认" if _extra_leaves else "，结论待确认"),
                 "重跑官方 DRC 并导出完整 details 后复检",
                 reason=REASON_PASSED_MISMATCH, category="drc"))
-            return False, 0
+            return False, _extra_leaves
         if passed is True:
             state["explicit_success"] = True
         # v1.26/1.29：passed 与 failedItems/计数/明细矛盾灰灯；totalCount/
@@ -1387,6 +1397,32 @@ def _flatten_official(node, category_path, out, state, depth=0):
                        "declared_count": declared,
                        "actual_leaf_count": leaves}))
         return recognized, leaves
+    # v1.99.7（dot 01:34）：status ok/globalIndex 的 value/result/findings
+    # 等容器 wrapper 不能落到 _is_leaf 当绿/红叶；递归容器保真实 child。
+    _wrap_containers = ("value", "result", "results", "checks", "errors",
+                        "findings", "violations", "items", "list",
+                        "details")
+    if not _fl_err_id and any(
+            isinstance(node.get(_k), (list, tuple, dict))
+            and node.get(_k) for _k in _wrap_containers):
+        _wr, _wl = False, 0
+        for _wk in _wrap_containers:
+            if _wk in node and isinstance(
+                    node.get(_wk), (list, tuple, dict)):
+                _rec, _lv = _flatten_official(
+                    node[_wk], category_path, out, state, depth + 1)
+                _wr = _wr or _rec
+                _wl += _lv
+        if _wl == 0 and any(node.get(_gk) is not None for _gk in (
+                "globalIndex", "global_index")) and not out:
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
+                "官方结果带 globalIndex 索引但容器无叶子，结论待确认",
+                "重跑官方 DRC 并导出完整 details 后复检",
+                reason=REASON_PASSED_MISMATCH, category="drc"))
+            return False, 0
+        if _wl or _wr:
+            return _wr, _wl
     if not _leaf_like and state.get("explicit_success") \
             and not any(k in node for k in ("type", "message", "errorType",
                                             "errorInfo", "globalIndex",
@@ -1521,6 +1557,16 @@ def _coord_quant(v):
         return ("raw", repr(v))
 
 
+def _objs_key(value):
+    if value is None:
+        return ""
+    try:
+        return json.dumps(value, ensure_ascii=False, sort_keys=True,
+                          default=str)
+    except (TypeError, ValueError):
+        return str(value)
+
+
 def _dedupe_key(finding):
     category = _own_category(finding)
     layer = _text(finding.get("layer")) or ""
@@ -1532,7 +1578,7 @@ def _dedupe_key(finding):
             return (category, layer, _coord_quant(x), _coord_quant(y),
                     "globalIndex", str(finding["global_index"]),
                     "detail", _text(finding.get("detail")) or "",
-                    "objs", repr(finding.get("objs")))
+                    "objs", _objs_key(finding.get("objs")))
         return (category, layer, _coord_quant(x), _coord_quant(y),
                 "net", _text(finding.get("net")) or "")
     # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
@@ -1541,7 +1587,7 @@ def _dedupe_key(finding):
         return (category, layer, "globalIndex",
                 str(finding["global_index"]),
                 "detail", _text(finding.get("detail")) or "",
-                "objs", repr(finding.get("objs")))
+                "objs", _objs_key(finding.get("objs")))
     pos = finding.get("pos")
     if isinstance(pos, dict) and _num(pos.get("x")) is not None \
             and _num(pos.get("y")) is not None:
