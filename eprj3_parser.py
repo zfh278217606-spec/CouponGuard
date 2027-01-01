@@ -2858,7 +2858,8 @@ def _epru_components(doc):
         # [id, partition, layer, x, y, angle]（7 字段）；
         # 旧 positionals(2..5) 会把 partition/layer 当 x/y。
         _new18 = (len(f) >= 7
-                  and type(f[2]) is int and f[2] == 0
+                  and ((type(f[2]) is int and f[2] in (0, 1)) or
+                       (type(f[2]) is str and f[2] in ("0", "1")))
                   and type(f[3]) is int and f[3] in (1, 2)
                   and _cf_safe_num(f[4]) is not None
                   and _cf_safe_num(f[5]) is not None
