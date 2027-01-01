@@ -6492,13 +6492,24 @@ def _pcb_group_for_check(group, index, pcb_numbers,
     name = min(entry["name"] for entry, _ in rows)
     for entry, _ in rows:
         entry["name"] = name
+    # v1.99.19（dot 02:38 Origin）：PCB-only 不同显式 Footprint ID
+    # 不能因 fp=None 被折叠成 name-only；先比较板域显式引用集合。
+    _pcb_ref_ids = set()
+    for _c in group:
+        _r = _c.get("footprint_ref") or _c.get("footprint") \
+            or _c.get("footprint_name")
+        if isinstance(_r, str) and re.fullmatch(
+                r"[0-9a-fA-F]{16,}", _r.strip()):
+            _pcb_ref_ids.add(_canonical_id_text(_r))
+    _pcb_ref_conflict = len(_pcb_ref_ids) > 1
+    _ref_conflict = schematic_ref_conflict or _pcb_ref_conflict
     # 即使焊盘数、间距都一样，不同封装也不能视为同一个来源。
-    if not schematic_ref_conflict and all(other is fp and entry == first
-                                         for entry, other in rows):
+    if not _ref_conflict and all(other is fp and entry == first
+                                 for entry, other in rows):
         return [first]
     if all(entry.keys() <= {"name", "package_pitch_candidate"} for entry, _ in rows):
         if not any("package_pitch_candidate" in entry for entry, _ in rows):
-            if schematic_ref_conflict:
+            if _ref_conflict:
                 candidate = _footprint_pitch_candidate([], None)
                 candidate.update(pad_count=None, comparison_status="unknown",
                                  unknown_reasons=["ambiguous_pcb_footprint"])

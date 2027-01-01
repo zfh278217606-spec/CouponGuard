@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.19（2027-01-02）
+
+- PCB-only 显式 hex Footprint 冲突归 ambiguous_pcb_footprint；新增 2 测试；全套 1224；版本 1.99.19。
+
 ## v1.99.18（2027-01-02）
 
 - ERPU 重复 ATTR ID 多来源冲突不再后写胜；新增 1 测试；全套 1222；版本 1.99.18。
