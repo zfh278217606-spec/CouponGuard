@@ -295,15 +295,20 @@ def _mask_opening_id(op):
     for key in ("id", "name", "designator", "ref"):
         if key in op and op[key] is not None:
             raw = op[key]
-            if not isinstance(raw, str) or not raw.strip() \
-                    or raw != raw.strip():
+            if not isinstance(raw, str) or not raw.strip():
                 return None, f"{key} 缺失/空白/非字符串"
-            vals.append(raw)
+            vals.append((key, raw))
     if not vals:
         return None, "缺唯一 id/name"
-    if len(set(vals)) > 1:
+    # v1.99.23（dot 01:33 SMB）：同记录等义 alias（id/name/ref）首尾
+    # 空白可规范化全等取 trim 值；单 alias 带空白仍畸形；trim 后不等
+    # 仍判别名冲突。
+    if any(raw != raw.strip() for _, raw in vals) and len(vals) < 2:
+        return None, f"{vals[0][0]} 缺失/空白/非字符串"
+    norm = [raw.strip() for _, raw in vals]
+    if len(set(norm)) > 1:
         return None, "id/name 别名冲突"
-    return vals[0], None
+    return norm[0], None
 
 
 def _mask_side(op):
