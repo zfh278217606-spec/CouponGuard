@@ -2777,10 +2777,13 @@ def _epru_attr_map(doc):
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
+        _attr_xy_null22 = (len(f) >= 22 and f[5] is None
+                           and f[6] is None)
         if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
                 and _cf_safe_num(f[4]) is not None \
-                and _cf_safe_num(f[5]) is not None \
-                and _cf_safe_num(f[6]) is not None \
+                and (_attr_xy_null22 or (
+                    _cf_safe_num(f[5]) is not None
+                    and _cf_safe_num(f[6]) is not None)) \
                 and isinstance(f[7], str):
             pid, key, value = f[3], f[7], f[8]
         else:
@@ -2799,10 +2802,13 @@ def _epru_attr_multi_map(doc):
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
+        _attr_xy_null22 = (len(f) >= 22 and f[5] is None
+                           and f[6] is None)
         if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
                 and _cf_safe_num(f[4]) is not None \
-                and _cf_safe_num(f[5]) is not None \
-                and _cf_safe_num(f[6]) is not None \
+                and (_attr_xy_null22 or (
+                    _cf_safe_num(f[5]) is not None
+                    and _cf_safe_num(f[6]) is not None)) \
                 and isinstance(f[7], str):
             pid, key, value = f[3], f[7], f[8]
         else:
@@ -2829,10 +2835,26 @@ def _epru_components(doc):
         cid = f[1] if len(f) > 1 else None
         attrs = attrs_by_parent.get(str(cid), {})
         positional = {}
-        for idx, key in ((2, "x"), (3, "y"), (4, "angle"),
-                         (5, "layerId")):
-            if len(f) > idx and f[idx] is not None:
-                positional[key] = f[idx]
+        # v1.99.11（dot 02:04）：真实 1.8 COMPONENT
+        # [id, partition, layer, x, y, angle]（7 字段）；
+        # 旧 positionals(2..5) 会把 partition/layer 当 x/y。
+        _new18 = (len(f) >= 7
+                  and type(f[2]) is int and f[2] == 0
+                  and type(f[3]) is int and f[3] in (1, 2)
+                  and _cf_safe_num(f[4]) is not None
+                  and _cf_safe_num(f[5]) is not None
+                  and type(f[6]) is int
+                  and f[6] in (0, 90, 180, 270))
+        if _new18:
+            positional = {"layerId": f[3], "x": f[4],
+                          "y": f[5], "angle": f[6]}
+            if f[2] != 0:
+                positional["partition"] = f[2]
+        else:
+            for idx, key in ((2, "x"), (3, "y"), (4, "angle"),
+                             (5, "layerId")):
+                if len(f) > idx and f[idx] is not None:
+                    positional[key] = f[idx]
         cf = _component_fields(
             multi_by_parent.get(str(cid), [])
             + [_dict_tail(f), positional], doc["kind"])
@@ -4694,7 +4716,10 @@ def _array_instance_geometry(docs, archive):
                 key = _canonical_id_text(label)
                 label_counts[key] = label_counts.get(key, 0) + 1
         elif kind == "PAD_NET":
-            if len(f) != 5 or not all(isinstance(v, str) for v in f[1:]):
+            _pn6 = (len(f) == 6 and type(f[5]) is int and f[5] == 0
+                    and all(isinstance(v, str) for v in f[1:5]))
+            if not _pn6 and (len(f) != 5
+                             or not all(isinstance(v, str) for v in f[1:])):
                 return [], []
             pins.setdefault(f[1], []).append(f)
 
