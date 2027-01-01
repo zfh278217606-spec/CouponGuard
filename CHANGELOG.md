@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.70.0（2027-01-01）
+
+- 锁定 severity 权威口径（dot 20:54 starved_thermal=error）：test_drc_provider 增 1 例，同类型 error 保留红、warning 仅 unsupported；全套 1111；版本 1.70.0。
+
 ## v1.69.0（2027-01-01）
 
 - drc_bridge 对未支持报告保留顶层结果容器显式已知红并另列 OFFICIAL-DRC-UNSUPPORTED；warning-only 仍单条灰；test_drc_provider 增 1 例；全套 1110；版本 1.69.0。

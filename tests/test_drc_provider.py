@@ -116,6 +116,24 @@ class DrcProviderTests(unittest.TestCase):
         self.assertEqual((rows[0]["rule_id"], rows[0]["level"]),
                          ("OFFICIAL-DRC-UNSUPPORTED", "unknown"))
 
+    def test_explicit_severity_is_authority_not_rule_type(self):
+        # dot 20:54: starved_thermal is severity=error in native JSON;
+        # never downgrade by rule-name bucket, and never upgrade warning.
+        for typ, sev, expect in (("starved_thermal", "error", True),
+                                 ("starved_thermal", "warning", False),
+                                 ("track_dangling", "error", True),
+                                 ("track_dangling", "warning", False)):
+            raw = {"kicad_version": "10.0.8", "violations": [
+                {"severity": sev, "type": typ,
+                 "description": "synthetic severity control"}],
+                "unconnected_items": [], "schematic_parity": []}
+            rows = drc_bridge.normalize_official_findings(raw)
+            reds = [r for r in rows if r["level"] == "red"]
+            uns = [r for r in rows if r["rule_id"] == "OFFICIAL-DRC-UNSUPPORTED"]
+            self.assertEqual(bool(reds), expect, (typ, sev, rows))
+            self.assertEqual(len(uns), 1, (typ, sev, rows))
+            self.assertFalse(any(r["level"] == "green" for r in rows))
+
     def test_cli_and_mcp_do_not_pass_a_green_board_with_unsupported_report(self):
         board = ROOT / "demo/green-normal.json"
         with tempfile.TemporaryDirectory() as tmp:
