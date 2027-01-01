@@ -4774,7 +4774,8 @@ def _array_instance_geometry(docs, archive, project_devices=None):
         if not doc["path"].lower().endswith(".efoo"):
             continue
         key = doc["name"].lower()
-        if key in libraries or not re.fullmatch(r"[0-9a-f]{32}", key) \
+        if key in libraries or not re.fullmatch(
+                r"(?:[0-9a-f]{16}|[0-9a-f]{32})", key) \
                 or doc["path"] != f"FOOTPRINT/{key}.efoo":
             return [], [], []
         libraries[key] = doc
@@ -6727,9 +6728,10 @@ def board_to_check_input(ir):
         _dsg = _comp_desig.get(_k)
         if not _dsg:
             continue
+        # v1.99.57：签名只描述局部封装几何/源身份，不含板级网络名；
+        # 同封装跨板仅网络名不同（如 Origin C25）不是封装歧义。
         _sig = (_b.get("local_id"), _b.get("number"),
-                _b.get("net"), _b.get("local_x_units"),
-                _b.get("local_y_units"))
+                _b.get("local_x_units"), _b.get("local_y_units"))
         _inst_sig.setdefault((_b.get("document"), _dsg), []).append(_sig)
     _inst_sig = {k: tuple(sorted(v, key=repr))
                  for k, v in _inst_sig.items()}

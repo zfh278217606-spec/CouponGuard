@@ -50,13 +50,11 @@ def test_multi_pcb_archive_emits_independent_source_only_bindings():
     assert {b["document"] for b in pads} == {P1, P2}
     assert len({b["id"] for b in pads}) == 4
     assert all(b["geometry_complete"] is False for b in pads)
-    # 同 ref/位号但跨板绑定签名不同 -> unknown ambiguous，不折叠 name-only。
+    # v1.99.57：同 ref/位号且局部 PAD 几何一致，跨板仅板级网络名不同
+    # （Origin C25 实板）不是封装歧义，仍折叠为 name-only。
     check = parser.board_to_check_input(ir)
     rows = [c for c in check["components"] if c.get("name") == "U1"]
-    assert rows and any(
-        r.get("package_pitch_candidate", {}).get("status") == "unknown"
-        and "ambiguous_pcb_footprint" in r["package_pitch_candidate"].get("unknown_reasons", [])
-        for r in rows)
+    assert rows == [{"name": "U1"}]
 
 
 def test_multi_pcb_archive_invalid_second_board_drops_whole_batch():

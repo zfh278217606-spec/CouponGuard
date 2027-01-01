@@ -1,10 +1,11 @@
-﻿# 真实工程回归状态
+# 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.56）
+## 当前状态（截至 2027-01-02，v1.99.57）
 
-- **本机测试**：全套 **1279/1279** 通过（Python 3.13，46–49s）；公开 CI #396（v1.99.55 `7cb7335`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1280/1280** 通过（Python 3.13，46–49s）；公开 CI #397（v1.99.56 `1d7f640`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.57 Origin 16-hex 绑定**：公开 Origin 输出 132 个 source-only 绑定（16-hex 库名）；跨板签名不含网络名，C25 仅网络不同 name-only，显式不同封装 27 例仍 ambiguous、0 数值 pitch；pads/几何不升。
 - **v1.99.56 legacy 回退负控**：新增正向+5 类负控测试（显式坏引用/重复 Device/缺或矛盾 PAD_NET/库重复本地 ID 均空输出）。
 - **v1.99.55 STM legacy Device 绑定**：公开 STM 目标 DC1/SCREW1–4 经 project.json Device→Footprint 唯一映射+PAD_NET 双射输出 7 个 generic source-only 绑定（总 121），不写 pads/不升 geometry/孔属性。
 - **v1.99.54 公开实板元数据回归**：Kraken 实际 9/9 extracted（e265 44 source-only 绑定）、STM 105 件 100 extracted/5 missing_footprint（C1 等 −90° 恢复 270°）、Origin 27 ambiguous/0 数值间距；固化回归测试。

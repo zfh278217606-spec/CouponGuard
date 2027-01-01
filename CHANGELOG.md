@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.57（2027-01-02）
+
+- Origin 16-hex footprint 库键兼容，公开 Origin 输出 132 source-only 绑定（不升几何）；跨板绑定签名移除板级网络名，C25 仅网络不同不再误判 ambiguous，27 例显式不同封装仍灰；新增 test_dot_v1157_origin_16hex_bindings.py；v1127 同步 name-only 语义；全套 1280；仍待 dot 独立复验。
+
 ## v1.99.56（2027-01-02）
 
 - 增补 legacy Device→Footprint 回退正向与 5 类保守负控测试；代码无行为变化；全套 1279；版本 1.99.56；仍待 dot 独立复验。
