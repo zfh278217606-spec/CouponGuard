@@ -600,7 +600,8 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
     for src_key, dst_key in (("errorType", "error_type"),
                              ("errorObjType", "error_obj_type"),
                              ("errorInfo", "error_info"),
-                             ("globalIndex", "global_index")):
+                             ("globalIndex", "global_index"),
+                             ("global_index", "global_index")):
         if entry.get(src_key) is not None:
             extra[dst_key] = _sanitize(entry[src_key])
     pos = entry.get("pos")
@@ -1553,6 +1554,16 @@ def dedupe_findings(findings) -> list[dict]:
             out.append(finding)
             continue
         key = _dedupe_key(finding)
+        if key in index_by_key:
+            kept = out[index_by_key[key]]
+            # v1.99.3（dot 01:04）：两个官方来源同坐标/同网但消息不同
+            # （或长 detail 尾不同）不得合并；自有 vs 官方仍按旧合并
+            # 且官方优先。
+            if kept.get("source") == "official" \
+                    and finding.get("source") == "official" \
+                    and (_text(kept.get("detail")) or "") \
+                    != (_text(finding.get("detail")) or ""):
+                key = (key, "detail", _text(finding.get("detail")) or "")
         if key not in index_by_key:
             index_by_key[key] = len(out)
             out.append(finding)

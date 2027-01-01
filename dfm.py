@@ -592,7 +592,16 @@ def _check_mask_bridge(ir, thresholds):
         for side in sorted(measured):
             for bridge, label, s1, s2 in measured[side]:
                 source_pair_count += 1
-                geom_key = (side, tuple(sorted((repr(s1), repr(s2)))))
+                def _canon_shape(v):
+                    if isinstance(v, float):
+                        return 0.0 if v == 0 else v
+                    if isinstance(v, tuple):
+                        return tuple(_canon_shape(x) for x in v)
+                    if isinstance(v, list):
+                        return tuple(_canon_shape(x) for x in v)
+                    return v
+                geom_key = (side, tuple(sorted(
+                    (_canon_shape(s1), _canon_shape(s2)), key=repr)))
                 if geom_key in seen_physical:
                     continue
                 seen_physical.add(geom_key)
@@ -614,7 +623,17 @@ def _check_mask_bridge(ir, thresholds):
                 and _judge(_worst(norm_pairs)[0], t_incomplete) == "red":
             pass
         else:
-            return [_unknown_problems()]
+            # v1.99.3（dot 01:04）：几何不完整/阈值冲突/缺 verified 时
+            # 不能提前只回问题灰丢掉局部测量；保留实测 .05 等旁证为灰。
+            res = [_unknown_problems()]
+            if norm_pairs:
+                w_inc, l_inc = _worst(norm_pairs)
+                res.append(_unverified(
+                    rule_id, item,
+                    f"同面最小阻焊桥 {w_inc:.4f}mm（{l_inc}），"
+                    "几何不完整/阈值未核对，仅局部测量不下结论",
+                    w_inc))
+            return res
     if not norm_pairs:
         if problems:
             return [_unknown_problems()]
