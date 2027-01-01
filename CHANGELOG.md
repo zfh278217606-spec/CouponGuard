@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.93.0（2027-01-02）
+
+- span lookup_failed/span_issue 与声明矛盾降灰；layer_count 接受 integral float 4.0 与层数口径一致；新增 2 测试；全套 1173；版本 1.93.0。
+
 ## v1.92.0（2027-01-01）
 
 - DRC 叶元数据 red 不降灰、warning items 不虚红、深度 8→32 保深包装红、>32 标截断、dedupe 保 globalIndex；新增 3 测试；全套 1171；版本 1.92.0。

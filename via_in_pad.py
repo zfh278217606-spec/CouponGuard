@@ -183,6 +183,12 @@ def _via_span_profile(obj, layer_count=None):
     # span_unknown 必须显式为布尔 False；非布尔/缺失不得当已知。
     # v1.88（dot 23:05）：declared/kind 非字符串（如 []/{}）不得进入
     # set 成员判断触发 TypeError，一律降灰。
+    # v1.93（dot 23:05）：lookup_failed/span_issue 与声明已定版互斥；
+    # 即使 span_unknown=false 也不得当已知 through/blind/buried。
+    if span.get("source") == "rule_lookup_failed" \
+            or span.get("lookup_failed") is True \
+            or span.get("span_issue") not in (None, ""):
+        return {"state": "unknown"}
     if span.get("span_unknown") is not False \
             or not isinstance(kind, str) or not isinstance(declared, str) \
             or kind not in ("through", "blind", "buried") \
@@ -664,8 +670,13 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
         problems.append("无 vias 过孔几何")
         vias_raw = []
     layer_count = None
-    if isinstance(layer_src, int) and not isinstance(layer_src, bool):
+    if isinstance(layer_src, bool):
+        layer_count = None
+    elif isinstance(layer_src, int):
         layer_count = layer_src
+    elif isinstance(layer_src, float) and math.isfinite(layer_src) \
+            and layer_src.is_integer():
+        layer_count = int(layer_src)
     elif isinstance(layer_src, str) and layer_src.strip().isdigit():
         layer_count = int(layer_src.strip())
     pads, pad_bad = _parse_shapes(
