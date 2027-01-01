@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.46（2027-01-02）
+
+- DRC passed=false 空 details 但其他容器显式红 child 保留红+passed mismatch；新增 1 测试；全套 1255；版本 1.99.46。
+
 ## v1.99.45（2027-01-02）
 
 - DRC ok 根畸形/空映射不假绿；passed=true 但其他容器显式红 child 保留红+passed mismatch；新增 2 测试；全套 1254；版本 1.99.45。

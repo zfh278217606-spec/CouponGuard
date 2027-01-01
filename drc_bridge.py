@@ -1609,7 +1609,7 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 "重跑官方 DRC 并导出完整 details 后复检",
                 reason=REASON_PASSED_MISMATCH, category="drc"))
             return False, _extra_leaves
-        if passed is True and leaves == 0 and not _has_index_marker:
+        if passed is not None and leaves == 0 and not _has_index_marker:
             _p_reds = 0
             for _pk in ("checks", "items", "list", "findings", "errors",
                         "results", "violations", "value", "result"):
@@ -1641,8 +1641,8 @@ def _flatten_official(node, category_path, out, state, depth=0):
             if _p_reds:
                 out.append(_finding(
                     "unknown", "OFFICIAL-DRC-PASSED-MISMATCH", "官方 DRC",
-                    f"官方 passed=true 但其他容器含 {_p_reds} 条独立红 "
-                    "child，结果自相矛盾，结论待确认",
+                    f"官方 passed={passed!r}、details 无叶子但其他容器含 "
+                    f"{_p_reds} 条独立红 child，结果自相矛盾，结论待确认",
                     "重跑官方 DRC 并核对结果后复检",
                     reason=REASON_PASSED_MISMATCH, category="drc"))
                 return False, _p_reds

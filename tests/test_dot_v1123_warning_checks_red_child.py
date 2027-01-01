@@ -184,3 +184,17 @@ def test_passed_true_with_checks_dict_explicit_red_not_green():
     assert not any(f["level"] == "green" for f in rows)
     assert any(f.get("rule_id") == "OFFICIAL-DRC-PASSED-MISMATCH"
                and f["level"] == "unknown" for f in rows)
+
+
+def test_passed_false_details_empty_checks_dict_red_preserved():
+    child = {"severity": "error", "type": "clearance",
+             "description": "independent clearance", "globalIndex": 31,
+             "layer": "top", "net": "A"}
+    for key in ("checks", "items"):
+        raw = {"passed": False, "details": [], key: {"31": child}}
+        rows = drc_bridge.normalize_official_findings(raw)
+        assert any(f["level"] == "red" and f.get("global_index") == 31
+                   for f in rows), key
+        assert not any(f["level"] == "green" for f in rows), key
+        assert any(f.get("rule_id") == "OFFICIAL-DRC-PASSED-MISMATCH"
+                   and f["level"] == "unknown" for f in rows), key
