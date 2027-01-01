@@ -943,6 +943,21 @@ def _strict_circles(items, kind, factor):
         if _invalid_layer(obj):
             reasons.append(f"invalid_{kind}_layer")
             continue
+        # v1.86（dot 22:36）：候选旁证不得在 span/孔形证据未明时
+        # 一律 True/full1；未知 span、PTH/槽孔几何未完整核验一律
+        # 保持 unknown，明确证据灰（候选本就 feeds_coupon=False）。
+        if kind == "via" and "via_span" in obj:
+            if _via_span_profile(obj, None).get("state") == "unknown":
+                reasons.append("via_span_unknown")
+                continue
+        if kind == "pad":
+            hole_keys = ("hole_type", "hole_diameter", "hole_diameter_mm",
+                         "hole_radius", "hole_radius_mm", "drill_mm",
+                         "slot_length_mm", "slot_width_mm",
+                         "slot_endpoints_mm", "hole_x_mm", "hole_y_mm")
+            if any(k in obj for k in hole_keys):
+                reasons.append("pad_hole_geometry_requires_full_check")
+                continue
         label = _first(obj, "name", "id", "designator")
         if label is not None:
             # 超大整数 str() 曾崩溃、NaN/inf 曾当标识给
