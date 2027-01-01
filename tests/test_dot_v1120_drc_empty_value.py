@@ -8,7 +8,8 @@ import drc_bridge  # noqa: E402
 
 
 def test_ok_true_empty_value_containers_unknown():
-    for val in ({}, []):
+    for val in ({}, [], {"result": {}}, {"result": []}, {"details": []},
+                {"list": []}, {"errors": []}, {"findings": []}):
         rows = drc_bridge.normalize_official_findings({"ok": True, "value": val})
         assert rows
         assert all(r["level"] == "unknown" for r in rows)

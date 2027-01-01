@@ -1191,6 +1191,22 @@ def _flatten_official(node, category_path, out, state, depth=0):
                     "重跑官方 DRC 并导出非空结果后复检",
                     reason=REASON_STATE_ERROR, category="unknown"))
                 return False, 0
+            _empty_container_keys = {
+                "result", "results", "details", "errors", "findings",
+                "list", "violations", "items", "checks"}
+            if isinstance(val, dict) and val \
+                    and set(val) <= _empty_container_keys and all(
+                        v is None or (isinstance(
+                            v, (dict, list, tuple, str)) and len(v) == 0)
+                        for v in val.values()):
+                out.append(_finding(
+                    "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                    "官方结果 ok=true 但 value 仅含空结果容器（"
+                    + "、".join(sorted(val)) + "），无实际 DRC 明细，"
+                    "不能当完整成功，结论待确认",
+                    "重跑官方 DRC 并导出非空结果后复检",
+                    reason=REASON_STATE_ERROR, category="unknown"))
+                return False, 0
             if isinstance(val, (dict, list)):
                 state["official_wrapper"] = True
                 res_c, _extra_val = _wrapper_payload(val)

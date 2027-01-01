@@ -560,12 +560,17 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.23 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.24 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.24（dot 02:04 DRC 203 残余：空结果容器不绿）
+
+- `ok=true` 且 `value` 仅含空结果容器（`result:{}`/`result:[]`/`details:[]`/`list:[]`/`errors:[]`/`findings:[]`/`violations:[]`/`items:[]`/`checks:[]` 等，且无实际明细）不再落空容器判绿：输出 unknown（无实际 DRC 明细，不能当完整成功）；`value={}`/`value=[]` 同上；`value:{board,result:{passed:true,details:[]}}` 既有明示形态按公开测试保持绿。
+- 扩展 `test_dot_v1120_drc_empty_value.py` 覆盖 8 种空容器；版本 1.99.24；全套 1228 测试。DRC 其余残余待 dot 样本。
 
 ## v1.99.23（dot 01:33 SMB：同记录等义 alias 规范化）
 
