@@ -174,3 +174,42 @@ def test_span_physical_order_and_contradictions_no_false_green_or_red():
     rows = _run_span(3, {"declared": "through", "via_kind": "through",
                          "span_unknown": False})
     assert rows and all(f["level"] == "unknown" for f in rows)
+
+
+def test_span_bottom_blind_2_to_16_excludes_untouched_inner15():
+    # 4 层物理层序 1/15/16/2：bottom blind 2↔16 仅覆盖 2 与 16，
+    # 不在 span 的 Inner15 不得假红；Inner16 与 Bottom2 仍在 span 内。
+    span = {"declared": "blind", "via_kind": "blind",
+            "span_unknown": False, "start_layer_code": 2,
+            "end_layer_code": 16}
+    for pad_layer, expect_red in ((15, False), (16, True), (2, True)):
+        rows = _run_span(pad_layer, span)
+        reds = [f for f in rows if f["rule_id"] == "PCB-VIA-IN-PAD"
+                and f["level"] == "red"]
+        assert bool(reds) is expect_red, (pad_layer, rows)
+
+
+def test_span_malformed_bool_and_layer_count_out_of_range_stay_unknown():
+    malformed = (
+        {"declared": "blind", "via_kind": "blind",
+         "span_unknown": False, "start_layer_code": True,
+         "end_layer_code": 15},
+        {"declared": "blind", "via_kind": "blind",
+         "span_unknown": False, "start_layer_code": 1,
+         "end_layer_code": False},
+        {"declared": "through", "via_kind": "through",
+         "span_unknown": False, "start_layer_code": 0,
+         "end_layer_code": 2},
+    )
+    for span in malformed:
+        rows = _run_span(1, span)
+        assert rows and all(f["level"] == "unknown" for f in rows), span
+    # 层数越界（1 或 33）不得猜层序；保持灰灯。
+    span = {"declared": "blind", "via_kind": "blind",
+            "span_unknown": False, "start_layer_code": 1,
+            "end_layer_code": 15}
+    for layers in (1, 33):
+        rows = via_in_pad.check_via_in_pad(dict(
+            pads=[_pad(15)], vias=[_via(span)],
+            geometry_complete=True, layers=layers))
+        assert rows and all(f["level"] == "unknown" for f in rows), layers

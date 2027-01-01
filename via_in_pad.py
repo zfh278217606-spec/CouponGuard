@@ -25,7 +25,8 @@ pad_diameter_mm/diameter_mm；过孔认 hole_radius_mm/radius_mm/
 via_radius_mm 或 hole_diameter_mm/drill_mm/diameter_mm。
 过孔的 pad_diameter_mm 是其环焊盘径，不是孔径，不拿来冒充。
 坐标认 x_mm/y_mm（或 x/y）。图层：双方都有具体层且不同则不配对；
-MultiLayer（layer_code 11）/未知层视为贯穿，与任何层配对。
+MultiLayer（layer_code 11/12）与有效 through span 视为贯穿；盲/埋
+span 按明示铜层序限层，unknown span/无效层/矛盾层降灰不配对。
 
 复杂度：均匀空间网格。格宽 = 最大 (R+r)，矩形以较大半边长为 R。
 任何相交对的 X、Y 单轴距离都不超过格宽，只查自身及相邻 8 格。

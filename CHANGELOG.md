@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.80.0（2027-01-01）
+
+- 锁定 dot 22:05 span 精确场景：4 层 bottom blind 2↔16 仅覆盖 2/16（Inner15 不假红）；畸形布尔端点/越界层数/非法 through 端点 unknown；模块文档同步；新增 2 测试；全套 1131；版本 1.80.0。
+
 ## v1.79.0（2027-01-01）
 
 - 修 dot 22:02/22:03：DRC status:error wrapper/warning affected items 假红；assembly_review approved 缺失不吞局部/DNP 具体冲突/重复 bom_items/数字 MPN/非法条件/空白 ref/无源值误识/超大 int；via span 真实层序（bottom blind 2→15 含 16）与异常端点/非铜 pad/声明矛盾降灰；新增 test_dot_v179_regressions.py 4 例；全套 1129；版本 1.79.0。
