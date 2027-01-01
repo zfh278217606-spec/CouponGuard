@@ -8,8 +8,8 @@ sys.path.insert(0, str(ROOT))
 
 def test_regression_status_current_section_matches_evidence():
     txt = (ROOT / "docs" / "REGRESSION_STATUS.md").read_text(encoding="utf-8")
-    assert "当前状态（截至 2027-01-02，v1.99.19）" in txt
-    assert "1224/1224" in txt and "CI #359" in txt
+    assert "当前状态（截至 2027-01-02，v1.99.20）" in txt
+    assert "1225/1225" in txt and "CI #360" in txt
     assert "219/223=0.982" in txt and "Recall/Precision 无样本" in txt
     assert "3236/3551" in txt and "2297/2507" in txt
     assert "旧 v1.32/v1.37 的板框双绿" in txt and "历史测量" in txt

@@ -3480,6 +3480,24 @@ def _extract_footprints(docs):
             attrs_multi = _epru_attr_multi_map(doc)
             if doc["kind"] == "blob" and "FOOTPRINT" in dtype:
                 pad_numbers, pads_geometry = [], []
+                # v1.99.20（dot 02:38 Origin）：重复 PAD ID 冲突先按 raw
+                # 记录检查，不能被 _epru_resolved 后写胜吞掉。
+                _raw_pad_groups = {}
+                for _rr in (doc.get("_array_records") or []):
+                    if _rr.get("type") != "PAD":
+                        continue
+                    _rf = _rr.get("fields") or []
+                    _rid = _rf[1] if len(_rf) > 1 else None
+                    if _rid is not None:
+                        try:
+                            _fk = json.dumps(_rf, sort_keys=True,
+                                             ensure_ascii=False,
+                                             default=str)
+                        except Exception:
+                            _fk = repr(_rf)
+                        _raw_pad_groups.setdefault(str(_rid), set()).add(_fk)
+                _pad_id_conflict = any(
+                    len(v) > 1 for v in _raw_pad_groups.values())
                 for r in _epru_resolved(doc):
                     if r["type"] != "PAD":
                         continue
@@ -3499,11 +3517,16 @@ def _extract_footprints(docs):
                     + attrs_multi.get(str(doc["path"]), []) \
                     + attrs_multi.get(_fp_bare, []) \
                     + attrs_multi.get("FOOTPRINT", [])
-                entries.append(_footprint_entry(
+                _fpe = _footprint_entry(
                     _fp_bare, doc["path"], "epru-doc",
                     sources, pad_numbers=pad_numbers,
                     require_pads=True,
-                    pads_geometry=pads_geometry))
+                    pads_geometry=pads_geometry)
+                if _pad_id_conflict:
+                    _fpe["unknown_reasons"].append(
+                        "duplicate_pad_id_conflict")
+                    _fpe["status"] = "unknown"
+                entries.append(_fpe)
                 continue
             for r in _epru_resolved(doc):
                 if r["type"] != "FOOTPRINT":
