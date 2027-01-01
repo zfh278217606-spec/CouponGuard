@@ -4855,10 +4855,11 @@ def _array_instance_geometry(docs, archive, project_devices=None):
                         "Unique ID", "Reuse Block", "Group ID", "Channel ID", "Standardization Check"}:
                 continue
             if keys[0] not in templates:
-                _vers = ("1.3", "1.6", "1.8") if from_device else ("1.3", "1.8")
-                templates[keys[0]] = (_array_footprint_template(lib) if
-                    header(lib, "FOOTPRINT", _vers) else None)
-            template = templates[keys[0]]
+                templates[keys[0]] = _array_footprint_template(lib)
+            _vers = ("1.3", "1.6", "1.8") if from_device else ("1.3", "1.8")
+            template = (templates[keys[0]]
+                        if templates[keys[0]] is not None
+                        and header(lib, "FOOTPRINT", _vers) else None)
             if not template:
                 continue
             vias, expected, rect, _pad_records = template
