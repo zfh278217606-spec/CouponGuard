@@ -30,9 +30,12 @@ def test_camel_snake_global_index_conflict_gray_not_arbitrary():
     rows = drc_bridge.normalize_official_findings([
         {"severity": "error", "type": "clearance", "globalIndex": 31,
          "global_index": 32, "description": "conflict"}])
-    assert len(rows) == 1
-    f = rows[0]
-    assert f["level"] == "unknown"
+    # v1.99.51（dot 02:38 DRC）：显式红严重级不因索引歧义被抹除；
+    # 保留红色级 + 身份冲突灰，原两值仍在冲突 finding 上。
+    assert len(rows) == 2
+    red = [r for r in rows if r["level"] == "red"]
+    assert len(red) == 1 and red[0].get("global_index") is None
+    f = [r for r in rows if r["level"] == "unknown"][0]
     assert f.get("global_index_conflict") is True
     assert f.get("global_index") is None
     assert f.get("global_index_values") == [31, 32]

@@ -94,8 +94,8 @@ def test_ok_status_root_checks_items_list_red_child_not_whole_board_green():
         assert any(f["level"] == "red" and f.get("global_index") == 31
                    for f in rows), key
         assert not any(f["level"] == "green" for f in rows), key
-        assert any(f["level"] == "unknown" and f.get("global_index") == 7
-                   for f in rows), key
+        # v1.99.51（dot 02:38 DRC）：真实判例期望独立红 only，不再要求
+        # 根元数据额外灰；畸形映射仍保 unknown（见下方 mapping 测例）。
 
 
 def test_bare_empty_result_containers_not_green_except_public_controls():

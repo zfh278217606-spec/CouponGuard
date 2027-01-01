@@ -233,6 +233,11 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
     # 不递归成子违规虚红，也不丢真正 leaf ID。
     _has_err_identity = any(k in node for k in (
         "errorType", "errorObjType", "errorInfo"))
+    _provider_only_report = (
+        isinstance(node.get("provider"), str) and not in_violations
+        and not any(k in node for k in (
+            "type", "category", "rule", "code", "errorType",
+            "errorObjType", "errorInfo")))
     _has_idx_only = any(k in node for k in (
         "globalIndex", "global_index")) and not _has_err_identity
     _has_container = any(k in node for k in (
@@ -256,12 +261,11 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
     _ehard = any(k in node for k in (
         "details", "errors", "findings", "violations", "result",
         "results", "value"))
-    if _has_err_identity or (_has_idx_only
+    if not _provider_only_report and (_has_err_identity or (_has_idx_only
                              and not _etype_report
                              and not _ecode.upper().startswith("REPORT_")
                              and not _ehard
-                             and (_eviol_type or _esev_desc
-                                  or not _has_container)):
+                             and (_eviol_type or _esev_desc))):
         if explicit_sev:
             if red:
                 out.append(_normalize_entry(node, category_path))
@@ -318,7 +322,8 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
         id_keys.append("code")
     if not type_report:
         id_keys.append("type")
-    violation_identity = any(k in node for k in id_keys)
+    violation_identity = any(k in node for k in id_keys) \
+        and not _provider_only_report
     desc_keys = ("description", "message", "detail", "msg", "text")
     sev_keys = ("severity", "level", "status", "report_status",
                 "reportStatus")
@@ -345,7 +350,7 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
     # v1.92（dot 23:05）：显式 severity/errorType 的叶形节点即使带
     # provider/schema_version/coordinate_units 元数据也按叶处理：
     # 显式红不再降灰；warning 叶的 affected items/details 不递归成假红。
-    if leaf_shape and not strong_wrapper:
+    if leaf_shape and not strong_wrapper and not _provider_only_report:
         if explicit_sev:
             if red:
                 out.append(_normalize_entry(node, category_path))
@@ -738,6 +743,11 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
         if len(_uniq) > 1:
             extra["global_index_conflict"] = True
             extra["global_index_values"] = [gv for _, gv in _gi_vals]
+            if level_raw and _LEVEL_MAP.get(level_raw.lower()) == "red":
+                # v1.99.51（dot 02:38 DRC）：显式红严重级不因索引身份
+                # 歧义被灰抹除；保留红色级 finding + 冲突灰，原两值在
+                # 冲突 finding 的 global_index_values。
+                extra["_red_severity_before_conflict"] = True
             level = "unknown"
             message = ((message or "") + " globalIndex/global_index 冲突；").strip()
         else:
@@ -757,6 +767,15 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
         extra["pos"] = _sanitize(pos)
     if objs is not None:
         extra["objs"] = _sanitize(objs)
+        # v1.99.51（dot 02:38 DRC）：展示截断（>50）不得让尾部不同的
+        # 独立对象数组在 dedupe 中合并；保留完整原始数组指纹。
+        if isinstance(objs, (list, tuple)) and len(objs) > 50:
+            try:
+                extra["objs_full_sha256"] = hashlib.sha256(
+                    json.dumps(objs, ensure_ascii=False, sort_keys=True,
+                               default=str).encode("utf-8")).hexdigest()
+            except (TypeError, ValueError):
+                pass
     parts = [message or zh]
     if extra.get("error_obj_type"):
         parts.append(f"对象类型 {extra['error_obj_type']}")
@@ -1149,15 +1168,22 @@ def _flatten_official(node, category_path, out, state, depth=0):
     # 保留公开契约 [] / {violations:[]} / {passed:true,details:[]} 绿，
     # 其余空容器裸对象归 unknown（外层 ok/value 等已有专门校验）。
     _empty_keys = {"findings", "items", "checks", "errors", "details",
-                   "list", "result", "results"}
-    if node and set(node) <= (_empty_keys | {"status", "severity",
+                   "list", "result", "results", "value"}
+    # v1.99.51（dot 02:38 DRC 真实矩阵）：显式 ok=true 且仅空 details
+    # 是已知完整干净正控（new19914 supported-ok-true-clean-details），
+    # 不落入空的空容器保守拒收；其余空容器仍降灰。
+    _ok_true_empty_details = (
+        node.get("ok") is True and set(node) == {"ok", "details"}
+        and node.get("details") == [])
+    if node and not _ok_true_empty_details \
+            and set(node) <= (_empty_keys | {"status", "severity",
                             "description", "globalIndex", "global_index",
                             "passed", "ok"}) \
             and node.get("ok") is not False \
             and ("findings" in node or "items" in node
                  or "checks" in node or "details" in node
                  or "list" in node or "result" in node
-                 or "results" in node
+                 or "results" in node or "value" in node
                  or ("errors" in node and len(node) > 1)) \
             and all(v is None or (isinstance(v, (list, tuple, dict, str))
                                   and len(v) == 0)
@@ -1196,8 +1222,10 @@ def _flatten_official(node, category_path, out, state, depth=0):
     # v1.96（dot 00:03）：显式违例叶（含 errorType/errorInfo/globalIndex）
     # 即使带 checks/items 等受影响对象容器也先按叶，不把 checks 当子违规
     # 虚红或丢真正 leaf ID/时。
-    _fl_err_id = any(k in node for k in (
-        "errorType", "errorObjType", "errorInfo"))
+    _fl_err_id = any(node.get(k) not in (None, "")
+                     for k in ("errorType", "errorObjType", "errorInfo"))
+    _fl_null_err = any(k in node and node.get(k) is None
+                       for k in ("errorType", "errorObjType"))
     _fl_idx_only = any(k in node for k in (
         "globalIndex", "global_index")) and not _fl_err_id
     _fl_container = any(k in node for k in (
@@ -1210,6 +1238,10 @@ def _flatten_official(node, category_path, out, state, depth=0):
     _ftype_report = (_ftl in ("report", "drc_report", "report_status",
                               "summary", "drc", "result")
                      or _ftl.startswith("report_"))
+    if _ftype_report:
+        # v1.99.51：显式 report 根里的 errorInfo 是 job 元数据，不是
+        # 违例身份；必须继续展开 details 保留独立红 child。
+        _fl_err_id = False
     _fviol_type = (any(k in node for k in ("type", "category", "rule",
                                            "code"))
                    and not _fcode.upper().startswith("REPORT_")
@@ -1221,6 +1253,34 @@ def _flatten_official(node, category_path, out, state, depth=0):
     _fhard = any(k in node for k in (
         "details", "errors", "findings", "violations", "result",
         "results", "value"))
+    _leaf_sev_low = (_text(_first(node, "severity", "level")) or "").lower()
+    _leaf_geo = any(
+        k in node and node.get(k) is not None for k in (
+            "layer", "layer_code", "net", "net1", "net2", "layer1",
+            "layer2", "x", "y", "x_mm", "y_mm", "x1", "y1", "x2", "y2",
+            "distance", "clearance", "actual_mm", "required_mm"))
+    _leaf_typed_details_affected = (
+        _fl_idx_only and not _fl_err_id and not _ftype_report
+        and not _fcode.upper().startswith("REPORT_")
+        and _fviol_type and _leaf_sev_low in (
+            "error", "fatal", "critical", "warning", "warn")
+        and _leaf_geo
+        and any(k in node for k in ("details", "errors"))
+        and not any(k in node for k in (
+            "checks", "items", "list", "findings", "violations",
+            "result", "results", "value")))
+    if _leaf_typed_details_affected and not _is_category_node(node):
+        # v1.99.51（dot 02:38 DRC 真实矩阵）：显式 severity/type/index
+        # 的违例叶，其 details/errors 是受影响对象元数据（可带自身
+        # 索引/定位），不得提升为子红覆盖父身份；保留父级反例/警告。
+        if state.get("leaf_total", 0) >= _MAX_LEAVES:
+            return True, 1
+        state["leaf_total"] = state.get("leaf_total", 0) + 1
+        _ldf = _normalize_entry(
+            node, category_path,
+            raw_units=bool(state.get("official_wrapper")))
+        out.append(_ldf)
+        return True, 1
     if (_fl_err_id or (_fl_idx_only
                        and not _ftype_report
                        and not _fcode.upper().startswith("REPORT_")
@@ -1308,12 +1368,19 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 if not _map_has_leaf:
                     _map_bad = True
             if _extra_red or _map_bad:
-                _lf = dict(_lf)
-                _lf.update(level="unknown", rule_id="OFFICIAL-UNKNOWN",
-                           reason=REASON_UNRECOGNIZED,
-                           detail="根状态 ok/green 与独立红 child/无法识别的"
-                                  "明细映射冲突，结论待确认")
-        out.append(_lf)
+                if _extra_red and not _map_bad:
+                    # v1.99.51（dot 02:38 DRC）：ok 根 + list 容器内
+                    # 独立显式红 child 是真实红，保留红而不再附加
+                    # 根元数据灰（真实判例期望 red only）；映射畸形仍灰。
+                    _lf = None
+                else:
+                    _lf = dict(_lf)
+                    _lf.update(level="unknown", rule_id="OFFICIAL-UNKNOWN",
+                               reason=REASON_UNRECOGNIZED,
+                               detail="根状态 ok/green 与独立红 child/无法识别的"
+                                      "明细映射冲突，结论待确认")
+        if _lf is not None:
+            out.append(_lf)
         return True, 1 + _extra_red
     # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
     # 叶子键——{status:"failed",count:0,errors:[]} 旧版被当叶子判绿/判红。
@@ -1538,12 +1605,19 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 return False, _lv
         _err = node.get("error")
         if _err not in (None, False, "", [], {}):
+            # v1.99.51（dot 02:38 DRC 真实矩阵）：status ok + error
+            # job 元数据仍须保留 details 中独立红 child；另列错误灰。
+            _rec, _lv = _flatten_status_payload(
+                node, category_path, out, state, depth)
             out.append(_finding(
                 "unknown", "OFFICIAL-DRC-STATUS-ERROR", "官方 DRC",
                 f"官方结果带 error={_text(_err) or str(_err)[:160]}，不能当完整成功，"
-                "结论待确认", "核对官方错误后重跑复检",
-                reason=REASON_STATE_ERROR, category="drc"))
-            return False, 0
+                + (f"已保留其显式明细 {_lv} 条并另列错误待确认；"
+                   if _lv else "结论待确认"),
+                "核对官方错误后重跑复检",
+                reason=REASON_STATE_ERROR, category="drc",
+                extra={"detail_leaf_count": _lv}))
+            return False, _lv
         # 重复错误容器冲突：同时存在多个结果容器且内容不一致，拒绝择一
         _containers = [(k, node[k]) for k in _RESULT_KEYS
                        if isinstance(node.get(k), (list, tuple, dict))]
@@ -1557,7 +1631,14 @@ def _flatten_official(node, category_path, out, state, depth=0):
                     + "）且内容不一致，拒绝择一，结论待确认",
                     "重跑官方 DRC 并导出唯一结果容器后复检",
                     reason=REASON_CONFLICT, category="drc"))
-                return False, 0
+                # v1.99.51：冲突容器内已有独立显式明细仍须逐路保留，
+                # 不因冲突只输出一条灰而吞红。
+                _cleaves = 0
+                for _ck, _cv in _containers:
+                    _cr, _cl = _flatten_official(
+                        _cv, category_path, out, state, depth + 1)
+                    _cleaves += _cl
+                return False, _cleaves
     # 真机顶层：{passed, details}
     if "details" in node or "passed" in node:
         details = node.get("details")
@@ -1599,6 +1680,21 @@ def _flatten_official(node, category_path, out, state, depth=0):
             return False, 0
         recognized, leaves = _flatten_official(
             details, category_path, out, state, depth + 1)
+        _sib_containers = [
+            (k, node[k]) for k in (
+                "findings", "errors", "results", "violations", "items",
+                "drc_results", "checks", "list", "result", "value")
+            if k in node and isinstance(node.get(k), (list, tuple, dict))]
+        if leaves and any(v != details for _, v in _sib_containers):
+            # v1.99.51（dot 02:38 DRC）：details 有真实明细且同层其他
+            # 结果容器内容不一致（如 findings=[]），保留明细并另列冲突。
+            out.append(_finding(
+                "unknown", "OFFICIAL-DRC-CONFLICT", "官方 DRC",
+                "官方结果 details 与同层其他结果容器（"
+                + "、".join(k for k, _ in _sib_containers)
+                + "）内容不一致，已保留 details 显式明细，结论待确认",
+                "重跑官方 DRC 并导出唯一结果容器后复检",
+                reason=REASON_CONFLICT, category="drc"))
         _has_index_marker = any(
             node.get(_gk) is not None
             for _gk in ("globalIndex", "global_index"))
@@ -1727,6 +1823,14 @@ def _flatten_official(node, category_path, out, state, depth=0):
                 "重跑官方 DRC 并导出 passed/details 后复检",
                 reason=REASON_STATE_ERROR, category="drc"))
             return False, 0
+        if _fl_null_err:
+            # v1.99.51：errorType/errorObjType 占位 null 不是有效违例
+            # 身份；保留 details 独立红 child 并另列身份灰色。
+            out.append(_finding(
+                "unknown", "OFFICIAL-UNKNOWN", "官方 DRC",
+                "官方结果 errorType/errorObjType 为空占位，非有效违例身份，"
+                "结论待确认", "重跑官方 DRC 并核对结果后复检",
+                reason=REASON_UNRECOGNIZED, category="unknown"))
         return recognized, leaves
     # 旧扁平容器：{findings|errors|results|...: [...]}
     for key in _RESULT_KEYS:
@@ -1908,6 +2012,25 @@ def normalize_official_findings(raw, *, strict_json=False) -> list[dict]:
                          reason=REASON_UNRECOGNIZED, category="unknown")]
     out, state = [], {}
     recognized, _leaves = _flatten_official(raw, (), out, state)
+    if out and any(isinstance(f, dict) and f.get(
+            "_red_severity_before_conflict") for f in out):
+        _expanded = []
+        for _f in out:
+            if isinstance(_f, dict) and _f.get(
+                    "_red_severity_before_conflict"):
+                _red = dict(_f)
+                _red.pop("_red_severity_before_conflict", None)
+                _red["level"] = "red"
+                _red.pop("global_index_conflict", None)
+                _red.pop("global_index_values", None)
+                _red["detail"] = str(_red.get("detail") or "").replace(
+                    "globalIndex/global_index 冲突；", "").replace(
+                    "；；", "；").strip()
+                _expanded.append(_red)
+            if isinstance(_f, dict):
+                _f.pop("_red_severity_before_conflict", None)
+            _expanded.append(_f)
+        out = _expanded
     if not out:
         if recognized:
             return [_finding("green", "OFFICIAL-DRC", "官方 DRC",
@@ -1989,6 +2112,7 @@ def _objs_key(value):
 def _dedupe_key(finding):
     category = _own_category(finding)
     layer = _text(finding.get("layer")) or ""
+    _objs_sha = str(finding.get("objs_full_sha256") or "")
     x, y = _num(finding.get("x_mm")), _num(finding.get("y_mm"))
     if x is not None and y is not None:
         # 坐标量化到 0.01mm；但不同 globalIndex 身份不得因同/近位置
@@ -1997,16 +2121,20 @@ def _dedupe_key(finding):
             return (category, layer, _coord_quant(x), _coord_quant(y),
                     "globalIndex", str(finding["global_index"]),
                     "detail", str(finding.get("detail") or ""),
-                    "objs", _objs_key(finding.get("objs")))
+                    "objs", _objs_key(finding.get("objs")),
+                    "objs_sha", _objs_sha)
         return (category, layer, _coord_quant(x), _coord_quant(y),
-                "net", _text(finding.get("net")) or "")
+                "net", _text(finding.get("net")) or "",
+                "objs", _objs_key(finding.get("objs")),
+                "objs_sha", _objs_sha)
     # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
     # 避免同分类同网络的不同叶子被误合并丢条
     if finding.get("global_index") is not None:
         return (category, layer, "globalIndex",
                 str(finding["global_index"]),
                 "detail", str(finding.get("detail") or ""),
-                "objs", _objs_key(finding.get("objs")))
+                "objs", _objs_key(finding.get("objs")),
+                "objs_sha", _objs_sha)
     pos = finding.get("pos")
     if isinstance(pos, dict) and _num(pos.get("x")) is not None \
             and _num(pos.get("y")) is not None:
@@ -2034,6 +2162,8 @@ def dedupe_findings(findings) -> list[dict]:
             out.append(finding)
             continue
         key = _dedupe_key(finding)
+        if finding.get("global_index_conflict") is True:
+            key = (key, "gi_conflict", True)
         if key in index_by_key:
             kept = out[index_by_key[key]]
             # v1.99.3（dot 01:04）：两个官方来源同坐标/同网但消息不同
