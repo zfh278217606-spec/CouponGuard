@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.73.0（2027-01-01）
+
+- dot 21:07 PTH layer scope：_native_pad_geometry 分开 component_layer_code 与有效 pad layer_code（本地 layerId=12 MULTI），via_in_pad 将 12 视为贯穿；FOC 37 ROUND PTH layer_code=12、171 SMD=1；旧 v053 测试更新；新增 tests/test_dot_v173_pth_layer_scope.py 2 例；全套 1114；版本 1.73.0。
+
 ## v1.72.0（2027-01-01）
 
 - P0 嵌套已知红保留：drc_bridge._preserve_explicit_red 递归扫描未支持 wrapper/details/list/violations 内显式红叶子，仍返回 OFFICIAL-DRC-UNSUPPORTED；warning 不误红；test_drc_provider 增 1 例；全套 1112；版本 1.72.0。

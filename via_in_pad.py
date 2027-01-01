@@ -36,8 +36,8 @@ import unicodedata
 
 EPS = 1e-6  # mm，浮点边界容差（与 dfm.py 一致）
 
-_MULTILAYER_CODES = {11}
-_MULTILAYER_NAMES = {"multilayer"}
+_MULTILAYER_CODES = {11, 12}  # 12 = EPCB MULTI（dot 21:07 真实通孔）
+_MULTILAYER_NAMES = {"multilayer", "multi", "multi(多层,dot实测)"}
 # 已知层名 -> 层代码（与 eprj3_parser EPRU_LAYER_NAMES
 # 同口径；top/bottom 为通用写法）。层名与 layer_code
 # 同时给出且对不上时是冲突，不取先到者（v0.76）。

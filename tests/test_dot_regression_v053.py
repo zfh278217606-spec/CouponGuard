@@ -94,7 +94,11 @@ def test_bottom_mirror_y_then_rotate(tmp_path):
     pad = ir["pads"][0]
     assert (pad["x_mil"], pad["y_mil"]) == (850.0, 1700.0)
     assert pad["angle"] == 90
-    assert pad["layer_code"] == 2
+    # v1.73：本地 PTH PAD.layerId=12（MULTI）为有效物理层，元件侧另记
+    assert pad["layer_code"] == 12
+    assert pad["component_layer_code"] == 2
+    assert pad["pad_layer_code"] == 12
+    assert pad["pad_layer_source"] == "local_layerId"
     assert pad["net"] == "LUX" and pad["designator"] == "U3"
     assert pad["hole_diameter_mm"] == round(12 * 0.0254, 6)
     assert pad["geometry_unverified"] == []

@@ -1566,12 +1566,28 @@ def _native_pad_geometry(comp_inner, local):
     if offsets and max(offsets) > 0.01:
         # 实测最大 offset 0.01mil，变换公式未定版
         flags.append("pad_offset_unverified")
+    # v1.73（dot 21:07）：元件所在侧与焊盘有效物理层分开记录。
+    # 本地 PAD.layerId=12 为 MULTI（真实 Top+Bottom 通孔），不能把
+    # 元件顶层 layer_code=1 当焊盘物理层；缺失/非法本地层时保留
+    # 元件侧回退并打 unverified 标志，不让下游误当确定铜层。
+    local_layer = local.get("layerId")
+    pad_layer = local_layer if (
+        isinstance(local_layer, int) and not isinstance(local_layer, bool)
+        and local_layer in (1, 2, 12)) else None
+    if "layerId" in local and pad_layer is None:
+        flags.append("pad_layer_from_component")
+    effective_layer = pad_layer if pad_layer is not None else layer
     out = {
         "x_mil": round(x + dx, 6), "y_mil": round(y + dy, 6),
         "x_mm": round((x + dx) * MIL_TO_MM, 6),
         "y_mm": round((y + dy) * MIL_TO_MM, 6),
-        "angle": pad_angle, "layer_code": layer,
-        "layer": _layer_name(layer),
+        "angle": pad_angle, "layer_code": effective_layer,
+        "layer": _layer_name(effective_layer),
+        "component_layer_code": layer,
+        "component_layer": _layer_name(layer),
+        "pad_layer_code": pad_layer,
+        "pad_layer_source": ("local_layerId" if pad_layer is not None
+                             else "component_layer_fallback"),
         "shape": shape if isinstance(shape, str) else None,
         "hole_type": hole_type if isinstance(hole_type, str)
         else None,
