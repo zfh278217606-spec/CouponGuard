@@ -4859,7 +4859,7 @@ def _array_instance_geometry(docs, archive):
                 _pnet = nets.get(_p[1])
                 if _pnet is None:
                     continue
-                pth_pads.append({
+                _b = {
                     "id": f"{cid}/{_p[1]}",
                     "layout": "epro-footprint-pad-binding",
                     "document": board["path"],
@@ -4871,7 +4871,17 @@ def _array_instance_geometry(docs, archive):
                     "source_only_candidate": True,
                     "geometry_complete": False,
                     "hole_classification_unknown": True,
-                })
+                }
+                # v1.99.34（dot 02:38 Origin）：仅原样保留库内局部中心
+                # 单位（PAD f[6],f[7]）供跨板同引用分歧识别，不换算/mm、
+                # 不声明整板几何或孔属性。
+                if len(_p) >= 8 and type(_p[6]) is not bool \
+                        and type(_p[7]) is not bool \
+                        and _cf_safe_num(_p[6]) is not None \
+                        and _cf_safe_num(_p[7]) is not None:
+                    _b["local_x_units"] = _p[6]
+                    _b["local_y_units"] = _p[7]
+                pth_pads.append(_b)
         for rec in vias:
             v = rec["fields"]
             dx, dy = v[5:7]
@@ -6527,7 +6537,8 @@ def _component_for_check(comp, index):
 
 
 def _pcb_group_for_check(group, index, pcb_numbers,
-                         schematic_ref_conflict=False):
+                         schematic_ref_conflict=False,
+                         instance_signatures=None):
     """多 PCB 同位号先逐文档取证，不能用首个实例替其他板作答。
 
     v1.74（dot 21:07 Origin）：若各板 PCB COMPONENT 本身没有
@@ -6552,7 +6563,22 @@ def _pcb_group_for_check(group, index, pcb_numbers,
                 r"[0-9a-fA-F]{16,}", _r.strip()):
             _pcb_ref_ids.add(_canonical_id_text(_r))
     _pcb_ref_conflict = len(_pcb_ref_ids) > 1
-    _ref_conflict = schematic_ref_conflict or _pcb_ref_conflict
+    # v1.99.34（dot 02:38 Origin）：同显式 hex 引用但各板实际
+    # source-only PAD 绑定签名（local id/编号/网/局部中心）不同，
+    # 也不能缩成一条 name-only；按同引用几何分歧归 unknown。
+    _pcb_geom_conflict = False
+    if instance_signatures:
+        _sigs = []
+        for _c in group:
+            _sig = instance_signatures.get(
+                (_c.get("document"),
+                 _canonical_id_text(_c.get("designator") or "")))
+            if _sig:
+                _sigs.append(_sig)
+        if len(set(_sigs)) > 1:
+            _pcb_geom_conflict = True
+    _ref_conflict = (schematic_ref_conflict or _pcb_ref_conflict
+                     or _pcb_geom_conflict)
     # 即使焊盘数、间距都一样，不同封装也不能视为同一个来源。
     if not _ref_conflict and all(other is fp and entry == first
                                  for entry, other in rows):
@@ -6616,11 +6642,31 @@ def board_to_check_input(ir):
         elif not group:
             group[None] = comp
     index = _footprint_index(ir.get("footprints") or [])
+    # v1.99.34：按 (document, 位号) 汇总 source-only PAD 绑定签名，
+    # 仅用于识别跨板同引用局部几何分歧；不喂 SMT 数值。
+    _comp_desig = {}
+    for _c in ir["components"]:
+        if _c.get("doc_kind") == "pcb" and _c.get("designator"):
+            _comp_desig[(_c.get("document"), str(_c.get("id")))] = \
+                _canonical_id_text(_c["designator"])
+    _inst_sig = {}
+    for _b in ir.get("footprint_instance_pad_bindings") or []:
+        _k = (_b.get("document"), str(_b.get("component_id")))
+        _dsg = _comp_desig.get(_k)
+        if not _dsg:
+            continue
+        _sig = (_b.get("local_id"), _b.get("number"),
+                _b.get("net"), _b.get("local_x_units"),
+                _b.get("local_y_units"))
+        _inst_sig.setdefault((_b.get("document"), _dsg), []).append(_sig)
+    _inst_sig = {k: tuple(sorted(v, key=repr))
+                 for k, v in _inst_sig.items()}
     components = []
     for key, group in by_key.items():
         components.extend(_pcb_group_for_check(
             list(group.values()), index, pcb_numbers,
-            schematic_ref_conflict=len(sch_refs.get(key, ())) > 1))
+            schematic_ref_conflict=len(sch_refs.get(key, ())) > 1,
+            instance_signatures=_inst_sig))
     board = ir["board"]
     out = {"name": ir["project"]["name"],
            # v1.49：解析器内部精确尺寸直接作为权威 width_mm 透传；
