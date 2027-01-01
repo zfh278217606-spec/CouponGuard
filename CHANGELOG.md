@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.77.0（2027-01-01）
+
+- 新增 assembly_review.py：DNP/BOM/CPL/批准拟装/MPN 离线审查 A–E（A 意图冲突 unknown 阻断、B 局部一致非全板通过、C 漏件/多装 red、D 空 MPN 型号样 Value unknown、E 来源 SHA/条件/朝向范围 unknown；重复 ref insufficient）；仅 API，未接 CLI/MCP；新增 test_assembly_review_v177.py；全套 1123；版本 1.77.0。
+
 ## v1.76.0（2027-01-01）
 
 - 过孔 span/层边界：through span 优先于通过对象携带的 code1；blind/buried 按 span 限层；span_unknown/code99/非法层/未知自定义层/层名矛盾降灰不假绿假红；旧无 via_span 兼容；新增 test_dot_v176_via_span_boundary.py；全套 1118；版本 1.76.0。
