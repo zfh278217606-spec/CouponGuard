@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.52）
+## 当前状态（截至 2027-01-02，v1.99.53）
 
-- **本机测试**：全套 **1269/1269** 通过（Python 3.13，46–49s）；公开 CI #392（v1.99.51 `d0c3ec0`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1273/1273** 通过（Python 3.13，46–49s）；公开 CI #393（v1.99.52 `1258784`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.53 DRC 218/218 私有回放**：本地只读私证 218 例匿名 DRC 矩阵语义匹配 218/218（v1.99.14 186/218；v1.99.51 210/218），无假绿；修复剩余 7 个 affected false red 与 1 个回归（typed warning details/items/checks affected、untyped warning affected、scoped KiCad provider error/warning、unknown provider report wrapper）。
 - **v1.99.52 1.8 COMPONENT 结构定类**：私证 bad_angle 45°、bad_layer 99、bad_partition 1、component_true_xy 1/2 与两个显式冲突变体核对，消除旧回退读错（45°恢复 Top1[2.54,.0508]；layer99 unknown malformed_layer 保位置正确；partition/正控 extracted；冲突保持 unknown）。
 - **v1.99.51 DRC 角色/身份边界（本地私证回放）**：对 dot 02:38 私有 218 例匿名 DRC 矩阵本地回放，语义匹配 210/218（v1.99.14 为 186/218；25 修复 / 1 退化），残余 8 均为 unsupported 报告 affected 元数据 false red，无假绿；仍待 dot 独立复验，不宣称真实板修复。
 - **本批新增关闭/待复验**：KiCad 原生 drc.v1 报告（含独立 `unconnected_items`/`schematic_parity` 通道或 provider/schema/版本标记）统一返回 `OFFICIAL-DRC-UNSUPPORTED`，不再把空 `violations` 当 OFFICIAL-DRC 绿；顶层显式 error/fatal/critical 已知红保留、warning-only 不误红（v1.68–v1.70 合成回归）。Q98–Q108 的解析降灰（多 PCB pitch、层数候选、坏 LINE、旧格式补提）已在本地套件与 20 工程复跑，仍待 dot 独立复验。

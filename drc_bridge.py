@@ -276,31 +276,44 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
             # 保留；无定位 affected 控制不冒红。
             _nw0 = 0
             _nw0_seen = set()
-            for _ik in ("items", "details", "checks", "list"):
-                _iv = node.get(_ik)
-                _ich = _iter_nested_container_dicts(_iv)
-                for _c in _ich:
-                    if id(_c) in _nw0_seen:
-                        continue
-                    _nw0_seen.add(id(_c))
-                    _cs = (_text(_first(_c, "severity", "level"))
-                           or "").lower()
-                    _ct = any(_k in _c for _k in (
-                        "type", "category", "rule", "code"))
-                    _cg = any(_k in _c and _c.get(_k) is not None
-                              for _k in (
-                                  "layer", "layer_code", "net", "net1",
-                                  "net2", "layer1", "layer2", "x", "y",
-                                  "x_mm", "y_mm", "x1", "y1", "x2",
-                                  "y2", "distance", "clearance",
-                                  "actual_mm", "required_mm"))
-                    if any(_k in _c for _k in (
-                            "errorType", "errorObjType", "errorInfo")) \
-                            or (_LEVEL_MAP.get(_cs) == "red"
+            _nw0_ptype = (_etype or _text(node.get("category"))
+                          or _text(node.get("rule"))).lower()
+            if _eviol_type:
+                for _ik in ("items", "details"):
+                    _iv = node.get(_ik)
+                    _ich = _iter_nested_container_dicts(_iv)
+                    for _c in _ich:
+                        if id(_c) in _nw0_seen:
+                            continue
+                        _nw0_seen.add(id(_c))
+                        _cs = (_text(_first(_c, "severity", "level"))
+                               or "").lower()
+                        _ct = any(_k in _c for _k in (
+                            "type", "category", "rule", "code"))
+                        _ctv = (_text(_c.get("type"))
+                                or _text(_c.get("category"))
+                                or _text(_c.get("rule"))
+                                or _text(_c.get("code")) or "").lower()
+                        _cg = any(_k in _c and _c.get(_k) is not None
+                                  for _k in (
+                                      "layer", "layer_code", "net", "net1",
+                                      "net2", "layer1", "layer2", "x", "y",
+                                      "x_mm", "y_mm", "x1", "y1", "x2",
+                                      "y2", "distance", "clearance",
+                                      "actual_mm", "required_mm"))
+                        _cstrong = any(_k in _c for _k in (
+                            "errorType", "errorObjType", "errorInfo"))
+                        _same = bool(_nw0_ptype and _ctv
+                                     and _ctv == _nw0_ptype)
+                        if (_cstrong and (
+                                _ct or any(_k in _c for _k in (
+                                    "description", "message", "msg",
+                                    "text")))) or (
+                                _LEVEL_MAP.get(_cs) == "red"
                                 and _ct and _cg):
-                        _nw0 += _preserve_explicit_red(
-                            _c, out, category_path, depth + 1, seen,
-                            True)
+                            _nw0 += _preserve_explicit_red(
+                                _c, out, category_path, depth + 1, seen,
+                                True)
             return _nw0
         out.append(_normalize_entry(node, category_path))
         return 1
@@ -338,6 +351,13 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
                    and (report_marker
                         or (_has_cont and not in_violations
                             and any(k in node for k in desc_keys))))
+    # v1.99.53（dot 02:38 DRC）：scoped violations 内已知 provider（如
+    # KiCad）的无类型显式 error/warning 是违例叶，不是 report wrapper；
+    # provider=unknown 的 report job 仍按 wrapper 处理。
+    if report_root and in_violations and isinstance(
+            node.get("provider"), str) and node.get("provider").strip(
+            ).lower() not in ("", "unknown", "none") and not type_report:
+        report_root = False
     if report_root:
         n = 0
         for key in cont_keys:
@@ -359,29 +379,57 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
             # 明确 globalIndex/errorType 身份的独立红 child，不得整根吞掉；
             # 普通 affected items（无身份）保持不冒红（旧正控不变）。
             _nw = 0
-            for _ik in ("items", "details"):
-                _iv = node.get(_ik)
-                _ich = _iv if isinstance(_iv, (list, tuple)) else (
-                    [_iv] if isinstance(_iv, dict) else [])
-                for _c in _ich:
-                    _csev = (_text(_first(_c, "severity", "level"))
-                             or "").lower()
-                    _c_has_type = any(_k in _c for _k in (
-                        "type", "category", "rule", "code")) \
-                        and not (_text(_c.get("code")) or ""
-                                 ).upper().startswith("REPORT_") \
-                        and (_text(_c.get("type")) or "").lower() not in (
-                            "report", "drc_report", "summary", "drc",
-                            "result")
-                    _c_has_id = any(_k in _c for _k in (
-                        "globalIndex", "global_index", "errorType",
-                        "errorObjType", "errorInfo"))
-                    if isinstance(_c, dict) and _c_has_id and (
-                            (_csev and _LEVEL_MAP.get(_csev) == "red")
-                            or (not _csev and _c_has_type)):
-                        _nw += _preserve_explicit_red(
-                            _c, out, category_path, depth + 1, seen,
-                            True)
+            _nw_ptype = (_etype or _text(node.get("category"))
+                         or _text(node.get("rule")) or "").lower()
+            _nw_pidx = any(_k in node for _k in (
+                "globalIndex", "global_index"))
+            if _eviol_type:
+                for _ik in ("items", "details"):
+                    _iv = node.get(_ik)
+                    _ich = _iv if isinstance(_iv, (list, tuple)) else (
+                        [_iv] if isinstance(_iv, dict) else [])
+                    for _c in _ich:
+                        if not isinstance(_c, dict):
+                            continue
+                        _csev = (_text(_first(_c, "severity", "level"))
+                                 or "").lower()
+                        _c_has_type = any(_k in _c for _k in (
+                            "type", "category", "rule", "code")) \
+                            and not (_text(_c.get("code")) or ""
+                                     ).upper().startswith("REPORT_") \
+                            and (_text(_c.get("type")) or "").lower() not in (
+                                "report", "drc_report", "summary", "drc",
+                                "result")
+                        _ctv = (_text(_c.get("type"))
+                                or _text(_c.get("category"))
+                                or _text(_c.get("rule"))
+                                or _text(_c.get("code")) or "").lower()
+                        _cg = any(_k in _c and _c.get(_k) is not None
+                                  for _k in (
+                                      "layer", "layer_code", "net", "net1",
+                                      "net2", "layer1", "layer2", "x", "y",
+                                      "x_mm", "y_mm", "x1", "y1", "x2",
+                                      "y2", "distance", "clearance",
+                                      "actual_mm", "required_mm"))
+                        _c_has_id = any(_k in _c for _k in (
+                            "globalIndex", "global_index", "errorType",
+                            "errorObjType", "errorInfo"))
+                        _cstrong = any(_k in _c for _k in (
+                            "errorType", "errorObjType", "errorInfo"))
+                        _same = bool(_nw_ptype and _ctv
+                                     and _ctv == _nw_ptype)
+                        if _c_has_id and (
+                                (_cstrong and (
+                                    _c_has_type or any(_k in _c for _k in (
+                                        "description", "message", "msg",
+                                        "text")))) or (
+                                    _csev and _LEVEL_MAP.get(_csev) == "red"
+                                    and _c_has_type
+                                    and ((_cg and _nw_pidx)
+                                         or (_same and not _nw_pidx)))):
+                            _nw += _preserve_explicit_red(
+                                _c, out, category_path, depth + 1, seen,
+                                True)
             return _nw
         if red:
             out.append(_normalize_entry(node, category_path))
