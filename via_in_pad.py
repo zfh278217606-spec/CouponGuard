@@ -264,6 +264,18 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False):
                 or _layer_conflict(obj) or _invalid_layer(obj):
             incomplete += 1
             continue
+        hole_r = None
+        if kind == "pad":
+            raw_hole = _first(obj, "hole_diameter_mm", "hole_diameter",
+                              "drill_mm")
+            hd = _num(raw_hole)
+            if hd is not None and 0 < hd <= 2 * _RADIUS_LIMIT_MM:
+                hole_r = hd / 2
+            hr = _num(_first(obj, "hole_radius_mm", "hole_radius"))
+            if hole_r is None and hr is not None and 0 < hr <= _RADIUS_LIMIT_MM:
+                hole_r = hr
+            if str(obj.get("hole_type", "")).upper() == "SLOT":
+                hole_r = None  # 槽孔几何未定版，不据此判重复钻
         filled = None
         if kind == "via":
             raw = _first(obj, "filled", "plugged", "via_filled",
@@ -302,7 +314,8 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False):
                        "label": _label(obj, idx, "焊盘" if kind == "pad" else "过孔"),
                        "rect": rect, "through": through, "filled": filled,
                        "span_unknown": span_unknown,
-                       "span_allowed": span_allowed})
+                       "span_allowed": span_allowed,
+                       "hole_r": hole_r})
     return shapes, incomplete
 
 
@@ -323,7 +336,8 @@ def _group_shapes(shapes, with_filled):
         key = (c["x"], c["y"], c["r"], c["layer"], c.get("rect"), c.get("through"),
                c.get("filled") if with_filled else None,
                c.get("span_unknown"),
-               tuple(sorted(c.get("span_allowed") or ())))
+               tuple(sorted(c.get("span_allowed") or ())),
+               c.get("hole_r"))
         group = groups.get(key)
         if group is None:
             group = groups[key] = {**c, "count": 0, "labels": []}
@@ -343,6 +357,7 @@ def _overlap_summary(pads, vias):
     summary = {"full_count": 0, "partial_count": 0,
                "full_examples": [], "partial_examples": [],
                "full_filled_unknown": 0, "full_filled_known": 0,
+               "duplicate_hole_count": 0, "duplicate_hole_examples": [],
                "truncated": False}
     if not pads or not vias:
         return summary
@@ -370,6 +385,15 @@ def _overlap_summary(pads, vias):
                         continue
                     dx, dy = abs(via["x"] - pad["x"]), abs(via["y"] - pad["y"])
                     d = math.hypot(dx, dy)
+                    # v1.78（dot 21:35）：过孔钻完全落在 PTH 原孔内是
+                    # 重复钻/重合，不等于盘中铜接触；不判 VIP，保留灰灯。
+                    if pad.get("hole_r") is not None and d + via["r"] \
+                            <= pad["hole_r"] + EPS:
+                        pairs = via["count"] * pad["count"]
+                        summary["duplicate_hole_count"] += pairs
+                        _add_examples(summary["duplicate_hole_examples"],
+                                      via, pad, d)
+                        continue
                     if pad.get("rect"):
                         if not via.get("through"):
                             continue
@@ -536,6 +560,19 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
                         "盘中孔均标注已填孔；填孔本身是特殊工艺，"
                         "免费券口径以当期下单页为准",
                         "下单页确认填孔工艺费用", "surcharge"))
+        if summary["duplicate_hole_count"]:
+            examples = "、".join(
+                f"{v}∈{p}原孔" for v, p, _ in
+                summary["duplicate_hole_examples"][:5])
+            findings.append(_finding(
+                "unknown", "PCB-VIA-IN-PAD-DUPLICATE-DRILL",
+                "盘中孔（与 PTH 原孔重合）",
+                f"检出 {summary['duplicate_hole_count']} 处过孔钻位于 "
+                f"PTH 焊盘原孔内（{examples}）：钻孔重合不等于盘中铜接触，"
+                "不能按盘中孔判 VIP，需确认孔用途/工艺",
+                "核对该孔是否为独立过孔或 PTH 原孔重复钻后复检",
+                "unknown",
+                via_duplicate_hole_count=summary["duplicate_hole_count"]))
         if partial_count:
             examples = "、".join(
                 f"{v}∩{p}" for v, p, _

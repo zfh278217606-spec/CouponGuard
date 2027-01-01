@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.78.0（2027-01-01）
+
+- via_in_pad：PTH 原孔内重复钻（via fully in pad.hole_r）→ PCB-VIA-IN-PAD-DUPLICATE-DRILL unknown，不判 VIP；孔环内真实过孔仍按层数判红；新增 2 测试；全套 1125；版本 1.78.0。
+
 ## v1.77.0（2027-01-01）
 
 - 新增 assembly_review.py：DNP/BOM/CPL/批准拟装/MPN 离线审查 A–E（A 意图冲突 unknown 阻断、B 局部一致非全板通过、C 漏件/多装 red、D 空 MPN 型号样 Value unknown、E 来源 SHA/条件/朝向范围 unknown；重复 ref insufficient）；仅 API，未接 CLI/MCP；新增 test_assembly_review_v177.py；全套 1123；版本 1.77.0。
