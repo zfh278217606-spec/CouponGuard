@@ -185,9 +185,19 @@ def _via_span_profile(obj, layer_count=None):
     # set 成员判断触发 TypeError，一律降灰。
     # v1.93（dot 23:05）：lookup_failed/span_issue 与声明已定版互斥；
     # 即使 span_unknown=false 也不得当已知 through/blind/buried。
-    if span.get("source") == "rule_lookup_failed" \
-            or span.get("lookup_failed") is True \
-            or span.get("span_issue") not in (None, ""):
+    source_val = span.get("source")
+    if source_val is not None and not isinstance(source_val, str):
+        return {"state": "unknown"}
+    if "lookup_failed" in span and span.get("lookup_failed") is not False:
+        return {"state": "unknown"}
+    if isinstance(source_val, str) and source_val.strip().lower() \
+            in ("rule_lookup_failed",):
+        return {"state": "unknown"}
+    if isinstance(source_val, str) and source_val.strip().lower() \
+            == "rule_blind_via" and (
+            declared == "through" or kind == "through"):
+        return {"state": "unknown"}
+    if span.get("span_issue") not in (None, ""):
         return {"state": "unknown"}
     if span.get("span_unknown") is not False \
             or not isinstance(kind, str) or not isinstance(declared, str) \
@@ -370,10 +380,17 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
                            or obj.get("geometry_valid") is True)
             class_ok = ("hole_classification_unknown" not in obj
                         or obj.get("hole_classification_unknown") is False)
+            layer_name = obj.get("layer")
+            layer_name_ok = (
+                layer_name is None or (
+                    isinstance(layer_name, str)
+                    and layer_name.strip().lower() in (
+                        "top", "bottom", "1", "2")))
             flags_ok = (
                 ("plated" not in obj or plated_flag is False)
                 and ("pth" not in obj or pth_flag is False)
                 and ("npth" not in obj or npth_flag is False)
+                and layer_name_ok
                 and (layer_code is None or (
                     not isinstance(layer_code, bool)
                     and layer_code in (1, 2))))

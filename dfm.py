@@ -120,11 +120,21 @@ def _threshold(thresholds, rule_id, *value_keys):
     entry = thresholds.get(rule_id)
     if not isinstance(entry, dict) or entry.get("verified") is not True:
         return None
+    vals = []
     for key in value_keys:
+        if key not in entry:
+            continue
         val = _num(entry.get(key))
-        if val is not None and val >= 0:  # 负阈值曾让判定恒绿（v0.9）
-            return val
-    return None
+        if val is None or val < 0:  # 畸形/负阈值不得回退取下一别名
+            return None
+        vals.append(val)
+    if not vals:
+        return None
+    # v1.97（dot 00:32）：threshold_mm 与 value 同时 verified 但数值冲突
+    # 不得任取首值；权威阈值冲突统一灰，保留原几何实测。
+    if len(vals) > 1 and any(abs(v - vals[0]) > EPS for v in vals[1:]):
+        return None
+    return vals[0]
 
 
 def _judge(measured, threshold):

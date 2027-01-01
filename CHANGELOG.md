@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.97.0（2027-01-02）
+
+- DRC 根/子容器/别名/REPORT_* 角色完善；SMB 阈值别名冲突灰保几何；VIP lookup_failed/source/layer 畸形灰；新增 4 测试；全套 1186；版本 1.97.0。
+
 ## v1.96.0（2027-01-02）
 
 - DRC：leaf 含 checks 保真正 leaf ID、report_status 根不误红、dedupe 同 ID 不同 detail/无 ID 不同 net 不误吞；新增 3 测试；全套 1182；版本 1.96.0。

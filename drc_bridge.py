@@ -152,7 +152,8 @@ def _unsupported_drc_marker(node):
     return None
 
 
-def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
+def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
+                           in_violations=False):
     """v1.72（dot 21:06）：未支持报告整体拒收前，递归保留嵌套
     wrapper/details/list/violations 中显式 error/fatal/critical 或无
     severity 但带 errorType/errorInfo 的明确红叶子；warning/未支持
@@ -175,7 +176,7 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
         n = 0
         for child in node:
             n += _preserve_explicit_red(child, out, category_path,
-                                        depth + 1, seen)
+                                        depth + 1, seen, in_violations)
         return n
     if not isinstance(node, dict):
         return 0
@@ -226,21 +227,43 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
     # provider/report_status + items，无违例身份 errorType/globalIndex/
     # type/category/rule）不是违例叶；不把 report job failed 当红，且
     # 继续递归 items 以保留真实 child ID31 红。
-    violation_identity = any(k in node for k in (
-        "errorType", "errorObjType", "errorInfo", "globalIndex",
-        "error_type", "error_obj_type", "error_info", "global_index",
-        "type", "category", "rule", "code"))
-    report_root = ("items" in node and "description" in node
-                   and any(k in node for k in (
-                       "severity", "level", "status", "report_status",
-                       "reportStatus"))
-                   and not violation_identity)
+    code_val = _text(node.get("code")) or ""
+    report_code = code_val.upper().startswith("REPORT_")
+    type_val = _text(node.get("type")) or ""
+    tl = type_val.lower()
+    type_report = (tl in ("report", "drc_report", "report_status",
+                          "summary", "drc", "result")
+                   or tl.startswith("report_"))
+    id_keys = ["errorType", "errorObjType", "errorInfo", "globalIndex",
+               "error_type", "error_obj_type", "error_info", "global_index",
+               "category", "rule"]
+    if not report_code:
+        id_keys.append("code")
+    if not type_report:
+        id_keys.append("type")
+    violation_identity = any(k in node for k in id_keys)
+    desc_keys = ("description", "message", "detail", "msg", "text")
+    sev_keys = ("severity", "level", "status", "report_status",
+                "reportStatus")
+    cont_keys = ("items", "details", "list", "violations", "errors",
+                 "findings", "result", "results", "checks")
+    report_marker = (report_code or type_report
+                     or any(k in node for k in (
+                         "provider", "report_status", "reportStatus")))
+    report_root = (any(k in node for k in sev_keys)
+                   and any(k in node for k in cont_keys)
+                   and not violation_identity
+                   and (report_marker
+                        or (not in_violations
+                            and any(k in node for k in desc_keys))))
     if report_root:
         n = 0
-        for key in ("items", "details", "list", "violations"):
+        for key in cont_keys:
             if key in node:
+                child_viol = key in ("violations", "errors", "findings",
+                                     "result", "results", "checks")
                 n += _preserve_explicit_red(node[key], out, category_path,
-                                            depth + 1, seen)
+                                            depth + 1, seen, child_viol)
         return n
     # v1.92（dot 23:05）：显式 severity/errorType 的叶形节点即使带
     # provider/schema_version/coordinate_units 元数据也按叶处理：
@@ -257,8 +280,10 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
     n = 0
     for key in _PRESERVE_RED_CONTAINERS:
         if key in node:
+            child_viol = in_violations or key in (
+                "violations", "errors", "findings", "results", "checks")
             n += _preserve_explicit_red(node[key], out, category_path,
-                                        depth + 1, seen)
+                                        depth + 1, seen, child_viol)
     return n
 
 
