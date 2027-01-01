@@ -144,6 +144,35 @@ class DrcProviderTests(unittest.TestCase):
         self.assertEqual((rows[0]["rule_id"], rows[0]["level"]),
                          ("OFFICIAL-DRC-UNSUPPORTED", "unknown"))
 
+    def test_report_items_and_leaf_details_items_not_treated_as_wrapper(self):
+        # dot 21:33: report-level items must be scanned, while a KiCad
+        # violation leaf's own items/details are affected objects or
+        # descriptive metadata, not a wrapper hiding the red.
+        cases = (
+            {"provider": "KiCad", "items": [
+                {"severity": "error", "type": "clearance",
+                 "description": "synthetic top-level items red",
+                 "items": [{"uuid": "affected"}]}]},
+            {"kicad_version": "10.0.8", "violations": [
+                {"severity": "error", "type": "clearance",
+                 "description": "synthetic details metadata red",
+                 "details": {"uuid": "meta", "note": "descriptive"},
+                 "items": [{"uuid": "affected"}]}],
+             "unconnected_items": [], "schematic_parity": []},
+        )
+        for raw in cases:
+            rows = drc_bridge.normalize_official_findings(raw)
+            pairs = {(r["rule_id"], r["level"]) for r in rows}
+            self.assertIn(("OFFICIAL-CLEARANCE", "red"), pairs, raw)
+            self.assertIn(("OFFICIAL-DRC-UNSUPPORTED", "unknown"), pairs, raw)
+            self.assertFalse(any(r["level"] == "green" for r in rows))
+        raw = {"provider": "KiCad", "items": [
+            {"severity": "warning", "type": "track_dangling",
+             "details": {"uuid": "meta"}, "items": []}]}
+        rows = drc_bridge.normalize_official_findings(raw)
+        self.assertEqual([(r["rule_id"], r["level"]) for r in rows],
+                         [("OFFICIAL-DRC-UNSUPPORTED", "unknown")])
+
     def test_explicit_severity_is_authority_not_rule_type(self):
         # dot 20:54: starved_thermal is severity=error in native JSON;
         # never downgrade by rule-name bucket, and never upgrade warning.

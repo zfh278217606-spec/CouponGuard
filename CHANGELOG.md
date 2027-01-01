@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.75.0（2027-01-01）
+
+- 修 v1.73 回归：DRC 恢复报告层 items 扫描，违例叶 details/items 不作 wrapper，顶层/嵌套显式红保留；PTH/SMD local layerId1 随元件面镜像（45 底层 SMD→Bottom2、126 顶层→Top1、37 PTH→MULTI12），local2/缺失层打 unverified；新增 2 例；全套 1117；版本 1.75.0。
+
 ## v1.74.0（2027-01-01）
 
 - dot 21:07 Origin 多 PCB 来源冲突：board_to_check_input 收集原理图显式 footprint 引用，双 PCB 同位号 PCB 侧无引用但原理图显式不同引用时返回 ambiguous_pcb_footprint unknown（不再 name-only）；真实 Origin 27 例；新增 1 测试；全套 1115；版本 1.74.0。

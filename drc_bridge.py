@@ -113,9 +113,13 @@ _RESULT_KEYS = ("findings", "errors", "results", "violations", "items",
                 "drc_results", "checks")
 
 
-_PRESERVE_RED_CONTAINERS = ("value", "result", "details", "list",
-                            "violations", "errors", "findings", "results",
-                            "drc_results", "checks")
+_PRESERVE_STRONG_WRAPPER_KEYS = (
+    "value", "result", "list", "violations", "errors", "findings",
+    "results", "drc_results", "checks")
+# v1.75（dot 21:33）：报告层 items 需遍历，但 KiCad 违例叶子自身的
+# items/details 是受影响对象或描述性元数据，不能把叶子误当 wrapper。
+_PRESERVE_RED_CONTAINERS = _PRESERVE_STRONG_WRAPPER_KEYS + (
+    "details", "items")
 
 
 def _unsupported_drc_marker(node):
@@ -174,11 +178,16 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
     else:
         red = any(k in node for k in ("errorType", "errorObjType",
                                       "errorInfo"))
-    wrapper_key = any(k in node for k in _PRESERVE_RED_CONTAINERS)
+    strong_wrapper = any(k in node for k in _PRESERVE_STRONG_WRAPPER_KEYS)
     leaf_shape = any(k in node for k in (
         "type", "errorType", "errorObjType", "errorInfo", "message",
         "description", "msg", "text", "category", "rule", "code"))
-    if red and leaf_shape and not wrapper_key:
+    leaf_type = node.get("type")
+    if not strong_wrapper and leaf_shape and isinstance(leaf_type, str) \
+            and leaf_type.strip().lower() in (
+                "report", "drc_report", "summary", "drc", "result"):
+        leaf_shape = False
+    if red and leaf_shape and not strong_wrapper:
         out.append(_normalize_entry(node, category_path))
         return 1
     n = 0

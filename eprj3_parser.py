@@ -1566,17 +1566,28 @@ def _native_pad_geometry(comp_inner, local):
     if offsets and max(offsets) > 0.01:
         # 实测最大 offset 0.01mil，变换公式未定版
         flags.append("pad_offset_unverified")
-    # v1.73（dot 21:07）：元件所在侧与焊盘有效物理层分开记录。
-    # 本地 PAD.layerId=12 为 MULTI（真实 Top+Bottom 通孔），不能把
-    # 元件顶层 layer_code=1 当焊盘物理层；缺失/非法本地层时保留
-    # 元件侧回退并打 unverified 标志，不让下游误当确定铜层。
+    # v1.73/v1.75（dot 21:07/21:35）：元件所在侧、本地层与有效物理层
+    # 分开记录。本地 layerId=12 为 MULTI 贯穿；本地 layerId=1 是封装
+    # 本地顶面，装在底层时随装配镜像映射到 Board Bottom（2），不能
+    # 仍记 Top；本地 layerId=2 映射待证，保留元件侧并打 unverified；
+    # 缺失/非法本地层也打 flag，不让下游误当确定铜层。
     local_layer = local.get("layerId")
-    pad_layer = local_layer if (
+    raw_layer = local_layer if (
         isinstance(local_layer, int) and not isinstance(local_layer, bool)
         and local_layer in (1, 2, 12)) else None
-    if "layerId" in local and pad_layer is None:
+    if raw_layer == 12:
+        effective_layer, layer_source = 12, "local_layerId"
+    elif raw_layer == 1:
+        if layer == 2:
+            effective_layer, layer_source = 2, "local_layerId_mirrored"
+        else:
+            effective_layer, layer_source = 1, "local_layerId"
+    elif raw_layer == 2:
+        effective_layer, layer_source = layer, "local_layer2_unverified"
+        flags.append("pad_local_layer2_unverified")
+    else:
+        effective_layer, layer_source = layer, "component_layer_fallback"
         flags.append("pad_layer_from_component")
-    effective_layer = pad_layer if pad_layer is not None else layer
     out = {
         "x_mil": round(x + dx, 6), "y_mil": round(y + dy, 6),
         "x_mm": round((x + dx) * MIL_TO_MM, 6),
@@ -1585,9 +1596,8 @@ def _native_pad_geometry(comp_inner, local):
         "layer": _layer_name(effective_layer),
         "component_layer_code": layer,
         "component_layer": _layer_name(layer),
-        "pad_layer_code": pad_layer,
-        "pad_layer_source": ("local_layerId" if pad_layer is not None
-                             else "component_layer_fallback"),
+        "pad_layer_code": raw_layer,
+        "pad_layer_source": layer_source,
         "shape": shape if isinstance(shape, str) else None,
         "hole_type": hole_type if isinstance(hole_type, str)
         else None,
