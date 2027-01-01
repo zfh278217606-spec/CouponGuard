@@ -489,6 +489,13 @@ def _check_mask_bridge(ir, thresholds):
             oid, err = _mask_opening_id(op)
             if oid is None:
                 problems.append(f"{key}[{idx + 1}] id非法:{err}")
+                # 别名冲突也能识别候选 ID：若其他位置重用真 A/X，须归
+                # 歧义剔除，不能把冲突几何当可靠红（v1.98 dot 00:32）。
+                for alias_key in ("id", "name", "designator", "ref"):
+                    raw_id = op.get(alias_key)
+                    if isinstance(raw_id, str) and raw_id.strip() \
+                            and raw_id == raw_id.strip():
+                        malformed_ids.add(raw_id)
                 continue
             side, err = _mask_side(op)
             if side is None:
@@ -566,6 +573,8 @@ def _check_mask_bridge(ir, thresholds):
                          for k, p in final_sources]
 
     norm_pairs = []
+    seen_physical = set()
+    source_pair_count = 0
     for key, parsed in final_sources:
         measured = {}
         for i in range(len(parsed)):
@@ -579,9 +588,14 @@ def _check_mask_bridge(ir, thresholds):
                     problems.append(f"{key}:{n1}-{n2} 净距计算非有限")
                     continue
                 measured.setdefault(side1, []).append(
-                    (bridge, f"{n1}-{n2}"))
+                    (bridge, f"{n1}-{n2}", s1, s2))
         for side in sorted(measured):
-            for bridge, label in measured[side]:
+            for bridge, label, s1, s2 in measured[side]:
+                source_pair_count += 1
+                geom_key = (side, tuple(sorted((repr(s1), repr(s2)))))
+                if geom_key in seen_physical:
+                    continue
+                seen_physical.add(geom_key)
                 norm_pairs.append((bridge, f"{side}:{label}"))
 
     def _unknown_problems():
@@ -611,14 +625,22 @@ def _check_mask_bridge(ir, thresholds):
     worst, label = _worst(norm_pairs)
     t = _threshold(thresholds, rule_id, "threshold_mm", "value", "min_mm")
     if t is None:
+        pair_note = (f"共 {len(norm_pairs)} 对同面配对"
+                     if source_pair_count == len(norm_pairs)
+                     else f"共 {len(norm_pairs)} 对同面唯一物理配对"
+                          f"（来源记录对 {source_pair_count}）")
         pair_finding = _unverified(
             rule_id, item,
-            f"同面最小阻焊桥 {worst:.4f}mm（{label}），"
-            f"共 {len(norm_pairs)} 对同面配对", worst)
+            f"同面最小阻焊桥 {worst:.4f}mm（{label}），" + pair_note,
+            worst)
     else:
         level = _judge(worst, t)
+        pair_note = (f"共 {len(norm_pairs)} 对同面配对"
+                     if source_pair_count == len(norm_pairs)
+                     else f"共 {len(norm_pairs)} 对同面唯一物理配对"
+                          f"（来源记录对 {source_pair_count}）")
         detail = (f"同面最小阻焊桥 {worst:.4f}mm（{label}，"
-                  f"共 {len(norm_pairs)} 对同面配对；跨面不比较），"
+                  f"{pair_note}；跨面不比较），"
                   f"核对阈值 {t:g}mm")
         advice = "拉开焊盘间距或减小开窗外扩" if level != "green" else ""
         pair_finding = _finding(level, rule_id, item, detail, advice,
