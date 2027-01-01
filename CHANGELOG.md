@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.14（2027-01-02）
+
+- DRC passed+globalIndex 的 list/result/value 容器 child31 不再被 COUNT-MISMATCH 吞；新增 1 测试；全套 1219；版本 1.99.14。
+
 ## v1.99.13（2027-01-02）
 
 - DRC warning 根 items 显式红 child31 不被整根吞，affected ID9 保持不红；新增 2 测试；全套 1218；版本 1.99.13。

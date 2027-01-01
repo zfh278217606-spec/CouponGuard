@@ -1360,7 +1360,7 @@ def _flatten_official(node, category_path, out, state, depth=0):
         if not had_details:
             # v1.29：passed 与同层 errors/findings 等容器并存时按容器
             # 展开（旧版忽略容器、passed=false 被误判「details 无叶子」）
-            for _k in _RESULT_KEYS:
+            for _k in _RESULT_KEYS + ("list", "result", "value"):
                 if isinstance(node.get(_k), (list, tuple, dict)):
                     details = node[_k]
                     break
