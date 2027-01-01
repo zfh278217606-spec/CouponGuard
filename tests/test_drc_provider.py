@@ -104,7 +104,7 @@ class DrcProviderTests(unittest.TestCase):
         self.assertIn(("OFFICIAL-CLEARANCE", "red"), pairs)
         self.assertIn(("OFFICIAL-DRC-UNSUPPORTED", "unknown"), pairs)
         self.assertFalse(any(r["level"] == "green" for r in rows))
-        self.assertTrue(any("已保留报告顶层显式已知红 1 条" in r["detail"]
+        self.assertTrue(any("已保留报告内显式已知红 1 条" in r["detail"]
                             for r in rows))
         # warning-only remains a single rejection, not a red/yellow claim.
         warning = {"kicad_version": "10.0.8", "violations": [
@@ -113,6 +113,34 @@ class DrcProviderTests(unittest.TestCase):
             "unconnected_items": [], "schematic_parity": []}
         rows = drc_bridge.normalize_official_findings(warning)
         self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["rule_id"], rows[0]["level"]),
+                         ("OFFICIAL-DRC-UNSUPPORTED", "unknown"))
+
+    def test_nested_known_red_under_unsupported_wrapper_preserved(self):
+        # dot 21:06 exploratory residuals: outer marker must not hide a
+        # nested unambiguous red (value.result.violations or details/list).
+        red = {"severity": "error", "type": "clearance",
+               "description": "synthetic nested clearance"}
+        cases = (
+            {"provider": "KiCad", "value": {"result": {
+                "violations": [red]}}},
+            {"provider": "other", "details": [red], "count": 1,
+             "list": [red]},
+            {"kicad_version": "10.0.8", "result": {
+                "errors": [red], "schematic_parity": []}},
+        )
+        for raw in cases:
+            rows = drc_bridge.normalize_official_findings(raw)
+            pairs = {(r["rule_id"], r["level"]) for r in rows}
+            self.assertIn(("OFFICIAL-CLEARANCE", "red"), pairs, raw)
+            self.assertIn(("OFFICIAL-DRC-UNSUPPORTED", "unknown"), pairs, raw)
+            self.assertFalse(any(r["level"] == "green" for r in rows))
+        # nested warning does not become red; still a single rejection
+        raw = {"provider": "KiCad", "details": [
+            {"severity": "warning", "type": "track_dangling",
+             "description": "synthetic nested warning"}], "list": []}
+        rows = drc_bridge.normalize_official_findings(raw)
+        self.assertEqual(len(rows), 1, rows)
         self.assertEqual((rows[0]["rule_id"], rows[0]["level"]),
                          ("OFFICIAL-DRC-UNSUPPORTED", "unknown"))
 

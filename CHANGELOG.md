@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.72.0（2027-01-01）
+
+- P0 嵌套已知红保留：drc_bridge._preserve_explicit_red 递归扫描未支持 wrapper/details/list/violations 内显式红叶子，仍返回 OFFICIAL-DRC-UNSUPPORTED；warning 不误红；test_drc_provider 增 1 例；全套 1112；版本 1.72.0。
+
 ## v1.71.0（2027-01-01）
 
 - docs/REGRESSION_STATUS.md 当前段同步到 v1.71/1111/CI #312，补充 P0 拒收与 Q98–Q108 待复验状态；test_dot_v164 锚点更新；版本 1.71.0；全套 1111。

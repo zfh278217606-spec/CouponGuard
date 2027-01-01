@@ -113,6 +113,11 @@ _RESULT_KEYS = ("findings", "errors", "results", "violations", "items",
                 "drc_results", "checks")
 
 
+_PRESERVE_RED_CONTAINERS = ("value", "result", "details", "list",
+                            "violations", "errors", "findings", "results",
+                            "drc_results", "checks")
+
+
 def _unsupported_drc_marker(node):
     """检查报告本身，避免把其他格式的 violations 或 items 当成全部结果。
 
@@ -141,6 +146,47 @@ def _unsupported_drc_marker(node):
     if "items" in node and "severity" in node and "type" in node:
         return "items"
     return None
+
+
+def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
+    """v1.72（dot 21:06）：未支持报告整体拒收前，递归保留嵌套
+    wrapper/details/list/violations 中显式 error/fatal/critical 或无
+    severity 但带 errorType/errorInfo 的明确红叶子；warning/未支持
+    独立通道不解释，Wrapper 元数据不冒充红。"""
+    if seen is None:
+        seen = set()
+    if depth > 8:
+        return 0
+    if isinstance(node, (list, tuple)):
+        n = 0
+        for child in node:
+            n += _preserve_explicit_red(child, out, category_path,
+                                        depth + 1, seen)
+        return n
+    if not isinstance(node, dict):
+        return 0
+    if id(node) in seen:
+        return 0
+    seen.add(id(node))
+    sev = (_text(_first(node, "severity", "level", "status")) or "").lower()
+    if sev:
+        red = _LEVEL_MAP.get(sev) == "red"
+    else:
+        red = any(k in node for k in ("errorType", "errorObjType",
+                                      "errorInfo"))
+    wrapper_key = any(k in node for k in _PRESERVE_RED_CONTAINERS)
+    leaf_shape = any(k in node for k in (
+        "type", "errorType", "errorObjType", "errorInfo", "message",
+        "description", "msg", "text", "category", "rule", "code"))
+    if red and leaf_shape and not wrapper_key:
+        out.append(_normalize_entry(node, category_path))
+        return 1
+    n = 0
+    for key in _PRESERVE_RED_CONTAINERS:
+        if key in node:
+            n += _preserve_explicit_red(node[key], out, category_path,
+                                        depth + 1, seen)
+    return n
 
 
 def _wrapper_payload(value):
@@ -837,33 +883,17 @@ def _flatten_official(node, category_path, out, state, depth=0):
         return False, 0
     marker = _unsupported_drc_marker(node)
     if marker:
-        # v1.69（dot 20:05）：未支持报告整体拒收，但报告顶层结果容器中
-        # 显式标为 error/fatal/critical 的已知红条目仍单独保留，避免
-        # 被未知/异常吞掉；警告与未支持通道（unconnected_items/
+        # v1.69/v1.72（dot 20:05/21:06）：未支持报告整体拒收，但报告
+        # 顶层及嵌套 wrapper/details/list/violations 中显式标为
+        # error/fatal/critical 的已知红条目仍单独保留，避免被未知/
+        # 异常吞掉；警告与未支持通道（unconnected_items/
         # schematic_parity）不在此解释，交由拒收灰灯覆盖。
-        _preserved = 0
-        for _rk in ("violations", "errors", "findings", "results", "items"):
-            _rv = node.get(_rk)
-            if not isinstance(_rv, (list, tuple)):
-                continue
-            for _entry in _rv:
-                if not isinstance(_entry, dict):
-                    continue
-                _sev = (_text(_first(_entry, "severity", "level",
-                                     "status")) or "").lower()
-                if _sev:
-                    _keep = _LEVEL_MAP.get(_sev) == "red"
-                else:
-                    _keep = any(k in _entry for k in (
-                        "errorType", "errorObjType", "errorInfo"))
-                if _keep and _preserved < _MAX_LEAVES:
-                    out.append(_normalize_entry(_entry, category_path))
-                    _preserved += 1
+        _preserved = _preserve_explicit_red(node, out, category_path)
         out.append(_finding(
             "unknown", "OFFICIAL-DRC-UNSUPPORTED", "官方 DRC",
             f"DRC 报告来源、格式或版本未支持（{marker}），已拒绝导入。"
             "嘉立创 EDA 官方 DRC 入口不支持 KiCad 原生报告，无法确认通过。"
-            + (f"已保留报告顶层显式已知红 {_preserved} 条，但不能据此确认整份"
+            + (f"已保留报告内显式已知红 {_preserved} 条，但不能据此确认整份"
                "报告覆盖完整。" if _preserved else ""),
             "请在原工具中核对完整报告，或提供嘉立创 EDA 的 passed/details 结果",
             reason=REASON_UNSUPPORTED, category="drc"))
