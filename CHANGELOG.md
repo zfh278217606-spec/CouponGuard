@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.69.0（2027-01-01）
+
+- drc_bridge 对未支持报告保留顶层结果容器显式已知红并另列 OFFICIAL-DRC-UNSUPPORTED；warning-only 仍单条灰；test_drc_provider 增 1 例；全套 1110；版本 1.69.0。
+
 ## v1.68.0（2027-01-01）
 
 - Q109 P0：drc_bridge 拒绝 KiCad 原生 drc.v1 报告与未支持 provider/schema/版本，返回 OFFICIAL-DRC-UNSUPPORTED；独立已知红保留；tests/test_drc_provider.py 6 例。

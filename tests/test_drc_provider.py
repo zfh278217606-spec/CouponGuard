@@ -93,6 +93,29 @@ class DrcProviderTests(unittest.TestCase):
             {"type": "short", "severity": "warning"}]})
         self.assertEqual((row["rule_id"], row["level"]), ("OFFICIAL-SHORT", "yellow"))
 
+
+    def test_known_red_inside_unsupported_report_preserved(self):
+        raw = {"kicad_version": "10.0.8", "violations": [
+            {"severity": "error", "type": "clearance",
+             "description": "synthetic clearance error"}],
+            "unconnected_items": [], "schematic_parity": []}
+        rows = drc_bridge.normalize_official_findings(raw)
+        pairs = {(r["rule_id"], r["level"]) for r in rows}
+        self.assertIn(("OFFICIAL-CLEARANCE", "red"), pairs)
+        self.assertIn(("OFFICIAL-DRC-UNSUPPORTED", "unknown"), pairs)
+        self.assertFalse(any(r["level"] == "green" for r in rows))
+        self.assertTrue(any("已保留报告顶层显式已知红 1 条" in r["detail"]
+                            for r in rows))
+        # warning-only remains a single rejection, not a red/yellow claim.
+        warning = {"kicad_version": "10.0.8", "violations": [
+            {"severity": "warning", "type": "track_dangling",
+             "description": "synthetic warning"}],
+            "unconnected_items": [], "schematic_parity": []}
+        rows = drc_bridge.normalize_official_findings(warning)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["rule_id"], rows[0]["level"]),
+                         ("OFFICIAL-DRC-UNSUPPORTED", "unknown"))
+
     def test_cli_and_mcp_do_not_pass_a_green_board_with_unsupported_report(self):
         board = ROOT / "demo/green-normal.json"
         with tempfile.TemporaryDirectory() as tmp:
