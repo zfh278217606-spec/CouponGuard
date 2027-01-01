@@ -631,11 +631,22 @@ def _check_mask_bridge(ir, thresholds):
             res = [_unknown_problems()]
             if norm_pairs:
                 w_inc, l_inc = _worst(norm_pairs)
-                res.append(_unverified(
-                    rule_id, item,
-                    f"同面最小阻焊桥 {w_inc:.4f}mm（{l_inc}），"
-                    "几何不完整/阈值未核对，仅局部测量不下结论",
-                    w_inc))
+                if t_incomplete is not None:
+                    # v1.99.10（dot 01:33）：阈值 verified 合法时不得误称
+                    # 阈值未核对；单独区分几何完整性灰并保局部测量。
+                    res.append(_finding(
+                        "unknown", rule_id, item,
+                        f"同面最小阻焊桥 {w_inc:.4f}mm（{l_inc}），"
+                        "几何提取不完整，仅局部测量不下结论",
+                        "补齐无歧义几何声明后复检",
+                        reason="SMB_GEOMETRY_INCOMPLETE",
+                        measured_mm=w_inc))
+                else:
+                    res.append(_unverified(
+                        rule_id, item,
+                        f"同面最小阻焊桥 {w_inc:.4f}mm（{l_inc}），"
+                        "几何不完整/阈值未核对，仅局部测量不下结论",
+                        w_inc))
             return res
     if not norm_pairs:
         if problems:
