@@ -123,23 +123,33 @@ def _layer(obj):
 _COPPER_LAYER_CODES = {1, 2, 11, 12} | set(range(15, 47))
 
 
-def _invalid_layer(obj):
-    """v1.76/v1.79（dot 21:35/22:02）：无效/未识别/非铜显式层不是任意
-    贯穿层。code 99、畸形 code、丝印/板框(3/7)、未知自定义层名均不得
-    参与几何配对，由调用方按数据不全降灰；缺失 layer_code/layer 保持
-    旧兼容（由 span 或 Multi 层语义决定）。"""
+def _invalid_layer(obj, layer_count=None):
+    """v1.76/v1.79/v1.84（dot 21:35/22:02/22:36）：无效/未识别/非铜/超
+    出明示叠层的显式层不是任意贯穿层。code 99、畸形 code、丝印/板框
+    (3/7)、四层板上的 46/carrier、未知自定义层名均不得参与配对，按
+    数据不全降灰；缺失 layer_code/layer 保持旧兼容。"""
+    allowed = _COPPER_LAYER_CODES
+    order = _copper_order(layer_count) if layer_count is not None else None
+    if order is not None:
+        # MultiLayer 11/12 是贯穿语义，任何层数都允许；但 46 等只在
+        # 明示叠层实际包含该铜层代码时才允许（四层板拒绝 46/carrier）。
+        allowed = set(order) | {11, 12}
     code = obj.get("layer_code")
     if code is not None:
         if isinstance(code, bool) or not isinstance(code, int) \
-                or code not in _COPPER_LAYER_CODES:
+                or code not in allowed:
             return True
     name = obj.get("layer")
     if isinstance(name, str) and name.strip():
         norm = _norm_layer_name(name)
         if norm not in _MULTILAYER_NAMES and (
                 norm not in _LAYER_NAME_CODES
-                or _LAYER_NAME_CODES[norm] not in _COPPER_LAYER_CODES):
+                or _LAYER_NAME_CODES[norm] not in allowed):
             return True
+        if norm in _MULTILAYER_NAMES and order is not None:
+            # MultiLayer 名称仍允许作为贯穿/多层语义；但具体 layer_code
+            # 若为 46 等越界已被上面 code 检查拒绝。
+            pass
     return False
 
 
@@ -170,7 +180,8 @@ def _via_span_profile(obj, layer_count=None):
         return {"state": "unknown"}
     kind = span.get("via_kind")
     declared = span.get("declared")
-    if span.get("span_unknown") is True or kind == "unknown" \
+    # span_unknown 必须显式为布尔 False；非布尔/缺失不得当已知。
+    if span.get("span_unknown") is not False or kind == "unknown" \
             or declared == "unknown" \
             or kind not in ("through", "blind", "buried"):
         return {"state": "unknown"}
@@ -205,6 +216,17 @@ def _via_span_profile(obj, layer_count=None):
         return {"state": "unknown"}
     if start == end or start not in order or end not in order:
         return {"state": "unknown"}
+    outer = {order[0], order[-1]}
+    inner = set(order[1:-1])
+    if kind == "blind":
+        # 盲孔必须恰一外层端点 + 一内层端点；1↔2/15↔16 等均矛盾。
+        if not inner or not ((start in outer) ^ (end in outer)):
+            return {"state": "unknown"}
+    elif kind == "buried":
+        # 埋孔两端都必须在内层；1↔15/1↔2 等均矛盾。
+        if start in outer or end in outer or start not in inner \
+                or end not in inner:
+            return {"state": "unknown"}
     ia, ib = sorted((order.index(start), order.index(end)))
     allowed = set(order[ia:ib + 1])
     return {"state": kind, "through": False, "allowed": allowed}
@@ -292,11 +314,17 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
                 or abs(x) > _COORD_LIMIT_MM \
                 or abs(y) > _COORD_LIMIT_MM \
                 or not _RADIUS_MIN_MM <= r <= _RADIUS_LIMIT_MM \
-                or _layer_conflict(obj) or _invalid_layer(obj):
+                or _layer_conflict(obj) \
+                or _invalid_layer(obj, layer_count):
             incomplete += 1
             continue
         hole_r = None
+        hole_shape = None
+        hole_cx = hole_cy = None
+        slot_p1 = slot_p2 = None
+        hole_unknown = False
         if kind == "pad":
+            hole_type = str(obj.get("hole_type", "") or "").upper()
             raw_hole = _first(obj, "hole_diameter_mm", "hole_diameter",
                               "drill_mm")
             hd = _num(raw_hole)
@@ -305,8 +333,52 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
             hr = _num(_first(obj, "hole_radius_mm", "hole_radius"))
             if hole_r is None and hr is not None and 0 < hr <= _RADIUS_LIMIT_MM:
                 hole_r = hr
-            if str(obj.get("hole_type", "")).upper() == "SLOT":
-                hole_r = None  # 槽孔几何未定版，不据此判重复钻
+            if hole_type == "SLOT":
+                # 槽孔 capsule：槽宽/2 为半径，slot_endpoints_mm 为刀心端点；
+                # 缺端点/槽宽/总长等几何不全保持灰，不按旧单点孔误红。
+                sw = _num(obj.get("slot_width_mm"))
+                sl = _num(obj.get("slot_length_mm"))
+                if sw is not None and 0 < sw <= 2 * _RADIUS_LIMIT_MM:
+                    hole_r = sw / 2
+                eps = obj.get("slot_endpoints_mm")
+                pts = []
+                if isinstance(eps, (list, tuple)) and len(eps) == 2:
+                    for pt in eps:
+                        if isinstance(pt, (list, tuple)) and len(pt) == 2:
+                            px, py = _num(pt[0]), _num(pt[1])
+                            if px is not None and py is not None \
+                                    and abs(px) <= _COORD_LIMIT_MM \
+                                    and abs(py) <= _COORD_LIMIT_MM:
+                                pts.append((px, py))
+                hx = _num(obj.get("hole_x_mm"))
+                hy = _num(obj.get("hole_y_mm"))
+                if len(pts) == 2 and hole_r is not None and hole_r > 0 \
+                        and (sl is None or sl + 1e-9 >= 2 * hole_r):
+                    hole_shape = "slot"
+                    slot_p1, slot_p2 = pts
+                else:
+                    hole_shape = "unknown"
+                    hole_unknown = True
+            elif hole_type == "ROUND" or hd is not None or hr is not None:
+                hx = _num(obj.get("hole_x_mm"))
+                hy = _num(obj.get("hole_y_mm"))
+                off_present = "hole_x_mm" in obj or "hole_y_mm" in obj
+                if off_present:
+                    if hx is None or hy is None \
+                            or abs(hx) > _COORD_LIMIT_MM \
+                            or abs(hy) > _COORD_LIMIT_MM:
+                        hole_shape = "unknown"
+                        hole_unknown = True
+                    else:
+                        hole_cx, hole_cy = hx, hy
+                else:
+                    hole_cx, hole_cy = x, y
+                if hole_r is not None and 0 < hole_r <= _RADIUS_LIMIT_MM \
+                        and not hole_unknown:
+                    hole_shape = "round"
+                elif not hole_unknown:
+                    hole_shape = "unknown"
+                    hole_unknown = True
         filled = None
         if kind == "via":
             raw = _first(obj, "filled", "plugged", "via_filled",
@@ -346,7 +418,10 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
                        "rect": rect, "through": through, "filled": filled,
                        "span_unknown": span_unknown,
                        "span_allowed": span_allowed,
-                       "hole_r": hole_r})
+                       "hole_r": hole_r, "hole_shape": hole_shape,
+                       "hole_cx": hole_cx, "hole_cy": hole_cy,
+                       "slot_p1": slot_p1, "slot_p2": slot_p2,
+                       "hole_unknown": hole_unknown})
     return shapes, incomplete
 
 
@@ -368,7 +443,10 @@ def _group_shapes(shapes, with_filled):
                c.get("filled") if with_filled else None,
                c.get("span_unknown"),
                tuple(sorted(c.get("span_allowed") or ())),
-               c.get("hole_r"))
+               c.get("hole_r"), c.get("hole_shape"),
+               c.get("hole_cx"), c.get("hole_cy"),
+               c.get("slot_p1"), c.get("slot_p2"),
+               c.get("hole_unknown"))
         group = groups.get(key)
         if group is None:
             group = groups[key] = {**c, "count": 0, "labels": []}
@@ -389,6 +467,10 @@ def _overlap_summary(pads, vias):
                "full_examples": [], "partial_examples": [],
                "full_filled_unknown": 0, "full_filled_known": 0,
                "duplicate_hole_count": 0, "duplicate_hole_examples": [],
+               "hole_overlap_count": 0,
+               "hole_overlap_examples": [],
+               "hole_unknown_count": 0,
+               "hole_unknown_examples": [],
                "truncated": False}
     if not pads or not vias:
         return summary
@@ -416,15 +498,34 @@ def _overlap_summary(pads, vias):
                         continue
                     dx, dy = abs(via["x"] - pad["x"]), abs(via["y"] - pad["y"])
                     d = math.hypot(dx, dy)
-                    # v1.78（dot 21:35）：过孔钻完全落在 PTH 原孔内是
-                    # 重复钻/重合，不等于盘中铜接触；不判 VIP，保留灰灯。
-                    if pad.get("hole_r") is not None and d + via["r"] \
-                            <= pad["hole_r"] + EPS:
+                    # v1.78/v1.84（dot 21:35/22:36）：按真实孔心/孔形（圆孔
+                    # 偏置、槽孔 capsule）判：
+                    # - 钻完全落在原孔内 → 重复钻灰灯，不判 VIP；
+                    # - 内边相交/部分咬边 → 孔边界几何灰灯，不判红；
+                    # - 孔形/孔心缺失/矛盾 → 灰灯，避免错红/错灰。
+                    hole_shape = pad.get("hole_shape")
+                    if pad.get("hole_unknown") or hole_shape == "unknown":
                         pairs = via["count"] * pad["count"]
-                        summary["duplicate_hole_count"] += pairs
-                        _add_examples(summary["duplicate_hole_examples"],
+                        summary["hole_unknown_count"] += pairs
+                        _add_examples(summary["hole_unknown_examples"],
                                       via, pad, d)
                         continue
+                    if hole_shape in ("round", "slot") \
+                            and pad.get("hole_r") is not None:
+                        hd = _hole_distance(via, pad)
+                        pairs = via["count"] * pad["count"]
+                        if hd + via["r"] <= pad["hole_r"] + EPS:
+                            summary["duplicate_hole_count"] += pairs
+                            _add_examples(
+                                summary["duplicate_hole_examples"],
+                                via, pad, hd)
+                            continue
+                        if hd < pad["hole_r"] + via["r"] - EPS:
+                            summary["hole_overlap_count"] += pairs
+                            _add_examples(
+                                summary["hole_overlap_examples"],
+                                via, pad, hd)
+                            continue
                     if pad.get("rect"):
                         if not via.get("through"):
                             continue
@@ -449,6 +550,23 @@ def _overlap_summary(pads, vias):
                         _add_examples(summary["partial_examples"],
                                       via, pad, d)
     return summary
+
+
+def _hole_distance(via, pad):
+    """via 圆心到孔形（圆孔/槽孔 capsule 中线）的距离。"""
+    if pad.get("hole_shape") == "slot":
+        x1, y1 = pad["slot_p1"]
+        x2, y2 = pad["slot_p2"]
+        px, py = via["x"], via["y"]
+        vx, vy = x2 - x1, y2 - y1
+        denom = vx * vx + vy * vy
+        if denom <= 0:
+            return math.hypot(px - x1, py - y1)
+        u = ((px - x1) * vx + (py - y1) * vy) / denom
+        u = max(0.0, min(1.0, u))
+        return math.hypot(px - (x1 + u * vx), py - (y1 + u * vy))
+    return math.hypot(via["x"] - pad.get("hole_cx", pad["x"]),
+                      via["y"] - pad.get("hole_cy", pad["y"]))
 
 
 def _add_examples(examples, via, pad, d):
@@ -518,8 +636,10 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
         layer_count = layer_src
     elif isinstance(layer_src, str) and layer_src.strip().isdigit():
         layer_count = int(layer_src.strip())
-    pads, pad_bad = _parse_shapes(pads_raw, "pad",
-                                  allow_instance_rects=data.get("geometry_complete") is False)
+    pads, pad_bad = _parse_shapes(
+        pads_raw, "pad",
+        allow_instance_rects=data.get("geometry_complete") is False,
+        layer_count=layer_count)
     vias, via_bad = _parse_shapes(vias_raw, "via", layer_count=layer_count)
     if pad_bad:
         problems.append(f"{pad_bad} 个焊盘缺坐标/半径")
@@ -609,6 +729,30 @@ def check_via_in_pad(data, layers=None) -> list[dict]:
                 "核对该孔是否为独立过孔或 PTH 原孔重复钻后复检",
                 "unknown",
                 via_duplicate_hole_count=summary["duplicate_hole_count"]))
+        if summary["hole_overlap_count"]:
+            examples = "、".join(
+                f"{v}∩{p}孔边" for v, p, _ in
+                summary["hole_overlap_examples"][:5])
+            findings.append(_finding(
+                "unknown", "PCB-VIA-IN-PAD-HOLE-OVERLAP",
+                "盘中孔（孔边界相交）",
+                f"检出 {summary['hole_overlap_count']} 处过孔钻与 PTH "
+                f"原孔边界相交/部分咬边（{examples}），"
+                "不能按完整重复钻或盘中铜接触判红/绿，需实际孔形/工艺确认",
+                "核对孔形、孔心与是否允许孔边相接后复检", "unknown",
+                via_hole_overlap_count=summary["hole_overlap_count"]))
+        if summary["hole_unknown_count"]:
+            examples = "、".join(
+                f"{v}∈{p}孔形未知" for v, p, _ in
+                summary["hole_unknown_examples"][:5])
+            findings.append(_finding(
+                "unknown", "PCB-VIA-IN-PAD-HOLE-UNKNOWN",
+                "盘中孔（PTH 原孔几何不全）",
+                f"检出 {summary['hole_unknown_count']} 处过孔与 PTH 焊盘"
+                f"原孔形/孔心/端点/槽宽缺失或矛盾（{examples}），"
+                "不能判定重复钻还是盘中铜接触，保持灰灯不假红不假绿",
+                "补齐真实孔心、孔形、槽端点和有效铜环后复检", "unknown",
+                via_hole_unknown_count=summary["hole_unknown_count"]))
         if partial_count:
             examples = "、".join(
                 f"{v}∩{p}" for v, p, _
