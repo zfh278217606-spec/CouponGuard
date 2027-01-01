@@ -307,10 +307,14 @@ def _mask_side(op):
             if norm not in ("top", "bottom"):
                 return None, f"{key} 未知板面"
             vals.append(norm)
-    if not vals and isinstance(op.get("layer"), str):
-        raw = op["layer"].strip().lower()
-        if raw in ("top", "bottom"):
-            vals.append(raw)
+    layer_raw = op.get("layer")
+    if isinstance(layer_raw, str):
+        lraw = layer_raw.strip().lower()
+        if lraw in ("top", "bottom"):
+            if vals and any(v != lraw for v in vals):
+                return None, "side/board_side 与 layer 冲突"
+            if not vals:
+                vals.append(lraw)
     if not vals:
         return None, "side 缺失/未知"
     if len(set(vals)) > 1:
@@ -432,74 +436,127 @@ def _check_mask_bridge(ir, thresholds):
                          "无 mask_openings 阻焊开窗几何字段，阻焊桥待确认",
                          "解析器提取开窗几何或用 JSON 补齐后复检",
                          reason=REASON_MISSING_MASK)]
-    if any(not isinstance(v, list) for _, v in alias_present):
-        return [_finding("unknown", rule_id, item,
-                         "开窗字段非列表，阻焊桥待确认",
-                         "修复 mask_openings 数据后复检",
-                         reason=REASON_MISSING_MASK)]
+    # v1.91（dot 23:32）：geometry_complete 必须是布尔 true 才算完整；
+    # false/字符串 false/缺失声明而非空开窗时不能绿不适用，保灰。
+    incomplete = ("geometry_complete" in ir
+                  and ir.get("geometry_complete") is not True)
+    problems = []
+    if incomplete:
+        problems.append("geometry_complete 非布尔 true（不完整），不能判不适用/绿")
     alias_conflict = len(alias_present) > 1 and any(
         v != alias_present[0][1] for _, v in alias_present[1:])
-    openings = next((v for _, v in alias_present if v), [])
-    problems = []
     if alias_conflict:
         problems.append("mask_openings/solder_mask_openings 别名冲突/不一致")
-    if len(openings) > 2000:
-        return [_finding("unknown", rule_id, item,
-                         f"阻焊开窗 {len(openings)} 个超过两两配对上限，待确认",
-                         "分区域拆分后复检", reason=REASON_MISSING_MASK)]
+    lists = []
+    for key, val in alias_present:
+        if isinstance(val, list):
+            lists.append((key, val))
+        else:
+            problems.append(f"{key} 非列表")
+    if not lists:
+        return [_finding(
+            "unknown", rule_id, item,
+            "阻焊桥待确认：" + "；".join(problems[:8]),
+            "修复 mask_openings 数据后复检", reason=REASON_MISSING_MASK)]
+    if sum(len(v) for _, v in lists) > 4000:
+        return [_finding(
+            "unknown", rule_id, item,
+            "阻焊开窗超过两两配对上限，待确认",
+            "分区域拆分后复检", reason=REASON_MISSING_MASK)]
 
-    # v1.87（dot 23:04）：先逐条验证唯一 id、明示同面与全字段别名/
-    # 形状/数值安全；畸形条目另列灰但保留其他合法条目的独立红。
-    parsed = []
-    ids = set()
-    for idx, op in enumerate(openings):
-        if not isinstance(op, dict):
-            problems.append(f"第 {idx + 1} 条开窗不是对象")
-            continue
-        oid, err = _mask_opening_id(op)
-        if oid is None:
-            problems.append(f"开窗{idx + 1} id非法:{err}")
-            continue
-        if oid in ids:
-            problems.append(f"开窗 id 重复:{oid}")
-            continue
-        ids.add(oid)
-        side, err = _mask_side(op)
-        if side is None:
-            problems.append(f"{oid} side非法:{err}")
-            continue
-        expansion, err = _mask_alias_num(
-            op, ("expansion_mm", "mask_expansion_mm",
-                 "opening_expansion_mm"), nonneg=True)
-        if err or expansion is None:
-            problems.append(f"{oid} expansion非法:{err or '缺失'}")
-            continue
-        shape, err = _mask_opening_shape(op, expansion)
-        if shape is None:
-            problems.append(f"{oid} 几何非法:{err}")
-            continue
-        parsed.append((side, oid, shape))
-
-    if ir.get("geometry_complete") is False and not openings:
-        problems.append("geometry_complete=false 且开窗为空，不能判不适用")
-
-    measured_by_side = {}
-    for i in range(len(parsed)):
-        for j in range(i + 1, len(parsed)):
-            side1, n1, s1 = parsed[i]
-            side2, n2, s2 = parsed[j]
-            if side1 != side2:
+    # 逐来源逐条验证；任何畸形/重复 id 另列 problem，但不 early-return
+    # 吞其他来源可证的独立红。
+    parsed_sources = []
+    for key, items in lists:
+        parsed = []
+        for idx, op in enumerate(items):
+            if not isinstance(op, dict):
+                problems.append(f"{key}[{idx + 1}] 不是对象")
                 continue
-            bridge = _mask_pair_gap(s1, s2)
-            if bridge is None:
-                problems.append(f"{side1}:{n1}-{n2} 净距计算非有限")
+            oid, err = _mask_opening_id(op)
+            if oid is None:
+                problems.append(f"{key}[{idx + 1}] id非法:{err}")
                 continue
-            measured_by_side.setdefault(side1, []).append(
-                (bridge, f"{n1}-{n2}"))
+            side, err = _mask_side(op)
+            if side is None:
+                problems.append(f"{key}:{oid} side非法:{err}")
+                continue
+            expansion, err = _mask_alias_num(
+                op, ("expansion_mm", "mask_expansion_mm",
+                     "opening_expansion_mm"), nonneg=True)
+            if err or expansion is None:
+                problems.append(f"{key}:{oid} expansion非法:{err or '缺失'}")
+                continue
+            shape, err = _mask_opening_shape(op, expansion)
+            if shape is None:
+                problems.append(f"{key}:{oid} 几何非法:{err}")
+                continue
+            parsed.append((side, oid, shape))
+        parsed_sources.append((key, parsed))
+
+    # 同一来源内重复 id：分组消歧，顺序无关；矛盾几何全部剔除。
+    cleaned_sources = []
+    ambiguous = set()
+    for key, parsed in parsed_sources:
+        groups = {}
+        for entry in parsed:
+            groups.setdefault(entry[1], []).append(entry)
+        kept = []
+        for oid, entries in groups.items():
+            if len(entries) > 1:
+                geoms = {(e[0], e[2]) for e in entries}
+                if len(geoms) > 1:
+                    problems.append(
+                        f"{key}:{oid} 同来源重复 id 且几何/板面矛盾，"
+                        "分组消歧剔除不判红")
+                else:
+                    problems.append(f"{key}:{oid} 同来源重复 id")
+                ambiguous.add(oid)
+                continue
+            kept.append(entries[0])
+        cleaned_sources.append((key, kept))
+
+    # 跨别名同 ID：几何/板面相同可去重；矛盾则剔除，不把矛盾同 ID 当红。
+    seen = {}
+    final_sources = []
+    for key, parsed in cleaned_sources:
+        final = []
+        for entry in parsed:
+            side, oid, shape = entry
+            geom = (side, shape)
+            if oid in ambiguous:
+                continue
+            if oid in seen:
+                if seen[oid] != geom:
+                    problems.append(
+                        f"跨来源同 id={oid} 几何/板面矛盾，不判红")
+                    ambiguous.add(oid)
+                continue
+            seen[oid] = geom
+            final.append(entry)
+        final_sources.append((key, final))
+    if ambiguous:
+        final_sources = [(k, [e for e in p if e[1] not in ambiguous])
+                         for k, p in final_sources]
+
     norm_pairs = []
-    for side in sorted(measured_by_side):
-        for bridge, label in measured_by_side[side]:
-            norm_pairs.append((bridge, f"{side}:{label}"))
+    for key, parsed in final_sources:
+        measured = {}
+        for i in range(len(parsed)):
+            for j in range(i + 1, len(parsed)):
+                side1, n1, s1 = parsed[i]
+                side2, n2, s2 = parsed[j]
+                if side1 != side2:
+                    continue
+                bridge = _mask_pair_gap(s1, s2)
+                if bridge is None:
+                    problems.append(f"{key}:{n1}-{n2} 净距计算非有限")
+                    continue
+                measured.setdefault(side1, []).append(
+                    (bridge, f"{n1}-{n2}"))
+        for side in sorted(measured):
+            for bridge, label in measured[side]:
+                norm_pairs.append((bridge, f"{side}:{label}"))
 
     def _unknown_problems():
         return _finding(
@@ -508,6 +565,9 @@ def _check_mask_bridge(ir, thresholds):
             "明示唯一 id/side/权威 shape/合法范围；修复后复检",
             reason=REASON_MISSING_MASK)
 
+    # geometry_complete 非布尔 true 时整体保持 unknown（不绿不红）。
+    if incomplete:
+        return [_unknown_problems()]
     if not norm_pairs:
         if problems:
             return [_unknown_problems()]

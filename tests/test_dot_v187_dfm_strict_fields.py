@@ -59,8 +59,13 @@ def test_mixed_entries_preserve_independent_red_and_duplicate_id():
     levels = [r["level"] for r in rows]
     assert "red" in levels and "unknown" in levels
 
+    # 同来源重复同 ID A 与 B 配对：分组消歧不做真实红，只灰。
     dup = _good_pair() + [_op("A", 3.0)]
     rows = _rows({"mask_openings": dup})
+    assert rows and all(r["level"] == "unknown" for r in rows)
+    # 无关重复 C 不得吞独立 A-B 真红。
+    dup_unrelated = _good_pair() + [_op("C", 0.0), _op("C", 5.0)]
+    rows = _rows({"mask_openings": dup_unrelated})
     levels = [r["level"] for r in rows]
     assert "red" in levels and "unknown" in levels
 
