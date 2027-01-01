@@ -4729,18 +4729,24 @@ def _array_footprint_template(doc):
 def _array_instance_geometry(docs, archive):
     """BrewHA U11/U41、STM32 课程板 U2 同提交钻孔表和双面铜图核对。
 
-    只展开单板、顶层 0/90°、显式唯一引用且 PAD_NET 全集吻合的实例。
-    中心矩形仅限已核对的 90° 放置。派生几何不重复记入板级记录提取率。
+    v1.99.41（dot 02:38 Origin 多板）：原单板门控扩展到同 archive 的
+    多块 PCB（每块严格独立索引；共享库只扫描一次）；仍只展开顶层
+    0/90°、显式唯一引用且 PAD_NET 全集吻合的实例。中心矩形仅限已
+    核对的 90° 放置；派生几何不重复记入板级记录提取率。任一板/
+    记录/库不合法则整批不输出，保持保守。
     """
     boards = [d for d in docs if d["kind"] == "pcb"]
-    if len(boards) != 1 or not archive or any(
+    if not boards or not archive or any(
             d["format"] != "epru-array" or d["truncated"]
             or len(d["warnings"]) != d["_empty_arrays"] for d in docs):
         return [], [], []
-    board = boards[0]
     exts = archive["member_extensions"]
-    if exts.get(".epcb") != 1 or not re.fullmatch(
-            r"PCB/[0-9a-f]{32}\.epcb", board["path"]):
+    if exts.get(".epcb") != len(boards):
+        return [], [], []
+    _board_paths = [b["path"] for b in boards]
+    if len(set(_board_paths)) != len(_board_paths) or any(
+            not re.fullmatch(r"PCB/[0-9a-f]{32}\.epcb", x)
+            for x in _board_paths):
         return [], [], []
 
     def header(d, kind, versions):
@@ -4749,7 +4755,8 @@ def _array_instance_geometry(docs, archive):
                 and not d["record_counts"].get("DOCHEAD")
                 and rows[0]["fields"] in [["DOCTYPE", kind, v] for v in versions])
 
-    if not header(board, "PCB", ("1.7", "1.8")) or board["bad_lines"]:
+    if any(not header(b, "PCB", ("1.7", "1.8")) or b["bad_lines"]
+           for b in boards):
         return [], [], []
     libraries = {}
     for doc in docs:
@@ -4762,141 +4769,149 @@ def _array_instance_geometry(docs, archive):
         libraries[key] = doc
     if len(libraries) != exts.get(".efoo"):
         return [], [], []
-    # 按原始行检查重复绑定，不能让后写胜消除冲突。先建索引，库只扫描一次。
-    components, refs, pins, attr_ids = {}, {}, {}, set()
-    designators, label_counts = {}, {}
-    for record in board["_array_records"]:
-        kind, f = record["type"], record["fields"]
-        if kind == "COMPONENT":
-            if len(f) != 9 or not isinstance(f[1], str) or f[1] in components:
-                return [], [], []
-            components[f[1]] = f
-        elif kind == "ATTR":
-            if len(f) != 22 or not all(isinstance(f[i], str) for i in (1, 3, 7)) \
-                    or f[1] in attr_ids:
-                return [], [], []
-            attr_ids.add(f[1])
-            attr = _canonical_id_text(f[7])
-            if attr in ("FOOTPRINT", "FOOTPRINTID", "FOOTPRINT_REF", "封装"):
-                refs.setdefault(f[3], []).append(f[8] if f[7] == "Footprint" else None)
-            elif attr == "DESIGNATOR":
-                # 位号只用于展示，冲突时保留实例 ID，不按位号选封装。
-                label = f[8] if isinstance(f[8], str) and len(f[8]) <= 80 else ""
-                designators[f[3]] = label if f[3] not in designators else ""
-                key = _canonical_id_text(label)
-                label_counts[key] = label_counts.get(key, 0) + 1
-        elif kind == "PAD_NET":
-            _pn6 = (len(f) == 6 and type(f[5]) is int and f[5] == 0
-                    and all(isinstance(v, str) for v in f[1:5]))
-            if not _pn6 and (len(f) != 5
-                             or not all(isinstance(v, str) for v in f[1:])):
-                return [], [], []
-            pins.setdefault(f[1], []).append(f)
 
     templates, result, pads, pth_pads = {}, [], [], []
-    for cid, comp in components.items():
-        keys = refs.get(cid, [])
-        if len(keys) != 1 or not isinstance(keys[0], str) or keys[0] not in libraries:
-            continue
-        lib = libraries[keys[0]]
-        _lib_has_via = bool(lib["record_counts"].get("VIA"))
-        _lib_has_pad = bool(lib["record_counts"].get("PAD"))
-        if not _lib_has_via and not _lib_has_pad:
-            continue
-        if not re.fullmatch(r"e[0-9]+", cid) or comp[2:4] != [0, 1] or comp[8] != 0 \
-                or any(type(comp[i]) is not int for i in (2, 3, 8)) \
-                or any(_cf_safe_num(v) is None for v in comp[4:7]) or comp[6] not in (0, 90) \
-                or not isinstance(comp[7], dict) or comp[7].get("Reuse Block") != "" \
-                or comp[7].get("Group ID") != "" or set(comp[7]) - {
-                    "Unique ID", "Reuse Block", "Group ID", "Channel ID", "Standardization Check"}:
-            continue
-        if keys[0] not in templates:
-            templates[keys[0]] = (_array_footprint_template(lib) if
-                header(lib, "FOOTPRINT", ("1.3", "1.8")) else None)
-        template = templates[keys[0]]
-        if not template:
-            continue
-        vias, expected, rect, _pad_records = template
-        links = pins.get(cid, [])
-        # v1.99.17（dot 02:41 Kraken）：真实 1.8 PAD_NET 含 55 条
-        # 空号+空网+local_id 不在真实库 PAD 的占位；仅当同时满足
-        # 三条才过滤，任何非空/歧义/重复仍保并走后续拒绝。
-        links = [f for f in links if not (
-            not str(f[2] if len(f) > 2 else "").strip()
-            and not str(f[3] if len(f) > 3 else "").strip()
-            and (f[4] if len(f) > 4 else None) not in expected)]
-        nets = {f[4]: f[3] for f in links}
-        if len(links) != len(nets) or len(links) != len(expected) or any(
-                expected.get(f[4]) != f[2] for f in links):
-            continue
-        if rect is not None and comp[6] == 90:
-            p = rect["fields"]
-            # 宽高按焊盘局部轴保存，板面方向由 angle 指定，不能用短边冒充直径。
-            pad = {
-                "id": f"{cid}/{p[1]}", "layout": "epro-footprint-rect",
-                "document": board["path"], "component_id": cid,
-                "footprint_document": lib["path"], "local_id": p[1],
-                "line_no": rect["line_no"], "number": p[5],
-                "net": nets[p[1]].strip() or None, "layer_code": 1, "layer": _layer_name(1),
-                "x_units": comp[4], "y_units": comp[5],
-                "x_mm": _epru_mm(comp[4]), "y_mm": _epru_mm(comp[5]),
-                "angle": 90, "shape": "RECT", "hole_classification_unknown": True,
-                "pad_width_mm": _epru_mm(p[10][1]), "pad_height_mm": _epru_mm(p[10][2]),
-            }
-            label = designators.get(cid, "")
-            if re.fullmatch(r"[A-Za-z]+[0-9]+", label) and label_counts[_canonical_id_text(label)] == 1:
-                pad["name"] = f"{label}.{p[5]}"
-            pads.append(pad)
-        # v1.99.15（dot 02:04 Kraken）：纯 PTH 库（无嵌套 VIA）且
-        # 显式 Ref + 唯一 PAD_NET 双射时，保留 source-only 通孔候选；
-        # 不冒充铜环/整板几何/制造订单；position 未逐字段定版不编造。
-        # v1.99.27（dot 02:41 STM）：混合库（含嵌套 VIA 亦有 PAD）也
-        # 单独输出 generic source-only pad binding；不冒充孔/铜环，
-        # VIA 仍走原 via 提取，PAD_NET 全集双射门槛不变。
-        if rect is None:
-            for _prec in _pad_records:
-                _p = _prec["fields"]
-                _pnet = nets.get(_p[1])
-                if _pnet is None:
-                    continue
-                _b = {
-                    "id": f"{cid}/{_p[1]}",
-                    "layout": "epro-footprint-pad-binding",
-                    "document": board["path"],
-                    "component_id": cid,
-                    "footprint_document": lib["path"],
-                    "local_id": _p[1], "line_no": _prec["line_no"],
-                    "number": _p[5],
-                    "net": _pnet.strip() or None,
-                    "source_only_candidate": True,
-                    "geometry_complete": False,
-                    "hole_classification_unknown": True,
-                }
-                # v1.99.34（dot 02:38 Origin）：仅原样保留库内局部中心
-                # 单位（PAD f[6],f[7]）供跨板同引用分歧识别，不换算/mm、
-                # 不声明整板几何或孔属性。
-                if len(_p) >= 8 and type(_p[6]) is not bool \
-                        and type(_p[7]) is not bool \
-                        and _cf_safe_num(_p[6]) is not None \
-                        and _cf_safe_num(_p[7]) is not None:
-                    _b["local_x_units"] = _p[6]
-                    _b["local_y_units"] = _p[7]
-                pth_pads.append(_b)
-        for rec in vias:
-            v = rec["fields"]
-            dx, dy = v[5:7]
-            if comp[6] == 90:
-                dx, dy = -dy, dx
-            placed = v.copy()
-            placed[3] = nets[v[1]]
-            placed[5:7] = [comp[4] + dx, comp[5] + dy]
-            parsed = _parse_point_record(placed)
-            result.append({**parsed, "layout": "epro-footprint-via",
-                           "id": f"{cid}/{v[1]}", "document": board["path"],
-                           "component_id": cid, "footprint_document": lib["path"],
-                           "local_id": v[1], "line_no": rec["line_no"]})
-    return result, pads, pth_pads
+    _multi = len(boards) > 1
 
+    def _id(board, cid, local):
+        if _multi:
+            return f"{board['path']}/{cid}/{local}"
+        return f"{cid}/{local}"
+
+    for board in boards:
+        # 按原始行检查重复绑定，不能让后写胜消除冲突。先建索引，库只扫描一次。
+        components, refs, pins, attr_ids = {}, {}, {}, set()
+        designators, label_counts = {}, {}
+        for record in board["_array_records"]:
+            kind, f = record["type"], record["fields"]
+            if kind == "COMPONENT":
+                if len(f) != 9 or not isinstance(f[1], str) or f[1] in components:
+                    return [], [], []
+                components[f[1]] = f
+            elif kind == "ATTR":
+                if len(f) != 22 or not all(isinstance(f[i], str) for i in (1, 3, 7)) \
+                        or f[1] in attr_ids:
+                    return [], [], []
+                attr_ids.add(f[1])
+                attr = _canonical_id_text(f[7])
+                if attr in ("FOOTPRINT", "FOOTPRINTID", "FOOTPRINT_REF", "封装"):
+                    refs.setdefault(f[3], []).append(f[8] if f[7] == "Footprint" else None)
+                elif attr == "DESIGNATOR":
+                    # 位号只用于展示，冲突时保留实例 ID，不按位号选封装。
+                    label = f[8] if isinstance(f[8], str) and len(f[8]) <= 80 else ""
+                    designators[f[3]] = label if f[3] not in designators else ""
+                    key = _canonical_id_text(label)
+                    label_counts[key] = label_counts.get(key, 0) + 1
+            elif kind == "PAD_NET":
+                _pn6 = (len(f) == 6 and type(f[5]) is int and f[5] == 0
+                        and all(isinstance(v, str) for v in f[1:5]))
+                if not _pn6 and (len(f) != 5
+                                 or not all(isinstance(v, str) for v in f[1:])):
+                    return [], [], []
+                pins.setdefault(f[1], []).append(f)
+
+        for cid, comp in components.items():
+            keys = refs.get(cid, [])
+            if len(keys) != 1 or not isinstance(keys[0], str) or keys[0] not in libraries:
+                continue
+            lib = libraries[keys[0]]
+            _lib_has_via = bool(lib["record_counts"].get("VIA"))
+            _lib_has_pad = bool(lib["record_counts"].get("PAD"))
+            if not _lib_has_via and not _lib_has_pad:
+                continue
+            if not re.fullmatch(r"e[0-9]+", cid) or comp[2:4] != [0, 1] or comp[8] != 0 \
+                    or any(type(comp[i]) is not int for i in (2, 3, 8)) \
+                    or any(_cf_safe_num(v) is None for v in comp[4:7]) or comp[6] not in (0, 90) \
+                    or not isinstance(comp[7], dict) or comp[7].get("Reuse Block") != "" \
+                    or comp[7].get("Group ID") != "" or set(comp[7]) - {
+                        "Unique ID", "Reuse Block", "Group ID", "Channel ID", "Standardization Check"}:
+                continue
+            if keys[0] not in templates:
+                templates[keys[0]] = (_array_footprint_template(lib) if
+                    header(lib, "FOOTPRINT", ("1.3", "1.8")) else None)
+            template = templates[keys[0]]
+            if not template:
+                continue
+            vias, expected, rect, _pad_records = template
+            links = pins.get(cid, [])
+            # v1.99.17（dot 02:41 Kraken）：真实 1.8 PAD_NET 含 55 条
+            # 空号+空网+local_id 不在真实库 PAD 的占位；仅当同时满足
+            # 三条才过滤，任何非空/歧义/重复仍保并走后续拒绝。
+            links = [f for f in links if not (
+                not str(f[2] if len(f) > 2 else "").strip()
+                and not str(f[3] if len(f) > 3 else "").strip()
+                and (f[4] if len(f) > 4 else None) not in expected)]
+            nets = {f[4]: f[3] for f in links}
+            if len(links) != len(nets) or len(links) != len(expected) or any(
+                    expected.get(f[4]) != f[2] for f in links):
+                continue
+            if rect is not None and comp[6] == 90:
+                p = rect["fields"]
+                # 宽高按焊盘局部轴保存，板面方向由 angle 指定，不能用短边冒充直径。
+                pad = {
+                    "id": _id(board, cid, p[1]), "layout": "epro-footprint-rect",
+                    "document": board["path"], "component_id": cid,
+                    "footprint_document": lib["path"], "local_id": p[1],
+                    "line_no": rect["line_no"], "number": p[5],
+                    "net": nets[p[1]].strip() or None, "layer_code": 1, "layer": _layer_name(1),
+                    "x_units": comp[4], "y_units": comp[5],
+                    "x_mm": _epru_mm(comp[4]), "y_mm": _epru_mm(comp[5]),
+                    "angle": 90, "shape": "RECT", "hole_classification_unknown": True,
+                    "pad_width_mm": _epru_mm(p[10][1]), "pad_height_mm": _epru_mm(p[10][2]),
+                }
+                label = designators.get(cid, "")
+                if re.fullmatch(r"[A-Za-z]+[0-9]+", label) and label_counts[_canonical_id_text(label)] == 1:
+                    pad["name"] = f"{label}.{p[5]}"
+                pads.append(pad)
+            # v1.99.15（dot 02:04 Kraken）：纯 PTH 库（无嵌套 VIA）且
+            # 显式 Ref + 唯一 PAD_NET 双射时，保留 source-only 通孔候选；
+            # 不冒充铜环/整板几何/制造订单；position 未逐字段定版不编造。
+            # v1.99.27（dot 02:41 STM）：混合库（含嵌套 VIA 亦有 PAD）也
+            # 单独输出 generic source-only pad binding；不冒充孔/铜环，
+            # VIA 仍走原 via 提取，PAD_NET 全集双射门槛不变。
+            if rect is None:
+                for _prec in _pad_records:
+                    _p = _prec["fields"]
+                    _pnet = nets.get(_p[1])
+                    if _pnet is None:
+                        continue
+                    _b = {
+                        "id": _id(board, cid, _p[1]),
+                        "layout": "epro-footprint-pad-binding",
+                        "document": board["path"],
+                        "component_id": cid,
+                        "footprint_document": lib["path"],
+                        "local_id": _p[1], "line_no": _prec["line_no"],
+                        "number": _p[5],
+                        "net": _pnet.strip() or None,
+                        "source_only_candidate": True,
+                        "geometry_complete": False,
+                        "hole_classification_unknown": True,
+                    }
+                    # v1.99.34（dot 02:38 Origin）：仅原样保留库内局部中心
+                    # 单位（PAD f[6],f[7]）供跨板同引用分歧识别，不换算/mm、
+                    # 不声明整板几何或孔属性。
+                    if len(_p) >= 8 and type(_p[6]) is not bool \
+                            and type(_p[7]) is not bool \
+                            and _cf_safe_num(_p[6]) is not None \
+                            and _cf_safe_num(_p[7]) is not None:
+                        _b["local_x_units"] = _p[6]
+                        _b["local_y_units"] = _p[7]
+                    pth_pads.append(_b)
+            for rec in vias:
+                v = rec["fields"]
+                dx, dy = v[5:7]
+                if comp[6] == 90:
+                    dx, dy = -dy, dx
+                placed = v.copy()
+                placed[3] = nets[v[1]]
+                placed[5:7] = [comp[4] + dx, comp[5] + dy]
+                parsed = _parse_point_record(placed)
+                result.append({**parsed, "layout": "epro-footprint-via",
+                               "id": _id(board, cid, v[1]), "document": board["path"],
+                               "component_id": cid, "footprint_document": lib["path"],
+                               "local_id": v[1], "line_no": rec["line_no"]})
+    return result, pads, pth_pads
 
 def _extract_epru_bundle(docs, warnings):
     """从 .epru 文档提取 components/nets/traces/pads/vias/板框/层。
