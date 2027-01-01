@@ -5613,6 +5613,12 @@ def parse_epro_archive(path):
                 # v1.99.55（dot 02:41 STM legacy）：仅提取实例项目 Device→
                 # Footprint 唯一映射，供无显式封装引用的 source-only 候选；
                 # 不改变工程元数据输出、不升级物理几何。
+                # v1.99.62：重复 project.json 成员拒绝后写覆盖，保灰。
+                seen_names[safe] = seen_names.get(safe, 0) + 1
+                if seen_names[safe] > 1:
+                    _warn(warnings, path, 0,
+                          f"成员名重复：{safe}（第 {seen_names[safe]} 份）")
+                    continue
                 try:
                     meta = _loads(data.decode("utf-8-sig"))
                 except (ValueError, TypeError, RecursionError,
