@@ -214,8 +214,14 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
     # v1.96（dot 00:03）：显式违例身份叶（errorType/errorInfo/globalIndex）
     # 即使带 checks/items/details 容器也直接按叶；checks 是受影响对象，
     # 不递归成子违规虚红，也不丢真正 leaf ID。
-    if any(k in node for k in ("errorType", "errorObjType", "errorInfo",
-                               "globalIndex", "global_index")):
+    _has_err_identity = any(k in node for k in (
+        "errorType", "errorObjType", "errorInfo"))
+    _has_idx_only = any(k in node for k in (
+        "globalIndex", "global_index")) and not _has_err_identity
+    _has_container = any(k in node for k in (
+        "details", "checks", "items", "list", "violations", "errors",
+        "findings", "result", "results"))
+    if _has_err_identity or (_has_idx_only and not _has_container):
         if explicit_sev:
             if red:
                 out.append(_normalize_entry(node, category_path))
@@ -999,8 +1005,14 @@ def _flatten_official(node, category_path, out, state, depth=0):
     # v1.96（dot 00:03）：显式违例叶（含 errorType/errorInfo/globalIndex）
     # 即使带 checks/items 等受影响对象容器也先按叶，不把 checks 当子违规
     # 虚红或丢真正 leaf ID/时。
-    if any(k in node for k in ("errorType", "errorObjType", "errorInfo",
-                               "globalIndex", "global_index")) \
+    _fl_err_id = any(k in node for k in (
+        "errorType", "errorObjType", "errorInfo"))
+    _fl_idx_only = any(k in node for k in (
+        "globalIndex", "global_index")) and not _fl_err_id
+    _fl_container = any(k in node for k in (
+        "details", "checks", "items", "list", "violations", "errors",
+        "findings", "result", "results"))
+    if (_fl_err_id or (_fl_idx_only and not _fl_container)) \
             and not _is_category_node(node):
         if state.get("leaf_total", 0) >= _MAX_LEAVES:
             return True, 1

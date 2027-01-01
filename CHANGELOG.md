@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.2（2027-01-02）
+
+- 修 dot 01:04 两项 P0：DRC status ok + globalIndex wrapper 不再吞 child31 虚绿；VIP 原生 TopLayer/BottomLayer 层名哨兵复用统一归一（矛盾层码/MultiLayer/Inner1 仍灰）；新增 2 测试；全套 1194；版本 1.99.2。
+
 ## v1.99.1（2027-01-02）
 
 - FOC 相关 4 层 via span 18 组合成回归测试；全套 1192；版本 1.99.1。

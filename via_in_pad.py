@@ -381,11 +381,17 @@ def _parse_shapes(items, kind, *, allow_instance_rects=False, layer_count=None):
             class_ok = ("hole_classification_unknown" not in obj
                         or obj.get("hole_classification_unknown") is False)
             layer_name = obj.get("layer")
-            layer_name_ok = (
-                layer_name is None or (
-                    isinstance(layer_name, str)
-                    and layer_name.strip().lower() in (
-                        "top", "bottom", "1", "2")))
+            if layer_name is None:
+                layer_name_ok = True
+            elif isinstance(layer_name, str) and layer_name.strip():
+                _lnorm = _norm_layer_name(layer_name)
+                _lcode = _LAYER_NAME_CODES.get(_lnorm)
+                layer_name_ok = (
+                    _lnorm not in _MULTILAYER_NAMES
+                    and _lcode in (1, 2)
+                    and (layer_code is None or layer_code == _lcode))
+            else:
+                layer_name_ok = False
             flags_ok = (
                 ("plated" not in obj or plated_flag is False)
                 and ("pth" not in obj or pth_flag is False)
