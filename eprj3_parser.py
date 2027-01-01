@@ -4650,10 +4650,10 @@ def _array_footprint_template(doc):
             return None
         expected[f[1]] = f[1]
         vias.append(record)
-    if not vias or not pads:
+    if not vias and not pads:
         return None
     version = doc["_array_records"][0]["fields"][2]
-    return vias, expected, _array_center_rect(pads, version)
+    return vias, expected, _array_center_rect(pads, version), pads
 
 
 def _array_instance_geometry(docs, archive):
@@ -4666,12 +4666,12 @@ def _array_instance_geometry(docs, archive):
     if len(boards) != 1 or not archive or any(
             d["format"] != "epru-array" or d["truncated"]
             or len(d["warnings"]) != d["_empty_arrays"] for d in docs):
-        return [], []
+        return [], [], []
     board = boards[0]
     exts = archive["member_extensions"]
     if exts.get(".epcb") != 1 or not re.fullmatch(
             r"PCB/[0-9a-f]{32}\.epcb", board["path"]):
-        return [], []
+        return [], [], []
 
     def header(d, kind, versions):
         rows = d["_array_records"]
@@ -4680,7 +4680,7 @@ def _array_instance_geometry(docs, archive):
                 and rows[0]["fields"] in [["DOCTYPE", kind, v] for v in versions])
 
     if not header(board, "PCB", ("1.7", "1.8")) or board["bad_lines"]:
-        return [], []
+        return [], [], []
     libraries = {}
     for doc in docs:
         if not doc["path"].lower().endswith(".efoo"):
@@ -4688,10 +4688,10 @@ def _array_instance_geometry(docs, archive):
         key = doc["name"].lower()
         if key in libraries or not re.fullmatch(r"[0-9a-f]{32}", key) \
                 or doc["path"] != f"FOOTPRINT/{key}.efoo":
-            return [], []
+            return [], [], []
         libraries[key] = doc
     if len(libraries) != exts.get(".efoo"):
-        return [], []
+        return [], [], []
     # 按原始行检查重复绑定，不能让后写胜消除冲突。先建索引，库只扫描一次。
     components, refs, pins, attr_ids = {}, {}, {}, set()
     designators, label_counts = {}, {}
@@ -4699,12 +4699,12 @@ def _array_instance_geometry(docs, archive):
         kind, f = record["type"], record["fields"]
         if kind == "COMPONENT":
             if len(f) != 9 or not isinstance(f[1], str) or f[1] in components:
-                return [], []
+                return [], [], []
             components[f[1]] = f
         elif kind == "ATTR":
             if len(f) != 22 or not all(isinstance(f[i], str) for i in (1, 3, 7)) \
                     or f[1] in attr_ids:
-                return [], []
+                return [], [], []
             attr_ids.add(f[1])
             attr = _canonical_id_text(f[7])
             if attr in ("FOOTPRINT", "FOOTPRINTID", "FOOTPRINT_REF", "封装"):
@@ -4720,16 +4720,18 @@ def _array_instance_geometry(docs, archive):
                     and all(isinstance(v, str) for v in f[1:5]))
             if not _pn6 and (len(f) != 5
                              or not all(isinstance(v, str) for v in f[1:])):
-                return [], []
+                return [], [], []
             pins.setdefault(f[1], []).append(f)
 
-    templates, result, pads = {}, [], []
+    templates, result, pads, pth_pads = {}, [], [], []
     for cid, comp in components.items():
         keys = refs.get(cid, [])
         if len(keys) != 1 or not isinstance(keys[0], str) or keys[0] not in libraries:
             continue
         lib = libraries[keys[0]]
-        if not lib["record_counts"].get("VIA"):
+        _lib_has_via = bool(lib["record_counts"].get("VIA"))
+        _lib_has_pad = bool(lib["record_counts"].get("PAD"))
+        if not _lib_has_via and not _lib_has_pad:
             continue
         if not re.fullmatch(r"e[0-9]+", cid) or comp[2:4] != [0, 1] or comp[8] != 0 \
                 or any(type(comp[i]) is not int for i in (2, 3, 8)) \
@@ -4744,7 +4746,7 @@ def _array_instance_geometry(docs, archive):
         template = templates[keys[0]]
         if not template:
             continue
-        vias, expected, rect = template
+        vias, expected, rect, _pad_records = template
         links = pins.get(cid, [])
         nets = {f[4]: f[3] for f in links}
         if len(links) != len(nets) or len(links) != len(expected) or any(
@@ -4768,6 +4770,29 @@ def _array_instance_geometry(docs, archive):
             if re.fullmatch(r"[A-Za-z]+[0-9]+", label) and label_counts[_canonical_id_text(label)] == 1:
                 pad["name"] = f"{label}.{p[5]}"
             pads.append(pad)
+        # v1.99.15（dot 02:04 Kraken）：纯 PTH 库（无嵌套 VIA）且
+        # 显式 Ref + 唯一 PAD_NET 双射时，保留 source-only 通孔候选；
+        # 不冒充铜环/整板几何/制造订单；position 未逐字段定版不编造。
+        if not _lib_has_via and rect is None:
+            for _prec in _pad_records:
+                _p = _prec["fields"]
+                _pnet = nets.get(_p[1])
+                if _pnet is None:
+                    continue
+                pth_pads.append({
+                    "id": f"{cid}/{_p[1]}",
+                    "layout": "epro-footprint-pth-candidate",
+                    "document": board["path"],
+                    "component_id": cid,
+                    "footprint_document": lib["path"],
+                    "local_id": _p[1], "line_no": _prec["line_no"],
+                    "number": _p[5],
+                    "net": _pnet.strip() or None,
+                    "layer_code": 1, "layer": _layer_name(1),
+                    "source_only_candidate": True,
+                    "geometry_complete": False,
+                    "hole_classification_unknown": True,
+                })
         for rec in vias:
             v = rec["fields"]
             dx, dy = v[5:7]
@@ -4781,7 +4806,7 @@ def _array_instance_geometry(docs, archive):
                            "id": f"{cid}/{v[1]}", "document": board["path"],
                            "component_id": cid, "footprint_document": lib["path"],
                            "local_id": v[1], "line_no": rec["line_no"]})
-    return result, pads
+    return result, pads, pth_pads
 
 
 def _extract_epru_bundle(docs, warnings):
@@ -5700,9 +5725,10 @@ def parse_project(path):
     epru2_docs = [d for d in docs if d.get("format") == "epru2-log"]
     clean_input = not warnings
     bundle = _extract_epru_bundle(docs, warnings)
-    nested_vias, nested_pads = _array_instance_geometry(docs, archive_info) if archive_clean else ([], [])
+    nested_vias, nested_pads, nested_pth = _array_instance_geometry(docs, archive_info) if archive_clean else ([], [], [])
     bundle["vias"].extend(nested_vias)
     bundle["pads"].extend(nested_pads)
+    bundle["footprint_instance_pths"] = nested_pth
     native = _extract_native_bundle(legacy_docs, uuid_docs=docs, clean_input=clean_input)
     # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
     # 冲突/重名/多单元/隐藏脚 unknown，见 _extract_symbol_pins）
@@ -6145,6 +6171,9 @@ def parse_project(path):
                 bundle["unextracted"].get(t) for t in ("LINE", "ARC"))
             if bundle["pads"] or not bundle["pad_via_records"]:
                 ir["pads"] = bundle["pads"]
+            if bundle.get("footprint_instance_pths"):
+                ir["footprint_instance_pths"] = \
+                    bundle["footprint_instance_pths"]
             if bundle["vias"] or not bundle["pad_via_records"]:
                 ir["vias"] = bundle["vias"]
             ir["geometry_complete"] = not any(
