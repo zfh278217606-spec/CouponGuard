@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.56（2027-01-02）
+
+- 增补 legacy Device→Footprint 回退正向与 5 类保守负控测试；代码无行为变化；全套 1279；版本 1.99.56；仍待 dot 独立复验。
+
 ## v1.99.55（2027-01-02）
 
 - STM public legacy Device→Footprint 7 目标焊盘输出 source-only 绑定（121 total），不升几何；新增 test_dot_v1155_stm_legacy_device_bindings.py；全套 1277；版本 1.99.55；仍待 dot 独立复验。
