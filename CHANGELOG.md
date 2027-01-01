@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.47（2027-01-02）
+
+- DRC failed 状态 details 空时遍历其他容器保留显式红 child；新增 1 测试；全套 1256；版本 1.99.47。
+
 ## v1.99.46（2027-01-02）
 
 - DRC passed=false 空 details 但其他容器显式红 child 保留红+passed mismatch；新增 1 测试；全套 1255；版本 1.99.46。

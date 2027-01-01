@@ -853,14 +853,24 @@ def _valid_count_value(raw):
 def _flatten_status_payload(node, category_path, out, state, depth):
     """v1.29：状态 failed/running 等仍保留显式明细（真实 35d0 回归：
     state=failed,totalCount=2 的 2 条违规旧版被状态灰丢弃）。"""
+    _rec, _lv = False, 0
     if isinstance(node.get("details"), (list, tuple, dict)):
-        return _flatten_official(node["details"], category_path, out,
-                                 state, depth + 1)
-    for k in _RESULT_KEYS:
+        _rec, _lv = _flatten_official(
+            node["details"], category_path, out, state, depth + 1)
+        if _lv:
+            return _rec, _lv
+    # v1.99.47（dot 02:38 DRC）：details 显式为空时仍检查其他结果容器
+    # （checks/items/list/findings/errors/results/violations/value/result），
+    # 不因空 details 丢掉独立红 child。
+    for k in _RESULT_KEYS + ("list", "value", "result"):
+        if k == "details":
+            continue
         if isinstance(node.get(k), (list, tuple, dict)):
-            return _flatten_official(node[k], category_path, out, state,
-                                     depth + 1)
-    return False, 0
+            _r, _l = _flatten_official(
+                node[k], category_path, out, state, depth + 1)
+            _rec = _rec or _r
+            _lv += _l
+    return _rec, _lv
 
 
 def _status_pairs(node):
