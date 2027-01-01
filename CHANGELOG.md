@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.42（2027-01-02）
+
+- 多板 array instance geometry 坏第二板整批丢弃负控；代码无变化；全套 1249；版本 1.99.42。
+
 ## v1.99.41（2027-01-02）
 
 - array instance geometry 支持同 archive 多 PCB（独立索引、唯一 id、签名分歧 ambiguous）；新增 1 测试；全套 1248；版本 1.99.41。
