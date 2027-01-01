@@ -304,7 +304,26 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None,
             if red:
                 out.append(_normalize_entry(node, category_path))
                 return 1
-            return 0
+            # v1.99.13（dot 02:04）：warning 根 items 内若另有带
+            # 明确 globalIndex/errorType 身份的独立红 child，不得整根吞掉；
+            # 普通 affected items（无身份）保持不冒红（旧正控不变）。
+            _nw = 0
+            for _ik in ("items", "details"):
+                _iv = node.get(_ik)
+                _ich = _iv if isinstance(_iv, (list, tuple)) else (
+                    [_iv] if isinstance(_iv, dict) else [])
+                for _c in _ich:
+                    _csev = (_text(_first(_c, "severity", "level"))
+                             or "").lower()
+                    if isinstance(_c, dict) and _csev \
+                            and _LEVEL_MAP.get(_csev) == "red" \
+                            and any(_k in _c for _k in (
+                                "globalIndex", "global_index", "errorType",
+                                "errorObjType", "errorInfo")):
+                        _nw += _preserve_explicit_red(
+                            _c, out, category_path, depth + 1, seen,
+                            True)
+            return _nw
         if red:
             out.append(_normalize_entry(node, category_path))
             return 1

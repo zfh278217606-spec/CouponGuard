@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.13（2027-01-02）
+
+- DRC warning 根 items 显式红 child31 不被整根吞，affected ID9 保持不红；新增 2 测试；全套 1218；版本 1.99.13。
+
 ## v1.99.12（2027-01-02）
 
 - DRC 泛 severity 根保 child31、空状态不虚绿、长 objs 尾哈希、unsupported 红计数真实；新增 3 测试；全套 1216；版本 1.99.12。
