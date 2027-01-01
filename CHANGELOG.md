@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.96.0（2027-01-02）
+
+- DRC：leaf 含 checks 保真正 leaf ID、report_status 根不误红、dedupe 同 ID 不同 detail/无 ID 不同 net 不误吞；新增 3 测试；全套 1182；版本 1.96.0。
+
 ## v1.95.0（2027-01-02）
 
 - 装配 excluded 与 fitted 重叠在缺/空 approved 时专项灰；bom_items ref/reference alias 冲突专报；新增 2 测试；全套 1179；版本 1.95.0。

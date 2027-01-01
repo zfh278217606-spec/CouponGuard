@@ -210,6 +210,18 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
             and leaf_type.strip().lower() in (
                 "report", "drc_report", "summary", "drc", "result"):
         leaf_shape = False
+    # v1.96（dot 00:03）：显式违例身份叶（errorType/errorInfo/globalIndex）
+    # 即使带 checks/items/details 容器也直接按叶；checks 是受影响对象，
+    # 不递归成子违规虚红，也不丢真正 leaf ID。
+    if any(k in node for k in ("errorType", "errorObjType", "errorInfo",
+                               "globalIndex", "global_index")):
+        if explicit_sev:
+            if red:
+                out.append(_normalize_entry(node, category_path))
+                return 1
+            return 0
+        out.append(_normalize_entry(node, category_path))
+        return 1
     # v1.94（dot 00:03 P0）：根报告角色（只有 description/severity/
     # provider/report_status + items，无违例身份 errorType/globalIndex/
     # type/category/rule）不是违例叶；不把 report job failed 当红，且
@@ -219,7 +231,10 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
         "error_type", "error_obj_type", "error_info", "global_index",
         "type", "category", "rule", "code"))
     report_root = ("items" in node and "description" in node
-                   and "severity" in node and not violation_identity)
+                   and any(k in node for k in (
+                       "severity", "level", "status", "report_status",
+                       "reportStatus"))
+                   and not violation_identity)
     if report_root:
         n = 0
         for key in ("items", "details", "list", "violations"):
@@ -956,6 +971,19 @@ def _flatten_official(node, category_path, out, state, depth=0):
             "请在原工具中核对完整报告，或提供嘉立创 EDA 的 passed/details 结果",
             reason=REASON_UNSUPPORTED, category="drc"))
         return False, _preserved
+    # v1.96（dot 00:03）：显式违例叶（含 errorType/errorInfo/globalIndex）
+    # 即使带 checks/items 等受影响对象容器也先按叶，不把 checks 当子违规
+    # 虚红或丢真正 leaf ID/时。
+    if any(k in node for k in ("errorType", "errorObjType", "errorInfo",
+                               "globalIndex", "global_index")) \
+            and not _is_category_node(node):
+        if state.get("leaf_total", 0) >= _MAX_LEAVES:
+            return True, 1
+        state["leaf_total"] = state.get("leaf_total", 0) + 1
+        out.append(_normalize_entry(
+            node, category_path,
+            raw_units=bool(state.get("official_wrapper"))))
+        return True, 1
     # v1.26：结果容器键（count/errors/list...）优先于 status/level 等
     # 叶子键——{status:"failed",count:0,errors:[]} 旧版被当叶子判绿/判红。
     _result_like = any(
@@ -1451,13 +1479,16 @@ def _dedupe_key(finding):
         # 被合并（v1.92 dot 23:05：31/32 被误合成 1 且 detail 称 2）。
         if finding.get("global_index") is not None:
             return (category, layer, _coord_quant(x), _coord_quant(y),
-                    "globalIndex", str(finding["global_index"]))
-        return (category, layer, _coord_quant(x), _coord_quant(y))
+                    "globalIndex", str(finding["global_index"]),
+                    "detail", _text(finding.get("detail")) or "")
+        return (category, layer, _coord_quant(x), _coord_quant(y),
+                "net", _text(finding.get("net")) or "")
     # 真机叶子无 mm 坐标：用 globalIndex / 原始 pos 区分，
     # 避免同分类同网络的不同叶子被误合并丢条
     if finding.get("global_index") is not None:
         return (category, layer, "globalIndex",
-                str(finding["global_index"]))
+                str(finding["global_index"]),
+                "detail", _text(finding.get("detail")) or "")
     pos = finding.get("pos")
     if isinstance(pos, dict) and _num(pos.get("x")) is not None \
             and _num(pos.get("y")) is not None:
