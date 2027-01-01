@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.83.0（2027-01-01）
+
+- 修 dot 22:33：DRC 红/警告叶 provenance 元数据；assembly 缺源不吞独立红、条件 scope/excluded、严格 SHA/数值、双源冲突与占位补全且不误伤 TBD1234；span 兼容真实 parser blind_via_rule；新增 5 回归；全套 1141；版本 1.83.0。
+
 ## v1.82.0（2027-01-01）
 
 - 新增 mpn_review.review_mpn_identity：批准 MPN/实际料号身份+厂商/功能/封装三类审查（采购差异 unknown、明确功能/封装冲突 red、缺权威灰、精确匹配仅身份一致不放行）；不做后缀规范化；新增 3 例匿名合成测试；全套 1136；版本 1.82.0。仅审查 API，未接 CLI/MCP。

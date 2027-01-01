@@ -171,8 +171,18 @@ def _via_span_profile(obj, layer_count=None):
     kind = span.get("via_kind")
     declared = span.get("declared")
     if span.get("span_unknown") is True or kind == "unknown" \
-            or declared == "unknown" or declared != kind \
+            or declared == "unknown" \
             or kind not in ("through", "blind", "buried"):
+        return {"state": "unknown"}
+    # v1.83（dot 22:33）：真实 eprj3 parser 对 RULE blindVia 关联的盲/埋孔
+    # 写 declared="blind_via_rule"、via_kind=blind/buried；二者兼容。
+    # 合成 declared="through" 而 kind="blind" 仍视为矛盾降灰。
+    compatible = {
+        "through": {"through"},
+        "blind": {"blind", "blind_via_rule"},
+        "buried": {"buried", "blind_via_rule"},
+    }
+    if declared not in compatible[kind]:
         return {"state": "unknown"}
     start = span.get("start_layer_code")
     end = span.get("end_layer_code")

@@ -184,11 +184,14 @@ def _preserve_explicit_red(node, out, category_path, depth=0, seen=None):
         red = any(k in node for k in ("errorType", "errorObjType",
                                       "errorInfo"))
     strong_wrapper = any(k in node for k in _PRESERVE_STRONG_WRAPPER_KEYS)
+    # v1.83（dot 22:33）：source/tool/generator 既可能是报告头，也常是
+    # 显式违规叶的 provenance 元数据；只有显式 severity/errorType 叶形
+    # 节点优先按叶处理（不因 provenance 丢红），其余仍照常向下递归。
     meta_wrapper = any(k in node for k in (
         "provider", "kicad_version", "$schema", "schema",
-        "schema_version", "schemaVersion", "source", "tool", "generator",
-        "unconnected_items", "schematic_parity", "included_severities",
-        "ignored_checks", "coordinate_units"))
+        "schema_version", "schemaVersion", "unconnected_items",
+        "schematic_parity", "included_severities", "ignored_checks",
+        "coordinate_units"))
     leaf_shape = any(k in node for k in (
         "type", "errorType", "errorObjType", "errorInfo", "message",
         "description", "msg", "text", "category", "rule", "code"))

@@ -13,7 +13,9 @@ _FINDING_KEYS = ("level", "rule_id", "item", "detail", "advice")
 _PLACEHOLDER_EXACT = {
     "tbd", "tba", "unknown", "unk", "n/a", "na", "none", "null", "nil",
     "-", "--", "?", "待定", "未定", "待确认", "未知", "暂定", "dummy",
-    "placeholder", "x", "xx", "xxx",
+    "placeholder", "x", "xx", "xxx", "dnp", "not available",
+    "not_available", "notavailable", "not known", "not_known",
+    "notknown", "待定料号", "n.a.", "n.a", "not applicable",
 }
 
 
@@ -30,14 +32,15 @@ def _placeholder(value):
     text = value.strip()
     if not text:
         return False
-    low = text.lower()
+    low = " ".join(text.lower().split())
     if low in _PLACEHOLDER_EXACT:
         return True
     for token in ("tbd", "tba", "unknown", "待定", "未定", "待确认",
                   "未知", "暂定"):
-        if low.startswith(token) and (
-                len(low) == len(token) or not low[len(token)].isalnum()):
-            return True
+        if low.startswith(token):
+            rest = low[len(token):]
+            if not rest or rest[0].isspace() or rest[0] in "(:：,，;；/":
+                return True
     return False
 
 
