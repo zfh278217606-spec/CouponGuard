@@ -36,3 +36,22 @@ def test_public_origin_library_head_title_and_component_join():
     assert c2["footprint_name"] is None
     assert ir["geometry_complete"] is False
     assert not ir.get("pads")
+    # dot 02:38：27 个显式不同封装 ID 的歧义必须在 PCB-only 投影下
+    # 独立成立（不依赖原理图组件集合）；丢失原理图仍 27 歧义/0 数值。
+    pcb_only = dict(ir)
+    pcb_only["components"] = [c for c in ir["components"]
+                              if c.get("doc_kind") == "pcb"]
+    out = parser.board_to_check_input(pcb_only)
+    rows = [(c["name"], c["package_pitch_candidate"])
+            for c in out["components"]
+            if "package_pitch_candidate" in c]
+    amb = [n for n, c in rows
+           if c["unknown_reasons"] == ["ambiguous_pcb_footprint"]]
+    assert len(rows) == 110
+    assert len(amb) == 27
+    assert set(amb) == {"C1", "C2", "C4", "C5", "C6", "C7", "C13", "C14",
+                        "C18", "C19", "C20", "C22", "CN1", "H5", "H6",
+                        "Q1", "R6", "R7", "R9", "R18", "R19", "R20",
+                        "U2", "U5", "U6", "U8", "U12"}
+    assert all(c["min_center_spacing_mm"] is None
+               and c["feeds_smt"] is False for _, c in rows)

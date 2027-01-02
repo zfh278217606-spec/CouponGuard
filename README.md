@@ -560,13 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.68 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.69 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.69（Origin PCB-only 投影 27 显式封装歧义回归锁定）
+
+- 强化 test_dot_v1163_origin_library_head_join.py：移除原理图组件后的 PCB-only 投影仍为 110 行候选、27 个 `ambiguous_pcb_footprint`（名称集合逐一锁定），全部 `min_center_spacing_mm=None`/`feeds_smt=false`，证明 27 灰不依赖原理图；公开 Origin 结果不变；全套 1291；仍待 dot 独立复验。
 ## v1.99.68（DOCTYPE PCB 1.8 畸形组件禁止旧布局回退）
 
 - 依据 dot 02:37 建议：DOCTYPE 声明 PCB 1.7/1.8 时固定 COMPONENT 字段语义（partition/layer/x/y/angle/meta）；畸形 layer/x/y/angle 行直接 `unknown` 且 `position_units=None`，不再退回旧 7 字段索引猜位置；合法行仍保持字段一致与 conservative unknown；公开 940 条真实组件字段 940/940 不变。

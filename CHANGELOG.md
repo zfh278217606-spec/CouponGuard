@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.69（2027-01-02）
+
+- 测试锁定 Origin PCB-only 投影 27 显式封装歧义/110 候选、不依赖原理图、0 数值/不喂 SMT；全套 1291；版本 1.99.69；仍待 dot 独立复验。
+
 ## v1.99.68（2027-01-02）
 
 - DOCTYPE PCB 1.7/1.8 固定 COMPONENT 字段语义，畸形行直接 unknown 不再回退旧布局猜 x/y；公开 940 条字段不变；新增 test_dot_v1168_doctype18_malformed_no_fallback.py；全套 1291；版本 1.99.68；仍待 dot 独立复验。
