@@ -560,13 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.74 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.75 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.75（Origin 原始局部中心距 27 不同封装/13 距离差异锁定）
+
+- 强化 test_dot_v1163_origin_library_head_join.py：独立读取公开 Origin 原始两板 PCB/库 PAD，确认 27 个参考号显式不同封装 ID、其中 13 个真实局部最小中心距不同（含 U8/U6）；产品输出仍 27 歧义、85 库候选 0 数值、不喂 SMT，原始局部距仅作证据不当成品 pitch；全套 1294；仍待 dot 独立复验。
 ## v1.99.74（Origin 85 库 pitch 候选 0 数值回归锁定）
 
 - 强化 test_dot_v1163_origin_library_head_join.py：Origin 85 个库条目的 `package_pitch_candidate` 全部 `min_center_spacing_mm=None`、`feeds_smt=false`、`geometry_complete=false`、`kind=pin_pitch_candidate`；连同 110 行局部候选/27 歧义，继续 0 数值、不喂 SMT；全套 1294；仍待 dot 独立复验。

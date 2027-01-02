@@ -1,6 +1,10 @@
 """v1.99.63（dot 02:38 Origin）：数组 HEAD 记录读取 85 库 uuid/title，
 库名不再 null；4 个重复焊盘号库保守 unknown，PCB 171 组件 join 166/5。"""
+import itertools
+import json
+import math
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,3 +66,50 @@ def test_public_origin_library_head_title_and_component_join():
                and c.get("feeds_smt") is False
                and c.get("geometry_complete") is False
                and c.get("kind") == "pin_pitch_candidate" for c in fpc)
+    # dot 02:38：独立原始库 PAD 局部中心距对比：27 个显式不同封装 ID，
+    # 13 个真实局部最小中心距不同（U8 2.499868→.499872；U6 1.27→.499872），
+    # 产品仍 0 数值 pitch；此处只锁原始源差异计数，不把局部距当成品 pitch。
+    z = zipfile.ZipFile(path)
+
+    def _rows(name):
+        return [json.loads(line) for line in
+                z.read(name).decode("utf-8").splitlines()
+                if line.startswith("[")]
+
+    def _raw_min_pitch(fid):
+        ps = [(x[5], float(x[6]) * 0.0254, float(x[7]) * 0.0254)
+              for x in _rows(f"FOOTPRINT/{fid}.efoo")
+              if x[0] == "PAD" and isinstance(x[5], str) and x[5]]
+        vals = [math.dist(a[1:3], b[1:3])
+                for a, b in itertools.combinations(ps, 2)
+                if a[0] != b[0] and math.dist(a[1:3], b[1:3]) > 1e-9]
+        return min(vals, default=None)
+
+    refs = {}
+    for name in z.namelist():
+        if not (name.startswith("PCB/") and name.endswith(".epcb")):
+            continue
+        rows = _rows(name)
+        attrs = {}
+        for x in rows:
+            if x[0] == "ATTR" and len(x) > 8 and x[7] in (
+                    "Designator", "Footprint"):
+                attrs.setdefault(x[3], {})[x[7]] = x[8]
+        for x in rows:
+            if x[0] != "COMPONENT":
+                continue
+            a = attrs.get(x[1], {})
+            ref, f = a.get("Designator"), a.get("Footprint")
+            if ref and f:
+                refs.setdefault(ref, []).append(
+                    (name, f, _raw_min_pitch(f)))
+    multi = {k: v for k, v in refs.items()
+             if len({x[0] for x in v}) > 1}
+    different = {k: v for k, v in multi.items()
+                 if len({x[1] for x in v}) > 1}
+    assert len(different) == 27
+    dist_diff = [k for k, v in different.items()
+                 if len({round(x[2], 6) for x in v
+                         if x[2] is not None}) > 1]
+    assert len(dist_diff) == 13
+    assert "U8" in dist_diff and "U6" in dist_diff
