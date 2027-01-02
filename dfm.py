@@ -173,10 +173,27 @@ def _check_vip(ir, thresholds):
         return [_finding("unknown", rule_id, item,
                          f"{bad} 条孔记录格式非法，未参与检查，孔边距待确认",
                          "修复 holes 数据后复检", reason=REASON_MISSING_HOLE)]
+    # Nominal source geometry is not evidence that a hole is in a component
+    # pad. In particular a native SUTURE with unresolved span is not a VIP.
+    # Keep the existing checks on independent legacy/explicit hole records.
+    source_only_count = sum(
+        h.get("evidence_grade") == "source_nominal_geometry_only" for h in holes)
+    if source_only_count:
+        holes = [h for h in holes
+                 if h.get("evidence_grade") != "source_nominal_geometry_only"]
+
+    def source_only_gray():
+        return _finding("unknown", rule_id, item,
+            f"{source_only_count} 个孔仅有源名义几何，盘中孔身份/跨度未核实；"
+            "不计算其盘中孔边距", "核对实际焊盘与过孔层跨度后复检",
+            reason=REASON_MISSING_HOLE)
+
     if any("in_pad" in h or "via_in_pad" in h for h in holes):
         holes = [h for h in holes
                  if h.get("in_pad") is True or h.get("via_in_pad") is True]
     if not holes:
+        if source_only_count:
+            return [source_only_gray()]
         return [_finding("green", rule_id, item, "无盘中孔，本规则不适用")]
     w, hgt = _board_size(ir)
     if w is None or hgt is None:
@@ -204,8 +221,13 @@ def _check_vip(ir, thresholds):
     detail = (f"最小孔边距 {worst:.4f}mm（{label}，共 {len(measured)} 个盘中孔），"
               f"核对阈值 {t:g}mm")
     advice = "盘中孔内移或改走线避开焊盘" if level != "green" else ""
-    return [_finding(level, rule_id, item, detail, advice,
-                     measured_mm=worst)]
+    result = [_finding(level, rule_id, item, detail, advice, measured_mm=worst)]
+    # An otherwise green finding may describe only independently supported
+    # holes, not the withheld nominal candidates. Keep the former receipt
+    # alongside explicit uncertainty, never hide a measured true red.
+    if source_only_count and level == "green":
+        result.append(source_only_gray())
+    return result
 
 
 # ----------------------------------------------------------------- DFM-AR-01

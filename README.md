@@ -413,10 +413,10 @@ python3 couponguard.py benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA
 
 本公开版本的独立实跑：退出3，原始54灰，其中45条封装间距灰按13个审查组展示，最大组26条，展开可追溯原始诊断；机器 JSON 的54灰完整保留，未减少风险。记录识别3249/3551（91.4954%，不是准确率）。来源身份不等于已证实物理几何，未登记真缺陷不能宣称真实检出率。不是实物测试、正式 DRC/生产或券放行。
 
-全套自动化测试（1368 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（1391 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1368 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1391 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -617,12 +617,18 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.100.1 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.101.0 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.101.0（2027-01-02，普通四层旧格式来源证据：SUTURE/LINE/PAD/板框）
+
+- 接棒 dot 19:03 正式 `206ecb0` 重基四项补丁（patch `f9645055…`，九文件 1689 增 3 减；原正式 DRC/MCP/测试保留）：旧格式 via `SUTURE` 严格字段解析（H2 源 242 VIA 旁证）、现代/旧格式 native LINE 来源几何旁证（H2 751 LINE、H1 918、FOC 428）、H2 源板框/逻辑 4 层与 PAD 身份（336 真 PAD/1053 非 PAD）来源字段；全部仅 source-only/名义旁证，不升为物理几何、真实层叠、连通、制造或券/费用结论；UNKNOWN 与旧真实发现保持。
+- 8 个 H2 匿名合成负控（zIndex 错、VIA 非 MULTI、CANVAS/角色冲突、断环、FootprintName 错、非 PAD 假针号、重复 PAD_NET）均只影响来源旁证，旧主几何 0/风险/费用/exit 不变；H2 默认 9 灰、人工 4L 11 findings、扩展 1224 均保持；H1/FOC/IOX 旧 21 板完整不变。
+- 新增/保留测试后全套 **1391/1391**；公共 20 源/pyz 20/20；版本 1.101.0；边界：源证据不自动喂尺寸/券/成本，后续名义尺寸消费者独立评审（H2 源 159.99968×19.99996 仍不由本版自动判超限）。
 
 ## v1.100.1（2027-01-02，官方 DRC 合并丢证 P0 修复）
 

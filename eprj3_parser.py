@@ -30,7 +30,8 @@ PAD/LINE/VIA/POLY 真实数组布局已按 dot 证据定版（v0.45，
 index 见各 _parse_* 的 real-epro 分支），旧候选布局保留兼容；
 ARC 数组布局、VIA ruleName+RULE blindVia 跨度、LAYER 旧数组
 启用状态（3=启用/0=禁用）已按 dot 2026-12-30 01:00 独立试件
-证据定版（v0.51）；具名 VIA 仅提取单 PCB epru2 普通通孔，
+证据定版（v0.51）；具名 VIA 提取单 PCB epru2 普通通孔，
+以及严格匹配形态的缝合孔名义几何（起止层/镀孔仍待定），
 板级具名 PAD 仅提取单 PCB 完整快照中已核对的镀孔形态，
 圆角换算待核对。具名 ARC 和其余 VIA 仍计未提取，
 LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
@@ -42,6 +43,8 @@ LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
 import io, json, math, re, stat, unicodedata, zipfile
 import legacy_outline_evidence
 import native_copper_evidence
+import native_line_evidence
+import native_modern_pcb_source_evidence
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
@@ -1882,6 +1885,57 @@ def _native_normal_via(record, doc):
                 "span_unknown": False, "source": "native_normal_empty_rule"}}
 
 
+_NATIVE_SUTURE_FIELDS = {
+    "partitionId", "groupId", "netName", "ruleName", "centerX", "centerY",
+    "holeDiameter", "viaDiameter", "viaType", "topSolderExpansion",
+    "bottomSolderExpansion", "locked", "unusedInnerLayers",
+}
+
+
+def _native_suture_via(record, doc, exact_net_counts, center_counts):
+    """Nominal board-local stitching-via geometry only.
+
+    TPcbVia documents mil, distinct drill/pad diameters, and SUTURE as a
+    purpose/type; its ruleName selects the layer span. Empty ruleName and
+    unusedInnerLayers=[] cannot prove a manufactured through/plated hole
+    in an arbitrary project. Do not reuse NORMAL's span authority.
+    """
+    row = record.get("inner") or {}
+    rid = record.get("id")
+    net = row.get("netName")
+    if (set(row) != _NATIVE_SUTURE_FIELDS or row.get("viaType") != "SUTURE"
+            or not isinstance(rid, str) or not re.fullmatch(r"[0-9a-f]{16}", rid)
+            or type(row.get("groupId")) is not int or row["groupId"] != 0
+            or row.get("partitionId") != "" or row.get("ruleName") != ""
+            or not isinstance(net, str) or not net or net != net.strip()
+            or exact_net_counts.get(net) != 1
+            or row.get("locked") is not False
+            or row.get("unusedInnerLayers") != []
+            or row.get("topSolderExpansion") is not None
+            or row.get("bottomSolderExpansion") is not None):
+        return None
+    x, y, hole, pad = (_cf_safe_num(row.get(k)) for k in
+                       ("centerX", "centerY", "holeDiameter", "viaDiameter"))
+    if None in (x, y, hole, pad) or not 0 < hole < pad:
+        return None
+    x_mm, y_mm, hole_mm, pad_mm = map(_epru_mm, (x, y, hole, pad))
+    if (not 0 < hole_mm < pad_mm
+            or center_counts.get((x_mm, y_mm)) != 1):
+        return None
+    return {"id": rid, "document": doc["path"], "pcb_uuid": doc["uuid"],
+            "line_no": record["line_no"], "layout": "epru2-suture-via",
+            "via_type": "SUTURE", "evidence_grade": "source_nominal_geometry_only",
+            "source_unit": "mil", "net": net, "plated": None,
+            "x_mil": x, "y_mil": y, "x_mm": x_mm, "y_mm": y_mm,
+            "hole_diameter_mil": hole, "pad_diameter_mil": pad,
+            "hole_diameter_mm": hole_mm, "diameter_mm": hole_mm,
+            "pad_diameter_mm": pad_mm, "layer_code": None, "layer": None,
+            "rule_name": None, "via_span": {
+                "declared": "unknown", "via_kind": "unknown", "rule_name": None,
+                "start_layer_code": None, "end_layer_code": None,
+                "span_unknown": True, "source": "native_suture_empty_rule"}}
+
+
 def _extract_native_bundle(docs, uuid_docs=None, *, clean_input=True):
     """native 旧日志格式 PCB 文档的 keyed 记录真提取（v0.52，
     dot 2026-12-30 01:30 / 9cc46ee 实板证据）：
@@ -2132,6 +2186,29 @@ def _extract_native_bundle(docs, uuid_docs=None, *, clean_input=True):
                 if len(_rule_records) < 10000:
                     _rule_records.append(
                         (r["type"], r.get("inner") or {}))
+        # SUTURE is only supported for the corroborated snapshot shape.
+        # Unrelated deleted PCB records are allowed, but changed/deleted VIA
+        # records, any superseded identities, or ambiguous centers are not
+        # used to invent additional physical vias. Existing NORMAL logic is
+        # untouched.
+        suture_scope = (clean_input and single_epru2
+                        and not doc.get("superseded_records")
+                        and doc["record_counts"].get("VIA")
+                        == doc["resolved_counts"].get("VIA"))
+        suture_nets, suture_centers = {}, {}
+        if suture_scope:
+            for r in records:
+                if r["type"] == "NET":
+                    key = _native_keyed_id(r)
+                    if (key and len(key) == 2 and isinstance(key[1], str)
+                            and key[1] and key[1] == key[1].strip()):
+                        suture_nets[key[1]] = suture_nets.get(key[1], 0) + 1
+                elif r["type"] == "VIA":
+                    inner = r.get("inner") or {}
+                    x, y = (_cf_safe_num(inner.get(k)) for k in ("centerX", "centerY"))
+                    if x is not None and y is not None:
+                        center = (_epru_mm(x), _epru_mm(y))
+                        suture_centers[center] = suture_centers.get(center, 0) + 1
         groups = {}
         for r in records:
             inner = r["inner"] or {}
@@ -2146,6 +2223,8 @@ def _extract_native_bundle(docs, uuid_docs=None, *, clean_input=True):
                 continue
             if r["type"] == "VIA":
                 via = _native_normal_via(r, doc) if single_epru2 else None
+                if via is None and suture_scope and inner.get("viaType") == "SUTURE":
+                    via = _native_suture_via(r, doc, suture_nets, suture_centers)
                 note("VIA", via is not None)
                 if via is not None:
                     bundle["vias"].append(via)
@@ -6567,6 +6646,10 @@ def parse_project(path):
     legacy_r_fill_evidence = legacy_outline_evidence.source_evidence(docs, clean_input)
     # Source-only layer roles/declarations; never feed order parameters.
     native_copper_layer_evidence = native_copper_evidence.source_evidence(docs, clean_input)
+    native_line_geometry_evidence = native_line_evidence.source_evidence(docs, clean_input)
+    native_legacy_via_geometry_evidence = native_line_evidence.legacy_via_source_evidence(
+        docs, native_line_geometry_evidence)
+    native_modern_pcb_evidence = native_modern_pcb_source_evidence.source_evidence(docs, clean_input)
     bundle = _extract_epru_bundle(docs, warnings)
     _devmap = (archive_info or {}).get("_project_devices")
     _projfp = (archive_info or {}).get("_project_footprints")
@@ -7130,6 +7213,13 @@ def parse_project(path):
         }
     if native["vias"]:
         ir["vias"] = native["vias"]
+        suture_count = sum(v.get("layout") == "epru2-suture-via" for v in native["vias"])
+        if suture_count:
+            ir["unknowns"].append({
+                "field": "native_suture_via_span",
+                "reason": f"{suture_count} 个 SUTURE 仅提取源声明名义位置/孔径/"
+                          "铜盘直径及网络名；起止层、镀孔、实际铜连通未核实，"
+                          "不确定盘中孔或制造工艺，不升级 geometry_complete"})
     if nested_pads:
         ir["stats"]["footprint_instance_pads"] = len(nested_pads)
     if nested_vias or nested_pads:
@@ -7330,6 +7420,12 @@ def parse_project(path):
         ir[legacy_outline_evidence.FIELD] = legacy_r_fill_evidence
     if native_copper_layer_evidence is not None:
         ir[native_copper_evidence.FIELD] = native_copper_layer_evidence
+    if native_line_geometry_evidence is not None:
+        ir[native_line_evidence.FIELD] = native_line_geometry_evidence
+    if native_legacy_via_geometry_evidence is not None:
+        ir[native_line_evidence.LEGACY_VIA_FIELD] = native_legacy_via_geometry_evidence
+    if native_modern_pcb_evidence is not None:
+        ir[native_modern_pcb_source_evidence.FIELD] = native_modern_pcb_evidence
     return ir
 
 

@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.100.1"
+__version__ = "1.101.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2173,6 +2173,20 @@ def extraction_summary(ir):
     key = "native_copper_layer_source_evidence"
     if key in ir:
         out[key] = ir[key]
+    # Full source-segment evidence is in BoardIR; bounded cross-entry receipt only.
+    key = "native_line_source_geometry_evidence"
+    if key in ir:
+        import native_line_evidence
+        out[key] = native_line_evidence.summary(ir[key])
+    # Nominal old native via receipt is separate from real/main via geometry.
+    key = "native_legacy_via_source_geometry_evidence"
+    if key in ir:
+        import native_line_evidence
+        out[key] = native_line_evidence.legacy_via_summary(ir[key])
+    key = "native_modern_pcb_source_evidence"
+    if key in ir:
+        import native_modern_pcb_source_evidence
+        out[key] = native_modern_pcb_source_evidence.summary(ir[key])
     return out
 
 
