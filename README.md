@@ -617,12 +617,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.99 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.100.0 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.100.0（2027-01-02，加钱项文案不预判券可用）
+
+- 接棒 dot 18:04/18:07 实测：捷配 241 元/5 片匿名声明 `--coupon jiepei240 --bill` 曾输出 1 绿 1 黄 surcharge 且金额 unknown，CLI/HTML/MCP 却写“券能用/券仍可用但此项自付”；本版仅改 3 处主动文案为“有额外自付项待确认；券资格与实际结算以下单页为准”/“不预判券可用或金额”，并同步 FAQ/GLOSSARY/TUTORIAL/WORDING/AGENT_GUIDE 的相关当前口径；不改任何费用/exit/JSON 字段；全套 1360。
 
 ## v1.99.99（2027-01-02，接棒 dot 560da 最终表面处理 scope 与措辞收口）
 

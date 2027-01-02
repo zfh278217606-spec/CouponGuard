@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.99"
+__version__ = "1.100.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2210,7 +2210,7 @@ def report(board: dict, results: list[dict],
         worst, verdict = "unknown", "有待确认项，补齐数据后复检"
     elif any(r["level"] == "yellow" for r in results):
         worst = "yellow"
-        verdict = ("券能用，但有额外自付项" if any(
+        verdict = ("有额外自付项待确认；券资格与实际结算以下单页为准" if any(
             r["level"] == "yellow" and r.get("coupon_impact")
             == "surcharge" for r in results)
             else "有黄灯，按明细复核；不等于确认加钱或券适用")

@@ -101,7 +101,7 @@ def _verdict(counts, findings=()):
         if any(f.get("level") == "yellow"
                and f.get("coupon_impact") == "surcharge"
                for f in findings):
-            return "🟡 券能用，但有额外自付项"
+            return "🟡 有额外自付项待确认；券资格与实际结算以下单页为准"
         return "🟡 有黄灯，按明细复核；不等于确认加钱或券适用"
     return "🟢 本次已检查范围内未报告红、灰或黄灯；实际券资格、费用、服务、下单、制造与电气须分别核实"
 
