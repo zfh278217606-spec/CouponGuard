@@ -46,6 +46,23 @@ def test_enig_chinese_alias_fee_not_green():
     assert _by(out, "PCB-ENIG-FEE")[0]["level"] == "green"
     out = couponguard.check({**_BASE, "surface_finish": "沉银"})
     assert _by(out, "PCB-ENIG-FEE")[0]["level"] == "unknown"
+    # 喷锡不属免费打样、按付费订单处理（官方 2026-08-07/11-17 Q6）；
+    # 已知费用/券待核，不得绿或假知金额；ENEPIG 非沉金，费用未知
+    for fin in ("HASL", "喷锡", "有铅喷锡", "无铅喷锡"):
+        out = couponguard.check({**_BASE, "surface_finish": fin})
+        f = _by(out, "PCB-ENIG-FEE")
+        assert f and f[0]["level"] == "yellow", (fin, f)
+        assert f[0]["coupon_impact"] == "unknown", (fin, f)
+    for fin in ("ENEPIG", "镍钯金"):
+        out = couponguard.check({**_BASE, "surface_finish": fin})
+        f = _by(out, "PCB-ENIG-FEE")
+        assert f and f[0]["level"] == "unknown", (fin, f)
+        assert f[0]["coupon_impact"] == "unknown", (fin, f)
+    # 无选券时 HASL/ENEPIG 不得被 cost_breakdown 当作 free_possible=True
+    import cost_breakdown
+    for fin in ("HASL", "ENEPIG"):
+        out = couponguard.check({**_BASE, "surface_finish": fin})
+        assert cost_breakdown.build_cost_breakdown(out)["free_possible"] is None, fin
     # 券匹配：化金按沉金券判定（v1.12：政策允许抵 0 → 券绿，
     # 实际沉金费结算待核单列在 PCB-ENIG-FEE）
     f = coupons.match_coupon({**_BASE, "surface_finish": "化金",

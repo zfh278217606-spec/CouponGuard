@@ -620,12 +620,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.96 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.97 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.97（2027-01-02，HASL/ENEPIG 表面处理分域纠正）
+
+- dot 17:12 独立验收发现：仅 surface_finish 换 HASL/ENEPIG、无选券时 PCB-ENIG-FEE 曾绿“无额外工艺费风险”、cost_breakdown 曾 free_possible=true；本版按官方 2026-08-07 与 2026-11-17 Q6 将喷锡（HASL/喷锡/有铅/无铅）标黄（不属免费打样、按付费订单，费用与券资格待结算页/官方确认，不假知金额），ENEPIG（镍钯金，非沉金）标灰未知；OSP/抗氧化保持绿，ENIG 原条件不变，显式 OSP 错配仍红；同步测试与规则文案；全套 1354。
 
 ## v1.99.96（2027-01-02，自然语言风险口径纠正）
 

@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.96"
+__version__ = "1.99.97"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -901,6 +901,9 @@ _KNOWN_MASK_COLORS = {"green", "black", "red", "blue", "yellow", "white",
                       "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"}
 _KNOWN_FINISHES = {"OSP", "ENIG", "HASL", "ENEPIG", "沉金", "化金",
                    "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"}
+_FREE_FINISHES = {"OSP", "抗氧化"}
+_HASL_FINISHES = {"HASL", "喷锡", "有铅喷锡", "无铅喷锡"}
+_ENEPIG_FINISHES = {"ENEPIG", "镍钯金"}
 
 
 def _parse_layers(val):
@@ -1677,15 +1680,27 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                      "沉金工艺费实收待结算页核实：官网 65083 政策为符合限定沉金券范围（2–4/6 层、沉金面积 ≤20% 等）应抵扣至 0 元；本仓 2026-12-29 记录口径 2 层 ¥30/4 层 ¥40/6 层 ¥50 未找到官网页面出处，未证账号结算——不判已确定收费或 0 元",
                      finish=finish, threshold=enig),
                 r["fix_hint"], r["voucher_impact"])
+        elif finish in _HASL_FINISHES or _norm_text(finish_raw).strip() in _HASL_FINISHES:
+            add("yellow", "PCB-ENIG-FEE", r["title"],
+                f"表面处理 {finish} 为喷锡（HASL）：官网 2026-08-07 通知与 2026-11-17 免费打样规则 Q6 显示喷锡不属免费打样范围、按付费订单处理（不等同所有账户券作废）；喷锡费用与券资格待结算页/官方确认",
+                "免费打样优先改 OSP；喷锡按付费订单核费与券资格，不预判金额", "unknown")
+        elif finish in _ENEPIG_FINISHES or _norm_text(finish_raw).strip() in _ENEPIG_FINISHES:
+            add("unknown", "PCB-ENIG-FEE", r["title"],
+                f"表面处理 {finish} 为 ENEPIG（镍钯金），并非沉金 ENIG；未获中国免费打样支持或价格证据，费用与券资格待确认",
+                "核对下单页表面处理选项、券面与结算价格后复检", "unknown")
         elif finish and finish not in _KNOWN_FINISHES \
                 and _norm_text(finish_raw).strip() not in _KNOWN_FINISHES:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 f"表面处理 {finish} 不在已知工艺表内，费用待确认",
                 "核对下单选项表面处理写法后复检", "unknown")
-        elif finish:
+        elif finish in _FREE_FINISHES:
             add("green", "PCB-ENIG-FEE", r["title"],
-                _fmt(r.get("message_zh_ok"), f"{finish} 无额外工艺费风险",
+                _fmt(r.get("message_zh_ok"), f"{finish} 属免费打样常规工艺，未见额外工艺费规则风险（实际券资格与结算以下单页为准）",
                      finish=finish, threshold=enig))
+        elif finish:
+            add("unknown", "PCB-ENIG-FEE", r["title"],
+                f"表面处理 {finish} 的免费范围与工艺费证据待确认",
+                "核对下单选项表面处理、券面与结算价格后复检", "unknown")
         else:
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
