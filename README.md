@@ -413,10 +413,10 @@ python3 couponguard.py benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA
 
 本公开版本的独立实跑：退出3，原始54灰，其中45条封装间距灰按13个审查组展示，最大组26条，展开可追溯原始诊断；机器 JSON 的54灰完整保留，未减少风险。记录识别3249/3551（91.4954%，不是准确率）。来源身份不等于已证实物理几何，未登记真缺陷不能宣称真实检出率。不是实物测试、正式 DRC/生产或券放行。
 
-全套自动化测试（1399 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（1406 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1399 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1406 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -617,12 +617,18 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.102.0 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.103.0 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.103.0（2027-01-02，独立 opt-in 名义线宽参考）
+
+- 接棒 dot 20:08 在正式 `7822622` 全验的线宽 opt-in 重基（patch `139cd35c…`，5 文件 743 增 17 减；保已上线尺寸 consumer、DRC/规则/费用/原测试字节；不混其他几何/引擎/H4）：新增 `source_nominal_width_review.py`，默认不启用、旧输出不变；CLI 增 `--line-width-screen` 与可选 `--line-width-profile jlc-cn-fr4-4l-1oz-nominal`（MCP 顶层 `line_width_screen` / `line_width_profile`）；只从真实原生工程重新解析并核 raw LINE inventory，外部 JSON/伪 IR 无效。
+- 普通国内 FR4 四层 1oz 名义参考 0.09mm/3.5mil（BGA 例外未核、2oz 冲突暂不用），按每段源 ID/层/坐标/宽度显示参考关系、局部低于/临界/未审类别；真实四板 2691 段最窄均高于参考、0 低于/0 临界（非整板绿、不推免费、不判实际券/制造/电气/实际线宽）；原真红 exit1 优先保留，无旧红而主动请求但未知 exit3；`feeds_coupon=false`。
+- 新测试 6 函数 + 1 参数化 2 例改为 7 个标准库函数（capsys/native_widths 夹具改写为 `redirect_stdout` + `tmp_path` helper）；标准库全套 **1406/1406**（dot pytest 1407+37）；版本 1.103.0；公共 20 源/pyz 20/20。
 
 ## v1.102.0（2027-01-02，独立源名义板框尺寸消费者）
 

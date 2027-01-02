@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.102.0"
+__version__ = "1.103.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2192,7 +2192,7 @@ def extraction_summary(ir):
 
 def report(board: dict, results: list[dict],
            rules_version: str = RULE_VERSION,
-           cost_breakdown: dict = None) -> str:
+           cost_breakdown: dict = None, line_width_review=None) -> str:
     """中文报告：结论 + 下单参数溯源 + findings 明细 +
     「不能白嫖的部分」节（v0.20，cost_breakdown 未传时
     按 results 现算，价格 unknown 不编造）。"""
@@ -2235,6 +2235,11 @@ def report(board: dict, results: list[dict],
     lines = [f"CouponGuard 报告 — {board_name}"
              f"（规则 {safe_text(rules_version)}）",
              f"结论：{icon[worst]} {verdict}", ""]
+    if line_width_review is not None:
+        from source_nominal_width_review import format_composite_status
+        lines[1:2] = [
+            f"综合状态：{format_composite_status(worst == 'red')}",
+            f"基础审查结论（不含独立名义线宽）：{icon[worst]} {verdict}"]
     provenance = board.get("_order_provenance") \
         if isinstance(board, dict) else None
     if isinstance(provenance, dict) and provenance:
@@ -2345,6 +2350,11 @@ def main(argv=None):
                     help="同时输出机器可读 JSON 对象 "
                          "{findings, cost_breakdown, extraction}"
                          "（v0.20/v0.46）")
+    ap.add_argument("--line-width-screen", action="store_true",
+                    help="独立检查原生单段名义线宽（仅局部来源，不代替DRC/下单）")
+    ap.add_argument("--line-width-profile", default=None,
+                    choices=("jlc-cn-fr4-4l-1oz-nominal",),
+                    help="明确选择假设普通FR-4四层1oz名义线宽参考，需与 --line-width-screen 同用")
     ap.add_argument("--dump-ir", action="store_true",
                     help="工程输入时输出 BoardIR JSON")
     ap.add_argument("--rules", default=None,
@@ -2468,8 +2478,14 @@ def main(argv=None):
         print("--coupon-expiry 需与 --coupon 一起用"
               "（单独传不会做到期判定）", file=sys.stderr)
         return 2
+    if args.line_width_profile is not None and not args.line_width_screen:
+        print("--line-width-profile 需与 --line-width-screen 一起用", file=sys.stderr)
+        return 2
+    if args.line_width_screen and (args.assembly_review or args.mpn_review):
+        print("--line-width-screen 与装配/MPN独立审查不可并传", file=sys.stderr)
+        return 2
     if args.coupons and (args.input or args.coupon or args.source_outline_material
-                         or args.checks.strip()):
+                         or args.line_width_screen or args.checks.strip()):
         print("--coupons 只列券种目录，不能与输入文件/"
               "--coupon/--checks 并传（要检查请去掉 --coupons）",
               file=sys.stderr)
@@ -2572,8 +2588,12 @@ def main(argv=None):
             print(f"输入类型错误：{safe_text(exc)}", file=sys.stderr)
             return 2
         board = eprj3_parser.board_to_check_input(ir)
-        print(ir_summary(ir))
-        print()
+        # Preserve the historic default. On explicit line-width screening,
+        # defer the (potentially very long) source inventory so the actual
+        # combined status is visible before any project detail.
+        if not args.line_width_screen:
+            print(ir_summary(ir))
+            print()
     else:
         try:
             if path.exists() and not _is_regular_file(path):
@@ -2609,6 +2629,15 @@ def main(argv=None):
         if not isinstance(board, dict):
             print("板子参数 JSON 顶层必须是对象", file=sys.stderr)
             return 2
+    # Opt-in source-only evidence; keep it independent of check()/coupon/
+    # billing and do not accept a caller-supplied BoardIR from JSON input.
+    line_width_review = None
+    if args.line_width_screen:
+        import source_nominal_width_review
+        line_width_review = source_nominal_width_review.review_project(
+            path if is_project else None, ir, args.line_width_profile)
+        line_width_text = source_nominal_width_review.format_review(line_width_review)
+
     # 下单参数：CLI > --order-config > 输入文件，缺失灰灯
     # 不猜默认值（v0.13，order_params.py）。配置/取值非法退出码 2。
     try:
@@ -2833,7 +2862,12 @@ def main(argv=None):
               "couponguard.py 同目录", file=sys.stderr)
         return 2
     print(report(board, results, rules_version=ruleset["version"],
-                 cost_breakdown=breakdown))
+                 cost_breakdown=breakdown, line_width_review=line_width_review))
+    if line_width_review is not None:
+        print(line_width_text)
+        if ir is not None:
+            print(ir_summary(ir))
+            print()
     if args.bill:
         print(billing.format_bill(bill))
     if args.html:
@@ -2845,9 +2879,14 @@ def main(argv=None):
             return 2
         html_text = html_report.render_html(
             results, bill=bill, cost_breakdown=breakdown,
-            ir=ir, checked_board=board,
+            ir=ir, checked_board=board, line_width_review=line_width_review,
             meta={"name": board.get("name"),
                   "rules_version": ruleset["version"]})
+        if line_width_review is not None:
+            import html
+            section = ("<section><h2>独立名义线宽筛查</h2><pre>"
+                       + html.escape(line_width_text) + "</pre></section>")
+            html_text = html_text.replace("</body>", section + "</body>", 1)
         try:
             Path(args.html).write_text(html_text, encoding="utf-8")
         except OSError as exc:
@@ -2860,10 +2899,11 @@ def main(argv=None):
         # v0.46：工程输入另带 extraction 提取率（分母 0 时
         # rate=None），JSON 输入为 None 不冒充已提取。
         extraction = extraction_summary(ir)
-        print(json.dumps({"findings": results,
-                          "cost_breakdown": breakdown,
-                          "extraction": extraction},
-                         ensure_ascii=False, indent=2)
+        payload = {"findings": results, "cost_breakdown": breakdown,
+                   "extraction": extraction}
+        if line_width_review is not None:
+            payload["line_width_review"] = line_width_review
+        print(json.dumps(payload, ensure_ascii=False, indent=2)
               .encode("utf-8", "replace").decode("utf-8"))
     if args.dump_ir:
         if ir is None:
@@ -2876,8 +2916,9 @@ def main(argv=None):
         return 2
     if any(r["level"] == "red" for r in results):
         return 1
-    if any(r["level"] == "unknown" for r in results):
-        return 3  # 无红灯但有灰灯待确认：CI 不得把灰灯当通过
+    if any(r["level"] == "unknown" for r in results) or (line_width_review is not None
+            and line_width_review.get("overall_status") == "unknown"):
+        return 3  # 原红仍优先；显式请求但局部/适用性未证，不用0冒充通过
     return 0
 
 

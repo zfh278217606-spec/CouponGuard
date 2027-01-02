@@ -107,7 +107,8 @@ def _verdict(counts, findings=()):
 
 
 def render_html(findings, bill=None, meta=None,
-                cost_breakdown=None, ir=None, checked_board=None) -> str:
+                cost_breakdown=None, ir=None, checked_board=None,
+                line_width_review=None) -> str:
     findings = [f for f in findings if isinstance(f, dict)] \
         if isinstance(findings, list) else []
     meta = meta if isinstance(meta, dict) else {}
@@ -130,7 +131,15 @@ def render_html(findings, bill=None, meta=None,
         meta_bits.append(f"生成时间 {_esc(meta['generated_at'])}")
     if meta_bits:
         parts.append(f'<p class="meta">{" · ".join(meta_bits)}</p>')
-    parts.append(f'<p class="verdict">结论：{_esc(_verdict(counts, findings))}</p>')
+    if line_width_review is not None:
+        from source_nominal_width_review import format_composite_status
+        parts.append('<p class="verdict" id="composite-verdict">综合状态：'
+                     f'{_esc(format_composite_status(counts["red"] > 0))}</p>')
+        parts.append('<p class="verdict" id="base-verdict">基础审查结论（不含独立名义线宽）：'
+                     f'{_esc(_verdict(counts, findings))}</p>')
+        parts.append('<p class="meta">下方原灯号统计仅为基础审查，不含独立线宽旁证。</p>')
+    else:
+        parts.append(f'<p class="verdict">结论：{_esc(_verdict(counts, findings))}</p>')
 
     parts.append('<div class="cards">')
     for level, label, color in _LEVELS:
@@ -279,7 +288,8 @@ def render_html(findings, bill=None, meta=None,
             parts.append(f'<p class="meta">⚪ 价格快照：{_esc(snap["detail"])}</p>')
 
     grays = [i for i, f in enumerate(findings) if f.get("level") == "unknown"]
-    parts.append("<h2>待确认清单（灰灯）</h2>")
+    parts.append("<h2>基础审查待确认清单（灰灯）</h2>"
+                 if line_width_review is not None else "<h2>待确认清单（灰灯）</h2>")
     if grays:
         parts.append("<table><thead><tr><th>规则</th><th>缺什么</th>"
                      "<th>如何补</th></tr></thead><tbody>")
@@ -305,7 +315,8 @@ def render_html(findings, bill=None, meta=None,
                 "</tr>")
         parts.append("</tbody></table>")
     else:
-        parts.append("<p>无待确认项。</p>")
+        parts.append("<p>基础审查无待确认项；独立线宽范围仍待确认。</p>"
+                     if line_width_review is not None else "<p>无待确认项。</p>")
 
     parts.append('<p class="meta">CouponGuard 离线报告 · '
                  '提取不到的数据报待确认，绝不给假绿灯 · '

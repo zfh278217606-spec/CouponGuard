@@ -11,7 +11,7 @@ def test_evidence_mcp_and_benchmark_current():
     assert "## 4. MCP 接入（部分验证，v1.65 当前口径）" in txt
     assert "Claude Code 2.1.358" in txt and "Connected" in txt
     assert "尚未在登录的真实客户端内" in txt and "不宣称" in txt
-    assert "## 5. Benchmark（合成口径与真实口径分开，v1.102.0 当前）" in txt
+    assert "## 5. Benchmark（合成口径与真实口径分开，v1.103.0 当前）" in txt
     assert "已登记 **20 块**" in txt
     assert "219/223=0.982" in txt and "Recall/Precision 无样本" in txt
     assert "3249/3551" in txt and "2297/2507" in txt

@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.102.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.103.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -89,6 +89,11 @@ _TOOLS = [
                                                    "panel", "silkscreen",
                                                    "advanced", "mech",
                                                    "pour", "motor"]}},
+                "line_width_screen": {"type": "boolean",
+                    "description": "独立原生单段名义线宽筛查（局部来源，不代替DRC/下单）"},
+                "line_width_profile": {"type": "string",
+                    "enum": ["jlc-cn-fr4-4l-1oz-nominal"],
+                    "description": "明确选择假设普通FR-4四层1oz名义比较，与line_width_screen=true同用"},
                 "bill": {"type": "boolean",
                          "description": "是否附 SMT 准入与费用账单"},
                 "official_drc_json": {
@@ -513,6 +518,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     _known = {"board", "path", "mode", "checks", "bill",
               "official_drc_json",
               "coupon", "coupon_expiry", "order_params", "source_outline_material",
+              "line_width_screen", "line_width_profile",
               *_ORDER_FIELDS, *_op.CLAIM_FIELDS}
     _unknown = [k for k in args if k not in _known]
     if _unknown:
@@ -520,6 +526,12 @@ def _call_check_board(args, rules_path, allowed_roots=None):
             f"check_board 有未知参数 {_safe_repr(_unknown)}"
             f"（可用：{', '.join(sorted(_known))}），"
             "拒绝静默忽略", is_error=True)
+    if "line_width_screen" in args and type(args["line_width_screen"]) is not bool:
+        return _tool_text("line_width_screen 必须是布尔值", is_error=True)
+    if "line_width_profile" in args and (args.get("line_width_screen") is not True
+            or args["line_width_profile"] != "jlc-cn-fr4-4l-1oz-nominal"):
+        return _tool_text("line_width_profile 需匹配普通FR-4四层1oz假设且 line_width_screen=true",
+                          is_error=True)
     if "coupon_expiry" in args and args.get("coupon") is None:
         return _tool_text(
             "coupon_expiry 需与 coupon 一起传"
@@ -582,6 +594,23 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     else:
         return _tool_text("check_board 需要 board（dict）或 path（字符串）",
                           is_error=True)
+    line_width_review = None
+    if args.get("line_width_screen") is True:
+        import source_nominal_width_review
+        # Re-resolve and enforce the same authorized input roots. Never
+        # consume a JSON board as BoardIR or follow an embedded receipt path.
+        native_path = None
+        if ir is not None and isinstance(args.get("path"), str):
+            try:
+                resolved = Path(args["path"]).resolve()
+                if any(resolved.is_relative_to(root)
+                       for root in _allowed_roots(allowed_roots)):
+                    native_path = resolved
+            except OSError:
+                pass
+        line_width_review = source_nominal_width_review.review_project(
+            native_path, ir, args.get("line_width_profile"))
+        line_width_text = source_nominal_width_review.format_review(line_width_review)
     if args.get("mode") is not None \
             and not isinstance(args["mode"], str):
         return _tool_text(
@@ -735,7 +764,8 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     payload = {
         "report": couponguard.report(board, findings,
                                      rules_version=ruleset["version"],
-                                     cost_breakdown=breakdown),
+                                     cost_breakdown=breakdown,
+                                     line_width_review=line_width_review),
         "findings": findings,
         "cost_breakdown": breakdown,
         # 所选券种标准 id（未传 coupon 为 None），与
@@ -760,6 +790,15 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     }
     if bill is not None:
         payload["bill"] = bill
+    if line_width_review is not None:
+        payload["line_width_review"] = line_width_review
+        payload["report"] += "\n" + line_width_text
+        payload["base_verdict"] = payload["verdict"]
+        payload["base_has_unknown"] = payload["has_unknown"]
+        if line_width_review.get("overall_status") == "unknown":
+            payload["has_unknown"] = True
+            if payload["verdict"] != "red":
+                payload["verdict"] = "unknown"
     return _tool_text(payload)
 
 
