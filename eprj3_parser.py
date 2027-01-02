@@ -2992,6 +2992,14 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "malformed_component_partition")
                 cf["component_fields_status"] = "unknown"
+        # v1.99.82：公开 11 条 len10 真实 1.8 组件第 10 字段均为 None；
+        # 显式非 None 的额外尾字段保守 unknown。
+        if _layout18 and len(f) > 9 and f[9] is not None:
+            if "malformed_component_tail10" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "malformed_component_tail10")
+                cf["component_fields_status"] = "unknown"
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])
