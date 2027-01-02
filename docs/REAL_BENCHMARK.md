@@ -38,7 +38,7 @@ BRD-SIZE-ERR 灰灯，1 绿+33 灰）、viewer_fulltest（882158B，
 （315582B，108/128，8 灰，板框缺失/多板灰）；后三块同属
  easyeda/easyeda-viewer @`f7d44877`（Apache-2.0）；均为 epro2 新格式初步解析，
 字段/几何/单位待 dot 独立复验。
-20 块解析成功 20/20，findings 223 条（灰 219/223=0.982，绿 4：RA6E2、
+20 块解析成功 20/20；历史 v1.56 登记 findings 223 条（灰 219/223=0.982，绿 4：RA6E2、
 full-objects、SimpleFOC、viewer_fulltest 各 1 条；v1.56 当前实测 IOX 与
 Micro-Profilometer 多 PCB 段板框 BRD-SIZE-ERR 灰，旧登记 2 绿仅为历史测量），无预登记废券缺陷
 （Recall/Precision 无样本，不报 0 或 1），提取率为记录识别率非准确率。
@@ -119,7 +119,7 @@ Micro-Profilometer 多 PCB 段板框 BRD-SIZE-ERR 灰，旧登记 2 绿仅为历
 | 样本构成 | 2 正样本×18 算子=36 变异体 | 20 块第三方公开工程（12 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer 4 块 epro2、SimpleFOCShield v4 epro2）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 0.982（219/223，Wilson95% [0.955, 0.993]） |
+| GRAY 占比 | 0.003（2/578，合成） | 历史 0.982（219/223）；当前 v1.99.95 实测 696/696 全 unknown |
 | 解析成功率 | 不适用（构造输入） | 1.000（20/20，Wilson95% [0.839, 1.000]） |
 | 最严重灯色与预期一致率 | 不适用（合成） | 1.000（20/20，预期 unknown：无红黄、灰灯主导） |
 | 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=20 区间仍宽，不足以外推） |

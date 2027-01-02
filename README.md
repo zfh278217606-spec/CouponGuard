@@ -284,7 +284,7 @@ ZIP 工程包（含 `project2.json`/`*.epru`/`*.epsb`，只读成员、
 > 1575×1181、VIA 坐标/孔径与 Gerber 严格吻合，旧 0.1 mil
 > 表述已撤回；DRC marker pos 单位独立不套用）。PAD/LINE/
 > VIA/NET 字段布局完整性与完整工程复跑仍待 dot 确认。
-> 仓库内样本均为合成构造，明确标注非真实导出。
+> `examples/` 与 `--demo` 的样本为合成构造，明确标注非真实导出；`benchmark/samples/` 为 20 块真实公开工程样本，见真实 Benchmark。
 
 ## 安装与复现
 
@@ -356,6 +356,66 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 退出码语义：`0` 全绿或仅黄灯（已知自付项）；`1` 有红灯；
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
+
+### 独立版本差分：三类最小匿名案例（仅声明几何范围）
+
+适用于公开 v1.99.95（`845ec2b7f11e`；独立工具自 v1.99.94 起公开）。独立工具 `contact_revision.py` v1.0 **不进入**默认券/报价/工程审查命令，也不直接解析原生 CAD。输入是含稳定身份、网、层、完整局部几何声明的 JSON 快照；不从相似外观猜身份。比较同网同层 pad↔直线圆端 track 或同心 annular via；不比较其它接触对。详见 [输入规范与局限](docs/CONTACT_REVISION_V1.md)。
+
+Python 3.11+；无第三方依赖。以下仅从已跟踪的原创匿名测试生成 JSON，不读取任何实物/私有工程。命令在仓库目录中运行；Windows 也可将 Python 段另存为脚本执行。
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+from copy import deepcopy
+import json, runpy
+out = Path("../cg-contact-cases")
+out.mkdir(exist_ok=True)
+v = runpy.run_path("tests/test_dot_contact_revision_v1.py")
+pad,track,via,snap,graph = map(v.__getitem__, ("pad","track","via","snap","graph"))
+a = snap(pad(),track())
+b = deepcopy(a)
+t = b["objects"][1]["geometry"]
+t["start_mm"],t["end_mm"] = t["end_mm"],t["start_mm"]
+t["start_id"],t["end_id"] = t["end_id"],t["start_id"]
+cases = {
+    "01_unchanged_positive": (a,b),
+    "02_loss_alternate_declared_graph": (
+        snap(pad(),track(),track("u",a=(0,0),b=(1.3,0)),
+             observed_graph=graph([["p","t"],["p","u"],["u","t"]])),
+        snap(pad(w=1,h=1),track(),track("u",a=(0,0),b=(1.3,0)),
+             observed_graph=graph([["p","u"],["u","t"]]))),
+}
+a = snap(track(),via(x=3))
+cases["03_no_applicable_scope"] = (a,deepcopy(a))
+for name, (old,new) in cases.items():
+    for side,data in (("old",old),("new",new)):
+        (out/f"{name}.{side}.json").write_text(json.dumps(data,ensure_ascii=True,indent=2)+"\n")
+PY
+python3 contact_revision.py ../cg-contact-cases/01_unchanged_positive.old.json ../cg-contact-cases/01_unchanged_positive.new.json --json
+python3 contact_revision.py ../cg-contact-cases/02_loss_alternate_declared_graph.old.json ../cg-contact-cases/02_loss_alternate_declared_graph.new.json --json
+python3 contact_revision.py ../cg-contact-cases/03_no_applicable_scope.old.json ../cg-contact-cases/03_no_applicable_scope.new.json --json
+```
+
+|匿名案例|本次实际预期（独立差分工具）|退出码|
+|---|---|---|
+|01 仅交换走线端点序列、身份与实际几何保持| `no_regression_observed`；可比较的1处旧正面积铜接触全部保留；未提供mask/pour/graph单独未知|0|
+|02 焊盘缩小，局部铜接触丢失但合成声明图仍有替代路径| `observed_regression`；2处旧正接触中1保留1丢失，`DIRECT_CONTACT_LOSS`；声明图端点对1→1，不能覆盖局部损失，非原生电气连续性证明|1|
+|03 仅走线↔过孔，无适用的目标铜接触对| `unknown`、`UNKNOWN_NO_TARGET_PAIR_SCOPE`；可比较旧接触0，不能当通过|3|
+
+以上三类均为**合成匿名输入**，不是改真实PCB或实物检测。差分退出码0仅是当前可比较范围内未发现旧几何接触退化；1是已观察局部退化，3是未知/证据不足。零适用对象也必须未知。三例均 `production_release=false`、`feeds_coupon=false`；局部结果、合成声明图、未评估范围与真实制造/免费券资格必须分开。
+
+### 真实开源工程审查补充（默认 CLI，与差分工具分开）
+
+仓库已跟踪 IOX-77 原始开源 `.epro` 文件，作者 Dieu de l'élec / silkscreen-studio，MIT，上游固定提交 `f441a880ecbe317f8be78bb7533a0e502d9c330c`，本地 SHA-256 `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d`。保留上游 [许可与来源](benchmark/samples/iox-77-devboard-f441a880/LICENSE_AND_SOURCE.md)，其中早期验证数字属旧版本。
+
+```bash
+python3 couponguard.py benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA_proj_2026-04-07.epro --json --html ../cg-iox-report.html
+```
+
+本公开版本的独立实跑：退出3，原始54灰，其中45条封装间距灰按13个审查组展示，最大组26条，展开可追溯原始诊断；机器 JSON 的54灰完整保留，未减少风险。来源身份不等于已证实物理几何，未登记真缺陷不能宣称真实检出率。不是实物测试、正式 DRC/生产或券放行。
+
+- [x] 独立版本差分公开源码 v1.0：原创匿名 0/1/3 三类 CLI 案例从同版跟踪测试可复建；比较范围受限，不作为电气或制造放行
+- [x] 真实公开 IOX-77 样本：固定原件、默认源/pyz 拿到同一54灰机器结果；45条间距灰展为13组，逐诊断保留（局部验证）
 
 全套自动化测试（1354 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 

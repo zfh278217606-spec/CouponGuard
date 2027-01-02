@@ -3,8 +3,8 @@
 #嘉立创EDA AI生态热身赛
 
 原则：现场只展示真实运行，不用预设结果冒充；翻车就如实说
-卡在哪、灰灯为什么灰，这本身就是本工具的纪律。样本全部
-合成构造、非真实工程，口头必须标注。
+卡在哪、灰灯为什么灰，这本身就是本工具的纪律。`--demo` 样本为合成构造，
+`benchmark/samples/` 为 20 块真实公开工程样本，展示时口头标注。
 
 ## 出发前检查（前一晚）
 
@@ -25,7 +25,7 @@
    逐项列出 + 电路通检查，两部分互不洗白。
 2. `python3 couponguard.pyz --demo`：绿/黄/红/灰四样本
    一条命令，讲退出码 0/0/1/3 与灰灯不假绿。
-3. 红样本展开：0.4mm BGA 废券级 + 修复建议 +
+3. 红样本展开：0.4mm BGA 经济型 SMT 不支持 + 券面/其他工艺待确认 + 修复建议 +
    「不能白嫖的部分」清单（价格待官网核对不编造）。
 4. 真实工程（若 dot 复跑已定版）：跑 `.epro` + 官方 DRC
    聚合；未定版就如实说部分验证、灰灯在哪，不硬演。
@@ -34,7 +34,7 @@
    N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer
    MIT、Ant Board Rev1 CERN-OHL-S-2.0、Origin/STM32 电赛板/ESP32 BrewHA
    GPL-3.0、easyeda-viewer RA6E2/full-objects/viewer_fulltest/ReuseBlock epro2 Apache-2.0、SimpleFOCShield v4 epro2 MIT，
-   217/225 灰、无预登记缺陷），自有副屏底板待接入，见 README
+   当前 696/696 全灰（历史登记 217/225）、无预登记缺陷），自有副屏底板待接入，见 README
    安全与局限。
 
 ## 三级保底（按翻车程度降级）

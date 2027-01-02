@@ -93,7 +93,7 @@ v0.23 起有 `--checks panel`（拼板结构/邮票孔/板边/
 REAL_BENCHMARK.md；真实口径已登记 20 块公开工程（12 个上游仓库；RP2350-test CC BY 4.0、
 N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer
 MIT、Ant Board Rev1/Origin/STM32 电赛板/ESP32 BrewHA、RA6E2/full-objects/viewer_fulltest/
-ReuseBlock epro2 Apache-2.0、SimpleFOCShield v4 epro2 MIT；217/225 灰、无预登记
+ReuseBlock epro2 Apache-2.0、SimpleFOCShield v4 epro2 MIT；当前 696/696 全灰（历史登记 217/225）、无预登记
 缺陷，见 benchmark/RESULTS_REAL.md），样本量不足以外推，
 不冒充。
 

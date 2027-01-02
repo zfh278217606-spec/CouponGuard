@@ -144,16 +144,17 @@ dot 拿真实板（400×100mm、54 器件）与各版本做回归，
   缺陷按已知规则形态注入，只验证逻辑自洽，**不宣称真实工程检出率**。
 - 真实公开样本（与合成分开计分，`benchmark/RESULTS_REAL.md`）：
   已登记 **20 块**第三方公开工程（12 个上游仓库，固定提交/
-  SHA-256/许可，原件未改写）；当前实测 findings **223 条**
-  （灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），
-  解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，
-  Recall/Precision 无样本（不报 0/1），**不计算准确率**；
+  SHA-256/许可，原件未改写）；v1.56 历史登记 findings 223 条
+  （灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4）；
+  当前 v1.99.95 CLI 实测 findings **696 条全部 unknown（696/696）**，
+  红黄绿均为 0，解析成功 20/20，最严重灯色与预期一致 20/20；
+  预登记缺陷 0，Recall/Precision 无样本（不报 0/1），**不计算准确率**；
   提取率为记录识别口径而非准确率。
-- 多 PCB 段样本当前实测：IOX-77 8 条 finding 全灰
-  （`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；
-  Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，
-  提取 2297/2507 不变）；旧 v1.32/v1.37 板框双绿仅为历史
-  测量，已在 `benchmark/real_samples.json` 备注标明。
+- 多 PCB 段样本当前实测：IOX-77 54 条 finding 全灰（含 45 条
+  SMT 间距灰按 13 个审查组展示，机器 JSON 54 条全保留；提取
+  3236/3551 不变）；Micro-Profilometer 9 条全灰（提取 2297/2507
+  不变）；旧 v1.32/v1.37 板框双绿仅为历史测量，已在
+  `benchmark/real_samples.json` 备注标明。
 - 规范见 `docs/REAL_BENCHMARK.md`；其余真实工程/作者副屏底板
   待接入（预案 `docs/BASEBOARD_TEST_PLAN.md`，结果未预设）。
 

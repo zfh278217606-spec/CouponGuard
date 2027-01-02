@@ -219,8 +219,8 @@ CouponGuard v1.03.0（本轮起 1.04.0，MCP 代码无改动）。
 注册（一次）：
 
 ```powershell
-codex mcp add couponguard -- "C:\Users\Ra\AppData\Local\Programs\Python\Python313\python.exe" `
-  "C:\Users\Ra\.bohrium\desktop\prod\sessions\362dc89d-381c-45f0-8580-b92fed5cf9f4\bohrium\CouponGuard\repo\mcp_server.py"
+codex mcp add couponguard -- "<PYTHON_EXE>" `
+  "<REPO_ROOT>\mcp_server.py"
 # 并在 ~/.codex/config.toml 的 [mcp_servers.couponguard] 段落补一行：
 #   default_tools_approval_mode = "approve"
 ```

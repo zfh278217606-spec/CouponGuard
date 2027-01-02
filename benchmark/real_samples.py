@@ -324,6 +324,9 @@ def render_markdown(samples, metrics=None):
         "禁止合并（见 docs/REAL_BENCHMARK.md）。严格口径："
         "预登记缺陷只报灰灯不算检出。",
         "",
+        "> 当前 v1.99.95 实测说明：20 块公开样本 CLI findings 共 696 条、全部 unknown（696/696）；"
+        "下表与指标保留 v1.56 历史登记口径（223 条、灰 219/223、绿 4），不把历史登记当当前测量。",
+        "",
     ]
     if not metrics["established"]:
         lines += [f"**{EMPTY_MESSAGE}**——真实工程待接入"

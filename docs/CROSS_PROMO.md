@@ -9,7 +9,7 @@ CouponGuard 的**真实案例来源**，不是背书；两边数据各算各的�
 ## 故事线（一句话版）
 
 作者画 ESP32-P4 桌面副屏扩展底板时，选型差点用了 0.4mm
-球距 BGA 充电芯片——普通板布不出内圈线、被迫盘中孔/HDI，
+球距 BGA 充电芯片——经济型 SMT 不支持，是否需盘中孔/HDI 及制板券影响须另核，
 免费打样券失效、SMT 还要升标准型。CouponGuard 就是把这次
 下单前才暴露的坑，提前到画板阶段自动查出来的工具。
 
@@ -21,7 +21,7 @@ CouponGuard 的**真实案例来源**，不是背书；两边数据各算各的�
 | 规则来源 | BGA 球距/引脚间距/微型封装/阻焊颜色/板厚/沉金费等规则均源于这次选型与下单核对的真实限制 | 阈值逐条官网核对中（阻焊颜色与板厚免费范围已核对 2026-12-31），未核对灰灯 |
 | 双活动分工 | 副屏参加 OSHWHub「桌面有灵」（2027-01-15，实物+开源）；CouponGuard 参加工具生态热身赛（2027-02-12，工具+仓库+视频） | 两项目独立提交、独立评审，不混报 |
 | 演示素材 | 副屏底板工程（脱敏后）可作演示视频真实输入镜头 | 真实工程验证完成后再录对应镜头，此前用合成样本并标注 |
-| Benchmark | 副屏底板为自有真实样本候选，定版脱敏后预登记接入 | 已登记 20 块第三方公开样本（12 个上游仓库：RP2350-test CC BY 4.0、N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer MIT、Ant Board Rev1 CERN-OHL-S-2.0、Origin/STM32 电赛板/ESP32 BrewHA GPL-3.0、easyeda-viewer RA6E2/full-objects/viewer_fulltest/ReuseBlock epro2 Apache-2.0、SimpleFOCShield v4 epro2 MIT），解析成功 20/20、217/225 灰、无预登记缺陷；`benchmark/RESULTS_REAL.md`）；合成指标不冒充真实 |
+| Benchmark | 副屏底板为自有真实样本候选，定版脱敏后预登记接入 | 已登记 20 块第三方公开样本（12 个上游仓库：RP2350-test CC BY 4.0、N20-MotorHall/Kraken-Kit 4 块/ROS-Car 3 块/IOX-77/Micro-Profilometer MIT、Ant Board Rev1 CERN-OHL-S-2.0、Origin/STM32 电赛板/ESP32 BrewHA GPL-3.0、easyeda-viewer RA6E2/full-objects/viewer_fulltest/ReuseBlock epro2 Apache-2.0、SimpleFOCShield v4 epro2 MIT），解析成功 20/20、当前 696/696 全灰（历史登记 217/225）、无预登记缺陷；`benchmark/RESULTS_REAL.md`）；合成指标不冒充真实 |
 
 ## 对外表述边界
 

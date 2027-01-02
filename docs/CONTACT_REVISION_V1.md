@@ -1,6 +1,6 @@
-# Private contact-revision prototype, v1.0
+# 独立局部几何版本差分工具 v1.0（公开源码）
 
-Separate read-only geometry-difference utility. Not the normal CouponGuard order/price inspection, and not a PCB parser, native CAD netlist verifier, router, production DFM, electrical/thermal tester, or manufacturing authorization. No deployment, paid service, production files or main branch changes. All included fixtures are invented and anonymous.
+Separate read-only geometry-difference utility. Not the normal CouponGuard order/price inspection, and not a PCB parser, native CAD netlist verifier, router, production DFM, electrical/thermal tester, or manufacturing authorization. This utility is present in the public v1.99.94+ source checkout; the default coupon/order CLI does not invoke it. Test fixture geometry is invented and anonymous. See the Chinese README for three reproducible command-line cases; those cases do not use a real PCB.
 
 ## Command
 From this source checkout:
