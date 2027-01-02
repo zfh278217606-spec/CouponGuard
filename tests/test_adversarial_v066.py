@@ -51,16 +51,20 @@ def test_enig_chinese_alias_fee_not_green():
     for fin in ("HASL", "喷锡", "有铅喷锡", "无铅喷锡"):
         out = couponguard.check({**_BASE, "surface_finish": fin})
         f = _by(out, "PCB-ENIG-FEE")
-        assert f and f[0]["level"] == "unknown", (fin, f)
+        assert f and f[0]["level"] == "yellow", (fin, f)
         assert f[0]["coupon_impact"] == "unknown", (fin, f)
+        assert f[0].get("surface_finish_scope") == "hasl", (fin, f)
     for fin in ("ENEPIG", "镍钯金"):
         out = couponguard.check({**_BASE, "surface_finish": fin})
         f = _by(out, "PCB-ENIG-FEE")
         assert f and f[0]["level"] == "unknown", (fin, f)
         assert f[0]["coupon_impact"] == "unknown", (fin, f)
+        if fin == "ENEPIG":
+            assert f[0].get("surface_finish_scope") == "enepig", (fin, f)
     # 无选券时 HASL/ENEPIG 不得被 cost_breakdown 当作 free_possible=True；
     # 也不得把喷锡/ENEPIG 虚列为沉金工艺费或套用沉金 fix_detail。
     import cost_breakdown
+    import billing
     for fin in ("HASL", "ENEPIG"):
         out = couponguard.check({**_BASE, "surface_finish": fin})
         cb = cost_breakdown.build_cost_breakdown(out)
@@ -71,6 +75,14 @@ def test_enig_chinese_alias_fee_not_green():
         for item in enig_items:
             assert "沉金工艺费" not in item["item"]
             assert "沉金改 OSP" not in str(item.get("fix_detail"))
+        bill = billing.assess_smt({**_BASE, "surface_finish": fin},
+                                  findings=out)
+        assert not any("沉金工艺费" in ln.get("item", "")
+                       for ln in bill["lines"]), (fin, bill["lines"])
+        if fin == "HASL":
+            assert any("喷锡" in ln.get("item", "")
+                       and ln.get("surface_finish_scope") == "hasl"
+                       for ln in bill["lines"]), bill["lines"]
     # 精确 OSP/ENIG 别名：抗氧化按 OSP，沉镍金按 ENIG（不误拒）
     for fin in ("抗氧化",):
         b = {**_BASE, "surface_finish": fin}
@@ -83,7 +95,7 @@ def test_enig_chinese_alias_fee_not_green():
         assert f["level"] == "green", (fin, f)
         assert _by(couponguard.check(b), "PCB-ENIG-FEE")[0]["level"] == "yellow"
     # 未知/否定工艺不伪造成错券红；共享尺寸硬拒红仍先红
-    for fin in ("沉银", "没有表面处理"):
+    for fin in ("没有表面处理", "装饰ENIG"):
         b = {**_BASE, "surface_finish": fin}
         f = coupons.match_coupon(b, "osp")
         assert f["level"] == "unknown" and f["coupon_impact"] == "unknown", (fin, f)

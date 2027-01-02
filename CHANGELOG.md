@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.99（2027-01-02）
+
+- 接棒 dot 560da 最终表面处理 scope 适配：HASL 黄/scope=hasl 独立喷锡报价未知、ENEPIG 灰/scope=enepig；ENIG 新账单 scope='enig' 仅同 scope 同金额传递，旧无 scope/冲突/异价保 unknown；未知/否定不伪错券；新增 6 项回归；全套 1360；采纳已验证绿灯/黄灯范围措辞；版本 1.99.99。
+
 ## v1.99.98（2027-01-02）
 
 - 表面处理别名与账单/fix_detail 分域适配：HASL/ENEPIG 不虚列沉金费，HASL 灰待核；抗氧化=OSP、沉镍金=ENIG；未知/否定不伪错券红，共享尺寸硬拒仍红；全套 1354；版本 1.99.98。

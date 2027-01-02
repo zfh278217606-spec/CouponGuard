@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.98"
+__version__ = "1.99.99"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -899,12 +899,6 @@ _KNOWN_MASK_COLORS = {"green", "black", "red", "blue", "yellow", "white",
                       "purple", "matte black", "matte green",
                       "绿", "绿色", "黑", "黑色", "哑光黑", "哑黑", "哑黑色", "红", "红色",
                       "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"}
-_KNOWN_FINISHES = {"OSP", "ENIG", "HASL", "ENEPIG", "沉金", "化金",
-                   "沉镍金", "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"}
-_ENIG_FINISHES = {"ENIG", "沉金", "化金", "沉镍金"}
-_FREE_FINISHES = {"OSP", "抗氧化"}
-_HASL_FINISHES = {"HASL", "喷锡", "有铅喷锡", "无铅喷锡"}
-_ENEPIG_FINISHES = {"ENEPIG", "镍钯金"}
 
 
 def _parse_layers(val):
@@ -1016,9 +1010,13 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                     "advice": "改对 mode 后复检",
                     "coupon_impact": "unknown"})
 
-    def add(level, rule_id, item, detail, advice="", impact="none"):
-        out.append({"level": level, "rule_id": rule_id, "item": item,
-                    "detail": detail, "advice": advice, "coupon_impact": impact})
+    def add(level, rule_id, item, detail, advice="", impact="none",
+            *, finish_scope=None):
+        row = {"level": level, "rule_id": rule_id, "item": item,
+               "detail": detail, "advice": advice, "coupon_impact": impact}
+        if finish_scope is not None:
+            row["surface_finish_scope"] = finish_scope
+        out.append(row)
 
     def rule(rule_id):
         return rule_map[rule_id]
@@ -1660,52 +1658,56 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                     "超出 1-6 层范围，阻焊颜色免费范围待确认",
                     "核对下单层数与券的适用层数后复检", "unknown")
 
-    # 表面处理 / 沉金费
+    # 表面处理 / 沉金费：保留 v1.99.97 的规则ID与红黄灰约定；
+    # 仅以明确精确声明标记工艺范围，隔离真实ENIG账单/快照，防止
+    # HASL 黄灯继承沉金收费和数值。工程候选不升级为下单声明。
+    from surface_finish import normalize_declared_finish
+    finish_raw = board.get("surface_finish")
+    declared_finish = normalize_declared_finish(finish_raw)
     r = rule("PCB-ENIG-FEE")
     if not conflicted("PCB-ENIG-FEE", r["title"]):
         enig_raw = threshold("PCB-ENIG-FEE")
         enig = enig_raw.strip().upper() if isinstance(enig_raw, str) else ""
-        finish_raw = board.get("surface_finish")
         finish = _norm_text(finish_raw).strip().upper() \
             if isinstance(finish_raw, str) else ""
-        if not enig:
+        if normalize_declared_finish(enig_raw) != "enig":
             add("unknown", "PCB-ENIG-FEE", r["title"],
-                "规则阈值类型非法，表面处理费用待确认",
+                "规则阈值类型非法或非 ENIG，表面处理费用待确认",
                 "修复 rules.toml 后复检", "unknown")
-        elif finish and (finish == enig
-                         or _norm_text(finish_raw).strip() in _ENIG_FINISHES):
-            # v0.66 对抗：沉金/化金是 ENIG 中文名，曾只认英文
-            # 漏报工艺费假绿
+        elif declared_finish == "enig":
             add(r["severity"], "PCB-ENIG-FEE", r["title"],
                 _fmt(r["message_zh"],
                      "沉金工艺费实收待结算页核实：官网 65083 政策为符合限定沉金券范围（2–4/6 层、沉金面积 ≤20% 等）应抵扣至 0 元；本仓 2026-12-29 记录口径 2 层 ¥30/4 层 ¥40/6 层 ¥50 未找到官网页面出处，未证账号结算——不判已确定收费或 0 元",
                      finish=finish, threshold=enig),
-                r["fix_hint"], r["voucher_impact"])
-        elif finish in _HASL_FINISHES or _norm_text(finish_raw).strip() in _HASL_FINISHES:
-            add("unknown", "PCB-ENIG-FEE", r["title"],
+                r["fix_hint"], r["voucher_impact"], finish_scope="enig")
+        elif declared_finish in ("hasl", "hasl_lead", "hasl_leadfree"):
+            add("yellow", "PCB-ENIG-FEE", r["title"],
                 f"表面处理 {finish} 为喷锡（HASL）：官网 2026-08-07 通知与 2026-11-17 免费打样规则 Q6 显示喷锡不属免费打样范围、按付费订单处理（不等同所有账户券作废）；喷锡费用与券资格待结算页/官方确认",
-                "免费打样优先改 OSP；喷锡按付费订单核费与券资格，不预判金额", "unknown")
-        elif finish in _ENEPIG_FINISHES or _norm_text(finish_raw).strip() in _ENEPIG_FINISHES:
+                "按实际喷锡订单和券面核费；工艺要求允许时才另评估 OSP，不预判金额",
+                "unknown", finish_scope="hasl")
+        elif declared_finish == "enepig":
             add("unknown", "PCB-ENIG-FEE", r["title"],
                 f"表面处理 {finish} 为 ENEPIG（镍钯金），并非沉金 ENIG；未获中国免费打样支持或价格证据，费用与券资格待确认",
-                "核对下单页表面处理选项、券面与结算价格后复检", "unknown")
-        elif finish and finish not in _KNOWN_FINISHES \
-                and _norm_text(finish_raw).strip() not in _KNOWN_FINISHES:
+                "核对下单页表面处理选项、券面与结算价格后复检",
+                "unknown", finish_scope="enepig")
+        elif finish == "镍钯金":
+            # v1.99.97 已有此范围灰提示；仅凭泛称不能自动认定明确
+            # ENEPIG 订单选项或不匹配所选券。
             add("unknown", "PCB-ENIG-FEE", r["title"],
-                f"表面处理 {finish} 不在已知工艺表内，费用待确认",
-                "核对下单选项表面处理写法后复检", "unknown")
-        elif finish in _FREE_FINISHES:
+                f"表面处理 {finish} 可能涉及 ENEPIG 或其他镍钯金工艺，明确工艺、接单选项、免费范围与价格待确认",
+                "核对下单页明确工艺、券面与结算价格后复检", "unknown")
+        elif declared_finish == "osp":
             add("green", "PCB-ENIG-FEE", r["title"],
                 _fmt(r.get("message_zh_ok"), f"{finish} 属免费打样常规工艺，未见额外工艺费规则风险（实际券资格与结算以下单页为准）",
                      finish=finish, threshold=enig))
         elif finish:
             add("unknown", "PCB-ENIG-FEE", r["title"],
-                f"表面处理 {finish} 的免费范围与工艺费证据待确认",
-                "核对下单选项表面处理、券面与结算价格后复检", "unknown")
+                f"表面处理 {finish} 不在已核对的 OSP/沉金/喷锡工艺范围内，费用待确认",
+                "核对下单选项表面处理写法后复检", "unknown")
         else:
             add("unknown", "PCB-ENIG-FEE", r["title"],
-                "表面处理未知（下单选项，不在工程文件里），表面处理费用与券资格待确认",
-                "下单时确认表面处理；实际券资格与结算以结算页为准", "unknown")
+                "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
+                "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）", "unknown")
 
     # 沉金面积 ≤20% 与单面板（v1.00，官网核对 2026-12-31，页面
     # 更新 2026-11-17）：沉金券「沉金面积 ≤ 整板 20%」；Q7 超出
@@ -1716,12 +1718,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     r = rule("PCB-ENIG-AREA")
     if not conflicted("PCB-ENIG-AREA", r["title"]):
         max_pct = _to_float(threshold("PCB-ENIG-AREA"))
-        fin_raw = board.get("surface_finish")
-        fin_txt = _norm_text(fin_raw).strip().upper() \
-            if isinstance(fin_raw, str) else ""
-        is_enig = fin_txt in _ENIG_FINISHES or (
-            isinstance(fin_raw, str)
-            and _norm_text(fin_raw).strip() in _ENIG_FINISHES)
+        is_enig = declared_finish == "enig"
         if max_pct is None or max_pct <= 0:
             add("unknown", "PCB-ENIG-AREA", r["title"],
                 "规则阈值类型非法，沉金面积上限待确认",
@@ -2216,9 +2213,9 @@ def report(board: dict, results: list[dict],
         verdict = ("券能用，但有额外自付项" if any(
             r["level"] == "yellow" and r.get("coupon_impact")
             == "surcharge" for r in results)
-            else "有电路/可制造性黄灯，复核后复检（不等于加钱）")
+            else "有黄灯，按明细复核；不等于确认加钱或券适用")
     else:
-        worst, verdict = "green", "已检项在免费范围内、未发现风险；实际券资格与结算以下单页为准"
+        worst, verdict = "green", "本次已检查范围内未报告红、灰或黄灯；实际券资格、费用、服务、下单、制造与电气须分别核实"
     board_name = safe_text(board.get("name") or "未命名板")[:200] \
         if isinstance(board, dict) else "未命名板"
     lines = [f"CouponGuard 报告 — {board_name}"

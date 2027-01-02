@@ -417,10 +417,10 @@ python3 couponguard.py benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA
 - [x] 独立版本差分公开源码 v1.0：原创匿名 0/1/3 三类 CLI 案例从同版跟踪测试可复建；比较范围受限，不作为电气或制造放行
 - [x] 真实公开 IOX-77 样本：固定原件、默认源/pyz 拿到同一54灰机器结果；45条间距灰展为13组，逐诊断保留（局部验证）
 
-全套自动化测试（1354 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（1360 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1354 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1360 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -620,12 +620,17 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.98 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.99 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.99（2027-01-02，接棒 dot 560da 最终表面处理 scope 与措辞收口）
+
+- 接棒 dot 17:33 最终 560da 私有候选（source-only 3f4fe3a3…，公共核心文件逐字节同）：保留 HASL 黄/exit0/free=null 但账单独立 `surface_finish_scope=hasl` 报价待核（非沉金费），ENEPIG 灰/`enepig`；真实 ENIG 新账单带 `scope='enig'`，仅明确同 scope 同金额且无冲突才传递价格，旧无 scope/混合/矛盾/不同金额一律 unknown；未知/否定不伪错券，共享硬拒先红；新增候选 6 项回归（全套 1360）。
+- 采纳 dot 17:34 已验证文案：绿灯“本次已检查范围内未报告红、灰或黄灯”，一般黄“按明细复核；不等于确认加钱或券适用”，并提示券资格/费用/服务/下单/制造/电气分别核实；LED 色与 demo 文案后续同步。
 
 ## v1.99.98（2027-01-02，表面处理别名与账单/fix_detail 分域适配）
 

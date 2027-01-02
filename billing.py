@@ -272,6 +272,8 @@ def assess_smt(board=None, findings=None, prices=None, today=None, rules=None) -
                  else UnknownPrice("SMT 准入待确认，费用待确认").to_dict(),
     })
     if findings:
+        from surface_finish import aggregate_fee_scope, normalize_declared_finish
+        fee_scope, fee_scope_conflict = aggregate_fee_scope(findings)
         seen = set()
         for f in findings:
             rid = f.get("rule_id")
@@ -279,9 +281,29 @@ def assess_smt(board=None, findings=None, prices=None, today=None, rules=None) -
                 continue
             if rid == "PCB-ENIG-FEE" and f.get("level") == "yellow":
                 seen.add(rid)
-                lines.append({"item": "沉金工艺费（待结算页核实是否抵 0 元）", "rule_id": rid,
-                              "detail": f.get("detail", ""),
-                              "price": price_for("enig_fee").to_dict()})
+                raw_finish = board.get("surface_finish") if isinstance(board, dict) else None
+                declared_finish = normalize_declared_finish(raw_finish)
+                scope = fee_scope
+                # 新 finding 明示ENIG，或旧finding同时携带明确ENIG下单
+                # 声明时才可取ENIG价；相互冲突/缺失证据不套费率。
+                if (not fee_scope_conflict and scope in (None, "enig") and
+                        (declared_finish == "enig" or
+                         (raw_finish is None and scope == "enig"))):
+                    lines.append({"item": "沉金工艺费（待结算页核实是否抵 0 元）", "rule_id": rid,
+                                  "detail": f.get("detail", ""),
+                                  "surface_finish_scope": "enig",
+                                  "price": price_for("enig_fee").to_dict()})
+                else:
+                    known_hasl = (not fee_scope_conflict and scope in (None, "hasl") and
+                                  (declared_finish in ("hasl", "hasl_lead", "hasl_leadfree")
+                                   or (raw_finish is None and scope == "hasl")))
+                    item = ("喷锡订单表面处理报价待核（非沉金费）" if known_hasl
+                            else "表面处理报价待核（工艺范围未证或冲突）")
+                    lines.append({"item": item, "rule_id": rid,
+                                  "detail": ("同一表面处理结果包含互斥或未确认范围；核实唯一实际工艺后复检"
+                                             if fee_scope_conflict else f.get("detail", "")),
+                                  "surface_finish_scope": "hasl" if known_hasl else "unknown",
+                                  "price": UnknownPrice("缺对应表面处理当期报价，不能套用沉金费率").to_dict()})
             elif rid == "PCB-BLK-2L" and f.get("level") == "yellow":
                 seen.add(rid)
                 lines.append({"item": "黑色阻焊付费差价", "rule_id": rid,

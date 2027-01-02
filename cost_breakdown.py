@@ -146,16 +146,14 @@ _FIX_DETAIL = {
 }
 
 
-def _fix_detail(rule_id, advice, finding=None):
-    if rule_id == "PCB-ENIG-FEE":
-        detail_txt = str((finding or {}).get("detail") or "")
-        # 只有实际沉金（ENIG）分支才套用沉金改 OSP/结算核费建议；
-        # 喷锡/ENEPIG/未知/否定工艺不得被写成沉金费用。
-        if not detail_txt.startswith("沉金工艺费"):
-            return {"target_param": "surface_finish（表面处理）",
-                    "suggested": "按实际工艺核对免费范围、券面与结算费用（OSP/ENIG/HASL/ENEPIG 分别处理），不预判金额",
-                    "side_effects": "改工艺影响焊接/平整度/成本，需按实际工艺评估",
-                    "recheck_command": _RECHECK}
+def _fix_detail(rule_id, advice, finish_scope=None):
+    if rule_id == "PCB-ENIG-FEE" and finish_scope != "enig":
+        # 原规则ID同时承载其它处理与未知声明；仅真正ENIG才用
+        # 原沉金专属改OSP建议，无工艺证据使用本条自身建议。
+        return {"target_param": "surface_finish（表面处理）",
+                "suggested": advice or "核对实际下单表面处理选项后复检",
+                "side_effects": "先核实原工艺、电气与制造要求，不假定特定表面处理",
+                "recheck_command": _RECHECK + " --surface-finish <实际工艺>"}
     detail = _FIX_DETAIL.get(rule_id)
     if detail:
         return dict(detail)
@@ -199,8 +197,18 @@ def _verified_bill_prices(bill, platform="嘉立创"):
     if snapshot.get("verified") is not True or status.get("expired"):
         return {}, _price_source_unverified(platform)
     prices = {}
-    for line in bill.get("lines") or []:
+    from surface_finish import aggregate_fee_scope
+    bill_lines = bill.get("lines") or []
+    fee_scope, fee_conflict = aggregate_fee_scope(bill_lines)
+    fee_prices = [row.get("price") for row in bill_lines
+                  if isinstance(row, dict) and row.get("rule_id") == "PCB-ENIG-FEE"]
+    fee_price_conflict = any(value != fee_prices[0] for value in fee_prices[1:])
+    for line in bill_lines:
         if not isinstance(line, dict):
+            continue
+        if line.get("rule_id") == "PCB-ENIG-FEE" and (
+                fee_scope != "enig" or fee_conflict or fee_price_conflict):
+            # Old/mixed/contradictory/unscoped bills cannot authorize ENIG money.
             continue
         price = line.get("price")
         if isinstance(price, dict) and price.get("kind") in (
@@ -214,15 +222,24 @@ def _verified_bill_prices(bill, platform="嘉立创"):
 
 
 def _item(finding, category, prices, price_source,
-          platform="嘉立创"):
+          platform="嘉立创", finish_scope_conflict=False):
     rule_id = finding.get("rule_id") or "UNKNOWN"
     price = prices.get(rule_id)
+    if rule_id == "PCB-ENIG-FEE" and (
+            finding.get("surface_finish_scope") != "enig" or finish_scope_conflict):
+        # 即使调用者混入旧ENIG价快照，非ENIG/未知范围绝不透传。
+        price = None
     if price is None:
         price = {"kind": "unknown",
                  "reason": _price_unknown_reason(platform)}
         source = _price_source_unverified(platform)
     else:
         source = price_source
+    scope = finding.get("surface_finish_scope")
+    advice = finding.get("advice") or ""
+    if rule_id == "PCB-ENIG-FEE" and finish_scope_conflict:
+        scope = None
+        advice = "同一表面处理结果含互斥或未确认工艺范围，核实唯一实际工艺后复检"
     return {
         "rule_id": rule_id,
         "item": finding.get("item") or "",
@@ -230,9 +247,8 @@ def _item(finding, category, prices, price_source,
         "category": category,
         "price": price,
         "price_source": source,
-        "fix_hint": finding.get("advice") or "",
-        "fix_detail": _fix_detail(rule_id,
-                                  finding.get("advice") or "", finding),
+        "fix_hint": advice,
+        "fix_detail": _fix_detail(rule_id, advice, scope),
         "ai_decision_hint": _ai_hint(category, platform),
     }
 
@@ -257,6 +273,10 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
         if isinstance(findings, list) else 0
     platform = _platform_name(coupon_type)
     prices, price_source = _verified_bill_prices(bill, platform)
+    from surface_finish import aggregate_fee_scope
+    fee_scope, fee_scope_conflict = aggregate_fee_scope(raw_findings)
+    if fee_scope != "enig" or fee_scope_conflict:
+        prices.pop("PCB-ENIG-FEE", None)
     non_free, unknown_items = [], []
     if malformed_n:
         unknown_items.append(_item(
@@ -274,15 +294,17 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
         if level in ("red", "yellow") and impact in (
                 "voucher_void", "surcharge"):
             non_free.append(_item(f, impact, prices, price_source,
-                                  platform))
+                                  platform, finish_scope_conflict=fee_scope_conflict))
         elif level == "unknown" and impact == "unknown":
             unknown_items.append(_item(f, "unknown", prices,
-                                       price_source, platform))
+                                       price_source, platform,
+                                       finish_scope_conflict=fee_scope_conflict))
         elif level in ("red", "yellow") and impact == "unknown":
             # 已检出问题但券影响未知（如过孔咬焊盘）：费用待确认，
             # 不能算免费，也不能冒充已确认加钱项
             unknown_items.append(_item(f, "unknown", prices,
-                                       price_source, platform))
+                                       price_source, platform,
+                                       finish_scope_conflict=fee_scope_conflict))
         elif level in ("red", "yellow"):
             circuit_problems += 1  # 电路通部分，不影响打样费用
             if str(f.get("rule_id") or "").startswith("OFFICIAL-"):

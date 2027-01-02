@@ -440,30 +440,16 @@ def _safe_expiry_repr(raw):
     return f"<{type(raw).__name__}>"
 
 
-_ENIG_ALIASES = {"ENIG", "沉金", "化金", "沉镍金"}
-_OSP_ALIASES = {"OSP", "抗氧化"}
-_HASL_ALIASES = {"HASL", "喷锡", "有铅喷锡", "无铅喷锡"}
-
-
 def _finish(board):
+    """Only known explicit finish declarations can prove a mismatch."""
+    from surface_finish import normalize_declared_finish
     v = board.get("surface_finish")
-    if not isinstance(v, str) or not v.strip():
-        return None
-    v = _norm_text(v).strip().upper()
-    if v in _ENIG_ALIASES:
-        return "ENIG"
-    if v in _OSP_ALIASES:
-        return "OSP"
-    if v in _HASL_ALIASES:
-        return "HASL"
-    return "UNKNOWN"
-
-
-def _finish_label(board):
-    v = board.get("surface_finish")
-    if not isinstance(v, str) or not v.strip():
-        return "缺失"
-    return _norm_text(v).strip()[:80]
+    canonical = normalize_declared_finish(v)
+    if canonical in ("enig", "osp"):
+        return canonical.upper()
+    if canonical is not None:
+        return _norm_text(v).strip().upper()
+    return None
 
 
 def _dim_text(v):
@@ -654,16 +640,15 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
     v1.05：通用券（不限设计软件）复用本判定但 native_required=False。
     """
     finish = _finish(board)
-    finish_label = _finish_label(board)
     layers = _num(board, "layers")
     native = board.get("eda_native")
     name = coupon["name_zh"]
-    if finish not in (None, "UNKNOWN") and finish != want_finish:
+    if finish is not None and finish != want_finish:
         other = "沉金券（--coupon enig）" if want_finish == "OSP" \
             else "OSP 券（--coupon osp）"
         return _finding(
             coupon, "red",
-            f"表面处理是 {finish_label}，{name} 只适用于 {want_finish}，"
+            f"表面处理是 {finish}，{name} 只适用于 {want_finish}，"
             "此券不适用",
             f"改表面处理为 {want_finish}，或换用{other}",
             "voucher_void")
@@ -899,7 +884,9 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
     design_txt = "EDA 原生" if native_required else "不限设计软件"
     missing = []
     if finish is None:
-        missing.append("表面处理（--surface-finish）")
+        raw_finish = board.get("surface_finish")
+        missing.append("表面处理（--surface-finish）" if not raw_finish
+                       else "可识别的表面处理（--surface-finish）")
     if layers is None:
         missing.append("层数（--layers）")
     if missing:
@@ -1016,12 +1003,6 @@ def _match_pcb_finish(board, coupon, quantity, want_finish, layer_lo, layer_hi,
             f"{name}无法确认{'、'.join(unconfirmed)}，适用性待确认",
             "请按实际下单选项补齐声明，核对各字段是否有效且一致后复检",
             "unknown")
-    if finish == "UNKNOWN":
-        return _finding(
-            coupon, "unknown",
-            f"表面处理 {finish_label} 不在已知精确工艺别名内，"
-            f"{name}适用性待确认；先按实际下单表面处理核对后再复检",
-            "确认表面处理后用 --coupon 复检，确认前不要当可用", "unknown")
     if want_finish == "ENIG":
         # v1.15（dot 15:30）：官网 65083 沉金券条件「沉金面积 ≤ 整板
         # 20%」是券适用必需条件，缺/空声明无法证明符合，不能只靠
@@ -1456,7 +1437,6 @@ def _match_general(board, coupon, quantity):
     """
     paid = _num(board, "prior_month_paid_cny")
     finish = _finish(board)
-    finish_label = _finish_label(board)
     if finish == "OSP":
         bf = _match_pcb_finish(board, coupon, quantity, "OSP", 1, 6,
                                native_required=False)
@@ -1464,22 +1444,37 @@ def _match_general(board, coupon, quantity):
         bf = _match_pcb_finish(board, coupon, quantity, "ENIG", 2, 6,
                                allowed_layers={2, 3, 4, 6},
                                native_required=False)
-    elif finish == "UNKNOWN":
-        # 未知/否定工艺不冒充错券红；仍跑共享硬拒检查（尺寸/层数/
-        # 拼板等），有真实红先红，否则结束返回 unknown。
-        bf = _match_pcb_finish(board, coupon, quantity, "OSP", 1, 6,
-                               native_required=False)
     elif finish is None:
-        bf = _finding(
-            coupon, "unknown",
-            "通用券适用性待确认：缺表面处理（--surface-finish）；"
-            "通用券仅覆盖无铅 OSP（1–6 层）与沉金（2–4 层及 6 层）"
-            "免费打样券",
-            "声明表面处理后复检，确认前不要当可用", "unknown")
+        # 未确认工艺不证明任何一种券不匹配；但是两个可能的普通通用
+        # 券方向都已由其它实际参数硬拒时，该共同事实不应被未知表
+        # 面处理遮蔽。只接受两个分支各自的真实硬红，不以一枝推全体。
+        osp_f = _match_pcb_finish(board, coupon, quantity, "OSP", 1, 6,
+                                  native_required=False)
+        enig_f = _match_pcb_finish(board, coupon, quantity, "ENIG", 2, 6,
+                                   allowed_layers={2, 3, 4, 6},
+                                   native_required=False)
+        if osp_f["level"] == enig_f["level"] == "red":
+            if osp_f["detail"] == enig_f["detail"]:
+                bf = osp_f
+            else:
+                bf = _finding(
+                    coupon, "red",
+                    "表面处理尚未确认，但两种普通通用券方向各有明示硬拒："
+                    f"OSP：{osp_f['detail']}；沉金：{enig_f['detail']}。"
+                    "因此当前普通通用券不适用，并非猜测表面处理",
+                    "分别核对已知拒绝条件与实际表面处理后复检",
+                    "voucher_void")
+        else:
+            bf = _finding(
+                coupon, "unknown",
+                "通用券适用性待确认：缺表面处理（--surface-finish）或声明无法识别；"
+                "通用券仅覆盖无铅 OSP（1–6 层）与沉金（2–4 层及 6 层）"
+                "免费打样券",
+                "声明表面处理后复检，确认前不要当可用", "unknown")
     else:
         bf = _finding(
             coupon, "red",
-            f"表面处理是 {finish_label}，通用券只覆盖无铅 OSP 与沉金"
+            f"表面处理是 {finish}，通用券只覆盖无铅 OSP 与沉金"
             "免费打样券，此券不适用",
             "改表面处理为 OSP/沉金，或换其他券种/按付费下单",
             "voucher_void")

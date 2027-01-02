@@ -224,6 +224,71 @@ def normalize_finish(val):
     return _FINISH_ALIASES.get(compact)
 
 
+# Explicit order declarations are deliberately stricter than extracted
+# candidate-layer names. Preserve the old exact useful labels, but normal
+# spacing/hyphenation is allowed only in specifically listed aliases.
+_DECLARED_FINISH_ALIASES = {
+    "osp": "osp", "抗氧化": "osp", "抗氧化处理": "osp",
+    "enig": "enig", "沉金": "enig", "化金": "enig", "沉镍金": "enig",
+    "electroless nickel immersion gold": "enig",
+    "electrolessnickelimmersiongold": "enig",
+    "hasl": "hasl", "喷锡": "hasl",
+    "hot air solder leveling": "hasl", "hot air solder levelling": "hasl",
+    "hotairsolderleveling": "hasl", "hotairsolderlevelling": "hasl",
+    "有铅喷锡": "hasl_lead", "leaded hasl": "hasl_lead",
+    "leadedhasl": "hasl_lead", "hasl lead": "hasl_lead",
+    "hasl-lead": "hasl_lead", "hasllead": "hasl_lead",
+    "hasl pb": "hasl_lead", "hasl-pb": "hasl_lead", "haslpb": "hasl_lead",
+    "无铅喷锡": "hasl_leadfree", "lead-free hasl": "hasl_leadfree",
+    "lead free hasl": "hasl_leadfree", "leadfree hasl": "hasl_leadfree",
+    "leadfreehasl": "hasl_leadfree", "hasl leadfree": "hasl_leadfree",
+    "hasl lead-free": "hasl_leadfree", "hasl-leadfree": "hasl_leadfree",
+    "haslleadfree": "hasl_leadfree", "lfhasl": "hasl_leadfree",
+    "enepig": "enepig", "化镍钯金": "enepig", "沉镍钯金": "enepig",
+    "沉银": "immersion_silver", "化银": "immersion_silver",
+    "immersion silver": "immersion_silver", "immersionsilver": "immersion_silver",
+    "沉锡": "immersion_tin", "化锡": "immersion_tin",
+    "immersion tin": "immersion_tin", "immersiontin": "immersion_tin",
+    "电金": "hard_gold", "镀金": "hard_gold",
+    "hard gold": "hard_gold", "hardgold": "hard_gold",
+    "electrolytic gold": "hard_gold", "electrolyticgold": "hard_gold",
+    "裸铜": "bare_copper", "bare copper": "bare_copper", "barecopper": "bare_copper",
+}
+
+
+def normalize_declared_finish(val):
+    """Explicit order finish only; precise normalized alias matching.
+
+    No arbitrary punctuation/letter joining, ambiguous nickel/gold shorthand,
+    bare immersion gold, source geometry or candidate records can promote
+    a declared value. NFKC, case, trimmed/collapsed ordinary spaces only.
+    """
+    txt = _norm_text(val)
+    if txt is None:
+        return None
+    return _DECLARED_FINISH_ALIASES.get(re.sub(r"[ ]+", " ", txt.lower()))
+
+
+def aggregate_fee_scope(rows):
+    """One shared PCB-ENIG-FEE ID is not proof of one finish.
+
+    Aggregate explicit finish scopes across all rows, old/malformed scope as
+    lack of evidence. A mixture is conflict even when a known scope comes
+    first; same-scope repetitions are allowed. No geometry inference.
+    """
+    scopes = []
+    for row in rows or []:
+        if not isinstance(row, dict) or row.get("rule_id") != "PCB-ENIG-FEE":
+            continue
+        value = row.get("surface_finish_scope")
+        scopes.append(value if value in ("enig", "hasl", "enepig") else None)
+    if not scopes:
+        return None, False
+    if any(value != scopes[0] for value in scopes[1:]):
+        return None, True
+    return scopes[0], False
+
+
 def _unknown(reasons):
     return {"kind": "surface_finish_candidate",
             "status": "unknown",
