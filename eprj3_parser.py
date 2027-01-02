@@ -2938,7 +2938,17 @@ def _epru_components(doc):
     # v1.99.86：_epru_resolved 同 type+id 后写胜会压掉重复 COMPONENT 行；
     # 先在原始数组记录检出重复 id，所有涉及组件标 unknown。
     _raw_ids = {}
+    _doctype_pcb = 0
+    _doctype_other = set()
     for _rr in doc.get("_array_records") or []:
+        if _rr.get("type") == "DOCTYPE":
+            _df = _rr.get("fields") or []
+            _dk = str(_df[1]) if len(_df) > 1 else ""
+            _dv = str(_df[2]) if len(_df) > 2 else ""
+            if _dk == "PCB":
+                _doctype_pcb += 1
+            else:
+                _doctype_other.add((_dk, _dv))
         if _rr.get("type") != "COMPONENT":
             continue
         _rf = _rr.get("fields") or []
@@ -2946,6 +2956,8 @@ def _epru_components(doc):
             _k = str(_rf[1])
             _raw_ids[_k] = _raw_ids.get(_k, 0) + 1
     _dup_comp_ids = {k for k, v in _raw_ids.items() if v > 1}
+    _doctype_conflict = _doctype_pcb > 1 or any(
+        _dk != "FOOTPRINT" for _dk, _ in _doctype_other)
     comps = []
     for r in _epru_resolved(doc):
         if r["type"] != "COMPONENT":
@@ -2988,6 +3000,8 @@ def _epru_components(doc):
                              (5, "layerId")):
                 if len(f) > idx and f[idx] is not None:
                     positional[key] = f[idx]
+        if _doctype_conflict:
+            positional = {}
         cf = _component_fields(
             multi_by_parent.get(str(cid), [])
             + [_dict_tail(f), positional], doc["kind"])
@@ -3051,6 +3065,14 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "duplicate_component_id")
             cf["component_fields_status"] = "unknown"
+        if _doctype_conflict:
+            if "conflicting_doctype" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "conflicting_doctype")
+            cf["component_fields_status"] = "unknown"
+            cf["x"] = None
+            cf["y"] = None
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])
