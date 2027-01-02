@@ -16,7 +16,7 @@ import eprj3_parser as parser  # noqa: E402
 def test_public_940_legacy_pcb_components_exact_fields_and_identity():
     registry = json.loads((ROOT / "benchmark" / "real_samples.json")
                           .read_text(encoding="utf-8"))["samples"]
-    total = good = dev = fp = 0
+    total = good = dev = fp = status_extracted = status_unknown = 0
     for sample in registry:
         path = ROOT / sample["file"]
         if path.suffix != ".epro":
@@ -59,6 +59,10 @@ def test_public_940_legacy_pcb_components_exact_fields_and_identity():
                 assert comp.get("layer_code") == rec[3], \
                     (sample["sample_id"], rec[1])
                 good += 1
+                if comp.get("component_fields_status") == "extracted":
+                    status_extracted += 1
+                elif comp.get("component_fields_status") == "unknown":
+                    status_unknown += 1
                 attrs = {}
                 for a in rows:
                     if a[0] == "ATTR" and len(a) > 8 and a[3] == rec[1] \
@@ -76,3 +80,6 @@ def test_public_940_legacy_pcb_components_exact_fields_and_identity():
     assert good == 940
     assert dev == 940
     assert fp == 812
+    assert status_extracted + status_unknown == 940
+    assert status_extracted == 811
+    assert status_unknown == 129

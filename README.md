@@ -560,13 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.82 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.83 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.83（公开 940 条状态分布锁定）
+
+- 在 test_dot_v1167_legacy_940_exact_fields.py 追加断言：公开 15 个 `.epro` 的 940 条 PCB COMPONENT `component_fields_status` 为 811 `extracted` + 129 `unknown`，合计 940；防止后续宽松解析造成假 extracted；全套仍 1302；仍待 dot 独立复验。
 ## v1.99.82（COMPONENT 第 10 字段必须 None）
 
 - 公开 11 条 len10 真实 1.8 组件第 10 字段均为 None；现对显式非 None 的额外尾字段标记 `malformed_component_tail10` 并置 `unknown`，None 保持 `extracted`；位置/层仍按 1.8 新索引；公开 940 条字段 940/940 不变。

@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.83（2027-01-02）
+
+- 公开 940 条状态分布断言 811 extracted + 129 unknown；全套 1302；版本 1.99.83；仍待 dot 独立复验。
+
 ## v1.99.82（2027-01-02）
 
 - COMPONENT 第 10 字段显式非 None 保守 unknown（malformed_component_tail10）；公开 940 条不变；新增 test_dot_v1182_component_tail10_validation.py；全套 1302；版本 1.99.82；仍待 dot 独立复验。
