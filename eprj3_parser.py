@@ -2916,6 +2916,7 @@ def _epru_components(doc):
     unknown（见 _component_fields），不按来源顺序猜。"""
     attrs_by_parent = _epru_attr_map(doc)
     multi_by_parent = _epru_attr_multi_map(doc)
+    _layout18 = _legacy_layout_is_18(doc)
     comps = []
     for r in _epru_resolved(doc):
         if r["type"] != "COMPONENT":
@@ -2946,7 +2947,7 @@ def _epru_components(doc):
                     and type(f[6]) is int
                     and f[6] in (0, 90, 180, 270))
         _new18 = _f18_struct or _f18_min
-        if _new18 or _legacy_layout_is_18(doc):
+        if _new18 or _layout18:
             def _fld(_i):
                 return f[_i] if len(f) > _i else None
             positional = {"layerId": _fld(3), "x": _fld(4),
@@ -2961,6 +2962,14 @@ def _epru_components(doc):
         cf = _component_fields(
             multi_by_parent.get(str(cid), [])
             + [_dict_tail(f), positional], doc["kind"])
+        # v1.99.79（dot 02:37）：DOCTYPE PCB 1.7/1.8 真实 COMPONENT
+        # 第 8 字段必须是 meta dict；显式非 dict 不得 extracted。
+        if _layout18 and len(f) > 7 and not isinstance(f[7], dict):
+            if "malformed_component_meta" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "malformed_component_meta")
+            cf["component_fields_status"] = "unknown"
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])
