@@ -2619,7 +2619,9 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
             empty_arrays += 1
         _warn(warnings, source, i,
               "记录既非 DOCHEAD/CANVAS dict 行也非数组记录，已跳过")
-    if _head_count > 1 and len(_head_pairs) > 1:
+    if _head_count > 1 and (
+            len(_head_pairs) > 1
+            or any(None in p for p in _head_pairs)):
         _head_conflict = True
     if _head_conflict:
         title = None

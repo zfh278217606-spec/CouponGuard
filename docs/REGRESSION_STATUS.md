@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.90）
+## 当前状态（截至 2027-01-02，v1.99.91）
 
-- **本机测试**：全套 **1309/1309** 通过（Python 3.13，63–65s）；公开 CI #432（v1.99.90 `2215bfe`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1310/1310** 通过（Python 3.13，63–65s）；公开 CI #433（`b655e65`，v1.99.90）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.91 多条 HEAD 全缺字段也拒绝**：重复不完整 HEAD 不静默接受；全套 1310。
 - **v1.99.90 多条 HEAD 缺失字段冲突拒绝**：缺 title/uuid 也 unknown；全套 1309。
 - **v1.99.89 原生 KiCad 实际 schema 不支持边界**：combined unconnected error+dangling warning 仍仅 OFFICIAL-DRC-UNSUPPORTED unknown。
 - **v1.99.88 公开仓库私链/私钥扫描**：0 命中。
