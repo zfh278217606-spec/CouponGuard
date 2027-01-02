@@ -5704,12 +5704,18 @@ def parse_epro_archive(path):
                 # v1.99.65（dot 02:38 Origin）：project.json footprints
                 # 的显式 title 供库 HEAD title 一致性检查；不用于补名。
                 fp_map = {}
+                fp_uuid_bad = set()
                 if isinstance(meta, dict) and isinstance(
                         meta.get("footprints"), dict):
                     for _fid, _fdev in meta["footprints"].items():
                         if not isinstance(_fid, str) or not isinstance(
                                 _fdev, dict):
                             continue
+                        _fu = _fdev.get("uuid")
+                        if isinstance(_fu, str) and _fu.strip() and \
+                                _canonical_id_text(_fu.strip()) != \
+                                _canonical_id_text(_fid):
+                            fp_uuid_bad.add(_fid)
                         _ft = _fdev.get("title")
                         if not isinstance(_ft, str) or not _ft.strip():
                             _ft = _fdev.get("display_title")
@@ -5717,6 +5723,9 @@ def parse_epro_archive(path):
                             fp_map[_fid] = _ft.strip()
                 if fp_map:
                     archive_info["_project_footprints"] = fp_map
+                if fp_uuid_bad:
+                    archive_info["_project_footprint_uuid_conflicts"] = \
+                        fp_uuid_bad
                 continue
             if base == "project2.json":
                 index_files.append(safe)
@@ -5971,11 +5980,14 @@ def parse_project(path):
     bundle = _extract_epru_bundle(docs, warnings)
     _devmap = (archive_info or {}).get("_project_devices")
     _projfp = (archive_info or {}).get("_project_footprints")
+    _projfp_uuid_bad = (archive_info or {}).get(
+        "_project_footprint_uuid_conflicts")
     nested_vias, nested_pads, nested_pth = _array_instance_geometry(
         docs, archive_info, _devmap) if archive_clean else ([], [], [])
     if archive_info is not None:
         archive_info.pop("_project_devices", None)
         archive_info.pop("_project_footprints", None)
+        archive_info.pop("_project_footprint_uuid_conflicts", None)
     bundle["vias"].extend(nested_vias)
     bundle["pads"].extend(nested_pads)
     bundle["footprint_instance_pad_bindings"] = nested_pth
@@ -6003,6 +6015,17 @@ def parse_project(path):
                         _fe["unknown_reasons"]:
                     _fe["unknown_reasons"].append(
                         "project_footprint_title_mismatch")
+                _fe["status"] = "unknown"
+    if _projfp_uuid_bad:
+        _bad_norm = {_canonical_id_text(k) for k in _projfp_uuid_bad}
+        for _fe in footprint.get("footprints", []):
+            _fid = _fe.get("id")
+            if isinstance(_fid, str) and \
+                    _canonical_id_text(_fid) in _bad_norm:
+                if "project_footprint_uuid_mismatch" not in \
+                        _fe["unknown_reasons"]:
+                    _fe["unknown_reasons"].append(
+                        "project_footprint_uuid_mismatch")
                 _fe["status"] = "unknown"
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])

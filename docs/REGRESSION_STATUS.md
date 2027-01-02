@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.70）
+## 当前状态（截至 2027-01-02，v1.99.71）
 
-- **本机测试**：全套 **1292/1292** 通过（Python 3.13，46–49s）；公开 CI #410（v1.99.69 `4623a08`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1293/1293** 通过（Python 3.13，46–49s）；公开 CI #411（v1.99.70 `a779a1f`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.71 project.json footprint 内 uuid 一致性**：条目 uuid 与键冲突保守 unknown。
 - **v1.99.70 dict HEAD 冲突拒绝**：dict 形态 HEAD title/uuid 冲突同样告警/清空/unknown 不 join。
 - **v1.99.69 Origin PCB-only 27 歧义锁定**：移除原理图仍 110 候选/27 显式歧义，0 数值/不喂 SMT。
 - **v1.99.68 DOCTYPE 1.8 畸形组件禁止旧布局回退**：畸形 layer/x/y/angle 直接 unknown 且 position None；公开 940 条字段不变。
