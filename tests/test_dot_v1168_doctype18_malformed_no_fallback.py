@@ -17,7 +17,7 @@ def test_doctype18_malformed_component_no_old_layout_fallback():
         # 1.8 布局：partition, layer, x, y, angle, meta；layer/x/y/angle 均畸形
         json.dumps(["COMPONENT", "e1", 0, 99, "bad", "bad", "bad",
                     {"META": 1}, 0]),
-        json.dumps(["COMPONENT", "e2", 1, 1, 10.5, 20.5, -135,
+        json.dumps(["COMPONENT", "e2", "1", 1, 10.5, 20.5, -135,
                     {"META": 1}, 0]),
         json.dumps(["ATTR", "a1", 0, "e2", 4, 0, 0, "Designator", "C1"]),
         json.dumps(["ATTR", "a2", 0, "e2", 4, 0, 0, "Footprint",

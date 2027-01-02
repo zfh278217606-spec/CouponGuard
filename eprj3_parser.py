@@ -2979,6 +2979,19 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "malformed_component_tail")
             cf["component_fields_status"] = "unknown"
+        # v1.99.81：真实 1.8 partition 为 int 0 或数字字符串 "1".."7"；
+        # bool/非数字字符串/其他整数保守 unknown。
+        if _layout18 and len(f) > 2:
+            _pt = f[2]
+            _pt_ok = ((type(_pt) is int and _pt == 0)
+                      or (isinstance(_pt, str)
+                          and _pt.isascii() and _pt.isdigit()
+                          and len(_pt) <= 4))
+            if not _pt_ok and "malformed_component_partition" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "malformed_component_partition")
+                cf["component_fields_status"] = "unknown"
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])

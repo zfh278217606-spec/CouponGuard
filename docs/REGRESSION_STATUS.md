@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.80）
+## 当前状态（截至 2027-01-02，v1.99.81）
 
-- **本机测试**：全套 **1300/1300** 通过（Python 3.13，46–49s）；公开 CI #420（v1.99.79 `cd5de53`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1301/1301** 通过（Python 3.13，46–49s）；公开 CI #421（v1.99.80 `ce13b08`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.81 COMPONENT partition 仅 int 0 或数字字符串**：bool/非数字/其余整数 malformed_component_partition -> unknown；公开 940 条不变。
 - **v1.99.80 COMPONENT 第 9 字段仅整型 0/1**：bool/字符串/None/2 等 malformed_component_tail -> unknown；公开 940 条 932×0+8×1 不变。
 - **v1.99.79 COMPONENT 第 8 字段非 meta dict 拒绝**：malformed_component_meta -> unknown；公开 940 条不变。
 - **v1.99.78 公开 .epro 层数候选 strict unknown**：15 样本有层使用下界仍 0 铜层数/不喂券/物理堆叠 false。
