@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.97"
+__version__ = "1.99.98"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -900,7 +900,8 @@ _KNOWN_MASK_COLORS = {"green", "black", "red", "blue", "yellow", "white",
                       "绿", "绿色", "黑", "黑色", "哑光黑", "哑黑", "哑黑色", "红", "红色",
                       "蓝", "蓝色", "黄", "黄色", "白", "白色", "紫", "紫色"}
 _KNOWN_FINISHES = {"OSP", "ENIG", "HASL", "ENEPIG", "沉金", "化金",
-                   "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"}
+                   "沉镍金", "喷锡", "有铅喷锡", "无铅喷锡", "抗氧化"}
+_ENIG_FINISHES = {"ENIG", "沉金", "化金", "沉镍金"}
 _FREE_FINISHES = {"OSP", "抗氧化"}
 _HASL_FINISHES = {"HASL", "喷锡", "有铅喷锡", "无铅喷锡"}
 _ENEPIG_FINISHES = {"ENEPIG", "镍钯金"}
@@ -1672,7 +1673,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "规则阈值类型非法，表面处理费用待确认",
                 "修复 rules.toml 后复检", "unknown")
         elif finish and (finish == enig
-                         or _norm_text(finish_raw).strip() in ("沉金", "化金")):
+                         or _norm_text(finish_raw).strip() in _ENIG_FINISHES):
             # v0.66 对抗：沉金/化金是 ENIG 中文名，曾只认英文
             # 漏报工艺费假绿
             add(r["severity"], "PCB-ENIG-FEE", r["title"],
@@ -1681,7 +1682,7 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                      finish=finish, threshold=enig),
                 r["fix_hint"], r["voucher_impact"])
         elif finish in _HASL_FINISHES or _norm_text(finish_raw).strip() in _HASL_FINISHES:
-            add("yellow", "PCB-ENIG-FEE", r["title"],
+            add("unknown", "PCB-ENIG-FEE", r["title"],
                 f"表面处理 {finish} 为喷锡（HASL）：官网 2026-08-07 通知与 2026-11-17 免费打样规则 Q6 显示喷锡不属免费打样范围、按付费订单处理（不等同所有账户券作废）；喷锡费用与券资格待结算页/官方确认",
                 "免费打样优先改 OSP；喷锡按付费订单核费与券资格，不预判金额", "unknown")
         elif finish in _ENEPIG_FINISHES or _norm_text(finish_raw).strip() in _ENEPIG_FINISHES:
@@ -1703,8 +1704,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                 "核对下单选项表面处理、券面与结算价格后复检", "unknown")
         else:
             add("unknown", "PCB-ENIG-FEE", r["title"],
-                "表面处理未知（下单选项，不在工程文件里），沉金工艺费风险待确认",
-                "下单时确认表面处理；沉金是否抵扣至 0 元以结算页为准（政策允许，实际结算未证）", "unknown")
+                "表面处理未知（下单选项，不在工程文件里），表面处理费用与券资格待确认",
+                "下单时确认表面处理；实际券资格与结算以结算页为准", "unknown")
 
     # 沉金面积 ≤20% 与单面板（v1.00，官网核对 2026-12-31，页面
     # 更新 2026-11-17）：沉金券「沉金面积 ≤ 整板 20%」；Q7 超出
@@ -1718,9 +1719,9 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
         fin_raw = board.get("surface_finish")
         fin_txt = _norm_text(fin_raw).strip().upper() \
             if isinstance(fin_raw, str) else ""
-        is_enig = fin_txt == "ENIG" or (
+        is_enig = fin_txt in _ENIG_FINISHES or (
             isinstance(fin_raw, str)
-            and _norm_text(fin_raw).strip() in ("沉金", "化金"))
+            and _norm_text(fin_raw).strip() in _ENIG_FINISHES)
         if max_pct is None or max_pct <= 0:
             add("unknown", "PCB-ENIG-AREA", r["title"],
                 "规则阈值类型非法，沉金面积上限待确认",

@@ -620,12 +620,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.97 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.98 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.98（2027-01-02，表面处理别名与账单/fix_detail 分域适配）
+
+- 接续 0a0b0fb 后的 dot 17:22 最小差量：HASL/ENEPIG 不再虚列沉金工艺费；HASL（喷锡）转灰待核（不属免费打样、按付费订单，费用与券资格待核），ENEPIG（镍钯金）灰；抗氧按精确别名 OSP、沉镍金按精确别名 ENIG（不误拒）；未知/否定工艺不再伪造成错券红（共享尺寸/拼板硬拒仍先红）；PCB-ENIG-FEE fix_detail 仅在真实 ENIG 分支使用沉金建议；全套 1354。
 
 ## v1.99.97（2027-01-02，HASL/ENEPIG 表面处理分域纠正）
 

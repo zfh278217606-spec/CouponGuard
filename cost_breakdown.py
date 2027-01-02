@@ -146,7 +146,16 @@ _FIX_DETAIL = {
 }
 
 
-def _fix_detail(rule_id, advice):
+def _fix_detail(rule_id, advice, finding=None):
+    if rule_id == "PCB-ENIG-FEE":
+        detail_txt = str((finding or {}).get("detail") or "")
+        # 只有实际沉金（ENIG）分支才套用沉金改 OSP/结算核费建议；
+        # 喷锡/ENEPIG/未知/否定工艺不得被写成沉金费用。
+        if not detail_txt.startswith("沉金工艺费"):
+            return {"target_param": "surface_finish（表面处理）",
+                    "suggested": "按实际工艺核对免费范围、券面与结算费用（OSP/ENIG/HASL/ENEPIG 分别处理），不预判金额",
+                    "side_effects": "改工艺影响焊接/平整度/成本，需按实际工艺评估",
+                    "recheck_command": _RECHECK}
     detail = _FIX_DETAIL.get(rule_id)
     if detail:
         return dict(detail)
@@ -223,7 +232,7 @@ def _item(finding, category, prices, price_source,
         "price_source": source,
         "fix_hint": finding.get("advice") or "",
         "fix_detail": _fix_detail(rule_id,
-                                  finding.get("advice") or ""),
+                                  finding.get("advice") or "", finding),
         "ai_decision_hint": _ai_hint(category, platform),
     }
 
