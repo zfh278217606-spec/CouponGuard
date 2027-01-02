@@ -241,7 +241,7 @@ cd repo
 codex exec --skip-git-repo-check -C . "<提示：只调用 couponguard MCP 的 check_board，path=examples/bga-trap.json，coupon=enig，bill=true，回报结论行与 SMT-BGA-04 级别>"
 ```
 
-实际输出（节选，rc=0，19.9 s，26,693 tokens）：
+历史 v1.04 实际输出（节选，rc=0，19.9 s，26,693 tokens）：以下为旧工具当时原文，经济型SMT与制板券分域已于v1.99.95修正，不能作为当前券失效或模型厂商兼容加分证明。
 
 ```
 codex

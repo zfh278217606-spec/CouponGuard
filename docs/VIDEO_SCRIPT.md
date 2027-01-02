@@ -5,11 +5,9 @@
 > 拍摄前置：优先用公开 IOX-77 原工程和独立 `contact_revision.py` 三类匿名案例现场录制；如使用副屏底板须自行授权脱敏。
 > 所有命令均为仓库真实命令，录制时现场运行，不剪辑结果；按最新公开版本重跑，不沿用旧版结论。
 
-**视频标题**：下单前 10 秒查清免费券会不会废——CouponGuard
-投板前工艺风险检查 #嘉立创EDA AI生态热身赛
+**视频标题**：CouponGuard 投板前可追溯工艺风险检查 #嘉立创EDA AI生态热身赛
 
-**简介**：CouponGuard 是嘉立创 EDA AI 生态热身赛工具生态赛道
-作品：离线读 `.eprj3` 工程，查免费打样券资格、经济型 SMT
+**简介**：CouponGuard 是嘉立创 EDA AI 生态热身赛的工程审查工具（对外实际赛道以已批准申报为准）：离线读 `.eprj3` 工程，查免费打样券资格、经济型 SMT
 准入与费用账单，红黄绿灰中文报告，缺数据灰灯不假绿。
 仓库：https://github.com/zfh278217606-spec/CouponGuard
 #嘉立创EDA AI生态热身赛
@@ -17,7 +15,7 @@
 ## 分镜
 
 ### 镜 1（0:00–0:20）场景与问题
-- 画面：副屏底板/选型截图，0.4mm BGA 芯片特写
+- 画面：标注为合成的0.4mm BGA参数例与公开仓库；不展示私人底板、订单或账号信息
 - 旁白：个人开发者用免费券打样，最贵的坑都在下单页才暴露。
   我这块底板差点选了 0.4mm 球距 BGA，遇到了经济型 SMT 不支持和工艺风险。
   是否需盘中孔、普通制板券及其他贴片方式须另核。CouponGuard 把这类
@@ -29,6 +27,8 @@
   ```bash
   git clone https://github.com/zfh278217606-spec/CouponGuard.git
   cd CouponGuard
+  git rev-parse HEAD
+  python3 couponguard.py --version
   python3 couponguard.py examples/normal.json
   ```
 - 旁白：Python 3.11 以上、零第三方依赖。正常板全绿，退出码 0，
@@ -44,32 +44,24 @@
 - 旁白：同一条命令区分已知服务限制与券/费用待确认项。
   价格没核对就不编造数字，账单如实写待确认。
 
-### 镜 4（1:05–1:30）读真实工程
+### 镜 4（1:05–1:30）读真实开源工程
 - 命令：
   ```bash
-  python3 couponguard.py <副屏底板工程目录> --checks erc,power,dfm
+  python3 couponguard.py benchmark/samples/iox-77-devboard-f441a880/IOX_77_easyEDA_proj_2026-04-07.epro --json --html ../cg-iox-report.html
   ```
-- 画面：BoardIR 摘要、元件清单、ERC/电源/DFM 结果
-- 旁白：直接读嘉立创 EDA 的 `.eprj3` 工程。I2C 地址冲突、
-  上拉缺失、电源线宽、盘中孔边距一并查；工程里提取不到的
-  字段报灰灯待确认，绝不给假绿灯。
+- 画面：当前版实际公开IOX-77（silkscreen-studio，MIT）报告，退出3。
+- 旁白：当前版54条全部待确认；没有预登记实际缺陷，不能宣称真实检出率。录制前重新核同版实际结果。
 
 ### 镜 5（1:30–1:50）定位 Finding
-- 画面：放大一条 🔴 Finding（rule_id、实测值、阈值、建议），
-  切 EDA 里对应元件/走线
-- 旁白：每条结论带 rule_id、实测证据和替代建议，比如换 QFN
-  封装、加大焊盘。评委可按 rule_id 在 rules.toml 里核对来源。
+- 画面：展开真实IOX报告的同库灰灯组，展示原规则编号、实例、来源与原诊断。
+- 旁白：45条间距灰灯可展开为13组，最大组26；原始JSON仍有54灰，展示聚合不删除风险。不声称几何完整或物理制造合格。
 
-### 镜 6（1:50–2:10）改一处，复跑翻转
-- 画面：把 BGA 案例参数改成 QFN 后现场复跑
-- 命令：
+### 镜 6（1:50–2:10）对照版本变化（原创匿名合成例）
+- 画面：先按公开README生成三类匿名JSON，再现场运行：
   ```bash
-  python3 couponguard.py examples/bga-trap.json   # 改前 🔴
-  # 编辑 JSON：package 改 QFN、去掉 bga_pitch_mm 后
-  python3 couponguard.py examples/bga-trap.json   # 改后红灯消失
+  python3 contact_revision.py ../cg-contact-cases/02_loss_alternate_declared_graph.old.json ../cg-contact-cases/02_loss_alternate_declared_graph.new.json --json
   ```
-- 旁白：改一处、复跑、结论现场翻转——结果是真实运行算出来
-  的，不是预设的。
+- 旁白：实际退出1，一处局部旧正铜接触丢失，合成声明图端点对仍1→1。不是原生整板断网或实物确认。
 
 ### 镜 7（2:10–2:30）异常处理
 - 命令：
@@ -77,16 +69,15 @@
   python3 couponguard.py examples/normal.json --rules 不存在.toml
   python3 couponguard.py examples/normal.json --checks bogus
   ```
-- 画面：规则文件缺失整体灰灯+明确报错退出码 2；非法参数报错
-- 旁白：异常不崩溃、不假绿。规则坏了就整体待确认，宁可
-  灰灯也不放行。
+- 另运行 README 的比较例03（零适用对，退出3），或展示例01（仅适用范围保留，退出0）。
+- 画面：输入/规则失效退出2、差分范围缺失退出3；不因缺证据而判通过。
 
 ### 镜 8（2:30–2:45）完成情况与限制
 - 画面：README 验收表，逐项勾选与未勾选项
 - 旁白：已完成解析器、规则引擎、ERC、电源、账单、HTML、
   MCP 与 DFM 几何原型，全套自动化测试可复现。限制如实说：
   阈值与价格待对官网逐条核对，官方 DRC 聚合与量化标定
-  还在路上。复现方法就是镜 2 的三条命令。
+  还在路上。复现命令见公开README；当前未报告红灰也不是实际券资格、下单、制造或电气导通许可。
 
 ### 镜 9（2:45–2:50）话题结尾
 - 画面：仓库主页 + 话题字幕
@@ -94,7 +85,7 @@
 
 ## 拍摄清单
 
-- [ ] 真实工程验证完成后再录镜 4（不用合成 fixture 冒充）
+- [ ] 真实IOX原件与当前公开版本复跑一致，明确作者及许可；匿名例标注合成，不用合成冒充真实工程
 - [ ] 全部命令现场运行，终端字号调大，退出码可见
 - [ ] 标题与简介完整保留 `#嘉立创EDA AI生态热身赛`
 - [ ] 视频在评审期可正常观看（公开链接、时长约 2:50）

@@ -15,7 +15,7 @@ N20-MotorHall（RealCorebb/N20-MotorHall @`16da13a2`，MIT，111218B，
 @`38f81bbf`，MIT，415430B，630/676）、Ant Board Rev1
 （chilly23/ant-board-rev1 @`23bd5b40`，CERN-OHL-S-2.0，76071B，857/895）、
 IOX-77 Devboard（silkscreen-studio/IOX-77-Devboard @`f441a880`，MIT，
-2899742B，3236/3551；工程内识别 69×42mm 板框，2 绿 7 灰）、
+2899742B，3249/3551；工程内识别 69×42mm 板框，2 绿 7 灰）、
 ROS-Car STM32F405 控制板、尾部 RGB 灯板与无线调试串口板
 （goatwzz/ROS-Car-STM32-RDKX5 @`fdb5646f`，MIT，1010596B 9759/10168、
 403654B 1580/1626、359215B 824/915，各 8 灰）、以及 Kraken-Kit 的
@@ -119,7 +119,7 @@ Micro-Profilometer 多 PCB 段板框 BRD-SIZE-ERR 灰，旧登记 2 绿仅为历
 | 样本构成 | 2 正样本×18 算子=36 变异体 | 20 块第三方公开工程（12 个上游仓库；RP2350-test、N20-MotorHall、Ant Board Rev1、IOX-77、Kraken-Kit 4 块、ROS-Car 3 块、Micro-Profilometer、Origin、STM32 电赛板、ESP32 BrewHA、easyeda-viewer 4 块 epro2、SimpleFOCShield v4 epro2）已登记；其余待接入 |
 | Precision / Recall / F1 | 1.000 / 0.944 / 0.971（合成） | Recall 无样本（0/0，无预登记缺陷）；Precision 无样本（0/0，无红黄 finding）；F1 无样本 |
 | 漏检率 / FPR | 0.056 / 0.000（合成） | 无样本（无预登记缺陷）；红黄 FP 0/0 无样本 |
-| GRAY 占比 | 0.003（2/578，合成） | 历史 0.982（219/223）；当前 v1.99.95 实测 696/696 全 unknown |
+| GRAY 占比 | 0.003（2/578，合成） | 历史 0.982（219/223）；当前 v1.99.99 实测 696/696 全 unknown |
 | 解析成功率 | 不适用（构造输入） | 1.000（20/20，Wilson95% [0.839, 1.000]） |
 | 最严重灯色与预期一致率 | 不适用（合成） | 1.000（20/20，预期 unknown：无红黄、灰灯主导） |
 | 区间估计 | Wilson 95% CI | 同法 Wilson 95% CI（n=20 区间仍宽，不足以外推） |
@@ -161,7 +161,7 @@ benchmark/real_samples.json` 生成）。
 | third-party-n20-motorhall-16da13a2 | 第三方开源（MIT） | N20-MotorHall 电机霍尔板（RealCorebb） | 0 | 无 | `47b77ed12d312841583590168b3c64ad7390d939eb70af4098e2b6ce23ed918a` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 440/460；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-bitpirate-main-38f81bbf | 第三方开源（MIT） | Kraken-Kit BitPirate 主控板（Lab217MX） | 0 | 无 | `038cdb46013f9c916b1246bb1850a058ad2c270fe1a811dbdacfb5fafddbfcfa` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 630/676；TP=0/FN=0/FP=0 |
 | third-party-ant-board-rev1-23bd5b40 | 第三方开源（CERN-OHL-S-2.0） | Ant Board Rev1 ATSAMD11 开发板（chilly23） | 0 | 无 | `a420048da6793c435e83fa81fdecca42b2719ef0b94f70d239a38991a4ae8d4d` | 2026-12-31 | 1.31.0（5577888） | 解析成功；8 条 finding 全灰；提取 857/895；TP=0/FN=0/FP=0 |
-| third-party-iox-77-devboard-f441a880 | 第三方开源（MIT） | IOX-77 ESP32-C3+5×CH32V003 开发板（silkscreen-studio） | 0 | 无 | `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d` | 2026-12-31 | 1.56.0（141cb7a） | 解析成功；当前 8 灰（BRD-SIZE-ERR unknown，多 PCB 段未明确选板；旧 2 绿为历史测量）；提取 3236/3551；TP=0/FN=0/FP=0 |
+| third-party-iox-77-devboard-f441a880 | 第三方开源（MIT） | IOX-77 ESP32-C3+5×CH32V003 开发板（silkscreen-studio） | 0 | 无 | `6d9c8764b7743c4e633e85dab0e82e7ccc3d08d1aec9879e8df859afbc92a01d` | 2026-12-31 | 1.56.0（141cb7a） | 解析成功；当前 54 灰（45 条间距灰按 13 个审查组展示；原 JSON 54 条；旧 2 绿为历史测量）；记录识别 3249/3551；TP=0/FN=0/FP=0 |
 | third-party-ros-car-stm32-main-fdb5646f | 第三方开源（MIT） | ROS-Car STM32F405 控制板（goatwzz） | 0 | 无 | `77b27be7b7e4a0a1f36d8ac82c3959f452df8df0a702fae083b0263dfa9b6218` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 9759/10168；TP=0/FN=0/FP=0 |
 | third-party-ros-car-rgb-board-fdb5646f | 第三方开源（MIT） | ROS-Car 尾部 RGB 灯板（goatwzz） | 0 | 无 | `2487ecb376935c1a5e1325201699e27968fa24cfb5d5121088a0d9ac1fcea803` | 2026-12-31 | 1.32.0（2c45de4） | 解析成功；8 灰；提取 1580/1626；TP=0/FN=0/FP=0 |
 | third-party-kraken-kit-ethernet-38f81bbf | 第三方开源（MIT） | Kraken-Kit Ethernet 模块（Lab217MX） | 0 | 无 | `9cb7281264665099b7fac84a0441409b5ebe3c23de895e55fd7fae5e24d9fb2f` | 2026-12-31 | 1.34.0（e4711ba） | 解析成功；8 灰；提取 293/306；TP=0/FN=0/FP=0 |
