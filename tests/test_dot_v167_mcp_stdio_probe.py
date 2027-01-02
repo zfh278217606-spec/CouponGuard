@@ -16,7 +16,7 @@ def test_stdio_probe_success_and_failure():
     data = json.loads(pr.stdout.strip().splitlines()[-1])
     assert data["ok"] is True and data["protocolVersion"] == "2025-06-18"
     assert data["server_info"]["name"] == "couponguard"
-    assert data["server_info"]["version"] == "1.99.72"
+    assert data["server_info"]["version"] == "1.99.73"
     assert data["tools"] == ["check_board", "review_assembly", "review_mpn", "explain_rule", "list_rules"]
     assert data["isError"] is False and data["has_red_bga"] is True
     bad = subprocess.run(
