@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.100.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.100.1"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -560,7 +560,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
             raw = _load_official_drc_arg(
                 args["official_drc_json"], allowed_roots)
             official = drc_bridge.normalize_official_findings(
-                raw, strict_json=True)
+                raw, strict_json=True, for_merge=True)
         except Exception as exc:
             return _tool_text(f"官方 DRC 结果 JSON 读取失败：{exc}",
                               is_error=True)
@@ -686,7 +686,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                     "coupon_impact": "unknown"})
     if official is not None and not ruleset["error"]:
         try:
-            findings = drc_bridge.dedupe_findings(findings + official)
+            findings = drc_bridge.merge_official_findings(findings, official)
         except Exception as exc:
             findings.append({
                 "level": "unknown", "rule_id": "OFFICIAL-DRC-ERR",

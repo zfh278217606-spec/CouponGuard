@@ -25,8 +25,10 @@ results|violations 键的 dict / 单条 dict）保持兼容。
   errorInfo/objs 原样保留，pos 单位未经证据确认不换算冒充 mm。
 - check_official_drc(ir_or_path, raw=None)：raw 提供时归一化；
   未提供时无论探测结果如何都报 ⚪ 灰灯阻断绿灯。
-- dedupe_findings(findings)：按 类别+层+坐标量化 去重，
-  同键保留更严重者、同级官方优先。
+- merge_official_findings(own, official)：实际报告保留全部自有发现；
+  只对同一已识别官方报告内完整原生身份与原始叶证据一致者去重。
+- dedupe_findings(findings)：历史兼容的类别/位置启发式接口，
+  不用于实际自有+官方报告合并。
 
 等 dot 复跑确认调用通道后，再把真实调用接进
 check_official_drc；在此之前绝不假装跑过官方 DRC。
@@ -738,6 +740,13 @@ def _search_objs(objs, keys, depth=0):
     return None
 
 
+def _merge_raw_digest(entry):
+    return hashlib.sha256(
+        json.dumps(entry, ensure_ascii=True, sort_keys=True,
+                   allow_nan=False, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
 def _normalize_entry(entry, category_path=(), raw_units=False):
     """单条叶子归一化。category_path 为嵌套分类树路径（真机形态），
     分类优先取最内层分类名，其次叶子 errorType/旧扁平类别字段。
@@ -876,6 +885,20 @@ def _normalize_entry(entry, category_path=(), raw_units=False):
     _r = _dim(("required_mm", "limit_mm"), ("required",), "要求")
     if _r:
         parts.append(_r)
+    # 实际报告合并只认同一声明原生整数索引的完整原始叶身份；
+    # 展示字段经过裁剪、归类及单位处理，不能作为完整原始证据。
+    # 此内部指纹在默认规范化 API 或实际合并输出前移除。
+    raw_ids = [entry[k] for k in ("globalIndex", "global_index")
+               if k in entry]
+    if (level in ("red", "yellow") and raw_ids
+            and all(type(v) is int and 0 <= v <= 2**53 - 1
+                    and v == raw_ids[0] for v in raw_ids)
+            and extra.get("global_index") == raw_ids[0]
+            and not extra.get("global_index_conflict")):
+        try:
+            extra["_official_merge_raw_sha256"] = _merge_raw_digest(entry)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            pass  # 无完整原始证据只保留，不参与去重。
     return _finding(level, f"OFFICIAL-{suffix}", f"官方 DRC·{zh}",
                     "；".join(parts), advice, category=category,
                     layer=layer, net=net, component=component,
@@ -2040,7 +2063,83 @@ def _check_finite_json_tree(val, depth=0):
         raise InvalidOfficialJSON("官方 DRC JSON 含不支持的值类型")
 
 
-def normalize_official_findings(raw, *, strict_json=False) -> list[dict]:
+def _bind_native_merge_source(raw, findings):
+    """只绑定单一明确原生报告内同一真实分类列表，绝不猜 wrapper 血统。
+
+    原生报告的 globalIndex 可能在不同报告/分类容器重复。同名分类、
+    相同原始 leaf 都不足以证明来源相同。仅接受直接 passed/details
+    和完整分类 list 的已知形态；以实际分类列表序号、每次规范化专属
+    内部令牌绑定原始 leaf。任何无法唯一绑定或计数不一致均不去重。
+    """
+    identity_keys = ("report_id", "reportId", "board_id", "boardId")
+    if (not isinstance(raw, dict) or raw.get("passed") is not False
+            or set(raw) - {"passed", "details", *identity_keys}
+            or not isinstance(raw.get("details"), list)
+            or not raw["details"]):
+        return False
+    for names in (("report_id", "reportId"), ("board_id", "boardId")):
+        values = [raw[k] for k in names if k in raw]
+        if values and (not all(
+                (type(v) is int and 0 <= v <= 2**53 - 1)
+                or (type(v) is str and bool(v.strip()) and len(v) <= 200)
+                for v in values) or any(
+                type(v) is not type(values[0]) or v != values[0]
+                for v in values)):
+            return False
+    by_digest, raw_counts = {}, {}
+    raw_total = 0
+    native_leaf_keys = {"errorType", "errorObjType", "errorInfo",
+                        "globalIndex", "global_index", "pos", "objs",
+                        "severity", "level", "status"}
+    try:
+        for index, category in enumerate(raw["details"]):
+            if (not isinstance(category, dict)
+                    or set(category) != {"name", "count", "list"}
+                    or not isinstance(category["name"], str)
+                    or not category["name"].strip()
+                    or not isinstance(category["list"], list)
+                    or type(category["count"]) is not int
+                    or category["count"] != len(category["list"])):
+                return False
+            for leaf in category["list"]:
+                if (not isinstance(leaf, dict) or set(leaf) - native_leaf_keys
+                        or not isinstance(leaf.get("errorType"), str)
+                        or not leaf["errorType"].strip()
+                        or any(k in leaf and not isinstance(leaf[k], str)
+                               for k in ("errorObjType", "errorInfo"))
+                        or ("pos" in leaf and not isinstance(leaf["pos"], dict))
+                        or ("objs" in leaf and not isinstance(leaf["objs"],
+                                                               (list, dict)))):
+                    return False
+                digest = _merge_raw_digest(leaf)
+                if digest in by_digest and by_digest[digest] != index:
+                    # 两个容器里的同一 digest 无法凭归一化结果反推其来源。
+                    return False
+                by_digest[digest] = index
+                raw_counts[digest] = raw_counts.get(digest, 0) + 1
+                raw_total += 1
+                if raw_total > _MAX_LEAVES:
+                    return False
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        return False
+    normalized_counts = {}
+    for f in findings:
+        digest = f.get("_official_merge_raw_sha256") if isinstance(f, dict) else None
+        if digest not in by_digest:
+            return False
+        normalized_counts[digest] = normalized_counts.get(digest, 0) + 1
+    if not raw_counts or normalized_counts != raw_counts:
+        return False
+    # 不序列化、不公开、不跨 normalize 调用复用的内部来源令牌。
+    report_token = object()
+    for f in findings:
+        f["_official_merge_source_scope"] = (
+            report_token, by_digest[f["_official_merge_raw_sha256"]])
+    return True
+
+
+def normalize_official_findings(raw, *, strict_json=False,
+                                for_merge=False) -> list[dict]:
     """官方 DRC 结果归一化为 Finding 列表。
 
     支持真机形态 {passed, details:[{name,count,list:[叶子]}]}
@@ -2049,6 +2148,7 @@ def normalize_official_findings(raw, *, strict_json=False) -> list[dict]:
     count 对不上 / passed 与 details 矛盾返回灰灯。
     CLI 和 MCP 使用 strict_json 将非有限数值作为输入错误返回。
     直接调用默认保留 Finding 接口，非法输入返回灰灯。
+    for_merge=True 仅供实际合并：保留内部原始叶指纹直到合并。
     """
     try:
         _check_finite_json_tree(raw)
@@ -2087,6 +2187,12 @@ def normalize_official_findings(raw, *, strict_json=False) -> list[dict]:
                          "官方 DRC 结果形态无法识别，未能归一化",
                          "核对官方结果格式后复检",
                          reason=REASON_UNRECOGNIZED, category="unknown")]
+    if (not for_merge or not recognized
+            or not _bind_native_merge_source(raw, out)):
+        for f in out:
+            if isinstance(f, dict):
+                f.pop("_official_merge_raw_sha256", None)
+                f.pop("_official_merge_source_scope", None)
     return out
 
 
@@ -2200,7 +2306,8 @@ _SEVERITY_RANK = {"red": 3, "unknown": 2, "yellow": 1, "green": 0}
 
 
 def dedupe_findings(findings) -> list[dict]:
-    """按 类别+层+坐标量化 去重；同键保留更严重者（红>灰>黄），
+    """历史兼容启发式接口；实际合并须使用 merge_official_findings。
+    按 类别+层+坐标量化 去重；同键保留更严重者（红>灰>黄），
     同级官方 Finding 优先（v0.9：官方黄灯不得覆盖自有红灯/灰灯
     把问题洗白）。保留首次出现的位置顺序。绿灯不参与去重。"""
     out = []
@@ -2235,4 +2342,76 @@ def dedupe_findings(findings) -> list[dict]:
                 and kept.get("source") != "official"
                 and finding.get("source") == "official"):
             out[index_by_key[key]] = finding
+    return out
+
+
+
+def merge_official_findings(own, official) -> list[dict]:
+    """实际 CLI/MCP 合并：自有清单的每一条、顺序、对象原样保留。
+
+    当前没有证据表明自有 ID 与原生 DRC globalIndex 共享命名空间，
+    因此不按分类/坐标/文案猜测跨源等义。只有在同一明确原生
+    报告的同一个分类列表内，合法原生索引、完整原始叶指纹及
+    规范化证据均相同且该索引无其它证据冲突时，才合并官方重复诊断。此处的
+    原生身份仍是所给报告的声明，不认证报告或 PCB 实物。
+    """
+    out = list(own or [])
+    rows = []
+    identities = {}
+    conflicts = set()
+    known = {"OFFICIAL-" + suffix: suffix.lower()
+             for _, suffix, _, _ in _CATEGORY_MAP}
+    complete = True
+    for raw in official or []:
+        if not isinstance(raw, dict):
+            rows.append((raw, None, None))
+            complete = False
+            continue
+        f = dict(raw)
+        digest = f.pop("_official_merge_raw_sha256", None)
+        scope = f.pop("_official_merge_source_scope", None)
+        gi = f.get("global_index")
+        identity = None
+        key = None
+        if (f.get("source") == "official" and f.get("reason") is None
+                and f.get("level") in ("red", "yellow")
+                and f.get("coupon_impact") == "none"
+                and isinstance(f.get("rule_id"), str)
+                and f["rule_id"] in known
+                and f.get("category") == known[f["rule_id"]]
+                and type(gi) is int and 0 <= gi <= 2**53 - 1
+                and not f.get("global_index_conflict")
+                and isinstance(scope, tuple) and len(scope) == 2
+                and type(scope[0]) is object
+                and type(scope[1]) is int and scope[1] >= 0
+                and isinstance(digest, str)
+                and re.fullmatch(r"[0-9a-f]{64}", digest)):
+            try:
+                canonical = json.dumps(f, ensure_ascii=False,
+                                       sort_keys=True, allow_nan=False,
+                                       separators=(",", ":"))
+                # 即便原始指纹相同，受限展示/单位冲突仍不消重复，
+                # 避免把任何已截断或不完整证据误称完整同源记录。
+                if ("已截断" not in canonical and "…" not in canonical
+                        and "单位声明冲突" not in canonical):
+                    identity = (scope, gi)
+                    key = (digest, canonical)
+            except (TypeError, ValueError, OverflowError, RecursionError):
+                pass
+        if key is None:
+            # 不完整/不可用/不支持/矛盾或无原生身份时，整批保留；
+            # 不让其触发任何自有或官方证据消失。
+            complete = False
+        elif identity in identities and identities[identity] != key:
+            conflicts.add(identity)
+        elif identity not in identities:
+            identities[identity] = key
+        rows.append((f, identity, key))
+    seen = set()
+    for row, identity, key in rows:
+        if complete and key is not None and identity not in conflicts:
+            if identity in seen:
+                continue
+            seen.add(identity)
+        out.append(row)
     return out

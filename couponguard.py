@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.100.0"
+__version__ = "1.100.1"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2744,8 +2744,8 @@ def main(argv=None):
                     ir if ir is not None else args.input)
             else:
                 official = drc_bridge.normalize_official_findings(
-                    raw_official, strict_json=True)
-            results = drc_bridge.dedupe_findings(results + official)
+                    raw_official, strict_json=True, for_merge=True)
+            results = drc_bridge.merge_official_findings(results, official)
         except drc_bridge.InvalidOfficialJSON as exc:
             print(f"官方 DRC 结果 JSON 读取失败：{safe_text(exc)}", file=sys.stderr)
             return 2
