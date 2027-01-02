@@ -2543,6 +2543,13 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
                 if doc_uuid is None and isinstance(obj.get("uuid"), str) \
                         and obj["uuid"].strip():
                     doc_uuid = obj["uuid"].strip()
+                if title:
+                    _head_titles.add(title)
+                if isinstance(obj.get("uuid"), str) \
+                        and obj["uuid"].strip():
+                    _head_uuids.add(obj["uuid"].strip())
+                if len(_head_titles) > 1 or len(_head_uuids) > 1:
+                    _head_conflict = True
             elif rtype == "CANVAS":
                 canvas = {k: v for k, v in obj.items()
                           if k != "type" and isinstance(
