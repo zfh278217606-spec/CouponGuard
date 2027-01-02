@@ -2886,6 +2886,21 @@ def _epru_attr_multi_map(doc):
     return out
 
 
+def _legacy_layout_is_18(doc):
+    """v1.99.68（dot 02:37）：DOCTYPE 声明 PCB 1.7/1.8 时固定
+    COMPONENT 字段语义；畸形行直接 unknown，不退回旧 7 字段索引。"""
+    for r in doc.get("_array_records") or []:
+        if r.get("type") != "DOCTYPE":
+            continue
+        f = r.get("fields") or []
+        if len(f) >= 2 and any(
+                str(v) in ("1.7", "1.8") for v in f[1:]
+                if isinstance(v, (str, int, float))
+                and not isinstance(v, bool)):
+            return True
+    return False
+
+
 def _epru_components(doc):
     """COMPONENT：["COMPONENT", id, x, y, rotation, layer, ...]。
 
@@ -2924,11 +2939,13 @@ def _epru_components(doc):
                     and type(f[6]) is int
                     and f[6] in (0, 90, 180, 270))
         _new18 = _f18_struct or _f18_min
-        if _new18:
-            positional = {"layerId": f[3], "x": f[4],
-                          "y": f[5], "angle": f[6]}
-            if f[2] != 0:
-                positional["partition"] = f[2]
+        if _new18 or _legacy_layout_is_18(doc):
+            def _fld(_i):
+                return f[_i] if len(f) > _i else None
+            positional = {"layerId": _fld(3), "x": _fld(4),
+                          "y": _fld(5), "angle": _fld(6)}
+            if len(f) > 2 and _fld(2) != 0:
+                positional["partition"] = _fld(2)
         else:
             for idx, key in ((2, "x"), (3, "y"), (4, "angle"),
                              (5, "layerId")):

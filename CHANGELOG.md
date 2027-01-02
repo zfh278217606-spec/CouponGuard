@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.68（2027-01-02）
+
+- DOCTYPE PCB 1.7/1.8 固定 COMPONENT 字段语义，畸形行直接 unknown 不再回退旧布局猜 x/y；公开 940 条字段不变；新增 test_dot_v1168_doctype18_malformed_no_fallback.py；全套 1291；版本 1.99.68；仍待 dot 独立复验。
+
 ## v1.99.67（2027-01-02）
 
 - 新增 940 条公开遗留 PCB COMPONENT 字段/身份回归：字段 940/940 一致、0 假 extracted；explicit Device 940/Footprint 812；全套 1290；版本 1.99.67；仍待 dot 独立复验。
