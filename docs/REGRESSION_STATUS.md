@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.66）
+## 当前状态（截至 2027-01-02，v1.99.67）
 
-- **本机测试**：全套 **1289/1289** 通过（Python 3.13，46–49s）；公开 CI #406（v1.99.65 `4f79d91`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1290/1290** 通过（Python 3.13，46–49s）；公开 CI #407（v1.99.66 `4407758`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.67 940 条真实遗留组件字段回归**：公开 15 `.epro` 940/940 字段一致、0 假 extracted；Device 940/Footprint 812。
 - **v1.99.66 数组 HEAD 冲突拒绝**：多条 HEAD title/uuid 冲突告警并清空元数据，库条目 unknown 不 join。
 - **v1.99.65 project.json footprint title 一致性**：项目声明 title 与库 HEAD title 冲突置 unknown（project_footprint_title_mismatch）；公开 Origin 85 项一致不变。
 - **v1.99.64 HEAD.uuid 文件名一致性**：HEAD.uuid 与库文件名显式不一致置 unknown（head_uuid_filename_mismatch），不 join；公开 Origin 不变。

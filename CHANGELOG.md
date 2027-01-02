@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.67（2027-01-02）
+
+- 新增 940 条公开遗留 PCB COMPONENT 字段/身份回归：字段 940/940 一致、0 假 extracted；explicit Device 940/Footprint 812；全套 1290；版本 1.99.67；仍待 dot 独立复验。
+
 ## v1.99.66（2027-01-02）
 
 - 数组库多条 HEAD title/uuid 冲突拒绝并告警，库条目 unknown 不 join；新增 test_dot_v1166_conflicting_array_head.py；全套 1289；版本 1.99.66；仍待 dot 独立复验。
