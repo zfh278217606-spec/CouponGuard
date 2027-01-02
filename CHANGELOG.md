@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.92（2027-01-02）
+
+- 重复 HEAD 即使 title/uuid 完全相同也拒绝 unknown；新增 test_dot_v1191_duplicate_identical_heads.py；全套 1311；版本 1.99.92；仍待 dot 独立复验。
+
 ## v1.99.91（2027-01-02）
 
 - 多条 HEAD 全缺 uuid/title 也拒绝 unknown；新增 test_dot_v1190_multiple_incomplete_heads.py；全套 1310；版本 1.99.91；仍待 dot 独立复验。
