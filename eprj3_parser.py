@@ -2473,6 +2473,8 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
     doc_uuid = None
     canvas = None
     _head_titles, _head_uuids = set(), set()
+    _head_pairs = set()
+    _head_count = 0
     _head_conflict = False
     saw_replacement = False
     strict_json_errors = 0
@@ -2535,21 +2537,28 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
                 # dict 的 title/name 未读取导致 85 库 name=null/join 0；
                 # 只采显式非空字符串，不猜字段布局。
                 _ht = obj.get("title")
+                _ht_explicit = None
                 if isinstance(_ht, str) and _ht.strip():
                     title = _ht.strip()
+                    _ht_explicit = _ht.strip()
                 elif isinstance(obj.get("name"), str) \
                         and obj["name"].strip():
                     title = obj["name"].strip()
+                    _ht_explicit = obj["name"].strip()
                 if doc_uuid is None and isinstance(obj.get("uuid"), str) \
                         and obj["uuid"].strip():
                     doc_uuid = obj["uuid"].strip()
                 if title:
                     _head_titles.add(title)
+                _hu = None
                 if isinstance(obj.get("uuid"), str) \
                         and obj["uuid"].strip():
                     _head_uuids.add(obj["uuid"].strip())
+                    _hu = obj["uuid"].strip()
                 if len(_head_titles) > 1 or len(_head_uuids) > 1:
                     _head_conflict = True
+                _head_count += 1
+                _head_pairs.add((_ht_explicit, _hu))
             elif rtype == "CANVAS":
                 canvas = {k: v for k, v in obj.items()
                           if k != "type" and isinstance(
@@ -2583,26 +2592,35 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
                 # 85 库 name=null、join 0/171；仅采显式非空字符串。
                 _hj = obj[1]
                 _ht = _hj.get("title")
+                _ht_explicit = None
                 if isinstance(_ht, str) and _ht.strip():
                     title = _ht.strip()
+                    _ht_explicit = _ht.strip()
                 elif isinstance(_hj.get("name"), str) \
                         and _hj["name"].strip():
                     title = _hj["name"].strip()
+                    _ht_explicit = _hj["name"].strip()
                 if doc_uuid is None and isinstance(_hj.get("uuid"), str) \
                         and _hj["uuid"].strip():
                     doc_uuid = _hj["uuid"].strip()
                 if title:
                     _head_titles.add(title)
+                _hu = None
                 if isinstance(_hj.get("uuid"), str) and _hj["uuid"].strip():
                     _head_uuids.add(_hj["uuid"].strip())
+                    _hu = _hj["uuid"].strip()
                 if len(_head_titles) > 1 or len(_head_uuids) > 1:
                     _head_conflict = True
+                _head_count += 1
+                _head_pairs.add((_ht_explicit, _hu))
             continue
         bad += 1
         if obj == []:  # 旧库的空数组仍保留坏行告警，不能与截断或损坏的 VIA 混同。
             empty_arrays += 1
         _warn(warnings, source, i,
               "记录既非 DOCHEAD/CANVAS dict 行也非数组记录，已跳过")
+    if _head_count > 1 and len(_head_pairs) > 1:
+        _head_conflict = True
     if _head_conflict:
         title = None
         doc_uuid = None
