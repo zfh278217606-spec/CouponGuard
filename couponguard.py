@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.99.76 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.99.77 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -308,56 +308,56 @@ v1.98：SMB 冲突别名ID歧义剔除；同物理对
 来源/唯一计数。
 v1.99：--assembly-review/--mpn-review CLI；
 MCP review_assembly/review_mpn。
-v1.99.76：FOC span 18 组合成回归。
-v1.99.76：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
-v1.99.76：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
-v1.99.76：DRC indexed wrapper 空/false passed 不虚绿。
-v1.99.76：DRC provider 无 type 报告头不误红；objs 去重。
-v1.99.76：SMB 空白差异坏 ID 归歧义降灰。
-v1.99.76：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
-v1.99.76：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
-v1.99.76：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
-v1.99.76：SMB verified+不完整区分几何完整性灰。
-v1.99.76：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
-v1.99.76：DRC 泛severity根/空状态/长objs/红计数。
-v1.99.76：DRC warning根items显式红child不吞。
-v1.99.76：DRC passed+globalIndex list/result/value 容器保 child31。
-v1.99.76：Kraken 纯PTH阵列 source-only 候选字段。
-v1.99.76：efoo bare UUID/HEAD title join。
-v1.99.76：Kraken generic pad bindings；严格空占位过滤。
-v1.99.76：ERP 重复 ATTR ID 冲突先于后写胜。
-v1.99.76：Origin PCB-only 27 hex fp冲突标 ambiguous_pcb_footprint。
-v1.99.76：efoo 重复 PAD ID raw 冲突检测。
-v1.99.76：ERP 1.8 partition=1 真实三例位置正确。
-v1.99.76：DRC ok=true 空 value 不绿。
-v1.99.76：SMB 同记录等义 alias 规范化。
-v1.99.76：DRC ok=true 空结果容器不绿。
-v1.99.76：Kraken 严格占位负控测试。
-v1.99.76：DRC warning items 显式类型身份红 child 保留。
-v1.99.76：混合 VIA+PAD 库 generic pad binding。
-v1.99.76：warning checks/list errorType 红 child 保留。
-v1.99.76：warning checks 显式红+errorType 无 type 保红。
-v1.99.76：混合库缺 VIA 绑定负控。
-v1.99.76：native PAD 大写字段别名容错。
-v1.99.76：warning checks errorType 强身份红 child。
-v1.99.76：重复 ATTR ID 跨 parent 冲突广播。
-v1.99.76：跨板同引用局部 PAD 绑定分歧归 ambiguous。
-v1.99.76：SMB 等义 alias 规范化全等消冲突灰。
-v1.99.76：warning checks/items/list 显式红+定位 child。
-v1.99.76：ok 根带红 child 不整板绿，裸空容器不假绿。
-v1.99.76：status ok errors=[] 假绿修复。
-v1.99.76：ok=true 直接空容器不假绿。
-v1.99.76：pad binding 局部中心单位断言。
-v1.99.76：多板 array instance geometry 支持。
-v1.99.76：多板 array 坏板负控。
-v1.99.76：DRC 嵌套字典 checks 红 child 不假绿。
-v1.99.76：DRC 纯映射字典红 child 保留。
-v1.99.76：DRC 畸形映射不假绿/passed 红保留。
-v1.99.76：DRC passed=false 其他容器红保留。
-v1.99.76：DRC failed 空 details 其他容器红保留。
-v1.99.76：DRC status ok 空 details 其他容器红保留。
-v1.99.76：DRC 252 组合回归固化。
-v1.99.76：多板不同 ref 端到端歧义回归。
+v1.99.77：FOC span 18 组合成回归。
+v1.99.77：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
+v1.99.77：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
+v1.99.77：DRC indexed wrapper 空/false passed 不虚绿。
+v1.99.77：DRC provider 无 type 报告头不误红；objs 去重。
+v1.99.77：SMB 空白差异坏 ID 归歧义降灰。
+v1.99.77：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
+v1.99.77：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
+v1.99.77：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
+v1.99.77：SMB verified+不完整区分几何完整性灰。
+v1.99.77：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
+v1.99.77：DRC 泛severity根/空状态/长objs/红计数。
+v1.99.77：DRC warning根items显式红child不吞。
+v1.99.77：DRC passed+globalIndex list/result/value 容器保 child31。
+v1.99.77：Kraken 纯PTH阵列 source-only 候选字段。
+v1.99.77：efoo bare UUID/HEAD title join。
+v1.99.77：Kraken generic pad bindings；严格空占位过滤。
+v1.99.77：ERP 重复 ATTR ID 冲突先于后写胜。
+v1.99.77：Origin PCB-only 27 hex fp冲突标 ambiguous_pcb_footprint。
+v1.99.77：efoo 重复 PAD ID raw 冲突检测。
+v1.99.77：ERP 1.8 partition=1 真实三例位置正确。
+v1.99.77：DRC ok=true 空 value 不绿。
+v1.99.77：SMB 同记录等义 alias 规范化。
+v1.99.77：DRC ok=true 空结果容器不绿。
+v1.99.77：Kraken 严格占位负控测试。
+v1.99.77：DRC warning items 显式类型身份红 child 保留。
+v1.99.77：混合 VIA+PAD 库 generic pad binding。
+v1.99.77：warning checks/list errorType 红 child 保留。
+v1.99.77：warning checks 显式红+errorType 无 type 保红。
+v1.99.77：混合库缺 VIA 绑定负控。
+v1.99.77：native PAD 大写字段别名容错。
+v1.99.77：warning checks errorType 强身份红 child。
+v1.99.77：重复 ATTR ID 跨 parent 冲突广播。
+v1.99.77：跨板同引用局部 PAD 绑定分歧归 ambiguous。
+v1.99.77：SMB 等义 alias 规范化全等消冲突灰。
+v1.99.77：warning checks/items/list 显式红+定位 child。
+v1.99.77：ok 根带红 child 不整板绿，裸空容器不假绿。
+v1.99.77：status ok errors=[] 假绿修复。
+v1.99.77：ok=true 直接空容器不假绿。
+v1.99.77：pad binding 局部中心单位断言。
+v1.99.77：多板 array instance geometry 支持。
+v1.99.77：多板 array 坏板负控。
+v1.99.77：DRC 嵌套字典 checks 红 child 不假绿。
+v1.99.77：DRC 纯映射字典红 child 保留。
+v1.99.77：DRC 畸形映射不假绿/passed 红保留。
+v1.99.77：DRC passed=false 其他容器红保留。
+v1.99.77：DRC failed 空 details 其他容器红保留。
+v1.99.77：DRC status ok 空 details 其他容器红保留。
+v1.99.77：DRC 252 组合回归固化。
+v1.99.77：多板不同 ref 端到端歧义回归。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.76"
+__version__ = "1.99.77"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 

@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.76）
+## 当前状态（截至 2027-01-02，v1.99.77）
 
-- **本机测试**：全套 **1295/1295** 通过（Python 3.13，46–49s）；公开 CI #416（v1.99.75 `7f808b7`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1297/1297** 通过（Python 3.13，46–49s）；公开 CI #417（v1.99.76 `e4ba98e`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.77 数组 PAD_NET 重复/冲突拒绝**：同 local_id 重复/异网/异脚均空绑定、不后写胜。
 - **v1.99.76 数组 HEAD uuid-only 冲突**：title 相同 uuid 不同同样告警/清空/unknown 不 join。
 - **v1.99.75 Origin 原始 27 不同封装/13 距离差异锁定**：U8/U6 等局部距不同仍 0 数值/不喂 SMT。
 - **v1.99.74 Origin 85 库 pitch 候选锁定**：85/85 min_center_spacing_mm=None、feeds_smt=false、geometry=false。
