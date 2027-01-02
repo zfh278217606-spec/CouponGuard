@@ -2472,6 +2472,8 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
     doc_type = title = None
     doc_uuid = None
     canvas = None
+    _head_titles, _head_uuids = set(), set()
+    _head_conflict = False
     saw_replacement = False
     strict_json_errors = 0
     binding_parse_errors = 0
@@ -2582,12 +2584,23 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
                 if doc_uuid is None and isinstance(_hj.get("uuid"), str) \
                         and _hj["uuid"].strip():
                     doc_uuid = _hj["uuid"].strip()
+                if title:
+                    _head_titles.add(title)
+                if isinstance(_hj.get("uuid"), str) and _hj["uuid"].strip():
+                    _head_uuids.add(_hj["uuid"].strip())
+                if len(_head_titles) > 1 or len(_head_uuids) > 1:
+                    _head_conflict = True
             continue
         bad += 1
         if obj == []:  # 旧库的空数组仍保留坏行告警，不能与截断或损坏的 VIA 混同。
             empty_arrays += 1
         _warn(warnings, source, i,
               "记录既非 DOCHEAD/CANVAS dict 行也非数组记录，已跳过")
+    if _head_conflict:
+        title = None
+        doc_uuid = None
+        _warn(warnings, source, 0,
+              "HEAD 元数据冲突（多条 HEAD title/uuid 不一致），已拒绝")
     if saw_replacement:
         _warn(warnings, source, 0, "文件含无法按 UTF-8 解码的字节，已替换处理")
 

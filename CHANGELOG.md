@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.66（2027-01-02）
+
+- 数组库多条 HEAD title/uuid 冲突拒绝并告警，库条目 unknown 不 join；新增 test_dot_v1166_conflicting_array_head.py；全套 1289；版本 1.99.66；仍待 dot 独立复验。
+
 ## v1.99.65（2027-01-02）
 
 - project.json footprints title 与库 HEAD title 冲突保守 unknown；公开 Origin 不变；新增 test_dot_v1165_project_footprint_title_mismatch.py；全套 1288；版本 1.99.65；仍待 dot 独立复验。
