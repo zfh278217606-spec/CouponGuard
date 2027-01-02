@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.101.0"}
+SERVER_INFO = {"name": "couponguard", "version": "1.102.0"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -105,6 +105,8 @@ _TOOLS = [
                                           "中文名/别名（如 沉金券）；"
                                           "与 CLI --coupon 同口径，"
                                           "不认识的券种 isError"},
+                "source_outline_material": {"type": "string",
+                    "description": "源名义板框尺寸局部筛查的明确板材场景（仅FR-4已核）；不替代实际板材或券资格"},
                 "coupon_expiry": {"type": "string",
                                   "description": "所选券到期日 YYYY-MM-DD"
                                                  "（须与 coupon 一起传，"
@@ -510,7 +512,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     import order_params as _op
     _known = {"board", "path", "mode", "checks", "bill",
               "official_drc_json",
-              "coupon", "coupon_expiry", "order_params",
+              "coupon", "coupon_expiry", "order_params", "source_outline_material",
               *_ORDER_FIELDS, *_op.CLAIM_FIELDS}
     _unknown = [k for k in args if k not in _known]
     if _unknown:
@@ -714,6 +716,13 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                 "detail": f"券种匹配异常（{exc}），适用性待确认",
                 "advice": "核对券种与下单参数后复检",
                 "coupon_impact": "unknown"})
+    # Independent local size evidence after coupon matching, same CLI path.
+    if not ruleset["error"]:
+        import nominal_outline_review
+        nominal_finding = nominal_outline_review.finding(
+            ir, board, coupon_type, ruleset, args.get("source_outline_material"))
+        if nominal_finding:
+            findings.append(nominal_finding)
     bill = None
     if args.get("bill"):
         import billing

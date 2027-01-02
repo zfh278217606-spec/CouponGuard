@@ -409,6 +409,108 @@ def _pads(docs, d, rows):
     return ev
 
 
+# A more restrictive consumer-only source scope. A source-only outline may
+# remain a useful candidate even if this completeness guard is not satisfied.
+# Do not alter the original dimensions/primary geometry or prior evidence.
+def _nominal_review_scope(docs, rows, outline, pad_evidence):
+    result = {"version": "single_native_outline_scan/v1", "verified": False}
+    if outline.get("source_outline_closed") is not True:
+        return result
+    panel_count = sum(isinstance(d, dict) and d.get("kind") == "panel" for d in docs)
+    result["panel_document_count"] = panel_count
+    if panel_count:
+        return result
+    logical = _layers(rows, "LAYER")
+    if logical is None:
+        return result
+    # Explicit additional PCB outline roles or layer aliases must not be
+    # concealed under a different numeric layer ID.
+    outline_roles = {"OUTLINE", "BOARDOUTLINE", "BOARD_OUTLINE", "PCB_OUTLINE", "BOARD_SHAPE", "BOARDSHAPE"}
+    for code, (_, layer) in logical.items():
+        role = layer.get("layerType")
+        if not _text(role) or (code != 11 and role.upper() in outline_roles):
+            return result
+    known_geometry = {"LINE", "POLY", "FILL", "POUR", "VIA", "PAD", "STRING", "COMPONENT", "ATTR"}
+    known_meta = {"ACTIVE_LAYER", "CANVAS", "DOCHEAD", "LAYER", "LAYER_PHYS",
+                  "META", "NET", "PAD_NET", "PREFERENCE", "PRIMITIVE", "RULE", "SILK_OPTS"}
+    # All PCB record types must be accounted for. A future shape vocabulary
+    # or an additional outline-layer record is not silently ignored.
+    known = known_geometry | known_meta | {"POURED", "LAYER_FILL"}
+    ids = []
+    # Bounded linear lookup, not a scan per poured record.
+    pour_layers = defaultdict(list)
+    for r in rows:
+        if r["type"] == "POUR" and isinstance(r.get("id"), str) and isinstance(r.get("inner"), dict):
+            pour_layers[r["id"]].append(r["inner"].get("layerId"))
+    for r in rows:
+        t, v = r["type"], r.get("inner")
+        if t not in known or not isinstance(v, dict):
+            return result
+        if t in known_geometry:
+            c = v.get("layerId")
+            if type(c) is not int or c <= 0 or c not in logical or "layer" in v or "layerCode" in v:
+                return result
+            if c == 11:
+                if t != "POLY":
+                    return result
+                ids.append(r.get("id"))
+            if t == "COMPONENT" and v.get("footprintPrimitives") is not False:
+                return result
+        elif t == "LAYER_FILL":
+            k = _key(r, t, 2)
+            if not k or type(k[1]) is not int or k[1] not in COPPER:
+                return result
+        elif t == "POURED":
+            k = _key(r, t, 2)
+            if not k or not _text(k[1]):
+                return result
+            layers = pour_layers[k[1]]
+            if len(layers) != 1 or type(layers[0]) is not int or layers[0] not in COPPER:
+                return result
+        elif t not in ("ACTIVE_LAYER", "LAYER") and "layerId" in v:
+            return result
+    if len(ids) != 8 or sorted(ids) != sorted(s["source_id"] for s in outline["source_segments"]):
+        return result
+    result["pcb_outline_record_count"] = len(ids)
+    canvases = [r["inner"] for r in rows if r["type"] == "CANVAS"]
+    if (len(canvases) != 1 or canvases[0].get("unit") not in ("mm", "mil") or
+            not all(_num(canvases[0].get(k)) for k in ("originX", "originY"))):
+        return result
+    # CANVAS unit is a display option, not a native coordinate-unit field.
+    # Require all placed components to have verified local library binding,
+    # and conservatively reject any footprint geometry on the outline layer.
+    ncomp = sum(r["type"] == "COMPONENT" for r in rows)
+    if ncomp and (not isinstance(pad_evidence, dict) or
+                  pad_evidence.get("source_confirmed_alias_component_count") != ncomp):
+        return result
+    libcount = 0
+    for d in docs:
+        if not isinstance(d, dict) or d.get("doc_type") != "FOOTPRINT":
+            continue
+        if not _clean_doc(d):
+            return result
+        libcount += 1
+        local_logical = _layers(d["_records"], "LAYER")
+        if local_logical is None or any(
+                not _text(v.get("layerType")) or (code != 11 and
+                v["layerType"].upper() in outline_roles)
+                for code, (_,v) in local_logical.items()):
+            return result
+        for r in d["_records"]:
+            t, v = r["type"], r.get("inner")
+            if t not in known_geometry | known_meta or not isinstance(v, dict):
+                return result
+            if t in known_geometry:
+                c = v.get("layerId")
+                if type(c) is not int or c <= 0 or c == 11 or c not in local_logical or "layer" in v or "layerCode" in v:
+                    return result
+    result.update(verified=True, pcb_outline_record_count=8,
+                  outline_source_ids=sorted(ids), checked_footprint_document_count=libcount,
+                  source_component_count=ncomp, source_canvas_display_unit=canvases[0]["unit"],
+                  source_canvas_unit_is_not_coordinate_unit=True)
+    return result
+
+
 def source_evidence(docs, clean_input=True):
     if not isinstance(docs,list):
         return None
@@ -434,6 +536,8 @@ def source_evidence(docs, clean_input=True):
     if not (outline_form or alias_form or phy_form):
         return None
     ev={"kind":FIELD,**_scope(),"source_document":d.get("path"),"pcb_uuid":d.get("uuid")}
+    if outline_form:
+        ev["rounded_outline_candidate_present"]=True
     if (clean_input is not True or not _clean_doc(d) or not _text(d.get("uuid"))
             or sum(isinstance(x,dict) and x.get("uuid")==d["uuid"] for x in docs)!=1):
         ev["scope_unknown_reason"]="input_incomplete_or_ambiguous_pcb"
@@ -450,6 +554,9 @@ def source_evidence(docs, clean_input=True):
         ev["logical_physical_placeholder_source"]=_layer_placeholder(logical,physical)
     if alias_form:
         ev["footprintname_pad_identity_source"]=_pads(docs,d,rows)
+    if outline_form:
+        ev["rounded_outline_source"]["nominal_review_source_scope"] = _nominal_review_scope(
+            docs, rows, ev["rounded_outline_source"], ev.get("footprintname_pad_identity_source"))
     return ev
 
 

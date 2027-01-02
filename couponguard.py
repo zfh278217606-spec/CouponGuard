@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.101.0"
+__version__ = "1.102.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2334,6 +2334,8 @@ def main(argv=None):
                          "（osp/enig/general/color_silkscreen/lcsc/"
                          "smt/3d_print/cnc/event/jiepei240/jiepei400/"
                          "jiepei600，--coupons 看目录）")
+    ap.add_argument("--source-outline-material", action="append", metavar="MATERIAL",
+                    help="源名义板框尺寸局部筛查的明确板材场景（仅FR-4已核）；不替代实际板材或券资格")
     ap.add_argument("--coupon-expiry", action="append", metavar="DATE",
                     help="所选券到期日 YYYY-MM-DD（券面有效期）；"
                          "过期红灯、7 天内临期黄灯（v0.30）")
@@ -2466,7 +2468,7 @@ def main(argv=None):
         print("--coupon-expiry 需与 --coupon 一起用"
               "（单独传不会做到期判定）", file=sys.stderr)
         return 2
-    if args.coupons and (args.input or args.coupon
+    if args.coupons and (args.input or args.coupon or args.source_outline_material
                          or args.checks.strip()):
         print("--coupons 只列券种目录，不能与输入文件/"
               "--coupon/--checks 并传（要检查请去掉 --coupons）",
@@ -2629,6 +2631,7 @@ def main(argv=None):
                 f"{flag} 重复传入且取值不同：{uniq}；拒绝猜测，请只传一次")
         return vals[0]
     try:
+        nominal_outline_material = _one_flag(args.source_outline_material, "--source-outline-material")
         config = order_params.load_order_config(args.order_config) \
             if args.order_config else {}
         board, provenance, order_findings = \
@@ -2802,6 +2805,14 @@ def main(argv=None):
                 "detail": f"券种匹配异常（{exc}），适用性待确认",
                 "advice": "核对券种与下单参数后复检",
                 "coupon_impact": "unknown"})
+    # Independent local size evidence runs AFTER coupon matching. Never feed
+    # derived source dimensions into board, coupon matcher or price rules.
+    if not ruleset["error"]:
+        import nominal_outline_review
+        nominal_finding = nominal_outline_review.finding(
+            ir, board, coupon_type, ruleset, nominal_outline_material)
+        if nominal_finding:
+            results.append(nominal_finding)
     bill = None
     if args.bill or args.html:
         try:
