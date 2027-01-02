@@ -3000,6 +3000,14 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "malformed_component_tail10")
                 cf["component_fields_status"] = "unknown"
+        # v1.99.84：公开 940 条真实 1.8 COMPONENT 最长 len10；多余字段
+        # 无论值形态均保守 unknown。
+        if _layout18 and len(f) > 10:
+            if "malformed_component_extra_fields" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "malformed_component_extra_fields")
+                cf["component_fields_status"] = "unknown"
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])
