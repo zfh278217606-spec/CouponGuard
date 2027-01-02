@@ -1,10 +1,11 @@
 # 真实工程回归状态
 
-## 当前状态（截至 2027-01-02，v1.99.88）
+## 当前状态（截至 2027-01-02，v1.99.89）
 
-- **本机测试**：全套 **1307/1307** 通过（Python 3.13，46–49s）；公开 CI #428（v1.99.87 `4c1b9f8`）success。版本化 pyz 重建并实测。
+- **本机测试**：全套 **1308/1308** 通过（Python 3.13，46–49s）；公开 CI #430（v1.99.88 `63c6602`）success。版本化 pyz 重建并实测。
 - **真实公开样本（20 块）**：`benchmark/real_samples.json` 当前登记 20 块、findings 223 条（灰 **219/223=0.982**，Wilson95% [0.955, 0.993]，绿 4），解析成功 20/20，最严重灯色与预期一致 20/20；预登记缺陷 0，Recall/Precision 无样本，**不计算准确率**，提取率为记录识别口径而非准确率。
 - **多 PCB 段样本当前实测**：IOX-77 8 条 finding 全灰（`BRD-SIZE-ERR unknown`，提取 3236/3551 不变）；Micro-Profilometer 9 条全灰（`BRD-SIZE-ERR unknown`，提取 2297/2507 不变）；旧 v1.32/v1.37 的板框双绿已在登记备注标为历史测量，不再当作当前结果。
+- **v1.99.89 原生 KiCad 实际 schema 不支持边界**：combined unconnected error+dangling warning 仍仅 OFFICIAL-DRC-UNSUPPORTED unknown。
 - **v1.99.88 公开仓库私链/私钥扫描**：0 命中。
 - **v1.99.87 数组 PCB 重复 COMPONENT id 整批拒绝**：正控保留 generic binding，重复整批空绑定。
 - **v1.99.86 重复 COMPONENT id 原始行检出**：duplicate_component_id -> unknown；公开 940 条不变。

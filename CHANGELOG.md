@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.89（2027-01-02）
+
+- 原生 KiCad drc.v1 实际 schema 不支持边界测试（combined unconnected error + dangling warning 仍只 OFFICIAL-DRC-UNSUPPORTED unknown）；全套 1308；版本 1.99.89；仍待 dot 独立复验。
+
 ## v1.99.88（2027-01-02）
 
 - 新增公开仓库私有 Drive 链接/私钥/令牌只读扫描回归；当前 0 命中；全套 1307；版本 1.99.88；仍待 dot 独立复验。
