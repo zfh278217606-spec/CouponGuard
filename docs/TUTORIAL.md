@@ -150,8 +150,8 @@ python3 couponguard.py project.epro --json      # 机器可读 {findings, cost_b
 ## 第 6 步：改版后复检
 
 按修复建议改完板子，重新跑同一条命令，确认对应 `rule_id`
-消失、退出码回到 `0`。下单前再对照 `docs/FINAL_CHECKLIST.md`
-逐项打勾：退出码 `0` 放行、`1` 不下单、`3` 逐项认领灰灯。
+消失或按明细解释。下单前再对照 `docs/FINAL_CHECKLIST.md`
+逐项打勾：退出码 `0` 仅说明本次 findings 无红/灰，不表示可下单、制造或电气导通放行；`1` 不下单、`3` 逐项认领灰灯。
 
 ## 给 AI 智能体用
 
