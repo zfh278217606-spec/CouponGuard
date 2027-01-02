@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.63（2027-01-02）
+
+- 数组 HEAD 记录读取 uuid/title：Origin 85 库名+uuid 解析、join 166/171 candidate_unverified（5 unknown 对应重复焊盘号），27 显式不同封装仍 ambiguous，83 新局部候选均 feeds_smt=false/无最小间距值；全套 1286；版本 1.99.63；仍待 dot 独立复验。
+
 ## v1.99.62（2027-01-02）
 
 - 重复 project.json 成员拒绝后写覆盖并告警，保持无绑定/灰灯；新增 test_dot_v1162_duplicate_project_json.py；全套 1285；版本 1.99.62；仍待 dot 独立复验。

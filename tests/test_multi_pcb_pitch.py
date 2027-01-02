@@ -161,8 +161,20 @@ def test_schematic_ref_conflict_marks_origin_multi_pcb_ambiguous():
     out = parser.board_to_check_input(ir)
     rows = [(c["name"], c["package_pitch_candidate"])
             for c in out["components"] if "package_pitch_candidate" in c]
-    assert len(rows) == 27
-    assert all(c["unknown_reasons"] == ["ambiguous_pcb_footprint"]
-               and c["min_center_spacing_mm"] is None
-               and c["pad_count"] is None and c["feeds_smt"] is False
-               for _, c in rows)
+    # v1.99.63：库 HEAD title 读取后 166/171 PCB 组件唯一 join；
+    # 27 显式不同封装仍 ambiguous；其余仅局部候选，绝不喂 SMT。
+    amb = [(n, c) for n, c in rows
+           if c["unknown_reasons"] == ["ambiguous_pcb_footprint"]]
+    assert len(amb) == 27
+    assert len(rows) == 110
+    assert all(c["min_center_spacing_mm"] is None
+               and c["feeds_smt"] is False
+               and c["candidate_only"] is True
+               and c["geometry_complete"] is False for _, c in rows)
+    assert all(c["pad_count"] is None for _, c in amb)
+    non_amb = [(n, c) for n, c in rows
+               if c["unknown_reasons"] != ["ambiguous_pcb_footprint"]]
+    assert len(non_amb) == 83
+    assert all("missing_coordinate_unit" in c["unknown_reasons"]
+               and isinstance(c.get("pad_count"), int)
+               and c["pad_count"] >= 1 for _, c in non_amb)

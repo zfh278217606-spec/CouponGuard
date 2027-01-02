@@ -2567,6 +2567,21 @@ def parse_epru_lines(lines, source="", name="", kind_hint=None):
                                     and val[key]:
                                 doc_type = val[key]
                                 break
+            elif obj[0].upper() in ("HEAD", "HEADER") and len(obj) > 1 \
+                    and isinstance(obj[1], dict):
+                # v1.99.63（dot 02:38 Origin）：真实 .efoo 库 HEAD 是数组
+                # 记录 ["HEAD", {uuid,title,...}]，此前只读 dict 形态导致
+                # 85 库 name=null、join 0/171；仅采显式非空字符串。
+                _hj = obj[1]
+                _ht = _hj.get("title")
+                if isinstance(_ht, str) and _ht.strip():
+                    title = _ht.strip()
+                elif isinstance(_hj.get("name"), str) \
+                        and _hj["name"].strip():
+                    title = _hj["name"].strip()
+                if doc_uuid is None and isinstance(_hj.get("uuid"), str) \
+                        and _hj["uuid"].strip():
+                    doc_uuid = _hj["uuid"].strip()
             continue
         bad += 1
         if obj == []:  # 旧库的空数组仍保留坏行告警，不能与截断或损坏的 VIA 混同。
