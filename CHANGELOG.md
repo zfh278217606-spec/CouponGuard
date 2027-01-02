@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.85（2027-01-02）
+
+- DOCTYPE 1.8 少于 9 字段截断 COMPONENT 行保守 unknown（malformed_component_truncated）；公开 940 条不变；新增 test_dot_v1184_doctype18_truncated_component.py；全套 1304；版本 1.99.85；仍待 dot 独立复验。
+
 ## v1.99.84（2027-01-02）
 
 - COMPONENT len>10 多余字段保守 unknown（malformed_component_extra_fields）；公开 940 条不变；新增 test_dot_v1183_component_extra_fields.py；全套 1303；版本 1.99.84；仍待 dot 独立复验。

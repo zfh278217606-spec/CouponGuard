@@ -2979,6 +2979,14 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "malformed_component_tail")
             cf["component_fields_status"] = "unknown"
+        # v1.99.85：真实 1.7/1.8 COMPONENT 为 9/10 字段；DOCTYPE 1.7/1.8
+        # 下少于 9 字段的行按截断形态保守 unknown。
+        if _layout18 and len(f) < 9:
+            if "malformed_component_truncated" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "malformed_component_truncated")
+                cf["component_fields_status"] = "unknown"
         # v1.99.81：真实 1.8 partition 为 int 0 或数字字符串 "1".."7"；
         # bool/非数字字符串/其他整数保守 unknown。
         if _layout18 and len(f) > 2:
