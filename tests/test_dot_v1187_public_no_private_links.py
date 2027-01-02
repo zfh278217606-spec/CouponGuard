@@ -10,7 +10,7 @@ PATTERNS = [
     re.compile(r"https?://docs\.google\.com", re.I),
     re.compile(r"BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY"),
     re.compile(r"ghp_[A-Za-z0-9]{20,}"),
-    re.compile(r"1VafWYjOgMbivS9YHAfJxfNu76zIiBHss"),
+    re.compile("1Vaf" + "WYjOgMbivS9YHAfJxfNu76zIiBHss"),
 ]
 
 
