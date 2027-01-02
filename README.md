@@ -357,10 +357,10 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 `2` 输入/规则文件错误（整体灰灯，未执行检查）；`3` 无红灯但有
 灰灯待确认——CI/脚本不得把灰灯当通过。
 
-全套自动化测试（1312 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
+全套自动化测试（1344 个，含规则引擎、ERC、电源、解析器、HTML/MCP/账单、DFM 几何、走线/官方 DRC 桥、v0.9 硬化、benchmark、dot 真机证据修复、下单参数与盘中孔几何判定、MCP 下单参数、合成大工程性能回归、安全二轮复审、demo 演示包、不能白嫖清单、zipapp 离线打包参数级改板建议、拼板/板边、丝印/阻焊开窗/极性与差分对/晶振/热管理/ESD/测试点检查、券种目录与匹配、MCP 券种参数、捷配券种与券到期、外壳配合/烧录接口、提取率统计、数字开头网络名/NPTH/PAD_NET pins，及后续版本的一键安装、官方 CLI 只读桥接、真实 Benchmark 骨架、SYMBOL 引脚 join、POUR 孤岛/地回流骨架、COMPONENT/FOOTPRINT 防御提取、封装间距/盘中孔/板框/铜层/阻焊颜色/表面处理/板厚/下单数量/拼板候选防御与多轮对抗硬化、MCP 协议规范核对修复、板厚统一校验与免费打样板厚范围、阻焊颜色官网核对重写、尺寸下限与层数上限、券匹配拼板/1cm 下限、阻抗不支持、沉金面积与单面板、经济型 SMT 阈值官网核对、盘中孔分层、数量 5 片、MCP 真客户端证据校验）：
 
 ```bash
-python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1312 tests OK
+python3 -m unittest discover -s tests   # 标准库即可，预期 Ran 1344 tests OK
 python3 -m pytest tests -q              # 或用 pytest，预期全部通过
 ```
 
@@ -560,13 +560,17 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.93 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.94 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.94（dot 15:30 七候选整合接棒）
+
+- 接棒 dot 15:30 私有整合候选并通过 `combined-from-ee409e49.patch` 匿名应用：IOX 45 实例 256 个原始 PAD source-only 身份（新增 114、旧 142 保持，总 generic 272）；Origin 显式 PCB footprint 与 project.json Device 默认冲突诊断（5 工程各 +1 聚合灰，4 真实实例可查，不覆盖 166 候选）；BrewHA 外框/内切源-only R/FILL 旁证与 FOC/IOX 铜层、源孔来源证据（均不升物理/券权威）；524 间距灰按 170 审查组展开的真实 HTML；独立 `contact_revision.py` v1.0 版本差分工具默认不接入审查/定价。
+- 全套 1344/1344；公共 20 样本源/pyz 20/20；默认 CLI/规则/计价/MCP/HTML 入口语义不变；新增代码/测试均为匿名公开内容，未带私证/真实板文件；仍待 dot 对公开版本独立复验。
 ## v1.99.93（多条 PCB DOCTYPE 结构冲突拒绝组件位置）
 
 - 同一文档出现多条 PCB DOCTYPE（即使声明相同）或出现非 FOOTPRINT/PCB 的 DOCTYPE 视为结构冲突，不信任任何 position，组件 unknown（conflicting_doctype）、position=None，geometry 不因其为 true；公开 .epcb 内嵌 FOOTPRINT 模板 + PCB DOCTYPE 合法；新增 test_dot_v1192_multiple_doctype_conflict.py；全套 1312；仍待 dot 独立复验。

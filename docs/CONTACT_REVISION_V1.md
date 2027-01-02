@@ -1,0 +1,37 @@
+# Private contact-revision prototype, v1.0
+
+Separate read-only geometry-difference utility. Not the normal CouponGuard order/price inspection, and not a PCB parser, native CAD netlist verifier, router, production DFM, electrical/thermal tester, or manufacturing authorization. No deployment, paid service, production files or main branch changes. All included fixtures are invented and anonymous.
+
+## Command
+From this source checkout:
+    python contact_revision.py old.json new.json --json
+Default hypothetically shrinks each compared new pad inward by 0.025 and 0.05 mm. This is an engineering sensitivity question, not a manufacturer tolerance. Disable with --no-sensitivity or give up to 4 distinct positive values in mm (≤1mm), e.g. --erosion-mm 0.01 --erosion-mm 0.03. Tracks and vias are not eroded, and the graph/order is not recomputed under hypothetical erosion.
+
+Exit codes for this standalone utility only: 1 = scoped observed geometric regression (can coexist with unknowns), 3 = evidence/identity/geometry scope unknown, 0 = no observed regression **in comparable declared scope only**. 0 is NOT a green coupon status and NOT a manufacturing approval. Tool always returns production_release=false, feeds_coupon=false. Optional missing mask/graph/pour are explicitly unknown irrespective of exit code; has_required_unknown_evidence distinguishes incomplete requested/required comparisons. A zero applicable-pair inventory is unknown, not a passed check.
+
+## Geometry contract
+Each snapshot is JSON, with exact schema and explicit source declarations:
+    {"schema":"cg.contact_revision/v1","coordinate_unit":"mm",
+     "stable_ids":true,"copper_complete":true,"objects":[...]}
+
+Stable IDs are supplied by the exporter/caller, NOT inferred from similar names/locations. All relevant old compared objects must appear with the same ID, kind, exact net text, and exact copper layer in the new snapshot. Missing IDs, duplicate/alias IDs, wrong units, incomplete object geometry or changes of net/layer/kind are unknown. New objects may exist. Duplicate JSON keys and non-finite values rejected. Strict decimal inputs on 1-nanometer grid (1e-6 mm); sub-grid values unknown, not rounded. Coordinate bounds ±10000 mm; dimensions >0 and ≤1000 mm. Explicit identities are bounded ASCII opaque names. Supported copper layers F.Cu, B.Cu, In1.Cu..In32.Cu.
+
+Target local-contact comparisons ONLY **old same-net, same-layer pad ↔ track or pad ↔ annular via**, where old geometry has strictly positive-area intersection. Revision comparisons of track-track, via-track, pad-pad and via-via are outside scope. No complete conductor connectivity inferred from this list. A genuinely supported and positive old contact is compared with corresponding complete new objects. Nominal no-positive-area after change is a separate finding even if provided endpoint topology is still connected; tangency is zero-area, distinct from disjoint. Exact rational predicates, no threshold-rounding a positive contact into zero. Do not treat missing new geometry as zero. Unknown evidence may coexist with known losses; unknown does not swallow comparable losses elsewhere.
+
+Object common fields id, kind, net, layer, geometry_complete:true, geometry. Geometry fields (extra ambiguous aliases not accepted):
+- pad rect: shape:"rect",center_mm:[x,y],size_mm:[w,h],rotation_deg:0|90|180|270 (signed cardinal equivalents allowed).
+- pad roundrect: shape:"roundrect" with above + radius_mm >0 and ≤ half of shorter side; orientation cardinal only. Geometry is exact Minkowski sum of its axis-aligned core with rounding radius.
+- pad circle: shape:"circle",center_mm:[x,y],radius_mm:r.
+- track: kind:"track",geometry:{shape:"capsule",start_mm:[x,y],end_mm:[x,y],width_mm:w,start_id:"opaque",end_id:"opaque"}. Distinct stable trace endpoint IDs prevent falsely reporting a reversed serialization as movement. Straight non-degenerate track only; no arc reconstruction.
+- via: kind:"via",geometry:{shape:"annulus",center_mm:[x,y],outer_diameter_mm:D,drill_diameter_mm:d,drill_center_mm:[x,y]} (same center explicitly supplied, 0<d<D). Explicit per-layer conductive annulus, not whole outer disc; no hole-free inference, no inferred plating, no inferred spanning/multilayer geometry, unsupported eccentric/slotted/other via unknown.
+
+No approximate generic polygon support yet, arbitrary orientations/arcs and missing exact hole geometry are unknown. Rectangles and circle/roundrect, capsules and concentric annuli are treated analytically: pad core/segment minimum distance versus round radii; via outer-copper reach AND pad reaching strictly beyond drill void. Exact positive/no-positive contact classification, not a fabricated area magnitude. Floating values suffixed display are rounded diagnostic threshold/gap or signed point-to-pad margin, not the exact predicate or guaranteed copper area; negative capsule threshold-gap is not claimed to be actual area. Actual observed filled contact area is caller-supplied measured evidence.
+
+Outputs old_positive_contact_evidence preserves each comparable old contact with stable [pad_id,other_id], nominal old/new state, endpoint check (stable IDs; inside/boundary/outside; signed inward margin), and optional erosion observations. DIRECT_CONTACT_LOSS is local positive-area loss, not proof of electrical disconnect. ANCHOR_EXIT means an originally inside/boundary centerline endpoint is now outside, even if track-width overlap remains positive. EROSION_SENSITIVITY advisory means under a hypothetical inward pad shrink the contact/anchor would fail; not a nominal defect.
+
+## Optional independent scopes
+- observed_graph:{complete:true,source:"native_engine_observation"|"synthetic_declared_graph",edges:[[id,id],...],endpoints:[id,...]}. Caller-supplied graph claim, not authenticated native continuity. Compute old/new endpoint pair preservation from graph connectivity; reject malformed/ambiguous edges, unverified cross-layer bridges, mixed nets or edges contradicted by explicit same-layer geometry. Stable endpoint sets and source required. Graph-edge validation uses geometry for offered edges only, not a scan of all non-target adjacency. Never waive a lost pad contact if supplied alternate path still connects endpoint pair.
+- mask_openings_complete:true,mask_openings:[{id,layer:"F.Mask"|"B.Mask",geometry_complete:true,geometry:<supported pad shape>},...]. These are explicitly actual aperture geometry, not copied from nominal copper. Same face only, actual opening IDs stable; no supplier mask rule guessed. Report loss of positive web, overlap gain or narrowing; nominal gap only. Aperture absent/unsupported or identity mismatch unknown.
+- observed_pour_contacts:{complete:true,source:"native_filled_geometry_observation"|"synthetic_filled_geometry_observation",contacts:[{zone_id,object_id,net,layer,area_mm2},...]}. Per-object refilled positive copper area, explicitly supplied; pad/via only, exact same net/layer and IDs. Observed area mm² at up to 1nm² input grid. No nominal-pour outline treated as copper. Positive-to-explicit-zero is local observed filled contact loss; missing new observation unknown. No thermal simulation.
+
+All optional evidence is within caller-declared scope. It does not establish a complete or manufacturable board. Geometry budgets (1500 objects, 100000 relations/edges, 512 graph endpoints, bounded file size) fail unknown instead of silently truncating.

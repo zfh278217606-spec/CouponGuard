@@ -40,6 +40,8 @@ LAYER_PHYS 零厚度占位不定版物理叠层，逻辑启用层与物理层数
 完整真实工程提取率仍待 dot 复跑验证。
 """
 import io, json, math, re, stat, unicodedata, zipfile
+import legacy_outline_evidence
+import native_copper_evidence
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
@@ -2828,6 +2830,24 @@ def _epru_resolved(doc):
     return [by_key[k] for k in order]
 
 
+def _array_attr_fields(f):
+    """Decode the same ATTR layout for component metadata and provenance.
+
+    The second return value distinguishes the recognized 22-field/legacy
+    array footprint attribute (including a pair of hidden null coordinates)
+    from the older five-field attribute layout.  A malformed modern ATTR
+    must not be used as a valid twenty-two-field footprint reference.
+    """
+    null_pair = len(f) >= 22 and f[5] is None and f[6] is None
+    if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
+            and _cf_safe_num(f[4]) is not None \
+            and (null_pair or (_cf_safe_num(f[5]) is not None
+                               and _cf_safe_num(f[6]) is not None)) \
+            and isinstance(f[7], str):
+        return (f[3], f[7], f[8]), True
+    return (f[2], f[3], f[4]), False
+
+
 def _epru_attr_map(doc):
     """ATTR 数组记录，两种布局（同文档关联，不跨文档猜 id）：
 
@@ -2843,17 +2863,7 @@ def _epru_attr_map(doc):
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
-        _attr_xy_null22 = (len(f) >= 22 and f[5] is None
-                           and f[6] is None)
-        if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
-                and _cf_safe_num(f[4]) is not None \
-                and (_attr_xy_null22 or (
-                    _cf_safe_num(f[5]) is not None
-                    and _cf_safe_num(f[6]) is not None)) \
-                and isinstance(f[7], str):
-            pid, key, value = f[3], f[7], f[8]
-        else:
-            pid, key, value = f[2], f[3], f[4]
+        (pid, key, value), _ = _array_attr_fields(f)
         if pid is None or not isinstance(key, str):
             continue
         out.setdefault(str(pid), {})[key] = value
@@ -2876,17 +2886,7 @@ def _epru_attr_multi_map(doc):
         f = r["fields"]
         if r["type"] != "ATTR" or len(f) < 5:
             continue
-        _attr_xy_null22 = (len(f) >= 22 and f[5] is None
-                           and f[6] is None)
-        if len(f) >= 9 and _cf_safe_num(f[2]) is not None \
-                and _cf_safe_num(f[4]) is not None \
-                and (_attr_xy_null22 or (
-                    _cf_safe_num(f[5]) is not None
-                    and _cf_safe_num(f[6]) is not None)) \
-                and isinstance(f[7], str):
-            pid, key, value = f[3], f[7], f[8]
-        else:
-            pid, key, value = f[2], f[3], f[4]
+        (pid, key, value), _ = _array_attr_fields(f)
         if pid is None or not isinstance(key, str):
             continue
         aid = r.get("id")
@@ -4927,7 +4927,298 @@ def _array_footprint_template(doc):
     return vias, expected, _array_center_rect(pads, version), pads
 
 
-def _array_instance_geometry(docs, archive, project_devices=None):
+def _array_instance_footprint_refs(raw_refs, comp):
+    """Strict provenance gate using the same footprint-value collector as metadata.
+
+    Only a single exact, well-formed Footprint ATTR is a calibrated explicit
+    authority.  Other recognized reference aliases can corroborate it but
+    cannot silently disagree, or enable fallback when malformed.  Retain the
+    original strict raw UUID and single-authority gate. No reference present
+    is distinguished from a reference present but invalid.
+    """
+    sources = []
+    primary = []
+    for f in raw_refs:
+        (parent, key, value), modern = _array_attr_fields(f)
+        if not modern or parent != comp[1]:
+            return None, False
+        if key.lower() not in _CF_TEXT_KEYS["footprint_ref"] \
+                or not isinstance(value, str) or not value \
+                or value.strip() != value:
+            return None, False
+        sources.append({key: value})
+        if key == "Footprint":
+            primary.append(value)
+    tail = _dict_tail(comp)
+    sources.append(tail)
+    # Same normalization and conflict logic as _component_fields.
+    value, state = _cf_field(sources, _CF_TEXT_KEYS["footprint_ref"])
+    tail_ref_present = any(k in _CF_TEXT_KEYS["footprint_ref"]
+                           for k, _v in _cf_prepare([tail]))
+    if not raw_refs and not tail_ref_present:
+        return None, True
+    if state is not None or len(primary) != 1 or value != primary[0]:
+        return None, False
+    return primary[0], False
+
+
+def _array_source_hole_candidate(p, comp, version, net, declared_nets,
+                                 provenance_ok):
+    """Only calibrated legacy footprint PAD declarations, never physical IR.
+
+    This narrow source-only result neither validates CAM nor proves PTH/NPTH,
+    layer span, annular rings, whole-board geometry or fabrication eligibility.
+    Retain the parent binding's hole_classification_unknown and physical pads,
+    vias, VIP/rules untouched.  Known exact forms: 1.8 explicit round,
+    1.8 legacy round with extended tail, and 1.6 slot.
+    """
+    base = {"status": "unknown", "candidate_only": True,
+            "feeds_coupon": False, "geometry_complete": False,
+            "physical_validation": "unverified"}
+    def unknown(reason):
+        return {**base, "reason": reason}
+
+    if not provenance_ok:
+        return unknown("instance_or_library_provenance_conflict")
+    if not isinstance(net, str) or not net or net.strip() != net \
+            or declared_nets.get(net, 0) != 1:
+        return unknown("net_not_uniquely_declared")
+    if len(p) not in (22, 27) or type(p[2]) is not int or p[2] != 0 \
+            or p[3] != "" or type(p[4]) is not int or p[4] != 12 \
+            or p[11] != [] or type(p[16]) is not int or p[16] != 0:
+        return unknown("unsupported_pad_record_or_layer")
+    if type(p[15]) is not int or p[15] != 1:
+        return unknown("plated_bit_not_unambiguously_one")
+    if any(_cf_safe_num(p[i]) is None for i in (6, 7, 8, 12, 13, 14)) \
+            or p[8] not in (0, 90, 180, 270) \
+            or p[14] not in (0, 90, 180, 270):
+        return unknown("unverified_pad_transform")
+    # Restrict to the calibrated numerical region; do not invent a transform
+    # for non-negligible offsets or extreme coordinates/dimensions.
+    if any(abs(p[i]) > 100000 for i in (6, 7)) \
+            or any(abs(p[i]) > 0.01 for i in (12, 13)):
+        return unknown("unverified_local_center_or_offset")
+
+    h, sh = p[9], p[10]
+    if not isinstance(h, list) or len(h) != 3 \
+            or not all(_cf_safe_num(v) is not None for v in h[1:]) \
+            or not 0.1 <= h[2] * EPRU_UNIT_MM <= h[1] * EPRU_UNIT_MM <= 10:
+        return unknown("missing_or_invalid_hole_dimensions")
+    if not isinstance(sh, list) or len(sh) < 3 \
+            or any(_cf_safe_num(v) is None or v <= 0 for v in sh[1:3]):
+        return unknown("missing_or_invalid_copper_shape")
+    is_int_zero = lambda v: type(v) is int and v == 0
+    explicit_tail = (len(p) == 22 and p[17:21] == [None] * 4
+                     and is_int_zero(p[21]))
+    legacy_slot_tail = (len(p) == 22 and p[17:22] == [2, 2, 0, 0, 0]
+                        and all(type(v) is int for v in p[17:22]))
+    legacy_round_tail = (len(p) == 27
+                         and p[17:22] == [4, 4, 0, 0, 0]
+                         and all(type(v) is int for v in p[17:22])
+                         and p[22:26] == [None] * 4 and p[26] == [])
+    if h[0] == "ROUND":
+        if version != "1.8" or not (explicit_tail or legacy_round_tail) \
+                or h[1] != h[2] or p[8] != 0 or p[14] != 0:
+            return unknown("unverified_round_layout")
+        ellipse = sh[0] == "ELLIPSE" and len(sh) == 3 and sh[1] == sh[2]
+        rectangle = (sh[0] == "RECT" and len(sh) == 4
+                     and is_int_zero(sh[3]))
+        if not (ellipse or rectangle) or min(sh[1:3]) < h[1]:
+            return unknown("round_copper_hole_mismatch")
+        if explicit_tail and (min(sh[1:3]) <= h[1]):
+            return unknown("unverified_round_zero_ring_shape")
+        if legacy_round_tail and (
+                not ellipse or min(sh[1:3]) != h[1] or p[12:14] != [0, 0]):
+            return unknown("unverified_legacy_round_shape")
+        shape_layout = ("legacy-round-extended" if legacy_round_tail
+                        else "explicit-round")
+    elif h[0] == "SLOT":
+        if version != "1.6" or not legacy_slot_tail or h[1] <= h[2] \
+                or p[12:14] != [0, 0] or sh[0] != "OVAL" or len(sh) != 3:
+            return unknown("unverified_slot_layout")
+        axial, transverse = ((sh[2], sh[1]) if p[14] % 180 == 90
+                             else (sh[1], sh[2]))
+        if axial <= h[1] or transverse <= h[2]:
+            return unknown("slot_copper_hole_mismatch")
+        shape_layout = "legacy-slot"
+    else:
+        return unknown("unsupported_hole_shape")
+
+    # Only the parent geometry gate's accepted top-side rigid 0/90 transform
+    # can reach here.  Never claim a physical layer span or copper annulus.
+    dx, dy = p[6:8]
+    if comp[6] == 90:
+        dx, dy = -dy, dx
+    center = [round((comp[4] + dx) * EPRU_UNIT_MM, 9),
+              round((comp[5] + dy) * EPRU_UNIT_MM, 9)]
+    out = {**base, "status": "source_candidate",
+           "layout": shape_layout,
+           "declared_hole_type": h[0], "declared_plated": True,
+           "declared_pad_layer_code": p[4],
+           "declared_hole_length_mm": round(h[1] * EPRU_UNIT_MM, 9),
+           "declared_hole_width_mm": round(h[2] * EPRU_UNIT_MM, 9),
+           "source_pad_center_mm": center,
+           "raw_hole_offset_mil": p[12:14],
+           "local_pad_angle_deg": p[8], "local_hole_angle_deg": p[14],
+           "declared_copper_shape": sh[0],
+           "declared_copper_wh_mm": [
+               round(x * EPRU_UNIT_MM, 9) for x in sh[1:3]],
+           "hole_center_status": ("source_zero_offset"
+                                  if p[12:14] == [0, 0]
+                                  else "unresolved_small_nonzero_offset")}
+    # Nonzero offsets in real Kraken are below recorded CAM drill rounding:
+    # retain the raw offset, do not claim validated transformed hole centers.
+    if p[12:14] == [0, 0]:
+        out["source_hole_center_mm"] = center
+        if h[0] == "SLOT":
+            axis = (comp[6] + p[8] + p[14]) % 180
+            half = (h[1] - h[2]) * EPRU_UNIT_MM / 2
+            ux, uy = (1, 0) if axis == 0 else (0, 1)
+            out["source_slot_axis_deg"] = axis
+            out["source_slot_endpoints_mm"] = [
+                [round(center[0] + sign * half * ux, 9),
+                 round(center[1] + sign * half * uy, 9)]
+                for sign in (-1, 1)]
+    return out
+
+
+def _array_source_hole_provenance(lib, ref, comp, attrs, bad_uuid,
+                                 project_footprints):
+    if ref in (bad_uuid or set()):
+        return False
+    # Library HEAD UUID is optional in calibrated legacy templates, but an
+    # explicitly present UUID must match the selected exact archive library.
+    heads = [r["fields"] for r in lib["_array_records"] if r["type"] == "HEAD"]
+    if len(heads) > 1:
+        return False
+    if heads:
+        if len(heads[0]) != 2 or not isinstance(heads[0][1], dict):
+            return False
+        if "uuid" in heads[0][1] and heads[0][1]["uuid"] != ref:
+            return False
+        title = (project_footprints or {}).get(ref)
+        if title and "title" in heads[0][1] and (
+                not isinstance(heads[0][1]["title"], str)
+                or heads[0][1]["title"].strip() != title):
+            return False
+    positional = {"x": comp[4], "y": comp[5], "angle": comp[6],
+                  "layerId": comp[3]}
+    fields = _cf_collect(attrs + [_dict_tail(comp), positional],
+                         _CF_COMPONENT_KEY_MAP, _CF_COMPONENT_FIELDS)
+    return all(fields[key][1] is None and fields[key][0] == val
+               for key, val in (("x", comp[4]), ("y", comp[5]),
+                                ("angle", comp[6]), ("layer_code", comp[3])))
+
+
+def _array_rotated_identity_source_ok(comp, ref, lib, attrs, raw_attrs,
+                                      designators, label_counts, id_counts,
+                                      channel_counts, strict_footprints):
+    """Narrow, IOX-calibrated source identity gate; never placement geometry.
+
+    Only observed signed/cardinal/diagonal values from actual 1.8 top-side
+    RECT SMD instances.  The legacy 0/90° geometry gate remains separate.
+    Component/pad identity is taken from unique raw source records, *not*
+    inferred from symmetry, pad positions, a nearest CAM flash, or net names.
+    """
+    cid = comp[1]
+    if (type(comp[6]) is not int or comp[6] not in (-135, -90, -45, 135, 180)
+            or not re.fullmatch(r"e[0-9]{1,12}", cid)
+            or comp[2:4] != [0, 1] or comp[8] != 0
+            or any(type(comp[i]) is not int for i in (2, 3, 8))
+            or any(_cf_safe_num(comp[i]) is None or abs(comp[i]) > 100000
+                   for i in (4, 5))
+            or not isinstance(comp[7], dict)
+            or not re.fullmatch(r"[0-9a-f]{32}", ref)
+            or ref not in (strict_footprints or {})):
+        return False
+    meta = comp[7]
+    required = {"Unique ID", "Channel ID", "Reuse Block", "Group ID"}
+    if (not required <= set(meta) or set(meta) - required - {"Description", "Value"}
+            or meta["Reuse Block"] != "" or meta["Group ID"] != ""
+            or not all(isinstance(meta[k], str) and len(meta[k]) <= 4096
+                       for k in meta)
+            or any(any(ord(ch) < 32 or ord(ch) == 127 for ch in meta[k])
+                   for k in meta)
+            or not meta["Unique ID"] or meta["Unique ID"].strip() != meta["Unique ID"]
+            or not meta["Channel ID"] or meta["Channel ID"].strip() != meta["Channel ID"]
+            or id_counts.get(meta["Unique ID"]) != 1
+            or channel_counts.get(meta["Channel ID"]) != 1):
+        return False
+    heads = [r["fields"] for r in lib["_array_records"] if r["type"] == "HEAD"]
+    if (len(heads) != 1 or len(heads[0]) != 2 or not isinstance(heads[0][1], dict)
+            or heads[0][1].get("uuid") != ref
+            or heads[0][1].get("title") != strict_footprints[ref]):
+        return False
+    # Validate every attached raw ATTR, including hidden coords; malformed
+    # modern rows must not disappear in the legacy attribute collector.
+    raw_by_name = {}
+    for a in raw_attrs:
+        (parent, key, value), modern = _array_attr_fields(a)
+        if (not modern or parent != cid or type(a[2]) is not int or a[2] != 0
+                or type(a[4]) is not int or a[4] != 3
+                or (a[5] is not None and abs(a[5]) > 100000)
+                or (a[6] is not None and abs(a[6]) > 100000)):
+            return False
+        raw_by_name.setdefault(key.lower(), []).append(value)
+    label = designators.get(cid, "")
+    if (not re.fullmatch(r"[A-Za-z]+[0-9]+", label)
+            or raw_by_name.get("designator") != [label]
+            or label_counts.get(_canonical_id_text(label)) != 1
+            or raw_by_name.get("footprint") != [ref]):
+        return False
+    expected = {"x": comp[4], "y": comp[5], "angle": comp[6] % 360,
+                "layer_code": comp[3]}
+    for key, values in raw_by_name.items():
+        target = _CF_COMPONENT_KEY_MAP.get(key)
+        if target is None or target[0] not in expected:
+            continue
+        if len(values) != 1:
+            return False
+        value, malformed = _cf_normalize(values[0], target[1])
+        if malformed or value != expected[target[0]]:
+            return False
+    positional = {"x": comp[4], "y": comp[5], "angle": comp[6],
+                  "layerId": comp[3]}
+    fields = _cf_collect(attrs + [meta, positional], _CF_COMPONENT_KEY_MAP,
+                         _CF_COMPONENT_FIELDS)
+    return (all(fields[k][1] is None and fields[k][0] == val
+                for k, val in expected.items())
+            and fields["footprint_ref"] == (ref, None))
+
+
+def _array_rotated_smt_pad_source_ok(p):
+    """Only actual calibrated 1.8 extended RECT SMD raw record forms.
+
+    These fields only qualify the *identity join*; shape/angle/size are not
+    emitted as physical copper, and no raw hole bit is promoted.
+    """
+    if (len(p) != 27 or type(p[2]) is not int or p[2] != 0 or p[3] != ""
+            or type(p[4]) is not int or p[4] != 1
+            or not isinstance(p[5], str) or not re.fullmatch(r"[1-9][0-9]{0,5}", p[5])
+            or any(_cf_safe_num(p[i]) is None or abs(p[i]) > 100000
+                   for i in (6, 7))
+            or type(p[8]) is not int or p[8] not in (0, 180)
+            or p[9] is not None or p[11] != [] or p[14] is not None
+            or any(type(p[i]) is not int for i in (12, 13, 15, 16, 21))
+            or p[12:14] != [0, 0] or p[15:17] != [1, 0]
+            or p[21] != 0 or p[22:26] != [None] * 4 or p[26] != []):
+        return False
+    shape = p[10]
+    if (not isinstance(shape, list) or len(shape) != 4 or shape[0] != "RECT"
+            or any(_cf_safe_num(v) is None or not 0 < v <= 100000
+                   for v in shape[1:3]) or type(shape[3]) is not int
+            or shape[3] != 0):
+        return False
+    tail = p[17:21]
+    return (tail == [None] * 4 or (
+            tail in ([2, 2, -3937.008, -3937.008], [1.969, 1.969, 0, 0])
+            and all(_cf_safe_num(v) is not None for v in tail)))
+
+
+def _array_instance_geometry(docs, archive, project_devices=None,
+                             project_footprint_uuid_conflicts=None,
+                             project_footprints=None,
+                             strict_rotated_footprints=None):
     """BrewHA U11/U41、STM32 课程板 U2 同提交钻孔表和双面铜图核对。
 
     v1.99.41（dot 02:38 Origin 多板）：原单板门控扩展到同 archive 的
@@ -4984,30 +5275,54 @@ def _array_instance_geometry(docs, archive, project_devices=None):
         # 按原始行检查重复绑定，不能让后写胜消除冲突。先建索引，库只扫描一次。
         components, refs, pins, attr_ids = {}, {}, {}, set()
         device_vals = {}
+        declared_nets = {}
+        board_attrs = _epru_attr_multi_map(board)
         designators, label_counts = {}, {}
+        raw_attrs, id_counts, channel_counts, strict_named_nets = {}, {}, {}, set()
         for record in board["_array_records"]:
             kind, f = record["type"], record["fields"]
             if kind == "COMPONENT":
                 if len(f) != 9 or not isinstance(f[1], str) or f[1] in components:
                     return [], [], []
                 components[f[1]] = f
+                if isinstance(f[7], dict):
+                    for field, index in (("Unique ID", id_counts), ("Channel ID", channel_counts)):
+                        val = f[7].get(field)
+                        if isinstance(val, str):
+                            index[val] = index.get(val, 0) + 1
             elif kind == "ATTR":
                 if len(f) != 22 or not all(isinstance(f[i], str) for i in (1, 3, 7)) \
                         or f[1] in attr_ids:
                     return [], [], []
                 attr_ids.add(f[1])
+                raw_attrs.setdefault(f[3], []).append(f)
                 attr = _canonical_id_text(f[7])
-                if attr in ("FOOTPRINT", "FOOTPRINTID", "FOOTPRINT_REF", "封装"):
-                    refs.setdefault(f[3], []).append(f[8] if f[7] == "Footprint" else None)
+                # Same reference alias set as metadata, plus old unsupported
+                # aliases that must never unlock a Device fallback.
+                if f[7].lower() in _CF_TEXT_KEYS["footprint_ref"] \
+                        or attr in ("FOOTPRINT", "FOOTPRINTID", "FOOTPRINT_REF", "封装"):
+                    refs.setdefault(f[3], []).append(f)
                 elif attr == "DEVICE":
+                    _, modern = _array_attr_fields(f)
                     device_vals.setdefault(f[3], []).append(
-                        f[8] if isinstance(f[8], str) and f[8] else None)
+                        f[8] if modern and isinstance(f[8], str)
+                        and f[8] and f[8].strip() == f[8] else None)
                 elif attr == "DESIGNATOR":
                     # 位号只用于展示，冲突时保留实例 ID，不按位号选封装。
                     label = f[8] if isinstance(f[8], str) and len(f[8]) <= 80 else ""
                     designators[f[3]] = label if f[3] not in designators else ""
                     key = _canonical_id_text(label)
                     label_counts[key] = label_counts.get(key, 0) + 1
+            elif kind == "NET":
+                if len(f) > 1 and isinstance(f[1], str):
+                    # A malformed duplicate cannot be ignored to leave a
+                    # misleading uniquely declared net.
+                    declared_nets[f[1]] = declared_nets.get(f[1], 0) + (
+                        1 if len(f) == 8 else 2)
+                    if (len(f) == 8 and re.fullmatch(r"[A-Za-z0-9_.$+/-]{1,256}", f[1])
+                            and f[2:] == [None, None, 1, None, 0, None]
+                            and type(f[4]) is int and type(f[6]) is int):
+                        strict_named_nets.add(f[1])
             elif kind == "PAD_NET":
                 _pn6 = (len(f) == 6 and type(f[5]) is int and f[5] == 0
                         and all(isinstance(v, str) for v in f[1:5]))
@@ -5017,12 +5332,14 @@ def _array_instance_geometry(docs, archive, project_devices=None):
                 pins.setdefault(f[1], []).append(f)
 
         for cid, comp in components.items():
-            keys = refs.get(cid, [])
+            selected, fallback_allowed = _array_instance_footprint_refs(
+                refs.get(cid, []), comp)
+            keys = [selected] if selected is not None else []
             from_device = False
             # v1.99.55（dot 02:41 STM legacy）：无显式 Footprint 引用时，
             # 仅允许 project.json Device→Footprint 唯一映射回退到库；
             # 显式引用存在（含冲突/畸形）或 Device 重复一律不回退。
-            if not keys and project_devices:
+            if not keys and fallback_allowed and project_devices:
                 _dvals = device_vals.get(cid) or []
                 if len(_dvals) == 1 and _dvals[0]:
                     _fp = project_devices.get(_dvals[0])
@@ -5036,6 +5353,7 @@ def _array_instance_geometry(docs, archive, project_devices=None):
             _lib_has_pad = bool(lib["record_counts"].get("PAD"))
             if not _lib_has_via and not _lib_has_pad:
                 continue
+            identity_only = False
             if not re.fullmatch(r"e[0-9]+", cid) or comp[2:4] != [0, 1] \
                     or not (comp[8] == 0 or (from_device and comp[8] == 1)) \
                     or any(type(comp[i]) is not int for i in (2, 3, 8)) \
@@ -5043,7 +5361,18 @@ def _array_instance_geometry(docs, archive, project_devices=None):
                     or not isinstance(comp[7], dict) or comp[7].get("Reuse Block") != "" \
                     or comp[7].get("Group ID") != "" or set(comp[7]) - {
                         "Unique ID", "Reuse Block", "Group ID", "Channel ID", "Standardization Check"}:
-                continue
+                # Separate source-only extension. Never pass these instances to
+                # the old placement geometry path below (including nested VIA,
+                # center RECT, and source hole center/slot transformations).
+                if (_multi or from_device or _lib_has_via
+                        or not header(board, "PCB", ("1.8",))
+                        or not header(lib, "FOOTPRINT", ("1.8",))
+                        or not _array_rotated_identity_source_ok(
+                            comp, keys[0], lib, board_attrs.get(cid, []),
+                            raw_attrs.get(cid, []), designators, label_counts,
+                            id_counts, channel_counts, strict_rotated_footprints)):
+                    continue
+                identity_only = True
             if keys[0] not in templates:
                 templates[keys[0]] = _array_footprint_template(lib)
             _vers = ("1.3", "1.6", "1.8") if from_device else ("1.3", "1.8")
@@ -5054,6 +5383,9 @@ def _array_instance_geometry(docs, archive, project_devices=None):
                 continue
             vias, expected, rect, _pad_records = template
             links = pins.get(cid, [])
+            raw_link_count = len(links)
+            if len({f[4] for f in links}) != len(links):
+                continue
             # v1.99.17（dot 02:41 Kraken）：真实 1.8 PAD_NET 含 55 条
             # 空号+空网+local_id 不在真实库 PAD 的占位；仅当同时满足
             # 三条才过滤，任何非空/歧义/重复仍保并走后续拒绝。
@@ -5064,6 +5396,50 @@ def _array_instance_geometry(docs, archive, project_devices=None):
             nets = {f[4]: f[3] for f in links}
             if len(links) != len(nets) or len(links) != len(expected) or any(
                     expected.get(f[4]) != f[2] for f in links):
+                continue
+            if identity_only:
+                # Require the complete raw PAD_NET bijection with uniquely
+                # declared nonempty NET names, no normalized/wrong IDs, duplicate
+                # pin numbers, local-coordinate ambiguity, unsupported shapes or
+                # physical-hole records. The calibrated IOX extended records use
+                # exactly the five-field PAD_NET form. No geometry transformation.
+                if (rect is not None or vias or not _pad_records
+                        or raw_link_count != len(links)
+                        or len({r["fields"][5] for r in _pad_records}) != len(_pad_records)
+                        or any(not _array_rotated_smt_pad_source_ok(r["fields"])
+                               for r in _pad_records)
+                        or len({tuple(r["fields"][6:8]) for r in _pad_records}) != len(_pad_records)
+                        or any(len(f) != 5 or f[3] not in strict_named_nets
+                               or declared_nets.get(f[3]) != 1 for f in links)):
+                    continue
+                for rec in _pad_records:
+                    p = rec["fields"]
+                    pth_pads.append({
+                        "id": _id(board, cid, p[1]), "layout": "epro-footprint-pad-binding",
+                        "document": board["path"], "component_id": cid,
+                        "footprint_document": lib["path"], "local_id": p[1],
+                        "line_no": rec["line_no"], "number": p[5], "net": nets[p[1]],
+                        "source_only_candidate": True, "source_identity_only": True,
+                        "geometry_complete": False, "hole_classification_unknown": True,
+                        "local_x_units": p[6], "local_y_units": p[7],
+                        "source_identity_evidence": {
+                            "candidate_only": True, "feeds_coupon": False,
+                            "physical_validation": "unverified",
+                            "transform_status": "source_declared_only",
+                            "raw_component_xy_units": comp[4:6],
+                            "raw_component_angle_deg": comp[6],
+                            "raw_component_layer_code": comp[3],
+                            "raw_pad_layer_code": p[4], "raw_pad_angle_deg": p[8],
+                            "raw_designator": designators[cid],
+                            "authority": "unique_source_component_footprint_pad_net",
+                        },
+                        "source_hole_candidate": {
+                            "status": "unknown", "candidate_only": True,
+                            "feeds_coupon": False, "geometry_complete": False,
+                            "physical_validation": "unverified",
+                            "reason": "identity_only_transform_unverified",
+                        },
+                    })
                 continue
             if rect is not None and comp[6] == 90:
                 p = rect["fields"]
@@ -5090,6 +5466,10 @@ def _array_instance_geometry(docs, archive, project_devices=None):
             # 单独输出 generic source-only pad binding；不冒充孔/铜环，
             # VIA 仍走原 via 提取，PAD_NET 全集双射门槛不变。
             if rect is None:
+                _version = lib["_array_records"][0]["fields"][2]
+                _hole_provenance = _array_source_hole_provenance(
+                    lib, keys[0], comp, board_attrs.get(cid, []),
+                    project_footprint_uuid_conflicts, project_footprints)
                 for _prec in _pad_records:
                     _p = _prec["fields"]
                     _pnet = nets.get(_p[1])
@@ -5117,6 +5497,11 @@ def _array_instance_geometry(docs, archive, project_devices=None):
                             and _cf_safe_num(_p[7]) is not None:
                         _b["local_x_units"] = _p[6]
                         _b["local_y_units"] = _p[7]
+                    # Additional statement about the raw declaration only.
+                    # Do not use it for physical pads/vias/VIP or rule values.
+                    _b["source_hole_candidate"] = _array_source_hole_candidate(
+                        _p, comp, _version, _pnet, declared_nets,
+                        _hole_provenance)
                     pth_pads.append(_b)
             for rec in vias:
                 v = rec["fields"]
@@ -5824,14 +6209,18 @@ def parse_epro_archive(path):
                         _attrs = _dev.get("attributes")
                         _fp = _attrs.get("Footprint") if isinstance(
                             _attrs, dict) else None
-                        if isinstance(_fp, str) and _fp:
-                            dev_map[_did] = _fp
+                        if isinstance(_fp, str) and _fp and _fp.strip() == _fp:
+                            _v, _state = _cf_field(
+                                [_attrs], _CF_TEXT_KEYS["footprint_ref"])
+                            if _state is None and _v == _fp:
+                                dev_map[_did] = _fp
                 if dev_map:
                     archive_info["_project_devices"] = dev_map
                 # v1.99.65（dot 02:38 Origin）：project.json footprints
                 # 的显式 title 供库 HEAD title 一致性检查；不用于补名。
                 fp_map = {}
                 fp_uuid_bad = set()
+                strict_rotated_fp = {}
                 if isinstance(meta, dict) and isinstance(
                         meta.get("footprints"), dict):
                     for _fid, _fdev in meta["footprints"].items():
@@ -5839,6 +6228,12 @@ def parse_epro_archive(path):
                                 _fdev, dict):
                             continue
                         _fu = _fdev.get("uuid")
+                        _strict_title = _fdev.get("title")
+                        if (safe == "project.json" and re.fullmatch(r"[0-9a-f]{32}", _fid)
+                                and ("uuid" not in _fdev or _fu == _fid)
+                                and isinstance(_strict_title, str) and _strict_title
+                                and _strict_title.strip() == _strict_title):
+                            strict_rotated_fp[_fid] = _strict_title
                         if isinstance(_fu, str) and _fu.strip() and \
                                 _canonical_id_text(_fu.strip()) != \
                                 _canonical_id_text(_fid):
@@ -5848,6 +6243,8 @@ def parse_epro_archive(path):
                             _ft = _fdev.get("display_title")
                         if isinstance(_ft, str) and _ft.strip():
                             fp_map[_fid] = _ft.strip()
+                if strict_rotated_fp:
+                    archive_info["_strict_rotated_footprints"] = strict_rotated_fp
                 if fp_map:
                     archive_info["_project_footprints"] = fp_map
                 if fp_uuid_bad:
@@ -6042,6 +6439,67 @@ class ProjectInputError(ValueError):
     MCP isError，不再产出误导性「解析完整性」灰灯。"""
 
 
+def _legacy_device_footprint_default_differences(docs, components,
+                                                 project_devices):
+    """Detect explicit legacy PCB refs differing from project device defaults.
+
+    A device default is not the instantiated PCB footprint. Differences may
+    be intentional substitutions, so record independent review evidence only.
+    Require unique, explicit ATTR sources scoped by document/component id;
+    never fall back to schematic designators, names, partial ids or defaults.
+    """
+    if not project_devices:
+        return []
+    ids = re.compile(r"(?:[0-9a-fA-F]{16}|[0-9a-fA-F]{32})")
+    by_doc = {}
+    pcb_paths = {}
+    for doc in docs:
+        if doc.get("kind") == "pcb":
+            path = doc.get("path")
+            pcb_paths[path] = pcb_paths.get(path, 0) + 1
+            if (doc.get("format") == "epru-array"
+                    and not doc.get("warnings")
+                    and _legacy_layout_is_18(doc)):
+                by_doc[path] = _epru_attr_multi_map(doc)
+    out = []
+    for comp in components:
+        if comp.get("doc_kind") != "pcb":
+            continue
+        path = comp.get("document")
+        if pcb_paths.get(path) != 1 or path not in by_doc:
+            continue
+        reasons = comp.get("component_unknown_reasons") or []
+        if ("duplicate_component_id" in reasons
+                or "conflicting_doctype" in reasons):
+            continue
+        sources = by_doc[path].get(str(comp.get("id")), [])
+        def explicit(key):
+            vals = [src[key] for src in sources if key in src]
+            if (len(vals) == 1 and isinstance(vals[0], str)
+                    and ids.fullmatch(vals[0])):
+                return vals[0]
+            return None
+        device = explicit("Device")
+        footprint = explicit("Footprint")
+        if (not device or not footprint
+                or comp.get("footprint_ref") != footprint):
+            continue
+        # Exact map key: no name/UUID suffix, NFKC, or partial-key guess.
+        default = project_devices.get(device)
+        if (not isinstance(default, str) or not ids.fullmatch(default)
+                or default.lower() == footprint.lower()):
+            continue
+        out.append({"document": path, "component_id": comp.get("id"),
+                    "designator": comp.get("designator"), "device_ref": device,
+                    "explicit_pcb_footprint_ref": footprint,
+                    "project_device_default_footprint_ref": default,
+                    "metadata_source": "project.json",
+                    "status": "unknown",
+                    "reason": "explicit_pcb_vs_project_device_default",
+                    "candidate_only": True})
+    return sorted(out, key=lambda x: (x["document"], str(x["component_id"])))
+
+
 def parse_project(path):
     """解析工程并返回 BoardIR dict。
 
@@ -6104,17 +6562,33 @@ def parse_project(path):
     epru_docs = [d for d in docs if d.get("format") == "epru-array"]
     epru2_docs = [d for d in docs if d.get("format") == "epru2-log"]
     clean_input = not warnings
+    # Source-only R / internal FILL candidates; capture input health before
+    # expected extraction warnings. This must never feed coupon authority.
+    legacy_r_fill_evidence = legacy_outline_evidence.source_evidence(docs, clean_input)
+    # Source-only layer roles/declarations; never feed order parameters.
+    native_copper_layer_evidence = native_copper_evidence.source_evidence(docs, clean_input)
     bundle = _extract_epru_bundle(docs, warnings)
     _devmap = (archive_info or {}).get("_project_devices")
     _projfp = (archive_info or {}).get("_project_footprints")
     _projfp_uuid_bad = (archive_info or {}).get(
         "_project_footprint_uuid_conflicts")
+    # New signed-angle identity candidates require one unique root
+    # project.json; nested backup/conflicting metadata members cannot silently
+    # supply or coexist with the source identity authority. Existing paths
+    # continue to use their original metadata handling.
+    _strict_rotated_fp = ((archive_info or {}).get("_strict_rotated_footprints")
+                          if [n for n in (archive_info or {}).get("parsed_members", [])
+                              if PurePosixPath(n).name.lower() == "project.json"]
+                          == ["project.json"] else None)
     nested_vias, nested_pads, nested_pth = _array_instance_geometry(
-        docs, archive_info, _devmap) if archive_clean else ([], [], [])
+        docs, archive_info, _devmap, _projfp_uuid_bad,
+        _projfp, _strict_rotated_fp) \
+        if archive_clean else ([], [], [])
     if archive_info is not None:
         archive_info.pop("_project_devices", None)
         archive_info.pop("_project_footprints", None)
         archive_info.pop("_project_footprint_uuid_conflicts", None)
+        archive_info.pop("_strict_rotated_footprints", None)
     bundle["vias"].extend(nested_vias)
     bundle["pads"].extend(nested_pads)
     bundle["footprint_instance_pad_bindings"] = nested_pth
@@ -6157,6 +6631,15 @@ def parse_project(path):
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
     _comp_field_stats = _finalize_component_fields(components)
+    # Keep the existing device-default fallback untouched. Only a unique,
+    # unambiguous root project.json is trustworthy for this new diagnostic.
+    _metadata_diff = []
+    if (archive_clean and archive_info is not None and
+            [n for n in archive_info.get("parsed_members", [])
+             if PurePosixPath(n).name.lower() == "project.json"]
+            == ["project.json"]):
+        _metadata_diff = _legacy_device_footprint_default_differences(
+            docs, components, _devmap)
     # v1.46（dot 23:34）：全格式共用 PCB 选板/失败门；多 PCB 文档
     # （native/epru2/array 跨格式）未明确选板统一灰，且 legacy 失败
     # 不再回退到 array 局部绿。
@@ -6379,6 +6862,16 @@ def parse_project(path):
                 bundle.get("unextracted_by_document", {}),
         },
     }
+    if _metadata_diff:
+        ir["legacy_device_footprint_default_differences"] = _metadata_diff
+        ir["stats"]["legacy_device_footprint_default_differences"] = len(
+            _metadata_diff)
+        ir["unknowns"].append({
+            "field": "legacy_device_footprint_default_differences",
+            "reason": f"{len(_metadata_diff)} 个旧数组 PCB 实例的显式封装 "
+                      "与 project.json Device 默认封装不同；"
+                      "实例可能有意替换或元数据陈旧。显式封装不被默认值覆盖，"
+                      "不据此升级几何、绑定或工艺结论"})
     _by_type = {k: dict(v)
                 for k, v in bundle.get("extraction", {}).items()}
     for rtype, entry in _legacy_extraction(legacy_docs).items():
@@ -6661,6 +7154,12 @@ def parse_project(path):
         ir["geometry_complete"] = False
         if isinstance(ir.get("extraction_completeness"), dict):
             ir["extraction_completeness"]["geometry"] = False
+    # A default-reference discrepancy does not change a known explicit
+    # geometry record, but cannot be used as proof of complete geometry.
+    if _metadata_diff and "geometry_complete" in ir:
+        ir["geometry_complete"] = False
+        if isinstance(ir.get("extraction_completeness"), dict):
+            ir["extraction_completeness"]["geometry"] = False
     # v0.75：盘中孔几何候选旁证（IR pads/vias 坐标已换算
     # mm；完整性取 geometry_complete，未显式完整/半径
     # 字段未定版时恒 unknown）。候选只挂 IR 供核对，
@@ -6827,6 +7326,10 @@ def parse_project(path):
             "unknown_reasons": ["candidate_module_error"]}
     ir["stats"]["panelization_candidate_status"] = \
         ir["panelization_candidate"]["status"]
+    if legacy_r_fill_evidence is not None:
+        ir[legacy_outline_evidence.FIELD] = legacy_r_fill_evidence
+    if native_copper_layer_evidence is not None:
+        ir[native_copper_evidence.FIELD] = native_copper_layer_evidence
     return ir
 
 
@@ -6977,6 +7480,10 @@ def board_to_check_input(ir):
                 _canonical_id_text(_c["designator"])
     _inst_sig = {}
     for _b in ir.get("footprint_instance_pad_bindings") or []:
+        # New rotated candidates are an identity receipt only; never affect
+        # existing cross-board signatures, SMT findings or coupon confidence.
+        if _b.get("source_identity_only") is True:
+            continue
         _k = (_b.get("document"), str(_b.get("component_id")))
         _dsg = _comp_desig.get(_k)
         if not _dsg:
@@ -7011,6 +7518,22 @@ def board_to_check_input(ir):
            "via_in_pad": board["via_in_pad"],
            "components": components}
     return out
+
+
+def legacy_device_footprint_default_finding(ir):
+    """Independent review finding, not a claim of an invalid PCB."""
+    differences = ir.get("legacy_device_footprint_default_differences") or []
+    if not differences:
+        return None
+    return {"level": "unknown",
+            "rule_id": "IR-DEVICE-FOOTPRINT-DEFAULT-DIFFERS",
+            "item": "PCB 实例封装与项目 Device 默认封装",
+            "detail": f"{len(differences)} 个旧数组 PCB 实例明示封装与"
+                      "项目默认封装不同（可能有意替换/默认信息陈旧）；"
+                      "保持 PCB 显式引用，不能仅据默认值确认几何",
+            "advice": "查看 BoardIR legacy_device_footprint_default_differences，"
+                      "按文档/实例 ID 核查元数据与实际封装，不自动替换",
+            "coupon_impact": "unknown"}
 
 
 def parse_warning_finding(ir):

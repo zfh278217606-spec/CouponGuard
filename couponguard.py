@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.99.93 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.99.94 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -308,56 +308,56 @@ v1.98：SMB 冲突别名ID歧义剔除；同物理对
 来源/唯一计数。
 v1.99：--assembly-review/--mpn-review CLI；
 MCP review_assembly/review_mpn。
-v1.99.93：FOC span 18 组合成回归。
-v1.99.93：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
-v1.99.93：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
-v1.99.93：DRC indexed wrapper 空/false passed 不虚绿。
-v1.99.93：DRC provider 无 type 报告头不误红；objs 去重。
-v1.99.93：SMB 空白差异坏 ID 归歧义降灰。
-v1.99.93：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
-v1.99.93：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
-v1.99.93：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
-v1.99.93：SMB verified+不完整区分几何完整性灰。
-v1.99.93：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
-v1.99.93：DRC 泛severity根/空状态/长objs/红计数。
-v1.99.93：DRC warning根items显式红child不吞。
-v1.99.93：DRC passed+globalIndex list/result/value 容器保 child31。
-v1.99.93：Kraken 纯PTH阵列 source-only 候选字段。
-v1.99.93：efoo bare UUID/HEAD title join。
-v1.99.93：Kraken generic pad bindings；严格空占位过滤。
-v1.99.93：ERP 重复 ATTR ID 冲突先于后写胜。
-v1.99.93：Origin PCB-only 27 hex fp冲突标 ambiguous_pcb_footprint。
-v1.99.93：efoo 重复 PAD ID raw 冲突检测。
-v1.99.93：ERP 1.8 partition=1 真实三例位置正确。
-v1.99.93：DRC ok=true 空 value 不绿。
-v1.99.93：SMB 同记录等义 alias 规范化。
-v1.99.93：DRC ok=true 空结果容器不绿。
-v1.99.93：Kraken 严格占位负控测试。
-v1.99.93：DRC warning items 显式类型身份红 child 保留。
-v1.99.93：混合 VIA+PAD 库 generic pad binding。
-v1.99.93：warning checks/list errorType 红 child 保留。
-v1.99.93：warning checks 显式红+errorType 无 type 保红。
-v1.99.93：混合库缺 VIA 绑定负控。
-v1.99.93：native PAD 大写字段别名容错。
-v1.99.93：warning checks errorType 强身份红 child。
-v1.99.93：重复 ATTR ID 跨 parent 冲突广播。
-v1.99.93：跨板同引用局部 PAD 绑定分歧归 ambiguous。
-v1.99.93：SMB 等义 alias 规范化全等消冲突灰。
-v1.99.93：warning checks/items/list 显式红+定位 child。
-v1.99.93：ok 根带红 child 不整板绿，裸空容器不假绿。
-v1.99.93：status ok errors=[] 假绿修复。
-v1.99.93：ok=true 直接空容器不假绿。
-v1.99.93：pad binding 局部中心单位断言。
-v1.99.93：多板 array instance geometry 支持。
-v1.99.93：多板 array 坏板负控。
-v1.99.93：DRC 嵌套字典 checks 红 child 不假绿。
-v1.99.93：DRC 纯映射字典红 child 保留。
-v1.99.93：DRC 畸形映射不假绿/passed 红保留。
-v1.99.93：DRC passed=false 其他容器红保留。
-v1.99.93：DRC failed 空 details 其他容器红保留。
-v1.99.93：DRC status ok 空 details 其他容器红保留。
-v1.99.93：DRC 252 组合回归固化。
-v1.99.93：多板不同 ref 端到端歧义回归。
+v1.99.94：FOC span 18 组合成回归。
+v1.99.94：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
+v1.99.94：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
+v1.99.94：DRC indexed wrapper 空/false passed 不虚绿。
+v1.99.94：DRC provider 无 type 报告头不误红；objs 去重。
+v1.99.94：SMB 空白差异坏 ID 归歧义降灰。
+v1.99.94：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
+v1.99.94：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
+v1.99.94：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
+v1.99.94：SMB verified+不完整区分几何完整性灰。
+v1.99.94：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
+v1.99.94：DRC 泛severity根/空状态/长objs/红计数。
+v1.99.94：DRC warning根items显式红child不吞。
+v1.99.94：DRC passed+globalIndex list/result/value 容器保 child31。
+v1.99.94：Kraken 纯PTH阵列 source-only 候选字段。
+v1.99.94：efoo bare UUID/HEAD title join。
+v1.99.94：Kraken generic pad bindings；严格空占位过滤。
+v1.99.94：ERP 重复 ATTR ID 冲突先于后写胜。
+v1.99.94：Origin PCB-only 27 hex fp冲突标 ambiguous_pcb_footprint。
+v1.99.94：efoo 重复 PAD ID raw 冲突检测。
+v1.99.94：ERP 1.8 partition=1 真实三例位置正确。
+v1.99.94：DRC ok=true 空 value 不绿。
+v1.99.94：SMB 同记录等义 alias 规范化。
+v1.99.94：DRC ok=true 空结果容器不绿。
+v1.99.94：Kraken 严格占位负控测试。
+v1.99.94：DRC warning items 显式类型身份红 child 保留。
+v1.99.94：混合 VIA+PAD 库 generic pad binding。
+v1.99.94：warning checks/list errorType 红 child 保留。
+v1.99.94：warning checks 显式红+errorType 无 type 保红。
+v1.99.94：混合库缺 VIA 绑定负控。
+v1.99.94：native PAD 大写字段别名容错。
+v1.99.94：warning checks errorType 强身份红 child。
+v1.99.94：重复 ATTR ID 跨 parent 冲突广播。
+v1.99.94：跨板同引用局部 PAD 绑定分歧归 ambiguous。
+v1.99.94：SMB 等义 alias 规范化全等消冲突灰。
+v1.99.94：warning checks/items/list 显式红+定位 child。
+v1.99.94：ok 根带红 child 不整板绿，裸空容器不假绿。
+v1.99.94：status ok errors=[] 假绿修复。
+v1.99.94：ok=true 直接空容器不假绿。
+v1.99.94：pad binding 局部中心单位断言。
+v1.99.94：多板 array instance geometry 支持。
+v1.99.94：多板 array 坏板负控。
+v1.99.94：DRC 嵌套字典 checks 红 child 不假绿。
+v1.99.94：DRC 纯映射字典红 child 保留。
+v1.99.94：DRC 畸形映射不假绿/passed 红保留。
+v1.99.94：DRC passed=false 其他容器红保留。
+v1.99.94：DRC failed 空 details 其他容器红保留。
+v1.99.94：DRC status ok 空 details 其他容器红保留。
+v1.99.94：DRC 252 组合回归固化。
+v1.99.94：多板不同 ref 端到端歧义回归。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.93"
+__version__ = "1.99.94"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2087,13 +2087,22 @@ def extraction_summary(ir):
     if ir is None:
         return None
     s = ir.get("stats") or {}
-    return {
+    out = {
         "rate": s.get("extraction_rate"),
         "extracted_records": s.get("extraction_extracted_records"),
         "total_records": s.get("extraction_total_records"),
         "by_type": s.get("extraction_by_type") or {},
         "denominator": s.get("extraction_denominator"),
     }
+    # Additional source-only evidence: not a finding or order parameter.
+    key = "legacy_array_r_fill_source_evidence"
+    if key in ir:
+        out[key] = ir[key]
+    # Source layer evidence is not an order declaration or finding.
+    key = "native_copper_layer_source_evidence"
+    if key in ir:
+        out[key] = ir[key]
+    return out
 
 
 def report(board: dict, results: list[dict],
@@ -2602,6 +2611,9 @@ def main(argv=None):
         parse_finding = eprj3_parser.parse_warning_finding(ir)
         if parse_finding:
             results.append(parse_finding)
+        metadata_finding = eprj3_parser.legacy_device_footprint_default_finding(ir)
+        if metadata_finding:
+            results.append(metadata_finding)
     if extra_checks and not ruleset["error"]:
         # ERC/电源输入：工程输入用 BoardIR，JSON 输入用板子 dict 本身
         # （可含 components/nets/pins/power 字段）；缺字段时各规则灰灯。
@@ -2730,6 +2742,7 @@ def main(argv=None):
             return 2
         html_text = html_report.render_html(
             results, bill=bill, cost_breakdown=breakdown,
+            ir=ir, checked_board=board,
             meta={"name": board.get("name"),
                   "rules_version": ruleset["version"]})
         try:

@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.94（2027-01-02）
+
+- 接棒 dot 15:30 七候选整合：IOX 256 source-only PAD 身份新增 114；Origin Device 默认 vs 显式 PCB footprint 诊断 5 工程 +1 聚合灰（4 实例）；BrewHA R/FILL 旁证；FOC/IOX 源层/源孔旁证；524 间距 170 审查组 HTML；独立 contact_revision.py v1.0 默认不接入；全套 1344；版本 1.99.94；未带私证/真实板文件；仍待 dot 独立复验。
+
 ## v1.99.93（2027-01-02）
 
 - 多条 PCB DOCTYPE 或非 FOOTPRINT/PCB DOCTYPE 冲突拒绝组件位置 unknown conflicting_doctype；公开 FOOTPRINT+PCB 模板合法；新增 test_dot_v1192_multiple_doctype_conflict.py；全套 1312；版本 1.99.93；仍待 dot 独立复验。

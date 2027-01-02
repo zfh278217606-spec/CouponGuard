@@ -1,0 +1,477 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CouponGuard contact revision supported complete explicit snapshot v1",
+  "description": "The runtime also accepts malformed/incomplete snapshots only to return unknown when possible. Further cross-record rules: ID uniqueness/stability, net/layer scope, point equality for annular hole, radius/size bounds, distinct endpoints and endpoint IDs, graph scope, total pair budgets are checked at runtime. Optional absent graph/mask/pour is not evidence of clearance.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "cg.contact_revision/v1"
+    },
+    "coordinate_unit": {
+      "const": "mm"
+    },
+    "stable_ids": {
+      "const": true
+    },
+    "copper_complete": {
+      "const": true
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1500,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "observed_graph": {
+      "$ref": "#/$defs/graph"
+    },
+    "mask_openings_complete": {
+      "const": true
+    },
+    "mask_openings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1500,
+      "items": {
+        "$ref": "#/$defs/opening"
+      }
+    },
+    "observed_pour_contacts": {
+      "$ref": "#/$defs/observed_pour"
+    }
+  },
+  "required": [
+    "schema",
+    "coordinate_unit",
+    "stable_ids",
+    "copper_complete",
+    "objects"
+  ],
+  "dependentRequired": {
+    "mask_openings": [
+      "mask_openings_complete"
+    ],
+    "mask_openings_complete": [
+      "mask_openings"
+    ]
+  },
+  "$defs": {
+    "coordinate": {
+      "type": "number",
+      "minimum": -10000,
+      "maximum": 10000,
+      "multipleOf": 1e-06
+    },
+    "dimension": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "multipleOf": 1e-06
+    },
+    "point": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/coordinate"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "identity": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:/-]{1,120}$"
+    },
+    "net": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "layer": {
+      "type": "string",
+      "pattern": "^(F|B|In([1-9]|[12][0-9]|3[0-2]))\\.Cu$"
+    },
+    "pad_geometry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "shape": {
+              "const": "rect"
+            },
+            "center_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "size_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dimension"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "rotation_deg": {
+              "type": "number",
+              "enum": [
+                -270,
+                -180,
+                -90,
+                0,
+                90,
+                180,
+                270
+              ]
+            }
+          },
+          "required": [
+            "shape",
+            "center_mm",
+            "size_mm",
+            "rotation_deg"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shape": {
+              "const": "roundrect"
+            },
+            "center_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "size_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dimension"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "rotation_deg": {
+              "type": "number",
+              "enum": [
+                -270,
+                -180,
+                -90,
+                0,
+                90,
+                180,
+                270
+              ]
+            },
+            "radius_mm": {
+              "$ref": "#/$defs/dimension"
+            }
+          },
+          "required": [
+            "shape",
+            "center_mm",
+            "size_mm",
+            "rotation_deg",
+            "radius_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shape": {
+              "const": "circle"
+            },
+            "center_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "radius_mm": {
+              "$ref": "#/$defs/dimension"
+            }
+          },
+          "required": [
+            "shape",
+            "center_mm",
+            "radius_mm"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "item": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/identity"
+            },
+            "kind": {
+              "const": "pad"
+            },
+            "net": {
+              "$ref": "#/$defs/net"
+            },
+            "layer": {
+              "$ref": "#/$defs/layer"
+            },
+            "geometry_complete": {
+              "const": true
+            },
+            "geometry": {
+              "$ref": "#/$defs/pad_geometry"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "net",
+            "layer",
+            "geometry_complete",
+            "geometry"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/identity"
+            },
+            "kind": {
+              "const": "track"
+            },
+            "net": {
+              "$ref": "#/$defs/net"
+            },
+            "layer": {
+              "$ref": "#/$defs/layer"
+            },
+            "geometry_complete": {
+              "const": true
+            },
+            "geometry": {
+              "type": "object",
+              "properties": {
+                "shape": {
+                  "const": "capsule"
+                },
+                "start_mm": {
+                  "$ref": "#/$defs/point"
+                },
+                "end_mm": {
+                  "$ref": "#/$defs/point"
+                },
+                "width_mm": {
+                  "$ref": "#/$defs/dimension"
+                },
+                "start_id": {
+                  "$ref": "#/$defs/identity"
+                },
+                "end_id": {
+                  "$ref": "#/$defs/identity"
+                }
+              },
+              "required": [
+                "shape",
+                "start_mm",
+                "end_mm",
+                "width_mm",
+                "start_id",
+                "end_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "net",
+            "layer",
+            "geometry_complete",
+            "geometry"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/identity"
+            },
+            "kind": {
+              "const": "via"
+            },
+            "net": {
+              "$ref": "#/$defs/net"
+            },
+            "layer": {
+              "$ref": "#/$defs/layer"
+            },
+            "geometry_complete": {
+              "const": true
+            },
+            "geometry": {
+              "type": "object",
+              "properties": {
+                "shape": {
+                  "const": "annulus"
+                },
+                "center_mm": {
+                  "$ref": "#/$defs/point"
+                },
+                "drill_center_mm": {
+                  "$ref": "#/$defs/point"
+                },
+                "outer_diameter_mm": {
+                  "$ref": "#/$defs/dimension"
+                },
+                "drill_diameter_mm": {
+                  "$ref": "#/$defs/dimension"
+                }
+              },
+              "required": [
+                "shape",
+                "center_mm",
+                "drill_center_mm",
+                "outer_diameter_mm",
+                "drill_diameter_mm"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "net",
+            "layer",
+            "geometry_complete",
+            "geometry"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "graph": {
+      "type": "object",
+      "properties": {
+        "complete": {
+          "const": true
+        },
+        "source": {
+          "enum": [
+            "native_engine_observation",
+            "synthetic_declared_graph"
+          ]
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/$defs/identity"
+            }
+          }
+        },
+        "endpoints": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 512,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identity"
+          }
+        }
+      },
+      "required": [
+        "complete",
+        "source",
+        "edges",
+        "endpoints"
+      ],
+      "additionalProperties": false
+    },
+    "opening": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identity"
+        },
+        "layer": {
+          "enum": [
+            "F.Mask",
+            "B.Mask"
+          ]
+        },
+        "geometry_complete": {
+          "const": true
+        },
+        "geometry": {
+          "$ref": "#/$defs/pad_geometry"
+        }
+      },
+      "required": [
+        "id",
+        "layer",
+        "geometry_complete",
+        "geometry"
+      ],
+      "additionalProperties": false
+    },
+    "observed_pour": {
+      "type": "object",
+      "properties": {
+        "complete": {
+          "const": true
+        },
+        "source": {
+          "enum": [
+            "native_filled_geometry_observation",
+            "synthetic_filled_geometry_observation"
+          ]
+        },
+        "contacts": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "zone_id": {
+                "$ref": "#/$defs/identity"
+              },
+              "object_id": {
+                "$ref": "#/$defs/identity"
+              },
+              "net": {
+                "$ref": "#/$defs/net"
+              },
+              "layer": {
+                "$ref": "#/$defs/layer"
+              },
+              "area_mm2": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000000,
+                "multipleOf": 1e-12
+              }
+            },
+            "required": [
+              "zone_id",
+              "object_id",
+              "net",
+              "layer",
+              "area_mm2"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "complete",
+        "source",
+        "contacts"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

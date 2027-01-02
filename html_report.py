@@ -26,6 +26,13 @@ th,td{border:1px solid #ddd;padding:.45em .6em;text-align:left;vertical-align:to
 th{background:#f4f4f4}
 code{background:#f4f4f4;padding:.1em .3em;border-radius:4px}
 .meta{color:#666;font-size:.9em}
+.pitch-summary{background:#f6f7f8;border:1px solid #ddd;padding:.75em;border-radius:8px}
+.pitch-group summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.pitch-group .meta,.finding-source{font-weight:normal;overflow-wrap:anywhere}
+.pitch-group table{font-size:.95em}
+.finding-source{font-size:.84em;color:#555}
+.group-ref{overflow-wrap:anywhere}
+@media print{details.pitch-detail:not([open])>*:not(summary){display:block}}
 @media print{body{margin:0;max-width:none}.card{break-inside:avoid}
 table{break-inside:auto}tr{break-inside:avoid}}
 """
@@ -92,7 +99,7 @@ def _verdict(counts, findings=()):
 
 
 def render_html(findings, bill=None, meta=None,
-                cost_breakdown=None) -> str:
+                cost_breakdown=None, ir=None, checked_board=None) -> str:
     findings = [f for f in findings if isinstance(f, dict)] \
         if isinstance(findings, list) else []
     meta = meta if isinstance(meta, dict) else {}
@@ -123,19 +130,82 @@ def render_html(findings, bill=None, meta=None,
                      f'{counts[level]}</div><div>{label}</div></div>')
     parts.append("</div>")
 
+    # A rendering-only projection, rebuilt from the actual checked BoardIR.
+    # If reconstruction fails, the ordinary individual finding rows remain.
+    units = {}
+    if ir is not None and checked_board is not None:
+        try:
+            import pitch_review
+            units = pitch_review.review_units(findings, ir, checked_board)
+        except Exception:
+            units = {}
+    covered = {i for g in units.values() for i in g["indices"]}
+    pitch_indices = {i for i, f in enumerate(findings)
+                     if f.get("rule_id") == "SMT-PITCH-CANDIDATE"
+                     and f.get("level") == "unknown"}
+    units_count = len(units) + len(pitch_indices - covered)
     parts.append("<h2>检查明细</h2>")
-    parts.append("<table><thead><tr><th>等级</th><th>规则</th><th>项目</th>"
-                 "<th>详情</th><th>建议</th></tr></thead><tbody>")
-    icon = {level: label.split()[0] for level, label, _ in _LEVELS}
-    for f in findings:
+    if pitch_indices:
         parts.append(
-            "<tr>"
+            '<p class="pitch-summary" id="pitch-review-summary">'
+            f'SMT 间距原始灰灯 <strong>{len(pitch_indices)} 条</strong>；'
+            f'同库审查视图 <strong>{units_count} 项</strong>'
+            f'（{len(units)} 个具来源的库组，'
+            f'{len(pitch_indices - covered)} 条独立列出）。'
+            '展开可见每条原发现及实际 PCB 文档/实例 ID。'
+            '仅展示折叠，原灰灯、判断标准、几何完整性和券资格均不改变。'
+            '</p>')
+    headings = ("<thead><tr><th>等级</th><th>规则</th><th>项目</th>"
+                "<th>详情</th><th>建议</th></tr></thead>")
+    parts.append('<table id="finding-table">' + headings + "<tbody>")
+    icon = {level: label.split()[0] for level, label, _ in _LEVELS}
+
+    def finding_row(i, members=None):
+        f = findings[i]
+        source_text = ""
+        if members:
+            chunks = []
+            for m in members:
+                chunks.append(
+                    f'PCB {m["board_number"]} / {_esc(m["pcb_document"])}'
+                    f' · 位号 {_esc(m["designator"])}'
+                    f' · 实例 ID {_esc(m["component_id"])}'
+                    f' · 明示封装 {_esc(m["explicit_footprint_ref"])}')
+            source_text = ('<div class="finding-source">'
+                           + "<br>".join(chunks) + "</div>")
+        return (
+            f'<tr class="finding-row" id="finding-{i}" data-finding-index="{i}">'
             f"<td>{icon.get(f.get('level'), '⚪')}</td>"
-            f"<td><code>{_esc(f.get('rule_id'))}</code></td>"
-            f"<td>{_esc(f.get('item'))}</td>"
+            f"<td><code>{_esc(f.get('rule_id'))}</code>"
+            f'<br><span class="meta">#{i+1}</span></td>'
+            f"<td>{_esc(f.get('item'))}{source_text}</td>"
             f"<td>{_esc(f.get('detail'))}</td>"
-            f"<td>{_esc(f.get('advice'))}</td>"
+            f"<td>{_esc(f.get('advice'))}"
+            f'<br><span class="meta">券影响：{_esc(f.get("coupon_impact"))}</span></td>'
             "</tr>")
+
+    for i in range(len(findings)):
+        if i in units:
+            g = units[i]
+            count = len(g["indices"])
+            physical_count = sum(len(m) for m in g["members"].values())
+            parts.append(
+                f'<tr class="pitch-group" id="pitch-group-{i}">'
+                '<td colspan="5"><details class="pitch-detail">'
+                f'<summary>⚪ 同库审查组 · {count} 条原灰灯 · '
+                f'{physical_count} 个 PCB 实例 · '
+                f'{_esc(g["library_name"] or g["library_id"])}</summary>'
+                f'<p class="meta group-ref">工程：{_esc(g["project"])}'
+                f'<br>精确库 ID：{_esc(g["library_id"])}'
+                f'<br>库文档：{_esc(g["library_document"])}'
+                '<br>以下为同一已识别库的原始发现，不意味着封装几何'
+                '完整或 SMT 可放行；不同 PCB 实例仍分别列明。</p>'
+                '<table>' + headings + '<tbody>')
+            for j in g["indices"]:
+                parts.append(finding_row(j, g["members"][j]))
+            parts.append("</tbody></table></details></td></tr>")
+        elif i not in covered:
+            parts.append(finding_row(i))
     parts.append("</tbody></table>")
 
     if isinstance(cost_breakdown, dict):
@@ -200,12 +270,25 @@ def render_html(findings, bill=None, meta=None,
         if snap.get("detail"):
             parts.append(f'<p class="meta">⚪ 价格快照：{_esc(snap["detail"])}</p>')
 
-    grays = [f for f in findings if f.get("level") == "unknown"]
+    grays = [i for i, f in enumerate(findings) if f.get("level") == "unknown"]
     parts.append("<h2>待确认清单（灰灯）</h2>")
     if grays:
         parts.append("<table><thead><tr><th>规则</th><th>缺什么</th>"
                      "<th>如何补</th></tr></thead><tbody>")
-        for f in grays:
+        for i in grays:
+            f = findings[i]
+            if i in units:
+                count = len(units[i]["indices"])
+                physical_count = sum(len(m) for m in units[i]["members"].values())
+                parts.append(
+                    '<tr><td><code>SMT-PITCH-CANDIDATE</code></td>'
+                    f'<td>{_esc(units[i]["library_name"] or units[i]["library_id"])}'
+                    f'：{count} 条原灰灯、{physical_count} 个 PCB 实例（同库展示）</td>'
+                    f'<td><a href="#pitch-group-{i}">查看并展开每条原始发现</a>'
+                    '</td></tr>')
+                continue
+            if i in covered:
+                continue
             parts.append(
                 "<tr>"
                 f"<td><code>{_esc(f.get('rule_id'))}</code></td>"
