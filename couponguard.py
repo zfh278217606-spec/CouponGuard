@@ -188,7 +188,7 @@ v1.02：盘中孔按层数分档（官网通知 2026-12-16 / 2026-12-22）：
 v1.44：dot 18:31/18:32 P1 修复——motor method 仅示波器、
 官方 DRC 严格唯一键/非有限/顶层对象或数组、epru2 板框闭合/
 弧极值与 layer7 不再当板框、单独 epru2 直读；SimpleFOC 转灰。
-v1.99.94 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
+v1.99.95 板框点列含多余坐标或未核实的附加字段时，尺寸返回灰灯。
 v1.45.4 矩形板框 R 参数异常或斜转圆角极值未核实时，尺寸返回灰灯。
 v1.45.3 电机复位禁能检查遇到矛盾的测量声明时不再回退到静态绿灯。
 v1.45.2 统一离线官方 DRC 数值校验，接受有限小数，拒绝指数溢出。
@@ -308,56 +308,56 @@ v1.98：SMB 冲突别名ID歧义剔除；同物理对
 来源/唯一计数。
 v1.99：--assembly-review/--mpn-review CLI；
 MCP review_assembly/review_mpn。
-v1.99.94：FOC span 18 组合成回归。
-v1.99.94：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
-v1.99.94：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
-v1.99.94：DRC indexed wrapper 空/false passed 不虚绿。
-v1.99.94：DRC provider 无 type 报告头不误红；objs 去重。
-v1.99.94：SMB 空白差异坏 ID 归歧义降灰。
-v1.99.94：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
-v1.99.94：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
-v1.99.94：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
-v1.99.94：SMB verified+不完整区分几何完整性灰。
-v1.99.94：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
-v1.99.94：DRC 泛severity根/空状态/长objs/红计数。
-v1.99.94：DRC warning根items显式红child不吞。
-v1.99.94：DRC passed+globalIndex list/result/value 容器保 child31。
-v1.99.94：Kraken 纯PTH阵列 source-only 候选字段。
-v1.99.94：efoo bare UUID/HEAD title join。
-v1.99.94：Kraken generic pad bindings；严格空占位过滤。
-v1.99.94：ERP 重复 ATTR ID 冲突先于后写胜。
-v1.99.94：Origin PCB-only 27 hex fp冲突标 ambiguous_pcb_footprint。
-v1.99.94：efoo 重复 PAD ID raw 冲突检测。
-v1.99.94：ERP 1.8 partition=1 真实三例位置正确。
-v1.99.94：DRC ok=true 空 value 不绿。
-v1.99.94：SMB 同记录等义 alias 规范化。
-v1.99.94：DRC ok=true 空结果容器不绿。
-v1.99.94：Kraken 严格占位负控测试。
-v1.99.94：DRC warning items 显式类型身份红 child 保留。
-v1.99.94：混合 VIA+PAD 库 generic pad binding。
-v1.99.94：warning checks/list errorType 红 child 保留。
-v1.99.94：warning checks 显式红+errorType 无 type 保红。
-v1.99.94：混合库缺 VIA 绑定负控。
-v1.99.94：native PAD 大写字段别名容错。
-v1.99.94：warning checks errorType 强身份红 child。
-v1.99.94：重复 ATTR ID 跨 parent 冲突广播。
-v1.99.94：跨板同引用局部 PAD 绑定分歧归 ambiguous。
-v1.99.94：SMB 等义 alias 规范化全等消冲突灰。
-v1.99.94：warning checks/items/list 显式红+定位 child。
-v1.99.94：ok 根带红 child 不整板绿，裸空容器不假绿。
-v1.99.94：status ok errors=[] 假绿修复。
-v1.99.94：ok=true 直接空容器不假绿。
-v1.99.94：pad binding 局部中心单位断言。
-v1.99.94：多板 array instance geometry 支持。
-v1.99.94：多板 array 坏板负控。
-v1.99.94：DRC 嵌套字典 checks 红 child 不假绿。
-v1.99.94：DRC 纯映射字典红 child 保留。
-v1.99.94：DRC 畸形映射不假绿/passed 红保留。
-v1.99.94：DRC passed=false 其他容器红保留。
-v1.99.94：DRC failed 空 details 其他容器红保留。
-v1.99.94：DRC status ok 空 details 其他容器红保留。
-v1.99.94：DRC 252 组合回归固化。
-v1.99.94：多板不同 ref 端到端歧义回归。
+v1.99.95：FOC span 18 组合成回归。
+v1.99.95：修 DRC 根索引包装虚绿；VIP 原生层名哨兵。
+v1.99.95：SMB 不完整保局部测量/零规范化；DRC snake/详情去重。
+v1.99.95：DRC indexed wrapper 空/false passed 不虚绿。
+v1.99.95：DRC provider 无 type 报告头不误红；objs 去重。
+v1.99.95：SMB 空白差异坏 ID 归歧义降灰。
+v1.99.95：DRC value/result 嵌套保 child；空 details 旁清；objs canonical。
+v1.99.95：DRC typed+index 真 leaf 保 31；warning 34 不冒 9 红。
+v1.99.95：DRC 长 detail 尾哈希；globalIndex 冲突降灰。
+v1.99.95：SMB verified+不完整区分几何完整性灰。
+v1.99.95：ERP 1.8 COMPONENT/len22 ATTR null XY/PAD_NET 6字段。
+v1.99.95：DRC 泛severity根/空状态/长objs/红计数。
+v1.99.95：DRC warning根items显式红child不吞。
+v1.99.95：DRC passed+globalIndex list/result/value 容器保 child31。
+v1.99.95：Kraken 纯PTH阵列 source-only 候选字段。
+v1.99.95：efoo bare UUID/HEAD title join。
+v1.99.95：Kraken generic pad bindings；严格空占位过滤。
+v1.99.95：ERP 重复 ATTR ID 冲突先于后写胜。
+v1.99.95：Origin PCB-only 27 hex fp冲突标 ambiguous_pcb_footprint。
+v1.99.95：efoo 重复 PAD ID raw 冲突检测。
+v1.99.95：ERP 1.8 partition=1 真实三例位置正确。
+v1.99.95：DRC ok=true 空 value 不绿。
+v1.99.95：SMB 同记录等义 alias 规范化。
+v1.99.95：DRC ok=true 空结果容器不绿。
+v1.99.95：Kraken 严格占位负控测试。
+v1.99.95：DRC warning items 显式类型身份红 child 保留。
+v1.99.95：混合 VIA+PAD 库 generic pad binding。
+v1.99.95：warning checks/list errorType 红 child 保留。
+v1.99.95：warning checks 显式红+errorType 无 type 保红。
+v1.99.95：混合库缺 VIA 绑定负控。
+v1.99.95：native PAD 大写字段别名容错。
+v1.99.95：warning checks errorType 强身份红 child。
+v1.99.95：重复 ATTR ID 跨 parent 冲突广播。
+v1.99.95：跨板同引用局部 PAD 绑定分歧归 ambiguous。
+v1.99.95：SMB 等义 alias 规范化全等消冲突灰。
+v1.99.95：warning checks/items/list 显式红+定位 child。
+v1.99.95：ok 根带红 child 不整板绿，裸空容器不假绿。
+v1.99.95：status ok errors=[] 假绿修复。
+v1.99.95：ok=true 直接空容器不假绿。
+v1.99.95：pad binding 局部中心单位断言。
+v1.99.95：多板 array instance geometry 支持。
+v1.99.95：多板 array 坏板负控。
+v1.99.95：DRC 嵌套字典 checks 红 child 不假绿。
+v1.99.95：DRC 纯映射字典红 child 保留。
+v1.99.95：DRC 畸形映射不假绿/passed 红保留。
+v1.99.95：DRC passed=false 其他容器红保留。
+v1.99.95：DRC failed 空 details 其他容器红保留。
+v1.99.95：DRC status ok 空 details 其他容器红保留。
+v1.99.95：DRC 252 组合回归固化。
+v1.99.95：多板不同 ref 端到端歧义回归。
 v1.43：新增 easyeda-viewer viewer_fulltest/ReuseBlock 两块样本到
 20 块（209/223 灰，12 上游仓库）；板框缺失 BRD-SIZE-ERR 灰灯。
 v1.42：epro2 板框 R 矩形 x/y/w/h 误当点与分段 POLY/ARC 并集
@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.94"
+__version__ = "1.99.95"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -483,6 +483,8 @@ EPS = 1e-9
 # 工艺限值）；tests/test_thickness_free_v095.py 断言三处一致。
 THICK_VALID_MIN_MM = 0.05
 THICK_VALID_MAX_MM = 10.0
+
+SMT_SERVICE_RULE_IDS = {"SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO"}
 
 _REQUIRED_RULE_IDS = {
     "BRD-SIZE-100", "BRD-SIZE-MIN", "PCB-BLK-2L", "PCB-ENIG-FEE",
@@ -1979,8 +1981,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                     add(bga_rule["severity"], "SMT-BGA-04",
                         f"{bga_rule['title']} · {name}",
                         _fmt(bga_rule["message_zh"],
-                             f"球距 {pitch:g}mm < {bga_min}mm，经济型 SMT 不支持，普通板布不出内圈线、"
-                             "被迫盘中孔/HDI，免费券失效【废券级】",
+                             f"球距 {pitch:g}mm < {bga_min}mm，经济型 SMT 不支持；"
+                             "制板券/盲盒券资格、扇出与是否需盘中孔或 HDI 须另证",
                              pitch=pitch, threshold=bga_min),
                         bga_rule["fix_hint"], bga_rule["voucher_impact"])
             pin = _to_float(comp.get("pin_pitch_mm"))
@@ -1999,7 +2001,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                     add(pin_rule["severity"], "SMT-PIN-04",
                         f"{pin_rule['title']} · {name}",
                         _fmt(pin_rule["message_zh"],
-                             f"引脚间距 {pin:g}mm < {pin_min}mm，经济型 SMT 不支持",
+                             f"引脚间距 {pin:g}mm < {pin_min}mm，经济型 SMT 不支持；"
+                             "制板券/盲盒券影响须另证",
                              pin=pin, threshold=pin_min),
                         pin_rule["fix_hint"], pin_rule["voucher_impact"])
             if "package" in comp and comp.get("package") not in (None, ""):
@@ -2016,8 +2019,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                         f"{bga_rule['title']} · {name}",
                         f"封装 {pkg} 为球栅阵列但缺 bga_pitch_mm "
                         "球距数据，经济型 SMT 是否支持待确认",
-                        "补齐球距（mm）后复检；≤0.4mm 经济型 "
-                        "SMT 不支持且普通板布不出内圈线", "unknown")
+                        "补齐球距（mm）后复检；官网经济型 SMT 小于0.5mm 不支持，"
+                        "扇出及制板券/盲盒券另核", "unknown")
                 elif micro is not None and pkg in micro:
                     if "SMT-PKG-MICRO" in conflicts:
                         if "SMT-PKG-MICRO" not in conflict_reported:
@@ -2027,7 +2030,8 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
                         add(pkg_rule["severity"], "SMT-PKG-MICRO",
                             f"{pkg_rule['title']} · {name}",
                             _fmt(pkg_rule["message_zh"],
-                                 f"{pkg} 小于 0402，经济型 SMT 不支持", pkg=pkg),
+                                 f"{pkg} 小于 0402，经济型 SMT 不支持；"
+                                 "制板券/盲盒券影响须另证", pkg=pkg),
                             pkg_rule["fix_hint"], pkg_rule["voucher_impact"])
             if "package_pitch_candidate" in comp:
                 # v0.73：FOOTPRINT 几何间距候选只作旁证——
@@ -2080,6 +2084,60 @@ def check(board: dict, mode: str = "smt_econ", rules=None) -> list[dict]:
     return out
 
 
+def smt_service_findings(board, rules=None):
+    """复用正式三项元件服务红线，供独立账单与券种接口调用。
+
+    只传元件清单，过滤其余 PCB 条件；不从球距推断布线或制板券。
+    使用和 check 同一规则集、数值验证与严格小于阈值（EPS 表示容差）。
+    规则冲突/规则不可用、组件缺项照常待确认；不声称整单 SMT 准入。
+    """
+    comps = board.get("components") if isinstance(board, dict) else None
+    missing_declarations = []
+    if isinstance(comps, list):
+        # 几何间距候选从来不是元件间距声明。只有候选的组件不能因
+        # 正式 checker 对候选另列灰灯，而在独立服务筛查中被误当已查。
+        # 普通已声明的 EIA 两端元件尺寸（例如 0402/0603）不能因
+        # 两个 PAD 的 pin 候选而被当成 IC 引脚间距检查对象。
+        passive_sizes = {"01005", "0201", "0402", "0603", "0805", "1008",
+                         "1206", "1210", "1218", "1812", "2010", "2512"}
+        for c in comps:
+            if not isinstance(c, dict):
+                continue
+            candidate = c.get("package_pitch_candidate")
+            kind = candidate.get("kind") if isinstance(candidate, dict) else None
+            if kind not in ("pin_pitch_candidate", "ball_pitch_candidate"):
+                continue
+            pkg = _norm_pkg(c.get("package"))
+            declared_key = ("bga_pitch_mm" if kind == "ball_pitch_candidate"
+                            else "pin_pitch_mm")
+            if declared_key in c:
+                continue  # 实际对应声明由正式规则解析，候选不能覆盖其结果。
+            if ("BGA" in pkg or "WLCSP" in pkg) and "bga_pitch_mm" in c:
+                continue  # 明示球栅封装的实有球距声明不被错误 pin 候选取代。
+            if kind == "pin_pitch_candidate" and pkg in passive_sizes:
+                continue  # 已声明普通片式封装仅适用封装尺寸红线。
+            missing_declarations.append({
+                "level": "unknown", "rule_id": "SMT-PITCH-CANDIDATE",
+                "item": "经济型 SMT 元件间距声明",
+                "detail": "存在球距/引脚间距几何候选，但缺实际球距或引脚间距声明；"
+                          "候选不是声明，服务筛查待确认",
+                "advice": "按真实器件规格补齐声明，候选不用于判定准入",
+                "coupon_impact": "unknown"})
+        comps = [{k: v for k, v in c.items() if k != "package_pitch_candidate"}
+                 if isinstance(c, dict) else c for c in comps]
+    relevant = SMT_SERVICE_RULE_IDS | {"IR-COMP-UNKNOWN", "RULES-LOAD-ERR"}
+    rows = [f for f in check({"components": comps}, mode="smt_econ", rules=rules)
+            if f["rule_id"] in relevant]
+    return rows + missing_declarations
+
+
+def scoped_check_mode(mode, coupon_type):
+    """申请 SMT 盲盒匹配时，即使 PCB-only 也需该服务的独立红线核验。
+    仅检查服务限制，不把它当实有券面费率或制板优惠券资格。
+    """
+    return "smt_econ" if coupon_type == "smt" and mode == "pcb_only" else mode
+
+
 def extraction_summary(ir):
     """v1.31（dot 14:46「MCP 缺同结构 extraction」）：工程输入返回与 CLI
     --json 完全同结构的提取率统计；JSON 输入 ir=None 返回 None 不冒充
@@ -2126,6 +2184,12 @@ def report(board: dict, results: list[dict],
         if any(r["level"] == "red" and r.get("coupon_impact") in
                ("voucher_void", "surcharge") for r in results):
             verdict = "免费券大概率失效 / 必须改版或付费"
+        elif any(r["level"] == "red" and r.get("rule_id") in
+                 SMT_SERVICE_RULE_IDS for r in results):
+            verdict = "经济型 SMT 不支持（券面与其他工艺待确认，不等于制板券失效）"
+            if any(r["level"] == "red" and r.get("rule_id") not in
+                   SMT_SERVICE_RULE_IDS for r in results):
+                verdict += "；另有红灯，逐项复检"
         else:
             verdict = ("有电路/可制造性红灯，必须改版后复检"
                        "（不等于废券或必须付费）")
@@ -2586,7 +2650,8 @@ def main(argv=None):
     ruleset = load_rules(args.rules)
     if ruleset["error"]:
         print(f"规则文件错误：{safe_text(ruleset['error'])}", file=sys.stderr)
-    results = check(board, mode=args.mode, rules=ruleset)
+    results = check(board, mode=scoped_check_mode(args.mode, coupon_type),
+                    rules=ruleset)
     if not ruleset["error"]:
         results = order_findings + results
         # 盘中孔几何判定（v0.13）：IR/JSON 带 pads/vias 时圆心距判定，
@@ -2702,7 +2767,7 @@ def main(argv=None):
             for expiry in args.coupon_expiry or ():
                 _board = _coupons.merge_expiry(_board, expiry)
             results.append(_coupons.match_coupon(
-                _board, coupon_type, findings=results))
+                _board, coupon_type, findings=results, rules=ruleset))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
             results.append({
                 "level": "unknown", "rule_id": "COUPON-MATCH-ERR",
@@ -2718,7 +2783,7 @@ def main(argv=None):
             print("找不到 billing.py：--bill/--html 需要它与 couponguard.py 同目录",
                   file=sys.stderr)
             return 2
-        bill = billing.assess_smt(board, results)
+        bill = billing.assess_smt(board, results, rules=ruleset)
     # 不能白嫖的部分（v0.20）：报告节 / --json / MCP 同一份
     # 结构化清单；价格未官方核对保持 unknown。
     try:

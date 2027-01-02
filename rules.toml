@@ -158,17 +158,18 @@ title = "BGA 球距"
 version = "2"
 effective_from = "2026-12-31"
 effective_to = ""
-source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/t6i4025.html，2026-12-31 在线核对）：经济型局限 片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
+source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/server_guide_4025.html，2026-12-31 在线核对；2027-01-02 复核 2026-11-04 更新正文）：经济型局限 片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 verified = true
 verified_date = "2026-12-31"
-source_url = "https://www.jlc.com/portal/t6i4025.html"
+source_url = "https://www.jlc.com/portal/server_guide_4025.html"
 source_quote = "局限:不支持潮敏、中低温、沉板与夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 severity = "red"
-voucher_impact = "voucher_void"
+# 本规则只证经济型 SMT 服务限制，不证制板券、盲盒券面或特殊工艺。
+voucher_impact = "unknown"
 condition = { field = "component.bga_pitch_mm", operator = "<", threshold = 0.5, unit = "mm" }
-message_zh = "球距 {pitch:g}mm < {threshold}mm，经济型 SMT 不支持，普通板布不出内圈线、被迫盘中孔/HDI，免费券失效【废券级】"
-message_zh_ok = "球距 {pitch:g}mm 在经济型 SMT 支持范围内"
-fix_hint = "优先换 QFN 等大间距封装；非用不可则预算标准型 SMT + 特殊工艺费"
+message_zh = "球距 {pitch:g}mm < {threshold}mm，经济型 SMT 不支持；普通制板券/盲盒券资格、扇出与是否需盘中孔或 HDI 均须另证"
+message_zh_ok = "球距 {pitch:g}mm 未触发本项经济型 SMT 红线；整单准入另核"
+fix_hint = "如需经济型，选符合球距限制的器件并核真实封装；标准型或其他方案的工艺及券面另核，不预设特殊工艺费"
 priority = 100
 applies_to = ["smt_econ"]
 
@@ -178,17 +179,18 @@ title = "引脚间距"
 version = "1"
 effective_from = "2026-12-29"
 effective_to = ""
-source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/t6i4025.html，2026-12-31 在线核对）：经济型局限 IC pin间距＜0.4mm"
+source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/server_guide_4025.html，2026-12-31 在线核对；2027-01-02 复核 2026-11-04 更新正文）：经济型局限 IC pin间距＜0.4mm"
 verified = true
 verified_date = "2026-12-31"
-source_url = "https://www.jlc.com/portal/t6i4025.html"
+source_url = "https://www.jlc.com/portal/server_guide_4025.html"
 source_quote = "局限:不支持潮敏、中低温、沉板与夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 severity = "red"
-voucher_impact = "voucher_void"
+# 本规则只证经济型 SMT 服务限制，不证制板券、盲盒券面或特殊工艺。
+voucher_impact = "unknown"
 condition = { field = "component.pin_pitch_mm", operator = "<", threshold = 0.4, unit = "mm" }
-message_zh = "引脚间距 {pin:g}mm < {threshold}mm，经济型 SMT 不支持"
-message_zh_ok = "引脚间距 {pin:g}mm 在经济型 SMT 支持范围内"
-fix_hint = "换大间距封装，或升标准型 SMT"
+message_zh = "引脚间距 {pin:g}mm < {threshold}mm，经济型 SMT 不支持；制板券/盲盒券影响须另证"
+message_zh_ok = "引脚间距 {pin:g}mm 未触发本项经济型 SMT 红线；整单准入另核"
+fix_hint = "如需经济型，核实可替换的大间距封装；标准型或其他方案及券面另核"
 priority = 100
 applies_to = ["smt_econ"]
 
@@ -198,17 +200,18 @@ title = "元件封装"
 version = "1"
 effective_from = "2026-12-29"
 effective_to = ""
-source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/t6i4025.html，2026-12-31 在线核对）：经济型局限 片式元件＜0402"
+source = "嘉立创《SMT贴片：可贴工艺/数量/交期/收费介绍》（jlc.com/portal/server_guide_4025.html，2026-12-31 在线核对；2027-01-02 复核 2026-11-04 更新正文）：经济型局限 片式元件＜0402"
 verified = true
 verified_date = "2026-12-31"
-source_url = "https://www.jlc.com/portal/t6i4025.html"
+source_url = "https://www.jlc.com/portal/server_guide_4025.html"
 source_quote = "局限:不支持潮敏、中低温、沉板与夹板式结构，片式元件＜0402、IC pin间距＜0.4mm、BGA球径间距＜0.5mm等精密器件"
 severity = "red"
-voucher_impact = "voucher_void"
+# 本规则只证经济型 SMT 服务限制，不证制板券、盲盒券面或特殊工艺。
+voucher_impact = "unknown"
 condition = { field = "component.package", operator = "in", threshold = ["0201", "01005"], unit = "" }
-message_zh = "{pkg} 小于 0402，经济型 SMT 不支持"
-message_zh_ok = "{pkg} 在经济型 SMT 支持范围内"
-fix_hint = "换 0402 及以上封装"
+message_zh = "{pkg} 小于 0402，经济型 SMT 不支持；制板券/盲盒券影响须另证"
+message_zh_ok = "{pkg} 未触发本项经济型 SMT 红线；整单准入另核"
+fix_hint = "如需经济型，核实 0402 及以上可替代封装；标准型或其他方案及券面另核"
 priority = 100
 applies_to = ["smt_econ"]
 

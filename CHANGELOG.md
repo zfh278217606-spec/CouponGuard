@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.95（2027-01-02）
+
+- 接棒 dot 16:25 SMT/券分域纠正：服务红保留但 coupon_impact unknown；独立账单/券匹配复用正式三项规则；旧 <=0.4 BGA 阈值纠正；ENIG 费率逻辑不改；全套 1354；版本 1.99.95；仍待 dot 独立复验。
+
 ## v1.99.94（2027-01-02）
 
 - 接棒 dot 15:30 七候选整合：IOX 256 source-only PAD 身份新增 114；Origin Device 默认 vs 显式 PCB footprint 诊断 5 工程 +1 聚合灰（4 实例）；BrewHA R/FILL 旁证；FOC/IOX 源层/源孔旁证；524 间距 170 审查组 HTML；独立 contact_revision.py v1.0 默认不接入；全套 1344；版本 1.99.94；未带私证/真实板文件；仍待 dot 独立复验。

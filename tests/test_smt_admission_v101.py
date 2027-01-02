@@ -64,7 +64,7 @@ def test_rule_metadata_verified():
         rule = rules[rid]
         assert rule["verified"] is True, rid
         assert rule["verified_date"] == "2026-12-31"
-        assert "t6i4025" in rule["source_url"]
+        assert "server_guide_4025" in rule["source_url"]
         assert "BGA球径间距＜0.5mm" in rule["source_quote"]
         assert rule["condition"]["threshold"] == thr
 
@@ -76,7 +76,7 @@ def test_bga_boundary_matrix():
         f = [x for x in couponguard.check(bga(p))
              if x["rule_id"] == "SMT-BGA-04"]
         assert f and f[0]["level"] == "red", p
-        assert f[0]["coupon_impact"] == "voucher_void"
+        assert f[0]["coupon_impact"] == "unknown"  # 服务不支持不等于实际券无效
         assert "< 0.5mm" in f[0]["detail"], (p, f[0]["detail"])
     for p in (0.5, 0.5 + 5e-10, 0.51, 0.65, "0.5"):
         assert _lv(bga(p), "SMT-BGA-04") == [], p
@@ -115,9 +115,11 @@ def test_coupon_smt_scan_uses_new_threshold():
     b50 = dict(BASE, components=[
         {"name": "U1", "package": "BGA", "bga_pitch_mm": 0.5}])
     f45 = coupons.match_coupon(b45, "smt", findings=None)
-    assert f45["level"] == "red", f45["detail"]
+    assert f45["level"] == f45["coupon_impact"] == "unknown"
+    assert "SMT-BGA-04" in f45["detail"]  # 服务红线仍明确报告
     f50 = coupons.match_coupon(b50, "smt", findings=[])
-    assert f50["level"] != "red", f50["detail"]
+    assert f50["level"] == f50["coupon_impact"] == "unknown"
+    assert "未检出" in f50["detail"] and "券面" in f50["detail"]
 
 
 def test_cli_exit_and_fix_detail():

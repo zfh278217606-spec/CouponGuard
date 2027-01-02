@@ -1410,77 +1410,12 @@ def apply_expiry(finding, board, coupon, today=None):
     return finding
 
 
-def _smt_board_reasons(board):
-    """SMT 券独立自查元件红线（v0.74）。
-
-    曾只看传入 findings：--mode pcb_only + --coupon smt
-    时 SMT 检查被模式跳过，0.35mm BGA 仍报券绿；
-    直接 API findings=None/[] 同样假绿。现按元件声明
-    独立判定（v1.01 起阈值从 rules.toml 现读，与 SMT-BGA-04
-    <0.5 / SMT-PIN-04 <0.4 同源；读不到时回落内置默认），
-    findings 只作补充证据。返回 (red_rule_ids, unknown_details)。"""
-    reds, unknowns = set(), []
-    bga_min, pin_min = 0.5, 0.4
-    try:
-        import couponguard as _cg
-        _rules = _cg.load_rules().get("rules", {})
-        for rid, name in (("SMT-BGA-04", "bga"), ("SMT-PIN-04", "pin")):
-            thr = _rules.get(rid, {}).get("condition", {}) \
-                .get("threshold")
-            if isinstance(thr, (int, float)) and not isinstance(thr, bool) \
-                    and thr > 0:
-                if name == "bga":
-                    bga_min = float(thr)
-                else:
-                    pin_min = float(thr)
-    except Exception:
-        pass
-    comps = board.get("components") if isinstance(board, dict) \
-        else None
-    if not isinstance(comps, list) or not comps:
-        return reds, ["元件清单缺失"]
-    for comp in comps:
-        if not isinstance(comp, dict):
-            unknowns.append("元件记录形态畸形")
-            continue
-        seen = False
-        for key, rule_id in (("bga_pitch_mm", "SMT-BGA-04"),
-                             ("pin_pitch_mm", "SMT-PIN-04")):
-            if key not in comp:
-                continue
-            seen = True
-            val = comp.get(key)
-            if isinstance(val, str):
-                try:
-                    val = float(_norm_text(val).strip())
-                except ValueError:
-                    val = None
-            if isinstance(val, bool) \
-                    or not isinstance(val, (int, float)) \
-                    or not math.isfinite(val) \
-                    or not 0 < val <= 10:
-                unknowns.append(f"{rule_id} 数据非法")
-                continue
-            if (val < bga_min - 1e-9 if key == "bga_pitch_mm"
-                    else val < pin_min - 1e-9):
-                reds.add(rule_id)
-        pkg_raw = comp.get("package")
-        pkg = _norm_text(pkg_raw).strip().upper() \
-            if isinstance(pkg_raw, str) else ""
-        if pkg:
-            seen = True
-            norm = pkg[1:] if len(pkg) > 1 and pkg[0] in "CRL" \
-                and pkg[1:].isdigit() else pkg
-            if norm in ("0201", "01005"):
-                reds.add("SMT-PKG-MICRO")
-            elif ("BGA" in pkg or "WLCSP" in pkg) \
-                    and "bga_pitch_mm" not in comp:
-                unknowns.append("BGA/WLCSP 缺球距数据")
-        elif pkg_raw not in (None, ""):
-            seen = True
-            unknowns.append("封装形态畸形")
-        if not seen:
-            unknowns.append("元件无封装/间距信息")
+def _smt_board_reasons(board, rules=None):
+    """券种直接调用也复用正式三项服务红线；不判现实券面。"""
+    import couponguard as _cg
+    findings = _cg.smt_service_findings(board, rules=rules)
+    reds = {f["rule_id"] for f in findings if f["level"] == "red"}
+    unknowns = [f["detail"] for f in findings if f["level"] == "unknown"]
     return reds, unknowns
 
 
@@ -1593,7 +1528,7 @@ def _match_general(board, coupon, quantity):
     return bf
 
 
-def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
+def _match_coupon_inner(board, coupon_type, findings=None, rules=None) -> dict:
     """按所选券判定适用/不适用/待确认，返回 finding dict。
 
     board 为板子参数 dict（可含 prior_month_paid_cny /
@@ -1679,37 +1614,40 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
             "（¥15 券档）；其余档位/适用品类待核对",
             "下单前核对券面面额与品类限制", "none")
     if cid == "smt":
+        import couponguard as _cg
         smt_reds = [f for f in (findings or [])
                     if isinstance(f, dict)
-                    and str(f.get("rule_id", "")).startswith("SMT-")
+                    and f.get("rule_id") in _cg.SMT_SERVICE_RULE_IDS
                     and f.get("level") == "red"]
-        # v0.74：独立自查，不依赖调用方 findings/mode
-        self_reds, self_unknowns = _smt_board_reasons(board)
+        # 领券页（2026-11-28）明确 SMT 权益以券面/下单页为准。
+        # 历史客服答复不能证明今天所有盲盒限定经济型；实际服务红
+        # 与券面资格分别判断，后者无券面证据始终待确认。CLI/MCP
+        # 另保留独立服务红；本单项 API 只返回券种匹配。
+        self_reds, self_unknowns = _smt_board_reasons(board, rules=rules)
         if smt_reds or self_reds:
             ids = "、".join(sorted(
                 {f["rule_id"] for f in smt_reds} | self_reds))
             return _finding(
-                coupon, "red",
-                f"检出经济型 SMT 红线（{ids}），SMT 盲盒券若只"
-                "适用经济型则用不了（适用范围待官网核对）",
-                "换大间距封装/升标准型 SMT 前先核对券面范围",
-                "voucher_void")
+                coupon, "unknown",
+                f"检出经济型 SMT 服务红线（{ids}），若实际券面仅限经济型则"
+                "该服务不可用；当前盲盒券面适用范围及标准型等方案待确认，"
+                "不能断言已废券或必加钱",
+                "按实际券面及下单页确认范围；经济型红线另见服务检查",
+                "unknown")
         if self_unknowns:
-            # v0.70：components=[None]/字符串曾判 SMT 券绿；
-            # v0.74：无封装/BGA 缺球距/间距非法同样灰灯
             return _finding(
                 coupon, "unknown",
                 "SMT 券适用性待确认："
-                + "、".join(sorted(set(self_unknowns)))
-                + "，无法判断经济型 SMT 准入；额度/适用"
-                "范围待官网核对",
-                "补齐 components 封装/间距后复检", "unknown")
+                + "、".join(sorted(set(self_unknowns))[:5])
+                + "；经济型服务检查不完整，实际券面范围也未知",
+                "补齐 components 封装/间距并核实实际券面后复检",
+                "unknown")
         return _finding(
-            coupon, "green",
-            "未检出经济型 SMT 红线，SMT 盲盒券方向适用"
-            "（官网核对为盲盒形式）；面额/经济型与标准型"
-            "适用范围待核对",
-            "下单前核对券面范围", "none")
+            coupon, "unknown",
+            "未检出三项已查的经济型 SMT 元件红线；"
+            "不等于整单准入或盲盒券适用。券面及适用范围待核",
+            "核实实际券面、下单选项与贴片工艺条件",
+            "unknown")
     if cid in ("3d_print", "cnc"):
         field = "print_model" if cid == "3d_print" else "cnc_model"
         if board.get(field):
@@ -1788,9 +1726,9 @@ def _match_coupon_inner(board, coupon_type, findings=None) -> dict:
                     "用 --coupons 查目录", "unknown")
 
 
-def match_coupon(board, coupon_type, findings=None, today=None) -> dict:
+def match_coupon(board, coupon_type, findings=None, today=None, rules=None) -> dict:
     """券种匹配 + 到期判定（v0.30 expiry_date）。"""
-    finding = _match_coupon_inner(board, coupon_type, findings=findings)
+    finding = _match_coupon_inner(board, coupon_type, findings=findings, rules=rules)
     coupon = get_coupon(coupon_type)
     if coupon is None or not isinstance(board, dict):
         return finding

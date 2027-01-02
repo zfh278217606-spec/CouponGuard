@@ -38,17 +38,29 @@ def test_free_board_true_empty_lists():
     assert out["price_status"] == "unverified_official"
 
 
-def test_bga_trap_non_free_items_structure_and_unknown_price():
-    out = cb.build_cost_breakdown(cg.check(dict(BGA)))
+def test_bga_trap_service_red_but_coupon_cost_unknown():
+    findings = cg.check(dict(BGA))
+    assert any(f["rule_id"] == "SMT-BGA-04" and f["level"] == "red"
+               for f in findings)
+    out = cb.build_cost_breakdown(findings)
+    assert out["free_possible"] is None
+    assert out["voucher_void_count"] == 0
+    assert out["surcharge_count"] == 0
+    assert out["non_free_items"] == []
+    assert {i["rule_id"] for i in out["unknown_items"]} == {
+        "SMT-BGA-04", "PCB-ENIG-FEE"}
+    assert all(i["price"]["kind"] == "unknown" for i in out["unknown_items"])
+
+
+def test_actual_board_size_void_non_free_items_structure_and_unknown_price():
+    # 以已证的 PCB 规格红线替换原 BGA 废券假设；保留真实废券结构覆盖。
+    out = cb.build_cost_breakdown(cg.check(dict(BGA, width_mm=101)))
     assert out["free_possible"] is False
     assert out["voucher_void_count"] == 1
-    # v1.12：沉金费政策允许抵 0、实际结算待核 → 不计 surcharge，
-    # 归入 unknown_items（不再双计/不再判 free_possible=false 的加钱）
     assert out["surcharge_count"] == 0
-    assert [i["rule_id"] for i in out["non_free_items"]] == \
-        ["SMT-BGA-04"]
-    assert [i["rule_id"] for i in out["unknown_items"]] == \
-        ["PCB-ENIG-FEE"]
+    assert [i["rule_id"] for i in out["non_free_items"]] == ["BRD-SIZE-100"]
+    assert {i["rule_id"] for i in out["unknown_items"]} == {
+        "SMT-BGA-04", "PCB-ENIG-FEE"}
     for item in out["non_free_items"]:
         assert set(item) == {"rule_id", "item", "reason", "category",
                              "price", "price_source", "fix_hint",
@@ -61,7 +73,7 @@ def test_bga_trap_non_free_items_structure_and_unknown_price():
         assert "官网计价器" in item["ai_decision_hint"]
         assert item["fix_hint"]
     assert "不能纯白嫖" in out["summary_for_ai"]
-    assert "SMT-BGA-04" in out["summary_for_ai"]
+    assert "BRD-SIZE-100" in out["summary_for_ai"]
 
 
 def test_unknown_only_free_possible_none_not_false_green():
@@ -122,15 +134,18 @@ def test_verified_snapshot_price_range_passthrough():
                               today="2026-12-29")
     out = cb.build_cost_breakdown(findings, bill=bill)
     assert all(i["price"]["kind"] == "unknown"
-               for i in out["non_free_items"])
+               for i in out["unknown_items"])
 
 
 def test_report_section_and_format():
     text = cg.report(dict(BGA), cg.check(dict(BGA)))
     assert "不能白嫖的部分" in text
-    assert "纯白嫖判定：🔴 不能纯白嫖" in text
+    assert "纯白嫖判定：⚪ 能否纯白嫖待确认" in text
+    assert "经济型 SMT 不支持" in text
+    actual_void = dict(BGA, width_mm=101)
+    assert "纯白嫖判定：🔴 不能纯白嫖" in cg.report(actual_void, cg.check(actual_void))
     assert "给 AI 的一句话" in text
-    assert "官网计价器" in text
+    assert "官网计价器" in cg.report(actual_void, cg.check(actual_void))
     free_text = cg.report(dict(NORMAL), cg.check(dict(NORMAL)))
     assert "纯白嫖判定：🟢 可纯白嫖" in free_text
 
@@ -145,8 +160,9 @@ def test_cli_json_object_with_cost_breakdown():
     payload = json.loads(proc.stdout[proc.stdout.rfind("\n{") + 1:])
     assert isinstance(payload["findings"], list)
     breakdown = payload["cost_breakdown"]
-    assert breakdown["free_possible"] is False
-    assert breakdown["non_free_items"][0]["rule_id"] == "SMT-BGA-04"
+    assert breakdown["free_possible"] is None
+    assert breakdown["non_free_items"] == []
+    assert any(i["rule_id"] == "SMT-BGA-04" for i in breakdown["unknown_items"])
     assert breakdown["summary_for_ai"]
 
 
@@ -157,20 +173,20 @@ def test_mcp_check_board_cost_breakdown():
                     "arguments": {"board": dict(BGA)}}})
     payload = json.loads(resp["result"]["content"][0]["text"])
     breakdown = payload["cost_breakdown"]
-    assert breakdown["free_possible"] is False
-    assert {i["rule_id"] for i in breakdown["non_free_items"]} == \
-        {"SMT-BGA-04"}
+    assert breakdown["free_possible"] is None
+    assert breakdown["non_free_items"] == []
     assert {i["rule_id"] for i in breakdown["unknown_items"]} == \
-        {"PCB-ENIG-FEE"}
+        {"SMT-BGA-04", "PCB-ENIG-FEE"}
     assert "不能白嫖的部分" in payload["report"]
 
 
 def test_html_cost_section_escaped():
-    findings = cg.check(dict(BGA))
+    findings = cg.check(dict(BGA, width_mm=101))
     breakdown = cb.build_cost_breakdown(findings)
     breakdown["non_free_items"][0]["item"] = "<script>x</script>"
+    breakdown["unknown_items"][0]["item"] = "<script>y</script>"
     html = html_report.render_html(findings,
                                    cost_breakdown=breakdown)
     assert "不能白嫖的部分" in html
-    assert "<script>x</script>" not in html
+    assert "<script>x</script>" not in html and "<script>y</script>" not in html
     assert "&lt;script&gt;" in html

@@ -25,8 +25,8 @@ python3 demo/run_demo.py
 | 样本 | 构造 | 预期灯色 | 退出码 |
 | --- | --- | --- | --- |
 | `green-normal.json` | 80×50mm、2 层绿板、OSP、QFN 0.5mm | 🟢 全绿 | 0 |
-| `yellow-enig.json` | 同上改沉金 ENIG，工艺费自付 | 🟡 黄（PCB-ENIG-FEE） | 0 |
-| `red-bga.json` | 0.4mm 球距 BGA，废券级 | 🔴 红（SMT-BGA-04） | 1 |
+| `yellow-enig.json` | 同上改沉金 ENIG，实际费用待核（不认定必自付或必0） | 🟡 黄（PCB-ENIG-FEE） | 0 |
+| `red-bga.json` | 0.4mm 球距 BGA，经济型 SMT 不支持；券面/工艺另核 | 🔴 红（SMT-BGA-04） | 1 |
 | `gray-unknown.json` | 缺下单参数 + 元件无封装信息 | ⚪ 灰（ORDER-PARAMS 等） | 3 |
 
 来源、sha256 与逐样本预期见 `manifest.json`。改动样本文件

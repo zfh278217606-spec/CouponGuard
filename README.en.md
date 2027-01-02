@@ -13,13 +13,14 @@ layers beyond 6 (FR-4), solder mask that is not green on 1/4/6-layer
 boards (2-layer boards accept any colour), board thickness outside
 0.8–1.6 mm (4/6-layer boards must be 1.6 mm), impedance control
 (not supported by free prototyping; declared via `impedance`),
-ENIG process fees not covered by the coupon, 0.4 mm-pitch BGA
-forcing via-in-pad/HDI, ENIG area above 20% of the board
+conditional ENIG fee eligibility (actual settlement unknown),
+ENIG area above 20% of the board
 (`enig_area_ratio`) or single-sided ENIG, pin
-pitch and tiny packages that economy SMT rejects, and similar traps
+pitch, BGA pitch and tiny packages that economy SMT rejects (not proof of
+via-in-pad/HDI or PCB coupon invalidation), and similar traps
 that otherwise only surface on the order page. It emits a
-red/yellow/green/grey report in Chinese: 🔴 coupon-voiding,
-🟡 extra cost, 🟢 within free limits, ⚪ unknown — data that cannot
+red/yellow/green/grey report in Chinese: 🔴 known service/process/coupon or circuit restriction,
+🟡 extra cost or review needed, 🟢 within checked limits, ⚪ unknown — data that cannot
 be extracted is reported as "to confirm", never as a false green.
 
 ## What it does

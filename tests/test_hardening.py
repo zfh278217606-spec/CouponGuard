@@ -359,12 +359,15 @@ def test_billing_snapshot_strict_verified():
 
 
 def test_billing_nan_pitch_not_economic():
-    for val in (float("nan"), -0.4, "0.4", 15.7):
+    for val in (float("nan"), -0.4, "invalid", 15.7):
         bill = billing.assess_smt(
             {"components": [{"name": "U1", "bga_pitch_mm": val}]})
         assert bill["admission"] == "unknown", val
     bill = billing.assess_smt({"components": [42]})
     assert bill["admission"] == "unknown"
+    # 与正式 checker 使用同一个数值解析器；有效数字字符串不应
+    # 掩盖已知经济型服务红线，非法字符串仍灰。
+    assert billing.assess_smt({"components": [{"bga_pitch_mm": "0.4"}]})["admission"] == "standard"
 
 
 def test_billing_grey_smt_finding_not_swallowed():

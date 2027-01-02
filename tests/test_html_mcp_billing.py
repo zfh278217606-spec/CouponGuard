@@ -28,7 +28,8 @@ def _findings(board):
 
 def test_html_counts_and_verdict():
     out = html_report.render_html(_findings(BGA), meta={"name": "BGA板"})
-    assert "免费券大概率失效" in out
+    assert "经济型 SMT 不支持" in out
+    assert "免费券大概率失效" not in out
     assert ">1</div><div>🔴 红灯" in out
     assert ">1</div><div>🟡 黄灯" in out
     assert "SMT-BGA-04" in out and "PCB-ENIG-FEE" in out

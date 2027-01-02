@@ -162,7 +162,7 @@ def test_smt_coupon_self_scan_no_findings():
     for findings in (None, []):
         finding = coupons.match_coupon(
             bad, "smt", findings=findings)
-        assert finding["level"] == "red"
+        assert finding["level"] == finding["coupon_impact"] == "unknown"
         assert "SMT-BGA-04" in finding["detail"]
     for comp in ({"name": "U1"},
                  {"name": "U1", "package": "ＢＧＡ"},
@@ -171,7 +171,7 @@ def test_smt_coupon_self_scan_no_findings():
             _board(comp), "smt", findings=[])
         assert finding["level"] == "unknown", comp
     finding = coupons.match_coupon(_board(), "smt", findings=[])
-    assert finding["level"] == "green"
+    assert finding["level"] == "unknown"  # 盲盒实际券面仍无证
 
 
 def test_pcb_only_plus_smt_coupon_cli_mcp(tmp_path):
@@ -187,7 +187,8 @@ def test_pcb_only_plus_smt_coupon_cli_mcp(tmp_path):
         cwd=_ROOT, capture_output=True, text=True, timeout=60)
     assert proc.returncode == 1, proc.stdout + proc.stderr
     payload = json.loads(proc.stdout[proc.stdout.rfind("\n{") + 1:])
-    assert _levels(payload["findings"], "COUPON-SMT") == ["red"]
+    assert _levels(payload["findings"], "COUPON-SMT") == ["unknown"]
+    assert _levels(payload["findings"], "SMT-BGA-04") == ["red"]
     req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
            "params": {"name": "check_board", "arguments": {
                "board": board, "mode": "ｐｃｂ＿ｏｎｌｙ",
@@ -195,7 +196,8 @@ def test_pcb_only_plus_smt_coupon_cli_mcp(tmp_path):
     resp = mcp_server.handle_request(req)
     assert not resp["result"].get("isError"), resp
     payload = json.loads(resp["result"]["content"][0]["text"])
-    assert _levels(payload["findings"], "COUPON-SMT") == ["red"]
+    assert _levels(payload["findings"], "COUPON-SMT") == ["unknown"]
+    assert _levels(payload["findings"], "SMT-BGA-04") == ["red"]
     # 重复全角检查组归一去重，ERC 不整组重复
     erc_ids = [f["rule_id"] for f in payload["findings"]
                if f["rule_id"].startswith("ERC-")]

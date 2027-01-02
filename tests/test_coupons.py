@@ -112,7 +112,9 @@ def test_color_silkscreen_and_lcsc():
 def test_smt_3d_cnc_event():
     reds = [{"rule_id": "SMT-BGA-04", "level": "red"}]
     board = {"components": [{"name": "U1"}]}
-    assert coupons.match_coupon(board, "smt", reds)["level"] == "red"
+    f = coupons.match_coupon(board, "smt", reds)
+    assert f["level"] == f["coupon_impact"] == "unknown"
+    assert "SMT-BGA-04" in f["detail"]
     # v0.74：只有位号无封装/间距证据，SMT 券灰灯不假绿
     assert coupons.match_coupon(board, "smt", [])["level"] == "unknown"
     assert coupons.match_coupon({}, "smt", [])["level"] == "unknown"

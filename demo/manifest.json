@@ -20,24 +20,24 @@
     {
       "id": "yellow-enig",
       "file": "yellow-enig.json",
-      "sha256": "22da7a3aa15dc0d6941703e9e7636c13424b8d2aab06226430034b88d7bf40e0",
+      "sha256": "325e105d23466fedd8715b7fb31f54bca83a68247a5febf3646cfa79bf9c400a",
       "expected_worst_level": "yellow",
       "expected_exit_code": 0,
       "expected_rule_ids": [
         "PCB-ENIG-FEE"
       ],
-      "source": "合成构造：同绿灯形态改沉金 ENIG，沉金工艺费自付"
+      "source": "合成构造：同绿灯样本仅表面处理改 ENIG，符合限定沉金券范围政策允许抵0元，实际券资格/实收待核。预期黄灯（PCB-ENIG-FEE）、无红无灰、退出码 0；不认定必自付或必0。"
     },
     {
       "id": "red-bga",
       "file": "red-bga.json",
-      "sha256": "229e7b7ce45a0a3409e0be6b7b9de3645a548dcecfc7c0a5d5d0d0a2cbeb7397",
+      "sha256": "36e1fc48d05a89997f6eb3a7483a965c40eff44ffca3b66ac451f2550fd9813b",
       "expected_worst_level": "red",
       "expected_exit_code": 1,
       "expected_rule_ids": [
         "SMT-BGA-04"
       ],
-      "source": "合成构造：0.4mm 球距 BGA，废券级（形态取自作者真实踩坑，参数合成）"
+      "source": "合成构造：0.4mm 球距 BGA，经济型 SMT 不支持。实际制板券/盲盒券面、扇出及盘中孔/HDI 须另证。预期红灯（SMT-BGA-04）、退出码 1；不认定已废券。"
     },
     {
       "id": "gray-unknown",

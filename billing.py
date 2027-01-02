@@ -1,6 +1,7 @@
 """CouponGuard SMT 准入与费用账单（v0.6 原型）。
 
-三态准入：可经济型 / 须标准型 / 数据不足灰灯，理由关联 rule_id。
+三项元件红线筛查：未触线 / 经济型不支持 / 数据不足灰灯，理由关联 rule_id。
+保留历史 admission 枚举；不等于标准型或实际整单已准入。
 费用用 Money / PriceRange / UnknownPrice 三种类型表达：价格未知
 就是 Unknown，禁止用 0 冒充免费；区间合计做区间传播，任一行
 未知则合计未知（不给假精度总价）。
@@ -13,14 +14,11 @@ effective_to/snapshot_id）填入 prices 参数即可；快照过期时
 价格自动降级 Unknown 并报灰灯，不拿过期价算账。
 """
 import math
-import unicodedata
 from dataclasses import dataclass
 from datetime import date
 
 # 经济型 SMT 红线 rule_id（与 rules.toml 对应）
 _SMT_RED_RULES = {"SMT-BGA-04", "SMT-PIN-04", "SMT-PKG-MICRO"}
-_MICRO_PKGS = {"0201", "01005"}
-_EPS = 1e-9
 
 DEFAULT_SNAPSHOT = {
     "source": "待与嘉立创官网当期下单页核对（占位，尚无价格数字）",
@@ -188,76 +186,17 @@ def _snapshot_status(snapshot, today):
                       f"（{snapshot.get('verified_date', '')}）"}
 
 
-def _board_smt_reasons(board):
-    """无 findings 时直接看板子元件，推导 SMT 准入理由。
-    返回 (red_reasons, unknown_reasons)。阈值与 rules.toml 一致，
-    仅作账单准入的兜底推导，正式结论以 check() 的 findings 为准。"""
-    reds, unknowns = [], []
-    comps = board.get("components") if isinstance(board, dict) else None
-    if not isinstance(comps, list) or not comps:
-        unknowns.append({"rule_id": "SMT-ADMISSION", "level": "unknown",
-                         "detail": "无元件信息，无法确认经济型 SMT 准入"})
-        return reds, unknowns
-    unchecked = []
-    for comp in comps:
-        if not isinstance(comp, dict):
-            unchecked.append("非法元件记录")
-            continue
-        name = comp.get("name") or comp.get("designator") or "未命名元件"
-        seen = False
-        for key, rule_id, label in (
-                ("bga_pitch_mm", "SMT-BGA-04", "BGA 球距"),
-                ("pin_pitch_mm", "SMT-PIN-04", "引脚间距")):
-            if key in comp:
-                seen = True
-                val = comp.get(key)
-                if not (isinstance(val, (int, float))
-                        and not isinstance(val, bool)
-                        and math.isfinite(val) and 0 < val <= 10):
-                    unknowns.append(
-                        {"rule_id": rule_id, "level": "unknown",
-                         "detail": f"{name} {label} 数据非法（{val!r}），"
-                                   "经济型 SMT 准入待确认"})
-                    continue
-                hit = val <= 0.4 + _EPS if key == "bga_pitch_mm" \
-                    else val < 0.4 - _EPS
-                if hit:
-                    reds.append({"rule_id": rule_id, "level": "red",
-                                 "detail": f"{name} {label} {val:g}mm，"
-                                           "经济型 SMT 不支持"})
-        pkg_raw = comp.get("package")
-        # v0.74：全角 ＢＧＡ/０２０１ 归一后同口径判定
-        pkg = unicodedata.normalize("NFKC", pkg_raw).strip() \
-            .upper() if isinstance(pkg_raw, str) else ""
-        if pkg_raw not in (None, "") and not pkg:
-            seen = True
-            unchecked.append(str(name))
-        if pkg:
-            seen = True
-            norm = pkg[1:] if len(pkg) > 1 and pkg[0] in "CRL" \
-                and pkg[1:].isdigit() else pkg
-            if norm in _MICRO_PKGS:
-                reds.append({"rule_id": "SMT-PKG-MICRO", "level": "red",
-                             "detail": f"{name} 封装 {norm} 小于 0402，"
-                                       "经济型 SMT 不支持"})
-            elif ("BGA" in pkg or "WLCSP" in pkg) \
-                    and "bga_pitch_mm" not in comp:
-                # v0.74：BGA 无球距曾在账单兜底判经济型准入
-                unknowns.append(
-                    {"rule_id": "SMT-BGA-04", "level": "unknown",
-                     "detail": f"{name} 封装 {pkg} 缺球距数据，"
-                               "经济型 SMT 准入待确认"})
-        if not seen:
-            unchecked.append(str(name))
-    if unchecked:
-        unknowns.append({"rule_id": "IR-COMP-UNKNOWN", "level": "unknown",
-                         "detail": f"{len(unchecked)} 个元件无封装/间距信息"
-                                   f"（{', '.join(unchecked[:5])}），"
-                                   "经济型 SMT 准入待确认"})
-    return reds, unknowns
+def _board_smt_reasons(board, rules=None):
+    """独立账单复用正式三项服务检查，不再保留旧球距阈值副本。"""
+    import couponguard as _cg
+    rows = _cg.smt_service_findings(board, rules=rules)
+    def compact(f):
+        return {k: f[k] for k in ("rule_id", "level", "detail")}
+    return ([compact(f) for f in rows if f["level"] == "red"],
+            [compact(f) for f in rows if f["level"] == "unknown"])
 
 
-def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
+def assess_smt(board=None, findings=None, prices=None, today=None, rules=None) -> dict:
     """SMT 三态准入 + 费用账单。
 
     board：板子参数 dict（可为 None）；findings：check() 结果列表
@@ -266,7 +205,8 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
     key 可用 smt_economic / smt_standard / enig_fee /
     black_mask_fee / pcb_base；不传则全部待确认，不编造价格。
 
-    返回 dict：admission（economic/standard/unknown）、
+    返回 dict：admission（economic=三项元件未触线、standard=经济型不支持，
+    不证明标准型准入；unknown=待确认）、
     admission_zh、reasons（关联 rule_id）、lines（账单行，含
     rule_id 与价格 dict）、total（价格 dict）、snapshot 与
     snapshot_status（过期/未核对为灰灯 unknown）。
@@ -301,23 +241,25 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
                                 "detail": f.get("detail", "")})
         if not reasons and board is not None:
             # findings 里没有 SMT 结论时（如 pcb_only 模式）用板子兜底
-            reds, unknowns = _board_smt_reasons(board)
+            reds, unknowns = _board_smt_reasons(board, rules=rules)
             reasons = reds or unknowns
         elif not reasons:
             reasons = [{"rule_id": "SMT-ADMISSION", "level": "unknown",
                         "detail": "无元件信息，无法确认经济型 SMT 准入"}]
     else:
-        reds, unknowns = _board_smt_reasons(board or {})
+        reds, unknowns = _board_smt_reasons(board or {}, rules=rules)
         reasons = reds or unknowns
 
     if any(r["level"] == "red" for r in reasons):
-        admission, admission_zh = "standard", "须标准型 SMT"
+        admission, admission_zh = ("standard",
+                                  "经济型 SMT 不支持；标准型或其他工艺待确认")
     elif any(r["level"] == "unknown" for r in reasons):
         admission, admission_zh = "unknown", "数据不足，SMT 准入待确认"
     else:
-        admission, admission_zh = "economic", "可经济型 SMT"
+        admission, admission_zh = ("economic",
+                                  "可经济型 SMT（仅三项元件红线筛查，整单准入待核）")
         reasons = [{"rule_id": "SMT-ADMISSION", "level": "green",
-                    "detail": "元件封装/间距均在经济型 SMT 支持范围内"}]
+                    "detail": "三项元件封装/间距未触及经济型 SMT 红线；其余工艺条件待确认"}]
 
     lines = []
     smt_key = {"economic": "smt_economic", "standard": "smt_standard"}.get(admission)
@@ -361,6 +303,8 @@ def assess_smt(board=None, findings=None, prices=None, today=None) -> dict:
     return {
         "admission": admission,
         "admission_zh": admission_zh,
+        "admission_scope": "component_rule_screen_only",
+        "standard_service_admission": "unknown",
         "reasons": reasons,
         "lines": lines,
         "total": total.to_dict(),

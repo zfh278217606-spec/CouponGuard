@@ -38,7 +38,7 @@ MAX_INPUT_BYTES = 128 * 1024 * 1024
 
 # 待与 MCP 官方规范核对：当前按已知版本列出，新版发布后在此追加。
 SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-SERVER_INFO = {"name": "couponguard", "version": "1.99.94"}
+SERVER_INFO = {"name": "couponguard", "version": "1.99.95"}
 
 # 下单参数枚举（v0.15）：与 couponguard 已知颜色/工艺表同口径。
 # 显式传入的枚举外值是调用方拼写/取值错误，isError 明确拒绝；
@@ -644,7 +644,9 @@ def _call_check_board(args, rules_path, allowed_roots=None):
             order_params.geometry_conflict_findings(claim_prov))
     board["_order_provenance"] = provenance
     ruleset = couponguard.load_rules(rules_path)
-    findings = couponguard.check(board, mode=mode, rules=ruleset)
+    findings = couponguard.check(
+        board, mode=couponguard.scoped_check_mode(mode, coupon_type),
+        rules=ruleset)
     if not ruleset["error"]:
         findings = order_findings + findings
         # 盘中孔几何判定（v0.15，与 CLI v0.13 同口径）：IR/board 带
@@ -704,7 +706,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
                 _board = _coupons.merge_expiry(
                     _board, args["coupon_expiry"])
             findings.append(_coupons.match_coupon(
-                _board, coupon_type, findings=findings))
+                _board, coupon_type, findings=findings, rules=ruleset))
         except Exception as exc:  # 匹配异常降灰灯，不崩不假绿
             findings.append({
                 "level": "unknown", "rule_id": "COUPON-MATCH-ERR",
@@ -715,7 +717,7 @@ def _call_check_board(args, rules_path, allowed_roots=None):
     bill = None
     if args.get("bill"):
         import billing
-        bill = billing.assess_smt(board, findings)
+        bill = billing.assess_smt(board, findings, rules=ruleset)
     # 不能白嫖的部分（v0.20）：AI 直接读 cost_breakdown 判断
     # 改版消除还是去官网计价器核加多少钱；价格未核对 unknown。
     import cost_breakdown as _cb

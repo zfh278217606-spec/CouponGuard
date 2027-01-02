@@ -85,6 +85,14 @@ def _verdict(counts, findings=()):
         if any(f.get("level") == "red" and f.get("coupon_impact")
                in ("voucher_void", "surcharge") for f in findings):
             return "🔴 免费券大概率失效 / 必须改版或付费"
+        from couponguard import SMT_SERVICE_RULE_IDS
+        if any(f.get("level") == "red" and f.get("rule_id") in
+               SMT_SERVICE_RULE_IDS for f in findings):
+            verdict = "🔴 经济型 SMT 不支持（券面与其他工艺待确认，不等于制板券失效）"
+            if any(f.get("level") == "red" and f.get("rule_id") not in
+                   SMT_SERVICE_RULE_IDS for f in findings):
+                verdict += "；另有红灯，逐项复检"
+            return verdict
         return ("🔴 有电路/可制造性红灯，必须改版后复检"
                 "（不等于废券或必须付费）")
     if counts["unknown"]:
