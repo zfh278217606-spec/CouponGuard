@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.80（2027-01-02）
+
+- COMPONENT 第 9 字段非整型 0/1 保守 unknown（malformed_component_tail）；公开 940 条不变；新增 test_dot_v1180_component_tail_validation.py；全套 1300；版本 1.99.80；仍待 dot 独立复验。
+
 ## v1.99.79（2027-01-02）
 
 - DOCTYPE 1.8 COMPONENT 第 8 字段非 dict 保守 unknown（malformed_component_meta）；公开 940 条不变；新增 test_dot_v1179_malformed_component_meta.py；全套 1299；版本 1.99.79；仍待 dot 独立复验。

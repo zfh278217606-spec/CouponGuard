@@ -2970,6 +2970,15 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "malformed_component_meta")
             cf["component_fields_status"] = "unknown"
+        # v1.99.80：真实 1.8 第 9 字段仅 0/1 整数（公开 940 条 932×0、
+        # 8×1）；显式 bool/字符串/None 等形态不得 extracted。
+        if _layout18 and len(f) > 8 and (
+                type(f[8]) is not int or f[8] not in (0, 1)):
+            if "malformed_component_tail" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "malformed_component_tail")
+            cf["component_fields_status"] = "unknown"
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])
