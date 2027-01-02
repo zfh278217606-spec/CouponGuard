@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.99.95"
+__version__ = "1.99.96"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2202,7 +2202,7 @@ def report(board: dict, results: list[dict],
             == "surcharge" for r in results)
             else "有电路/可制造性黄灯，复核后复检（不等于加钱）")
     else:
-        worst, verdict = "green", "在免费范围内，可放心下单"
+        worst, verdict = "green", "已检项在免费范围内、未发现风险；实际券资格与结算以下单页为准"
     board_name = safe_text(board.get("name") or "未命名板")[:200] \
         if isinstance(board, dict) else "未命名板"
     lines = [f"CouponGuard 报告 — {board_name}"

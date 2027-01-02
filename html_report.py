@@ -103,7 +103,7 @@ def _verdict(counts, findings=()):
                for f in findings):
             return "🟡 券能用，但有额外自付项"
         return "🟡 有电路/可制造性黄灯，复核后复检（不等于加钱）"
-    return "🟢 在免费范围内，可放心下单"
+    return "🟢 已检项在免费范围内、未发现风险（实际券资格与结算以下单页为准）"
 
 
 def render_html(findings, bill=None, meta=None,
@@ -221,7 +221,7 @@ def render_html(findings, bill=None, meta=None,
         # 价格未官方核对保持待确认，不编造金额。
         free = cost_breakdown.get("free_possible")
         # v0.70：只认 True/False 本体，1/0 等畸形值不洗绿
-        verdict = ("🟢 可纯白嫖" if free is True else
+        verdict = ("🟢 已检费用项未见废券/加钱（实际券资格与结算以下单页为准）" if free is True else
                    "🔴 不能纯白嫖" if free is False else
                    "⚪ 能否纯白嫖待确认")
         cat_zh = {"voucher_void": "废券级", "surcharge": "加钱项",

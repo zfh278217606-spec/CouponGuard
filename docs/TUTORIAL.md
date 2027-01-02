@@ -34,7 +34,7 @@ python3 dist/couponguard.pyz --demo     # 绿/黄/红/灰四合成样本一条�
 
 ```bash
 python3 couponguard.py examples/normal.json
-# 预期：结论 🟢 在免费范围内，退出码 0
+# 预期：结论 🟢 已检项在免费范围内、未发现风险，退出码 0（实际券资格与结算以下单页为准）
 
 python3 couponguard.py examples/bga-trap.json
 # 预期：结论 🔴，SMT-BGA-04 经济型 SMT 不支持红灯 + PCB-ENIG-FEE

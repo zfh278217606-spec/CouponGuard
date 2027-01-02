@@ -319,7 +319,7 @@ def build_cost_breakdown(findings, bill=None, coupon_type=None) -> dict:
             "先改版消除官方 DRC/电路红黄灯并复检；这是可制造性"
             "问题，不等于废券或必须付费，费用结论不等于可下单"
             if circuit_problems else
-            f"可按免费券下单，下单前仍以{platform}下单页审核为准"),
+            f"已检费用项未见废券/加钱，实际券资格与结算以{platform}下单页审核为准；不等于整单/生产放行"),
     }
 
 
@@ -338,8 +338,8 @@ def _summary(free_possible, non_free, unknown_items, void_n,
                    "打样费用，见 findings）"
                    if circuit_problems else "")
     if free_possible is True:
-        base = ("费用上可纯白嫖：未检出废券级/加钱项且无待确认项，"
-                f"下单前仍以{platform}下单页审核为准")
+        base = ("已检费用项未见废券级/加钱项且无待确认项；"
+                f"实际券资格与结算以{platform}下单页审核为准")
         return base + (f"；{circuit}。" if circuit else "。")
     if free_possible is False:
         ids = "、".join(dict.fromkeys(
@@ -381,7 +381,8 @@ def format_cost_breakdown(breakdown: dict) -> str:
     if not isinstance(breakdown, dict):
         breakdown = build_cost_breakdown([])
     free = breakdown.get("free_possible")
-    verdict = {True: "🟢 可纯白嫖", False: "🔴 不能纯白嫖",
+    verdict = {True: "🟢 已检费用项未见废券/加钱（实际券资格与结算以下单页为准）",
+               False: "🔴 不能纯白嫖",
                None: "⚪ 能否纯白嫖待确认"}[free]
     lines = ["", "不能白嫖的部分", f"纯白嫖判定：{verdict}"]
     if breakdown.get("coupon_type"):

@@ -34,7 +34,7 @@ def test_free_board_true_empty_lists():
     out = cb.build_cost_breakdown(cg.check(dict(NORMAL)))
     assert out["free_possible"] is True
     assert out["non_free_items"] == [] and out["unknown_items"] == []
-    assert "可纯白嫖" in out["summary_for_ai"]
+    assert "已检费用项未见废券级/加钱项" in out["summary_for_ai"]
     assert out["price_status"] == "unverified_official"
 
 
@@ -147,7 +147,7 @@ def test_report_section_and_format():
     assert "给 AI 的一句话" in text
     assert "官网计价器" in cg.report(actual_void, cg.check(actual_void))
     free_text = cg.report(dict(NORMAL), cg.check(dict(NORMAL)))
-    assert "纯白嫖判定：🟢 可纯白嫖" in free_text
+    assert "纯白嫖判定：🟢 已检费用项未见废券/加钱" in free_text
 
 
 def test_cli_json_object_with_cost_breakdown():

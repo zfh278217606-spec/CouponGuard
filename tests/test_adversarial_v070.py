@@ -181,10 +181,10 @@ def test_html_malformed_bill_and_free_possible():
     for free in (1, 0, "yes"):
         html = html_report.render_html(
             [], cost_breakdown={"free_possible": free})
-        assert "可纯白嫖" not in html, free
+        assert "已检费用项未见废券/加钱" not in html, free
     html = html_report.render_html(
         [], cost_breakdown={"free_possible": True})
-    assert "可纯白嫖" in html
+    assert "已检费用项未见废券/加钱" in html
 
 
 def test_coupon_malformed_width_and_expiry_combo():

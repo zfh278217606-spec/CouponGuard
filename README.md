@@ -38,7 +38,7 @@ python3 couponguard.py --coupons                # 嘉立创 + 捷配券种目录
 
 | 灯 | 含义 | 你要做什么 |
 | --- | --- | --- |
-| 🟢 绿 | 该项在免费/可制造范围内 | 不用管 |
+| 🟢 绿 | 该项在免费/可制造范围内 | 已检项未发现风险；灰灯/未覆盖项仍需处理 |
 | 🟡 黄 | 能打，但有自付项或待核实项（沉金工艺费为记录口径、官网称免费沉金，以结算页是否 0 元为准） | 看「不能白嫖的部分」清单决定改不改 |
 | 🔴 红 | 已知制板券限制、电路/可制造性问题或经济型 SMT 不支持 | 区分红灯范围；券面、特殊工艺和实际费用另核 |
 | ⚪ 灰 | 数据缺失/阈值未核对，**查不了** | 补数据后复检；灰灯不等于通过 |
@@ -348,7 +348,7 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 
 | 案例 | 运行命令 | 预期结果 |
 | --- | --- | --- |
-| 正常板 | `python3 couponguard.py examples/normal.json` | 🟢 全绿，免费范围内，退出码 0 |
+| 正常板 | `python3 couponguard.py examples/normal.json` | 🟢 已检项在免费范围内，退出码 0（实际券资格与结算以下单页为准） |
 | 0.4mm BGA 板 | `python3 couponguard.py examples/bga-trap.json` | 🔴 BGA 球距 + 🟡 沉金费（记录口径，待结算页核实），退出码 1 |
 | 超尺寸黑板 | `python3 couponguard.py examples/oversize-black.json` | 🔴 超 10×10cm + 🔴 四层黑色阻焊（官网核对：单/四/六层仅绿油），退出码 1 |
 | 合成 .eprj3 工程 | `python3 couponguard.py tests/fixtures/synthetic-demo/` | 🔴 U1 球距 0.4mm + ⚪ 下单选项待确认，退出码 1 |
@@ -359,7 +359,7 @@ curl -fsSL https://raw.githubusercontent.com/zfh278217606-spec/CouponGuard/main/
 
 ### 独立版本差分：三类最小匿名案例（仅声明几何范围）
 
-适用于公开 v1.99.95（`845ec2b7f11e`；独立工具自 v1.99.94 起公开）。独立工具 `contact_revision.py` v1.0 **不进入**默认券/报价/工程审查命令，也不直接解析原生 CAD。输入是含稳定身份、网、层、完整局部几何声明的 JSON 快照；不从相似外观猜身份。比较同网同层 pad↔直线圆端 track 或同心 annular via；不比较其它接触对。详见 [输入规范与局限](docs/CONTACT_REVISION_V1.md)。
+适用于公开 v1.99.95 起（独立工具自 v1.99.94 起公开）。独立工具 `contact_revision.py` v1.0 **不进入**默认券/报价/工程审查命令，也不直接解析原生 CAD。输入是含稳定身份、网、层、完整局部几何声明的 JSON 快照；不从相似外观猜身份。比较同网同层 pad↔直线圆端 track 或同心 annular via；不比较其它接触对。详见 [输入规范与局限](docs/CONTACT_REVISION_V1.md)。
 
 Python 3.11+；无第三方依赖。以下仅从已跟踪的原创匿名测试生成 JSON，不读取任何实物/私有工程。命令在仓库目录中运行；Windows 也可将 Python 段另存为脚本执行。
 
@@ -620,12 +620,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.95 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.96 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
+
+## v1.99.96（2027-01-02，自然语言风险口径纠正）
+
+- dot 17:04 独立验收 v1.99.95 后发现：正常/匿名 BGA 0.45 pcb_only+OSP+bill 在 exit0 时仍显示“在免费范围内，可放心下单”，费用摘要仍写“可按免费券下单/费用上可纯白嫖”。本版只改自然语音口径：绿灯只表示已检项未发现风险，实际券资格、结算与生产仍以下单页/官方审核为准；不改 findings/exit/price/IR/结构化字段；同步 README/TUTORIAL/REGRESSION_STATUS 当前 IOX 54 灰口径与测试断言；全套 1354。
 
 ## v1.99.95（经济型 SMT 服务与制板/盲盒券分域纠正）
 
@@ -1734,7 +1738,7 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 
 | 样本 ID | 来源 | 许可 | 大小 | SHA-256 前缀 | 提取（记录识别口径） | 结果 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `third-party-iox-77-devboard-f441a880` | silkscreen-studio/IOX-77-Devboard @`f441a880` | MIT | 2899742 B | `6d9c8764` | 3236/3551=91.13% | 7 灰 + 2 绿（BRD-SIZE-100/MIN），exit 3 |
+| `third-party-iox-77-devboard-f441a880` | silkscreen-studio/IOX-77-Devboard @`f441a880` | MIT | 2899742 B | `6d9c8764` | 3236/3551=91.13% | 54 灰（45 间距灰 13 组），exit 3 |
 | `third-party-ros-car-stm32-main-fdb5646f` | goatwzz/ROS-Car-STM32-RDKX5 @`fdb5646f` | MIT | 1010596 B | `77b27be7` | 9759/10168=95.98% | 8 灰，exit 3 |
 | `third-party-ros-car-rgb-board-fdb5646f` | 同仓库尾部 RGB 灯板（不同板卡） | MIT | 403654 B | `2487ecb3` | 1580/1626=97.17% | 8 灰，exit 3 |
 
