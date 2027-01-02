@@ -3573,6 +3573,17 @@ def _extract_footprints(docs):
                     _fpe["unknown_reasons"].append(
                         "duplicate_pad_id_conflict")
                     _fpe["status"] = "unknown"
+                # v1.99.64（dot 02:38 Origin）：HEAD.uuid 与库文件名必须
+                # 一致；真实 85 库均一致，显式冲突时保守 unknown 不 join。
+                _hu = doc.get("uuid")
+                if isinstance(_hu, str) and _hu.strip() and \
+                        _canonical_id_text(_hu.strip()) != \
+                        _canonical_id_text(_fp_bare):
+                    if "head_uuid_filename_mismatch" not in \
+                            _fpe["unknown_reasons"]:
+                        _fpe["unknown_reasons"].append(
+                            "head_uuid_filename_mismatch")
+                    _fpe["status"] = "unknown"
                 entries.append(_fpe)
                 continue
             for r in _epru_resolved(doc):

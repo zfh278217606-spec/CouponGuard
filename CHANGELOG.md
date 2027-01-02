@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.64（2027-01-02）
+
+- HEAD.uuid 与 .efoo 文件名显式不一致时保守 unknown（head_uuid_filename_mismatch）；公开 Origin 结果不变；新增 test_dot_v1164_library_head_uuid_mismatch.py；全套 1287；版本 1.99.64；仍待 dot 独立复验。
+
 ## v1.99.63（2027-01-02）
 
 - 数组 HEAD 记录读取 uuid/title：Origin 85 库名+uuid 解析、join 166/171 candidate_unverified（5 unknown 对应重复焊盘号），27 显式不同封装仍 ambiguous，83 新局部候选均 feeds_smt=false/无最小间距值；全套 1286；版本 1.99.63；仍待 dot 独立复验。
