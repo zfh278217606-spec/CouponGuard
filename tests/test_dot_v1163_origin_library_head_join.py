@@ -55,3 +55,10 @@ def test_public_origin_library_head_title_and_component_join():
                         "U2", "U5", "U6", "U8", "U12"}
     assert all(c["min_center_spacing_mm"] is None
                and c["feeds_smt"] is False for _, c in rows)
+    # 85 个库条目的局部 pitch 候选同样 0 数值、不喂 SMT；几何未完整。
+    fpc = [f.get("package_pitch_candidate") or {} for f in fps]
+    assert len(fpc) == 85
+    assert all(c.get("min_center_spacing_mm") is None
+               and c.get("feeds_smt") is False
+               and c.get("geometry_complete") is False
+               and c.get("kind") == "pin_pitch_candidate" for c in fpc)

@@ -560,13 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.73 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.74 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.74（Origin 85 库 pitch 候选 0 数值回归锁定）
+
+- 强化 test_dot_v1163_origin_library_head_join.py：Origin 85 个库条目的 `package_pitch_candidate` 全部 `min_center_spacing_mm=None`、`feeds_smt=false`、`geometry_complete=false`、`kind=pin_pitch_candidate`；连同 110 行局部候选/27 歧义，继续 0 数值、不喂 SMT；全套 1294；仍待 dot 独立复验。
 ## v1.99.73（generic pad 变体矩阵：层/孔/坐标均不得冒充 PTH）
 
 - 新增 test_dot_v1173_generic_pad_variants.py：8 个合成变体（PAD 层候选 1/2/12/99；孔 None/20/-1/"bad"；坐标一处 "bad"）全部仅输出 `layout=epro-footprint-pad-binding`、无 `kind`/PTH 字符串/`layer_code`/`layer`、`source_only_candidate=true`、`geometry_complete=false`、`hole_classification_unknown=true`；坏坐标仅省略 local_x/y；0 pads/vias 整板假绿；全套 1294；仍待 dot 独立复验。
