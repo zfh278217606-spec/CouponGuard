@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.86（2027-01-02）
+
+- 原始数组记录检出重复 COMPONENT id -> duplicate_component_id unknown；公开 940 条不变；新增 test_dot_v1185_duplicate_component_id.py；全套 1305；版本 1.99.86；仍待 dot 独立复验。
+
 ## v1.99.85（2027-01-02）
 
 - DOCTYPE 1.8 少于 9 字段截断 COMPONENT 行保守 unknown（malformed_component_truncated）；公开 940 条不变；新增 test_dot_v1184_doctype18_truncated_component.py；全套 1304；版本 1.99.85；仍待 dot 独立复验。

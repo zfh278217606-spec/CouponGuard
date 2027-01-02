@@ -2917,6 +2917,17 @@ def _epru_components(doc):
     attrs_by_parent = _epru_attr_map(doc)
     multi_by_parent = _epru_attr_multi_map(doc)
     _layout18 = _legacy_layout_is_18(doc)
+    # v1.99.86：_epru_resolved 同 type+id 后写胜会压掉重复 COMPONENT 行；
+    # 先在原始数组记录检出重复 id，所有涉及组件标 unknown。
+    _raw_ids = {}
+    for _rr in doc.get("_array_records") or []:
+        if _rr.get("type") != "COMPONENT":
+            continue
+        _rf = _rr.get("fields") or []
+        if len(_rf) > 1 and _rf[1] is not None:
+            _k = str(_rf[1])
+            _raw_ids[_k] = _raw_ids.get(_k, 0) + 1
+    _dup_comp_ids = {k for k, v in _raw_ids.items() if v > 1}
     comps = []
     for r in _epru_resolved(doc):
         if r["type"] != "COMPONENT":
@@ -3016,6 +3027,12 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"].append(
                     "malformed_component_extra_fields")
                 cf["component_fields_status"] = "unknown"
+        if cid is not None and str(cid) in _dup_comp_ids:
+            if "duplicate_component_id" not in \
+                    cf["component_unknown_reasons"]:
+                cf["component_unknown_reasons"].append(
+                    "duplicate_component_id")
+            cf["component_fields_status"] = "unknown"
         footprint_bad = any(
             "footprint" in reason
             for reason in cf["component_unknown_reasons"])
@@ -3051,6 +3068,21 @@ def _epru_components(doc):
                 cf["component_unknown_reasons"],
             "attributes": attrs,
         })
+    # v1.99.86：同文档重复 COMPONENT id 的归属分不清；全部标记
+    # duplicate_component_id -> unknown（公开 940 条无重复）。
+    _id_counts = {}
+    for c in comps:
+        if c.get("id") is not None:
+            key = str(c["id"])
+            _id_counts[key] = _id_counts.get(key, 0) + 1
+    for c in comps:
+        if c.get("id") is not None and \
+                _id_counts.get(str(c["id"]), 0) > 1:
+            if "duplicate_component_id" not in \
+                    c["component_unknown_reasons"]:
+                c["component_unknown_reasons"].append(
+                    "duplicate_component_id")
+            c["component_fields_status"] = "unknown"
     return comps
 
 
