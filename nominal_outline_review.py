@@ -62,7 +62,20 @@ def _rule_scope(ruleset):
 
 
 def _geometry(source):
-    if not isinstance(source, dict) or source.get("scope_unknown_reason"):
+    if not isinstance(source, dict):
+        return None
+    straight = source.get("straight_outline_source")
+    if straight is not None:
+        import native_instance_revision_evidence as revision
+        geometry = revision.verify_outline_receipt(straight)
+        if geometry is None:
+            return None
+        dims, stroke, segment_count = geometry
+        margin = stroke + NUMERIC_GUARD_MM
+        if min(dims) <= margin:
+            return None
+        return dims, stroke, margin, segment_count
+    if source.get("scope_unknown_reason"):
         return None
     shape = source.get("rounded_outline_source")
     if not isinstance(shape, dict):
@@ -124,13 +137,15 @@ def _geometry(source):
     margin = stroke + NUMERIC_GUARD_MM
     if min(dims) <= margin:
         return None
-    return dims, stroke, margin
+    return dims, stroke, margin, 8
 
 
 def finding(ir, board, coupon_type, ruleset, material=None):
     """Return independent human/AI finding, when source form/option is present."""
     source = ir.get(FIELD) if isinstance(ir, dict) else None
-    if not (isinstance(source, dict) and source.get("rounded_outline_candidate_present") is True):
+    if not (isinstance(source, dict) and (
+            source.get("rounded_outline_candidate_present") is True or
+            source.get("straight_outline_candidate_present") is True)):
         if material is None:
             return None
     # No caller-supplied BoardIR in the user JSON route: ir is None.
@@ -148,17 +163,21 @@ def finding(ir, board, coupon_type, ruleset, material=None):
         ev["reason"] = "unverified_single_closed_source_outline"
         out["detail"] = "没有可证的单一闭链源板框；不从缺失、开口、多环或歧义几何估算尺寸。"
         return out
-    dims, stroke, margin = geometry
+    dims, stroke, margin, segment_count = geometry
     w, h = dims
     bounds = [(v-margin, v+margin) for v in dims]
     ev.update({"nominal_centerline_mm": {"width": float(w), "height": float(h)},
                "derived_source_unit": "mil", "unit_basis": "native_epru2_format_calibration_not_per_input_cam",
-               "source_segment_count": 8, "source_closed_loops": 1,
+               "source_segment_count": segment_count, "source_closed_loops": 1,
                "max_source_stroke_mm": float(stroke),
                "numeric_screen_guard_mm": float(NUMERIC_GUARD_MM),
                "comparison_guard_mm": float(margin),
                "interval_mm": {k: [float(a),float(b)] for k,(a,b) in zip(("width","height"),bounds)},
                "interval_basis": "nominal_centerline_plus_minus_full_source_stroke_and_numeric_guard_not_fab_tolerance"})
+    if segment_count != 8:
+        ev["version"] = "native_nominal_straight_closed_outline_review/v1"
+    elif isinstance(source.get("straight_outline_source"), dict):
+        ev["version"] = "native_nominal_straight_closed_outline_review/v1"
     base = f"源闭链中心线名义尺寸 {w:f}×{h:f}mm（每轴筛查留量±{margin:f}mm，非制造公差）。"
     def unknown(reason, detail):
         ev["reason"] = reason

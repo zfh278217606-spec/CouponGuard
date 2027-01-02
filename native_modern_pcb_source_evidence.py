@@ -511,7 +511,7 @@ def _nominal_review_scope(docs, rows, outline, pad_evidence):
     return result
 
 
-def source_evidence(docs, clean_input=True):
+def _historical_source_evidence(docs, clean_input=True):
     if not isinstance(docs,list):
         return None
     pcbs=[d for d in docs if isinstance(d,dict) and d.get("kind")=="pcb"]
@@ -560,10 +560,38 @@ def source_evidence(docs, clean_input=True):
     return ev
 
 
+def source_evidence(docs, clean_input=True):
+    old = _historical_source_evidence(docs, clean_input)
+    import native_instance_revision_evidence as revision
+    new = revision.source_evidence(docs, clean_input)
+    if new is None:
+        return old
+    if old is None:
+        return new
+    # Preserve the existing source receipts/unknowns byte-for-byte. The
+    # optional alternative source scopes have their own independent gates.
+    for k in ("straight_outline_candidate_present", "straight_outline_source",
+              "explicit_instance_revision_candidate_present",
+              "explicit_instance_footprint_conflict_source",
+              "instance_revision_scope_unknown_reason"):
+        if k in new:
+            old[k] = new[k]
+    return old
+
 def summary(ev):
     out=dict(ev)
     k="footprintname_pad_identity_source"
     if k in out:
         out[k]={a:b for a,b in out[k].items() if a not in (
             "source_pad_identities","source_nonpad_references","unknown_references")}
+    k="explicit_instance_footprint_conflict_source"
+    if k in out:
+        receipt=out[k]
+        # Complete source identity list is always in BoardIR. Keep a bounded
+        # preview with counts and digest in ordinary JSON/stdio extraction.
+        out[k]={a:b for a,b in receipt.items()if a not in ("identities","unknown_references")}
+        out[k]["source_identity_preview"]=receipt.get("identities",[])[:100]
+        out[k]["source_unknown_preview"]=receipt.get("unknown_references",[])[:100]
+        out[k]["source_identity_preview_is_complete"]=len(receipt.get("identities",[]))<=100
+        out[k]["source_unknown_preview_is_complete"]=len(receipt.get("unknown_references",[]))<=100
     return out

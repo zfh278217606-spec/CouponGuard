@@ -13,6 +13,7 @@ from collections import Counter
 
 FIELD = "native_line_source_geometry_evidence"
 LEGACY_VIA_FIELD = "native_legacy_via_source_geometry_evidence"
+MIGRATED_SUTURE_FIELD = "native_unrepresented_suture_via_source_geometry_evidence"
 _LEGACY_VERSION = "3.2.206"
 _LEGACY_LAYOUT = "epru2-3.2.206-legacy-eid"
 COPPER = {1, 2, *range(15, 47)}
@@ -95,6 +96,65 @@ def _line_receipt(rows):
     return hashlib.sha256(payload).hexdigest()
 
 
+def _line_reduced_semantic_key(typ, raw):
+    # Keep this input-critical gate INSIDE the two exact producer-pinned
+    # modules. Do not call any unpinned helper. The three closed keyed types
+    # use the same conservative semantics as shape review; H1's actual
+    # REGION selector IDs are the one documented local additional shape.
+    # No arbitrary nested selectors and no rules-to-copper conversion.
+    if not _text(raw):
+        return None
+    try:
+        k = json.loads(raw)
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if type(k) is not list or not k or k[0] != typ:
+        return None
+    if typ == "NET" and len(k) == 2 and _text(k[1], empty=True):
+        return tuple(k)
+    if (typ == "PAD_NET" and len(k) == 4 and _text(k[1])
+            and _text(k[2], empty=True) and _text(k[3])):
+        return tuple(k)
+    if (typ == "RULE_SELECTOR" and len(k) == 2 and type(k[1]) is list
+            and len(k[1]) == 2):
+        role, value = k[1]
+        if role == "NET" and _text(value, empty=True):
+            return (typ, role, value)
+        # TRuleSelectorWire / Design Rule System: ["REGION", primitive id].
+        # Accept only the known primitive identity forms, never arbitrary
+        # nested selector expressions or reliance on unverified rule values.
+        if (role == "REGION" and _text(value) and
+                re.fullmatch(r"(?:[0-9a-f]{16}|e(?:0|[1-9][0-9]{0,8}))", value)):
+            return (typ, role, value)
+    return None
+
+
+def _closed_tombstone_semantics(d, rows, gaps):
+    """Only an actual closed, disjoint private ledger is 'unrelated'.
+
+    Called after source record counts and no raw history have been checked.
+    Exact raw duplicate IDs are not sufficient: JSON spaces/escapes may
+    differ yet refer to the same NET, PAD_NET, or keyed rule selector.
+    Preserve existing no-tombstone and narrow legacy paths.
+    """
+    if not gaps:
+        return True
+    dead = d.get("_deleted_key_evidence")
+    if (not isinstance(dead, list) or len(dead) != sum(gaps.values())
+            or any(not isinstance(r, dict) or set(r) != {"type", "id"}
+                   or not _text(r.get("type")) or not _text(r.get("id")) for r in dead)
+            or Counter(r["type"] for r in dead) != gaps):
+        return False
+    touched = set(gaps)
+    dead_keys = [_line_reduced_semantic_key(r["type"], r["id"]) for r in dead]
+    live_keys = [_line_reduced_semantic_key(r["type"], r.get("id"))
+                 for r in rows if r["type"] in touched]
+    return (None not in dead_keys and None not in live_keys
+            and len(set(dead_keys)) == len(dead_keys)
+            and len(set(live_keys)) == len(live_keys)
+            and not set(dead_keys) & set(live_keys))
+
+
 def summary(ev):
     """Small identical CLI and MCP receipt; per-segment records in BoardIR."""
     return {k: v for k, v in ev.items()
@@ -162,6 +222,8 @@ def source_evidence(docs, clean_input=True):
     if (type(deleted) is not int or deleted < 0 or resolved - raw or
             any(k not in TOMBSTONE_TYPES for k in gaps) or sum(gaps.values()) != deleted):
         return fail("unresolved_record_history")
+    if not _closed_tombstone_semantics(d, rows, gaps):
+        return fail("unverified_or_conflicting_tombstone_semantic_keys")
     ev["unrelated_tombstone_counts"] = dict(sorted(gaps.items()))
     heads = [r for r in rows if r["type"] == "DOCHEAD"]
     if (len(heads) != 1 or raw["DOCHEAD"] != 1 or
@@ -197,6 +259,7 @@ def source_evidence(docs, clean_input=True):
     if not COPPER <= set(by_layer):
         return fail("missing_logical_template_slots")
     active = set()
+    inner_aliases = {}
     for c, v in by_layer.items():
         role, name = v.get("layerType"), v.get("layerName")
         if not _text(role) or not _text(name):
@@ -209,17 +272,29 @@ def source_evidence(docs, clean_input=True):
                    role == "BOTTOM" and name == "Bottom Layer" if c == 2 else
                    role in ("SIGNAL", "PLANE") and
                    (name == "Inner" + str(c - 14)
-                    or (legacy and v.get("use") is True and _text(name))))
+                    or (v.get("use") is True and _text(name))))
         if (not ok_role or type(v.get("use")) is not bool or
                 any(k in v and (type(v[k]) is not bool or v[k] != v["use"])
                     for k in ("used", "enabled"))):
             return fail("unverified_copper_role_or_enablement")
         if v["use"]:
             active.add(c)
+            if c not in (1, 2) and name != "Inner" + str(c - 14):
+                inner_aliases[c] = name
     if active != set(TARGET):
         return fail("outside_calibrated_four_copper_source_scope")
     if legacy and len({by_layer[c]["layerName"].casefold() for c in active}) != len(active):
         return fail("ambiguous_legacy_active_copper_names")
+    # TLayerWire defines layerName as a unique display alias, not a role,
+    # stack position, or net assignment. For modern custom inner aliases,
+    # enforce uniqueness across the entire logical table and retain the
+    # preexisting positive LAYER_PHYS, material, order, and enabled checks.
+    # Only explicit active inner roles use this path; disabled or outer
+    # aliases, unknown roles, and ambiguous IDs are still rejected.
+    if inner_aliases and not legacy:
+        names = Counter(v["layerName"].casefold() for v in by_layer.values())
+        if any(n != 1 for n in names.values()):
+            return fail("ambiguous_modern_inner_layer_alias")
     pos = set()
     zs = set()
     for c, v in phys.items():
@@ -254,6 +329,12 @@ def source_evidence(docs, clean_input=True):
     ev["source_declared_layer_roles"] = [
         {"layer_code": c, "role": by_layer[c]["layerType"],
          "name": by_layer[c]["layerName"]} for c in TARGET]
+
+    if inner_aliases and not legacy:
+        ev["source_active_inner_layer_aliases"] = [
+            {"layer_code": c, "display_alias": name}
+            for c, name in sorted(inner_aliases.items())]
+        ev["physical_stack_verified"] = False
 
     # Exact live same-board NET identities, not inferred labels.
     nets = {}
@@ -476,4 +557,184 @@ def legacy_via_source_evidence(docs, line_evidence):
     ev["vias_sha256"] = _line_receipt(ev["vias"])
     if ev["unresolved_via_count"]:
         ev["unknown_reasons"].append("one_or_more_legacy_vias_unresolved")
+    return ev
+
+
+# TPcbVia's modern body may preserve migrated e+number IDs and optional
+# zIndex, a render-sort field (not the layer span). This independent receipt
+# NEVER adds records to the existing main via list. Use the same board/raw
+# identity, units, and strict snapshots as the source LINE and legacy VIA
+# receipts. Existing normal/hex stitching vias are not counted twice.
+_MIGRATED_SUTURE_KEYS = {
+    "partitionId", "groupId", "netName", "ruleName", "centerX", "centerY",
+    "holeDiameter", "viaDiameter", "viaType", "topSolderExpansion",
+    "bottomSolderExpansion", "locked", "unusedInnerLayers",
+}
+_EID = re.compile(r"e(0|[1-9][0-9]{0,8})")
+
+
+def migrated_suture_summary(ev):
+    return {k: v for k, v in ev.items()
+            if k not in ("vias", "unresolved_via_records")}
+
+
+def _migrated_suture_record_identity(rid, body):
+    match = _EID.fullmatch(rid) if type(rid) is str else None
+    return match is not None and ("zIndex" not in body or
+           (type(body["zIndex"]) is int and body["zIndex"] == int(match.group(1))))
+
+
+def migrated_suture_source_evidence(docs, line_evidence, main_vias):
+    """Additional board-local migrated SUTURE identity and nominal geometry.
+
+    Only live, unambiguous board evidence is eligible; an existing main-via
+    identity is excluded rather than merged. Coverage is a set union of
+    source record IDs, not a count of manufactured holes or a DRC input.
+    Source layers, geometry, plating and span retain their old authority.
+    """
+    if (not isinstance(line_evidence, dict) or
+            line_evidence.get("source_layout") == _LEGACY_LAYOUT or
+            not isinstance(line_evidence.get("source_declared_layer_roles"), list)
+            or [x.get("layer_code") for x in line_evidence["source_declared_layer_roles"]]
+            != TARGET or not isinstance(main_vias, list)):
+        return None
+    matches = [d for d in docs if d.get("kind") == "pcb"
+               and d.get("path") == line_evidence.get("source_document")
+               and d.get("uuid") == line_evidence.get("pcb_uuid")]
+    if len(matches) != 1:
+        return None
+    d = matches[0]
+    rows = d.get("_records")
+    raw, resolved = _record_counts(d, "record_counts"), _record_counts(d, "resolved_counts")
+    if (not isinstance(rows, list) or len(rows) > MAX_ROWS or raw is None
+            or resolved is None or resolved != Counter(r["type"] for r in rows)
+            or any(d.get(k) for k in ("superseded_records", "bad_lines", "truncated",
+                                      "strict_json_errors", "warnings", "binding_parse_errors"))):
+        return None
+    deleted, gaps = d.get("deleted_records"), raw - resolved
+    if (type(deleted) is not int or deleted < 0 or resolved - raw or
+            any(k not in TOMBSTONE_TYPES for k in gaps) or sum(gaps.values()) != deleted
+            or not _closed_tombstone_semantics(d, rows, gaps)):
+        return None
+    vias = [r for r in rows if r["type"] == "VIA"]
+    if not any(isinstance(r.get("inner"), dict) and r["inner"].get("viaType") == "SUTURE"
+               and isinstance(r.get("id"), str) and _EID.fullmatch(r["id"])
+               for r in vias):
+        return None
+    ev = {"kind": MIGRATED_SUTURE_FIELD, "status": "unknown", "candidate_only": True,
+          "feeds_coupon": False, "feeds_main_via_geometry": False,
+          "layout_unverified": True, "geometry_complete": False,
+          "physical_validation": "per_input_cam_not_checked",
+          "source_unit": "mil", "coordinate_unit": "mm",
+          "unit_basis": "manufacturer_PCB_mil_dimensions_canvas_display_only",
+          "source_document": d["path"], "pcb_uuid": d["uuid"],
+          "source_via_count": len(vias), "existing_main_source_identity_count": None,
+          "unrepresented_suture_record_count": None, "candidate_via_count": 0,
+          "unresolved_via_count": None, "covered_source_identity_union_count": None,
+          "uncovered_source_via_record_count": None,
+          "coverage_scope": "unique_live_source_ids_union_not_physical_holes",
+          "normalized_live_deleted_semantic_key_disjoint": True,
+          "deleted_key_ledger_sha256": _line_receipt(d["_deleted_key_evidence"]) if gaps else None,
+          "via_span_verified": False, "plating_verified": False,
+          "vias": [], "unresolved_via_records": [], "vias_sha256": _line_receipt([]),
+          "unknown_reasons": ["source_only_not_drill_or_span_or_physical_proof"]}
+
+    def fail(reason):
+        ev["unknown_reasons"].append(reason)
+        return ev
+
+    if len(vias) > MAX_LINES:
+        return fail("via_budget_exceeded")
+    nets = {}
+    for r in rows:
+        if r["type"] == "NET":
+            k = _key(r, "NET")
+            if not k or not _text(k[1], empty=True) or k[1] in nets:
+                return fail("ambiguous_live_net_identity")
+            nets[k[1]] = r["id"]
+    ids = Counter(r.get("id") for r in rows if _text(r.get("id")))
+    main_counts = Counter(v["id"] for v in main_vias if isinstance(v, dict)
+                          and _text(v.get("id")) and v.get("document") == d["path"]
+                          and v.get("pcb_uuid") == d["uuid"])
+    main_raw = {v["id"]: v for v in main_vias if isinstance(v, dict)
+                and _text(v.get("id")) and v.get("document") == d["path"]
+                and v.get("pcb_uuid") == d["uuid"] and main_counts[v["id"]] == 1}
+    covered_main_ids = set()
+    for r in vias:
+        rid, i = r.get("id"), r.get("inner")
+        if (not _text(rid) or ids[rid] != 1 or rid not in main_raw or
+                not isinstance(i, dict) or r.get("deleted") is not False):
+            continue
+        v = main_raw[rid]
+        if (all(_num(i.get(k)) for k in ("centerX","centerY","holeDiameter","viaDiameter"))
+                and i["centerX"] == v.get("x_mil") and i["centerY"] == v.get("y_mil")
+                and i["holeDiameter"] == v.get("hole_diameter_mil")
+                and i["viaDiameter"] == v.get("pad_diameter_mil")
+                and _text(i.get("netName")) and v.get("net") == i["netName"]):
+            covered_main_ids.add(rid)
+    # Missing main source IDs are never promoted by virtue of CAD count.
+    # They must pass the exact migrated SUTURE geometry field layout below.
+    target = [r for r in vias if isinstance(r.get("inner"), dict)
+              and r["inner"].get("viaType") == "SUTURE"
+              and (not _text(r.get("id")) or r["id"] not in covered_main_ids)]
+    ev["existing_main_source_identity_count"] = len(covered_main_ids)
+    ev["existing_main_source_identity_sha256"] = _line_receipt(sorted(covered_main_ids))
+    ev["unrepresented_suture_record_count"] = len(target)
+    centers = Counter(tuple(round(r["inner"][k]*UNIT, 6) for k in ("centerX", "centerY"))
+                      for r in vias if isinstance(r.get("inner"), dict)
+                      and all(_num(r["inner"].get(k)) for k in ("centerX", "centerY")))
+    for r in target:
+        i, rid = r["inner"], r.get("id")
+        ref = {"record_id": rid if _text(rid) else None,
+               "line_no": r.get("line_no") if type(r.get("line_no")) is int else None}
+        reason = None
+        if (not _text(rid) or ids[rid] != 1 or main_counts[rid] or
+                r.get("deleted") is not False or type(r.get("ticket")) is not int
+                or not 0 <= r["ticket"] <= 10**15
+                or type(r.get("line_no")) is not int or r["line_no"] <= 0):
+            reason = "invalid_or_ambiguous_unrepresented_source_id"
+        elif set(i) not in (_MIGRATED_SUTURE_KEYS, _MIGRATED_SUTURE_KEYS | {"zIndex"}):
+            reason = "unverified_migrated_suture_field_layout"
+        elif not _migrated_suture_record_identity(rid, i):
+            reason = "unverified_migrated_suture_identity"
+        elif (i["partitionId"] != "" or type(i["groupId"]) is not int or i["groupId"] != 0
+              or i["ruleName"] != "" or i["locked"] is not False
+              or i["unusedInnerLayers"] != [] or i["topSolderExpansion"] is not None
+              or i["bottomSolderExpansion"] is not None):
+            reason = "unverified_migrated_suture_variant"
+        elif not _text(i["netName"]) or i["netName"] not in nets:
+            reason = "missing_unique_live_net"
+        elif (not all(_num(i[k]) for k in ("centerX", "centerY", "holeDiameter", "viaDiameter"))
+              or not 0 < i["holeDiameter"] < i["viaDiameter"]):
+            reason = "invalid_or_unbounded_nominal_via_diameters"
+        elif centers[tuple(round(i[k]*UNIT, 6) for k in ("centerX", "centerY"))] != 1:
+            reason = "ambiguous_nominal_via_center"
+        elif not 0 < round(i["holeDiameter"]*UNIT, 6) < round(i["viaDiameter"]*UNIT, 6):
+            reason = "geometry_below_candidate_coordinate_resolution"
+        if reason:
+            ev["unresolved_via_records"].append({**ref, "reason": reason})
+            continue
+        ev["vias"].append({"source_id": [d["uuid"], rid], "record_id": rid,
+            "ticket": r["ticket"], "line_no": r["line_no"],
+            "net": i["netName"], "net_source_id": nets[i["netName"]],
+            "source_via_type": "SUTURE", "source_rule_name": "",
+            "source_z_index": i.get("zIndex"), "source_z_index_present": "zIndex" in i,
+            "source_binding": "migrated_eid_modern_suture_nominal",
+            "center_units": [i["centerX"], i["centerY"]],
+            "center_mm": [round(i[k]*UNIT, 6) for k in ("centerX", "centerY")],
+            "hole_diameter_units": i["holeDiameter"], "pad_diameter_units": i["viaDiameter"],
+            "hole_diameter_mm": round(i["holeDiameter"]*UNIT, 6),
+            "pad_diameter_mm": round(i["viaDiameter"]*UNIT, 6),
+            "via_span": {"declared": "unknown", "span_unknown": True,
+                         "start_layer_code": None, "end_layer_code": None},
+            "plated": None, "physical_validation": "per_input_cam_not_checked"})
+    ev["candidate_via_count"] = len(ev["vias"])
+    ev["unresolved_via_count"] = len(ev["unresolved_via_records"])
+    ev["vias_sha256"] = _line_receipt(ev["vias"])
+    union = covered_main_ids | {q["record_id"] for q in ev["vias"]}
+    ev["covered_source_identity_union_count"] = len(union)
+    ev["covered_source_identity_union_sha256"] = _line_receipt(sorted(union))
+    ev["uncovered_source_via_record_count"] = len(vias) - len(union)
+    if ev["uncovered_source_via_record_count"]:
+        ev["unknown_reasons"].append("one_or_more_source_via_records_uncovered")
     return ev

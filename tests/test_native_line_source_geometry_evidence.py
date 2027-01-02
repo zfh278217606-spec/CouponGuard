@@ -87,6 +87,12 @@ def test_modern_plane_without_lines_and_accounted_unrelated_tombstones():
     for k, v in (("NET", 1), ("PAD_NET", 2), ("RULE_SELECTOR", 1)):
         d["record_counts"][k] = d["record_counts"].get(k, 0) + v
     d["deleted_records"] = 4
+    d["_deleted_key_evidence"] = [
+        {"type":"NET","id":key("NET","removed-net")},
+        {"type":"PAD_NET","id":json.dumps(["PAD_NET","removed-part","","removed-local-1"])},
+        {"type":"PAD_NET","id":json.dumps(["PAD_NET","removed-part","","removed-local-2"])},
+        {"type":"RULE_SELECTOR","id":json.dumps(["RULE_SELECTOR",["NET","removed-net"]])},
+    ]
     x = accepted(d)
     conservative(x)
     assert x["candidate_segment_count"] == 3
@@ -180,3 +186,155 @@ def test_source_line_ids_duplicates_and_wrong_shape_never_accepted():
     d["_records"].append(record("DOCUMENT", "generic-0", {}, 100))
     recount(d)
     assert accepted(d)["unresolved_line_count"] == 1
+
+
+def test_unique_active_inner_display_alias_does_not_supply_net_or_stack():
+    d = doc()
+    def layer(document, code, kind="LAYER"):
+        return next(r["inner"] for r in document["_records"] if r["id"] == key(kind, code))
+    layer(d, 15)["layerName"] = "alternate display alias"
+    layer(d, 16)["layerName"] = "power-colored display"
+    x = accepted(d)
+    conservative(x)
+    assert x["candidate_segment_count"] == 4 and x["physical_stack_verified"] is False
+    assert x["source_active_inner_layer_aliases"] == [
+        {"layer_code": 15, "display_alias": "alternate display alias"},
+        {"layer_code": 16, "display_alias": "power-colored display"}]
+    assert x["segments"][1]["layer"] == "alternate display alias"
+    assert x["segments"][1]["net"] == "my_net"
+    for code, kind, changes in [
+        (16, "LAYER", {"layerName": "ALTERNATE DISPLAY ALIAS"}),
+        (3, "LAYER", {"layerName": "alternate display alias"}),
+        (1, "LAYER", {"layerName": "outer alias"}),
+        (17, "LAYER", {"layerName": "disabled alias"}),
+        (15, "LAYER", {"used": False}),
+        (15, "LAYER", {"layerType": "GROUND"}),
+        (15, "LAYER", {"layerId": 16}),
+        (15, "LAYER", {"use": False}),
+        (15, "LAYER_PHYS", {"thickness": 0}),
+        (15, "LAYER_PHYS", {"zIndex": 8}),
+        (15, "LAYER_PHYS", {"material": "unverified metal"}),
+    ]:
+        q = copy.deepcopy(d)
+        layer(q, code, kind).update(changes)
+        bad = accepted(q)
+        conservative(bad)
+        assert bad["candidate_segment_count"] == 0, (code, kind, changes)
+
+
+def _migrated_suture_fixture():
+    d = doc()
+    source = d["_records"]
+    body = dict(partitionId="", groupId=0, netName="my_net", ruleName="",
+                viaType="SUTURE", centerX=11, centerY=-45,
+                holeDiameter=10, viaDiameter=20, topSolderExpansion=None,
+                bottomSolderExpansion=None, locked=False, unusedInnerLayers=[])
+    for j, (rid, fields) in enumerate([
+        ("0123456789abcdef", {}),
+        ("fedcba9876543210", {"viaType": "NORMAL", "centerX": 21}),
+        ("e100", {"zIndex": 100, "centerX": 31}),
+        ("e101", {"centerX": 41}),
+    ]):
+        source.append(record("VIA", rid, dict(body, **fields), len(source)))
+    recount(d)
+    return d
+
+
+def _serialize_fixture(tmp_path, document):
+    import zipfile
+    import eprj3_parser as parser
+    p = tmp_path / "invented_mixed_native.epro2"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("invented.epru", "".join(json.dumps({
+            "type": r["type"], "id": r["id"], "ticket": r["ticket"]}) + "||" +
+            json.dumps(r["inner"]) + "|\n" for r in document["_records"]))
+    return parser.parse_project(p)
+
+
+def test_migrated_suture_nominal_receipt_deduplicates_main_identity(tmp_path):
+    d = _migrated_suture_fixture()
+    ir = _serialize_fixture(tmp_path, d)
+    main = ir["vias"]
+    assert [r["id"] for r in main] == ["0123456789abcdef", "fedcba9876543210"]
+    e = ir[m.MIGRATED_SUTURE_FIELD]
+    assert e["status"] == "unknown" and e["candidate_only"] is True
+    assert not e["feeds_coupon"] and not e["feeds_main_via_geometry"]
+    assert not e["geometry_complete"] and not e["plating_verified"] and not e["via_span_verified"]
+    assert (e["source_via_count"], e["existing_main_source_identity_count"],
+            e["candidate_via_count"], e["covered_source_identity_union_count"]) == (4,2,2,4)
+    assert e["uncovered_source_via_record_count"] == e["unresolved_via_count"] == 0
+    assert [(r["record_id"], r["source_z_index_present"]) for r in e["vias"]] == [
+        ("e100", True), ("e101", False)]
+    assert all(r["plated"] is None and r["via_span"]["span_unknown"] for r in e["vias"])
+    assert e["vias"][0]["center_mm"] == [.7874, -1.143]
+    assert e["vias"][0]["hole_diameter_mm"] == .254
+    assert ir["geometry_complete"] is False and ir["board"]["layers"] is None
+    assert "vias" not in m.migrated_suture_summary(e)
+    assert e["covered_source_identity_union_sha256"] == m._line_receipt(sorted(
+        [r["id"] for r in main] + ["e100", "e101"]))
+
+
+def test_migrated_suture_invalid_or_ambiguous_candidate_not_promoted(tmp_path):
+    d = _migrated_suture_fixture()
+    for changes in [
+        {"zIndex": 101}, {"zIndex": None}, {"zIndex": True}, {"holeDiameter": 0},
+        {"viaDiameter": 9}, {"centerY": "10"}, {"centerX": 11}, {"netName": "invented-undeclared"},
+        {"ruleName": "some-other-layer-rule"}, {"layerId": 15}, {"unusedInnerLayers": [15]},
+        {"groupId": False}, {"partitionId": None}, {"locked": True}, {"plated": True}
+    ]:
+        q = copy.deepcopy(d)
+        next(r["inner"] for r in q["_records"] if r["id"] == "e100").update(changes)
+        ir = _serialize_fixture(tmp_path, q)
+        e = ir[m.MIGRATED_SUTURE_FIELD]
+        assert e["candidate_via_count"] == 1, changes
+        # Duplicate center also invalidates the preexisting hex SUTURE
+        # under its unchanged center guard; both identities stay uncovered.
+        assert e["uncovered_source_via_record_count"] == (2 if changes == {"centerX": 11} else 1), changes
+        assert e["vias"][0]["record_id"] == "e101" and ir["geometry_complete"] is False
+    q = copy.deepcopy(d)
+    q["_records"].append(record("STRING", "e100", {}, len(q["_records"])))
+    recount(q)
+    # Native log resolution detects cross-kind reused identity/history;
+    # the complete snapshot is rejected, not repaired by row selection.
+    ir = _serialize_fixture(tmp_path, q)
+    assert m.MIGRATED_SUTURE_FIELD not in ir
+    assert ir[m.FIELD]["candidate_segment_count"] == 0 and ir["geometry_complete"] is False
+    # A non-unique physical role is not validated by the candidate itself.
+    q = copy.deepcopy(d)
+    next(r["inner"] for r in q["_records"] if r["id"] == key("LAYER_PHYS",15))["thickness"] = 0
+    ir = _serialize_fixture(tmp_path, q)
+    assert m.MIGRATED_SUTURE_FIELD not in ir and len(ir["vias"]) == 2
+
+
+
+def test_closed_line_tombstone_semantic_keys_reject_spaces_or_live_conflicts():
+    d = _migrated_suture_fixture()
+    d["record_counts"] = dict(d["record_counts"])
+    # A prior exact count is no longer enough absent the private raw ledger.
+    d["deleted_records"] = 1
+    d["record_counts"]["NET"] += 1
+    assert accepted(d)["candidate_segment_count"] == 0
+    d["_deleted_key_evidence"] = [{"type":"NET","id":json.dumps(["NET","my_net"])}]
+    bad = accepted(d)
+    assert bad["candidate_segment_count"] == 0
+    assert "unverified_or_conflicting_tombstone_semantic_keys" in bad["unknown_reasons"]
+    d["_deleted_key_evidence"][0]["id"] = json.dumps(["NET","removed-net"])
+    ok = accepted(d)
+    assert ok["candidate_segment_count"] == 4
+    # H1 known REGION-selector key form stays valid as a disjoint tombstone;
+    # duplicate semantic keys across whitespace and a live alias still reject.
+    d["deleted_records"] = 1
+    d["record_counts"]["NET"] -= 1
+    d["record_counts"]["RULE_SELECTOR"] = 1
+    rk = ["RULE_SELECTOR",["REGION","1234567890abcdef"]]
+    d["_deleted_key_evidence"] = [{"type":"RULE_SELECTOR","id":json.dumps(rk)}]
+    assert accepted(d)["candidate_segment_count"] == 4
+    d["_records"].append(record("RULE_SELECTOR",json.dumps(rk,separators=(",",":")),{},90))
+    d["resolved_counts"]["RULE_SELECTOR"] = 1
+    d["record_counts"]["RULE_SELECTOR"] = 2
+    assert accepted(d)["candidate_segment_count"] == 0
+    # Unknown nested selector forms cannot pass the narrow evidence scope.
+    d["_records"].pop();d["resolved_counts"].pop("RULE_SELECTOR")
+    d["record_counts"]["RULE_SELECTOR"] = 1
+    d["_deleted_key_evidence"] = [{"type":"RULE_SELECTOR","id":json.dumps(["RULE_SELECTOR",["AND",["NET","n"],["LAYER",15]]])}]
+    assert accepted(d)["candidate_segment_count"] == 0

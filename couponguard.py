@@ -465,7 +465,7 @@ import argparse, io, json, math, stat, sys, unicodedata
 from datetime import date as _date
 from pathlib import Path
 
-__version__ = "1.103.0"
+__version__ = "1.104.0"
 RULE_VERSION = "2026-12-31"
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "rules.toml"
 
@@ -2183,6 +2183,10 @@ def extraction_summary(ir):
     if key in ir:
         import native_line_evidence
         out[key] = native_line_evidence.legacy_via_summary(ir[key])
+    key = "native_unrepresented_suture_via_source_geometry_evidence"
+    if key in ir:
+        import native_line_evidence
+        out[key] = native_line_evidence.migrated_suture_summary(ir[key])
     key = "native_modern_pcb_source_evidence"
     if key in ir:
         import native_modern_pcb_source_evidence

@@ -6065,6 +6065,17 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
     if saw_replacement:
         _warn(warnings, source, 0, "文件含无法按 UTF-8 解码的字节，已替换处理")
     resolved, superseded, deleted = resolve_records(records)
+    # Private, bounded exact deleted-ID ledger for optional source-only
+    # review. It does NOT relax historic record resolution or extraction.
+    # A reviewer must separately check type scope and normalized semantic IDs.
+    _deleted_key_evidence = None
+    if superseded == 0 and 0 < deleted <= 10_000:
+        dead = [r for r in records if r["deleted"] is True]
+        if len(dead) == deleted and all(
+                type(r.get("id")) is str and 0 < len(r["id"]) <= 512
+                and type(r.get("type")) is str and 0 < len(r["type"]) <= 128
+                for r in dead):
+            _deleted_key_evidence = [{"type":r["type"],"id":r["id"]} for r in dead]
 
     def counts(recs):
         out = {}
@@ -6101,6 +6112,7 @@ def parse_epru2_lines(lines, source="", name="", kind_hint=None):
         "bad_lines": bad, "deleted_records": deleted,
         "superseded_records": superseded, "truncated": truncated,
         "warnings": warnings, "_records": resolved,
+        "_deleted_key_evidence": _deleted_key_evidence,
         "outline_parse_error": outline_parse_error,
         "strict_json_errors": strict_json_errors,
         "binding_parse_errors": binding_parse_errors,
@@ -6676,6 +6688,8 @@ def parse_project(path):
     bundle["pads"].extend(nested_pads)
     bundle["footprint_instance_pad_bindings"] = nested_pth
     native = _extract_native_bundle(legacy_docs, uuid_docs=docs, clean_input=clean_input)
+    native_migrated_suture_evidence = native_line_evidence.migrated_suture_source_evidence(
+        docs, native_line_geometry_evidence, native["vias"])
     # v0.67：SYMBOL PIN 防御性提取（形态未逐字段定版，
     # 冲突/重名/多单元/隐藏脚 unknown，见 _extract_symbol_pins）
     symbol = _extract_symbol_pins(docs)
@@ -6881,7 +6895,7 @@ def parse_project(path):
                     "archive": archive_info},
         "documents": [{k: v for k, v in d.items()
                        if k not in ("_records", "_array_records", "_empty_arrays",
-                                    "warnings")} for d in docs],
+                                    "_deleted_key_evidence", "warnings")} for d in docs],
         "components": components,
         "board": {
             "width_mm": outline["width_mm"] if outline else None,
@@ -7424,6 +7438,8 @@ def parse_project(path):
         ir[native_line_evidence.FIELD] = native_line_geometry_evidence
     if native_legacy_via_geometry_evidence is not None:
         ir[native_line_evidence.LEGACY_VIA_FIELD] = native_legacy_via_geometry_evidence
+    if native_migrated_suture_evidence is not None:
+        ir[native_line_evidence.MIGRATED_SUTURE_FIELD] = native_migrated_suture_evidence
     if native_modern_pcb_evidence is not None:
         ir[native_modern_pcb_source_evidence.FIELD] = native_modern_pcb_evidence
     return ir

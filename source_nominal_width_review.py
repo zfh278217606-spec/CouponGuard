@@ -10,16 +10,16 @@ from decimal import Decimal as D
 
 SCHEMA="cg.source_nominal_line_width/v3-candidate"
 BOARD_SCHEMA="couponguard.board_ir/0.3-prototype"
-FORMAL_PARENT="7822622cd3358a37c186424595c5f919e2434423"
-FORMAL_PARENT_PYZ_SHA="5e205958c699bf51d70f61b13ff22fcaef28dcd595155fc829b3b71fc6893e16"
+FORMAL_PARENT="7134bf028c9fb65ec4d1d3bdd9df3a1131de2491"
+FORMAL_PARENT_PYZ_SHA="2679cbbafdf792289e767b77c5cd44663106392963cb4b011687f9737b0f95d0"
 PROFILE_ID="jlc-cn-fr4-4l-1oz-nominal"
-# Exact newline-normalized producer code from actual 7822622 source and
-# official ZIP member bytes (LF checkout vs CRLF distribution verified).
-# No semantic normalization beyond CRLF->LF. The actual candidate pyz is
-# independently sealed after the isolated source/packed entrypoint tests.
+# Exact newline-normalized producer code of this isolated candidate based
+# on actual 7134bf0. The two pinned modules themselves contain the strict
+# source-only LINE/SUTURE ledger check; no unpinned validator is consulted.
+# Do not relax these digests. Verify the packed member bytes independently.
 _PRODUCER_SHA={
-    "eprj3_parser":"0f14c5d59d52c2e514a7b25644e70aedb844a1b58432d3f853d2c4734718b94c",
-    "native_line_evidence":"f8c5fe85873914703b1e82161f8323cc703abeb34d5b76620af9df283358c70e",
+    "eprj3_parser":"cc5752480efc6ba2c275b75cf96f1a86b9aff5c7d079afe070350fb6a7a8630e",
+    "native_line_evidence":"8815e67cc8bd3a93751fe4231d8423fd36606c798f9cbd10d1cb46a9a8e2a38a",
 }
 _TOKEN=object()
 class _Rejected(ValueError):pass
