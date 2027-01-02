@@ -560,13 +560,16 @@ GitHub Actions CI（`.github/workflows/test.yml`）在 push/PR 时
 - [长期维护计划](docs/MAINTENANCE.md)：规则/券种
   保鲜、月/季/年维护节奏、零依赖与安全边界、
   降级归档条件，个人项目无 SLA 如实写明
-- [更新日志](CHANGELOG.md)：v0.2–v1.99.71 逐版条目
+- [更新日志](CHANGELOG.md)：v0.2–v1.99.72 逐版条目
 - [English summary](README.en.md)：一页英文摘要，
   **以中文 README 为准**，含话题与已知局限
 - Issue 模板（`.github/ISSUE_TEMPLATE/`）：Bug / 误报漏报 /
   规则疑问 / 功能建议四模板 + config（FAQ/README 入口），
   误报漏报须附 rule_id 与可核验对照证据
 
+## v1.99.72（generic footprint pad binding 回归锁定）
+
+- 强化 test_dot_v1114_array_pure_pth.py：源绑定必须 `layout="epro-footprint-pad-binding"`、无 `kind` 字段、序列化不含 `epro-footprint-pth-candidate`，继续无 `layer_code`/`layer`、`geometry_complete=false`、`hole_classification_unknown=true`、`source_only_candidate=true`；锁定 dot 02:41 更名/去假层建议；全套 1293；仍待 dot 独立复验。
 ## v1.99.71（project.json footprint 内 uuid 一致性）
 
 - 解析 `project.json` footprints 条目内 `uuid`；条目内 uuid 与键显式不一致时，对应库条目保守 `unknown`（`project_footprint_uuid_mismatch`）不进入 join；公开 Origin 85 项全部一致，结果不变；新增 test_dot_v1171_project_footprint_uuid_mismatch.py；全套 1293；仍待 dot 独立复验。

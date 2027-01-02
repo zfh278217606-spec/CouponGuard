@@ -1,4 +1,4 @@
-﻿"""v1.99.15（dot 02:04 Kraken）：纯 PTH 阵列库（无 VIA）source-only 44 类候选，不冒充几何/铜环。"""
+"""v1.99.15（dot 02:04 Kraken）：纯 PTH 阵列库（无 VIA）source-only 44 类候选，不冒充几何/铜环。"""
 import json
 import sys
 import tempfile
@@ -41,6 +41,9 @@ def test_pure_pth_footprint_emits_source_only_candidates():
     p = pads[0]
     assert p["number"] == "1" and p["net"] == "GND"
     assert p["source_only_candidate"] is True
+    assert p["layout"] == "epro-footprint-pad-binding"
+    assert "kind" not in p
+    assert "epro-footprint-pth-candidate" not in json.dumps(p)
     assert p["local_x_units"] == 0 and p["local_y_units"] == 0
     assert p["geometry_complete"] is False
     assert p["hole_classification_unknown"] is True

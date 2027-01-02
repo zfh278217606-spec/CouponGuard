@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.72（2027-01-02）
+
+- 测试锁定 generic epro-footprint-pad-binding/无 kind/无 PTH 字符串/无 layer_code；全套 1293；版本 1.99.72；仍待 dot 独立复验。
+
 ## v1.99.71（2027-01-02）
 
 - project.json footprints 条目内 uuid 与键不一致保守 unknown；公开 Origin 不变；新增 test_dot_v1171_project_footprint_uuid_mismatch.py；全套 1293；版本 1.99.71；仍待 dot 独立复验。
