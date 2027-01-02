@@ -6,6 +6,10 @@
 该版全套自动化测试数（裸 `test_` 函数，pytest 或标准库
 unittest 均可跑，见 v0.16）。
 
+## v1.99.65（2027-01-02）
+
+- project.json footprints title 与库 HEAD title 冲突保守 unknown；公开 Origin 不变；新增 test_dot_v1165_project_footprint_title_mismatch.py；全套 1288；版本 1.99.65；仍待 dot 独立复验。
+
 ## v1.99.64（2027-01-02）
 
 - HEAD.uuid 与 .efoo 文件名显式不一致时保守 unknown（head_uuid_filename_mismatch）；公开 Origin 结果不变；新增 test_dot_v1164_library_head_uuid_mismatch.py；全套 1287；版本 1.99.64；仍待 dot 独立复验。

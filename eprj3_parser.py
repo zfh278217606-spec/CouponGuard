@@ -5664,6 +5664,22 @@ def parse_epro_archive(path):
                             dev_map[_did] = _fp
                 if dev_map:
                     archive_info["_project_devices"] = dev_map
+                # v1.99.65（dot 02:38 Origin）：project.json footprints
+                # 的显式 title 供库 HEAD title 一致性检查；不用于补名。
+                fp_map = {}
+                if isinstance(meta, dict) and isinstance(
+                        meta.get("footprints"), dict):
+                    for _fid, _fdev in meta["footprints"].items():
+                        if not isinstance(_fid, str) or not isinstance(
+                                _fdev, dict):
+                            continue
+                        _ft = _fdev.get("title")
+                        if not isinstance(_ft, str) or not _ft.strip():
+                            _ft = _fdev.get("display_title")
+                        if isinstance(_ft, str) and _ft.strip():
+                            fp_map[_fid] = _ft.strip()
+                if fp_map:
+                    archive_info["_project_footprints"] = fp_map
                 continue
             if base == "project2.json":
                 index_files.append(safe)
@@ -5917,10 +5933,12 @@ def parse_project(path):
     clean_input = not warnings
     bundle = _extract_epru_bundle(docs, warnings)
     _devmap = (archive_info or {}).get("_project_devices")
+    _projfp = (archive_info or {}).get("_project_footprints")
     nested_vias, nested_pads, nested_pth = _array_instance_geometry(
         docs, archive_info, _devmap) if archive_clean else ([], [], [])
     if archive_info is not None:
         archive_info.pop("_project_devices", None)
+        archive_info.pop("_project_footprints", None)
     bundle["vias"].extend(nested_vias)
     bundle["pads"].extend(nested_pads)
     bundle["footprint_instance_pad_bindings"] = nested_pth
@@ -5934,6 +5952,21 @@ def parse_project(path):
     # v0.71：FOOTPRINT 段/记录防御性提取（字段形态未
     # 定版，冲突/畸形/重名 unknown，见 _extract_footprints）
     footprint = _extract_footprints(docs)
+    if _projfp:
+        _projfp_norm = {_canonical_id_text(k): v for k, v in _projfp.items()}
+        for _fe in footprint.get("footprints", []):
+            _fid = _fe.get("id")
+            _fname = _fe.get("name")
+            if not isinstance(_fid, str) or not isinstance(_fname, str):
+                continue
+            _pt = _projfp_norm.get(_canonical_id_text(_fid))
+            if _pt is not None and _canonical_id_text(_pt) != \
+                    _canonical_id_text(_fname):
+                if "project_footprint_title_mismatch" not in \
+                        _fe["unknown_reasons"]:
+                    _fe["unknown_reasons"].append(
+                        "project_footprint_title_mismatch")
+                _fe["status"] = "unknown"
     components = [c for d in legacy_docs for c in _extract_components(d)]
     components.extend(bundle["components"])
     _comp_field_stats = _finalize_component_fields(components)
